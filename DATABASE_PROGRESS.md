@@ -1,0 +1,82 @@
+# NustVerse — database development progress
+
+## Current checkpoint
+- Submitted baseline: Web Engineering SRS v1.0 (4 October 2026); Cloud Computing proposal (19 October 2026).
+- Owner: Hanzila Nawaz (team lead, database; possible backend contributions).
+- Codex CLI: user reports authentication and model now working.
+- Repository discovery completed. Original tracked files were README.md and an empty docs/requirements/SRS.md; no application code or tooling existed.
+- Approved: local Supabase/PostgreSQL, Supabase CLI SQL migrations, and the academic catalogue implementation. ORM and later feature schemas remain undecided.
+
+## Milestones
+- [x] Read-only repository discovery and requirements traceability
+- [x] Repository preparation and initial local configuration
+- [x] Local database services verified healthy
+- [x] Block non-loopback access to local ports using an active Windows firewall rule
+- [x] Academic catalogue relationships and design reviewed in conversation
+- [x] Academic catalogue migration written and isolated integration checks passed
+- [x] Apply academic catalogue migration to main local Supabase; history and all 12 tables verified
+- [ ] Approve remaining feature schemas and authorization model
+- [x] Local database environment and catalogue/profile/role migrations
+- [x] Resource, file check, moderation and report schema applied locally
+- [x] Search, interactions, notification and audit schema applied locally
+- [ ] Backend integration, security, concurrency and performance tests
+- [ ] Deployment migrations, backup/restore verification and documentation
+
+## Decisions
+Submitted architecture and approved refinements are recorded in PROJECT_CONTEXT.md. Hanzila owns the database; Ali has not created a competing database. Academic catalogue implementation is approved. Programme-course links have no recommended semester. Offerings use course + term + instructor, without taught-batch links. Resource types are dynamically managed records; resource/file workflow tables remain a later milestone.
+
+## Latest implementation evidence
+- Last verified: 25 November 2026.
+- Branch: feat/local-database-setup, based on ecd93cf. No commits or pushes performed.
+- Added .gitignore, package.json/package-lock.json with exact Supabase CLI 3.4.0, supabase/config.jsonc, and docs/database/local-development.md. Updated README.md, requirements index, project context, and this progress file. Original Word documents preserved.
+- Docker Desktop started; engine 29.4.1 reports Linux containers. Node.js 24.15.0 and npm 11.12.1 available. npm installation completed and reported zero vulnerabilities.
+- Local project: nustverse. Downloads finished; PostgreSQL 17.12 responds to a SQL version query and Studio returns HTTP 200 at http://127.0.0.1:54323. Docker reports database, Auth, Studio, metadata, gateway, and email inbox healthy; REST is running.
+- Local access workaround complete: Docker still publishes on all interfaces, but enabled Windows firewall rule NustVerse-Local-Supabase-Block-Remote blocks inbound TCP 54321-54324 from non-loopback IPv4/IPv6 addresses on every profile. Active rule, port/address filters, and enabled firewall profiles verified. Loopback Studio access returns HTTP 200. No second-device network test performed. Reproducible administrator script: scripts/protect-local-database.ps1.
+- Optional Supabase Storage, Realtime, Edge Functions, and Analytics disabled for this phase; seed loading disabled pending synthetic fixtures. This does not change the submitted object-storage plan.
+- Auth currently uses generated development defaults. The schema has roles, closed grants and RLS plus an allowed-domain helper. Signup enforcement and backend authorization integration remain pending.
+- Git ignore checks passed for .env files, node_modules, temporary state, logs, and signing keys. git diff --check passed with a Windows line-ending notice.
+- Migration: supabase/migrations/20261125000100_create_academic_catalogue.sql. Creates campuses, schools, programmes, courses, programme_courses, course_aliases, instructors, instructor_schools, terms, course_offerings, allowed_email_domains, resource_types.
+- Added supabase/tests/academic_catalogue.sql, scripts/test-catalogue.mjs, npm command db:test:catalogue, and docs/database/academic-catalogue.md.
+- Verified migration application to fresh isolated PostgreSQL 17.12 and synthetic integration checks twice (manual execution, then reusable command). Checks passed for shared courses, normalized duplicates, known/unknown offering duplicates, namesake instructors, foreign keys, invalid data/domains, type deactivation, RLS and denied application access. Fixtures rolled back; disposable containers removed.
+- All 12 tables have RLS enabled and privileges revoked from PUBLIC/anon/authenticated/service_role pending the backend access model. These are closed tables, not complete RBAC.
+- Migration 20261125000100 successfully applied using Supabase migration up to local 127.0.0.1:54322. Verified supabase_migrations.schema_migrations entry and all 12 public tables. No hosted changes, real data, ORM selection, commits, or pushes. No full API, concurrent-load, or performance tests performed.
+
+## Application schema checkpoint
+- Hanzila authorized the remaining database groups in sequence with concise milestone notes and focused checks.
+- Group 1 applied locally: 20261125000200_create_users_and_roles.sql. Added profiles linked to auth.users, roles/default Student assignment, user_roles, programme/batch moderator scopes, batch-change requests, platform settings, privacy-aware profile directory and computed year tags.
+- Defaults recorded: academic year rolls over in September; fifth-year programmes use "Year 4" before final-year Senior; upload timezone Asia/Karachi. Programme determines school/campus without duplicate profile fields. Application grants remain closed pending backend integration.
+- Group 2 applied locally: 20261125000300_create_resource_uploads.sql. Added drafts, revisions, file metadata, tags, upload sessions and quotas, check jobs, and duplicate claims. Application succeeded before interruption. Focused business-flow checks remain pending.
+- Group 3 applied locally: 20261125000400_create_moderation.sql. Added scoped reviews, escalation deadline, two-stage catalogue requests and append-only audit records. Programme membership controls queue eligibility. Batch scopes are recorded but do not filter individual uploads.
+- Group 4 applied locally: 20261125000500_create_student_interactions.sql. Added bookmarks, helpful votes, distinct reports, automatic hide and clean-file download records. Migration succeeded. Focused flow checks pending.
+- Group 5 applied locally: 20261125000600_create_notifications.sql. Added follows, preferences, inbox, email delivery records and workflow events saved in the same transaction as state changes and check jobs. External consumers are pending.
+- Group 6 applied locally: 20261125000700_create_search.sql. Added published resource documents, weighted full-text and trigram search, filters, ranking, pagination, and optional no-result records.
+- Follow-up migration 20261125000800_complete_workflow_helpers.sql applied locally. Adds replacement submission, administrator batch review, allowed-domain lookup, and search suggestions.
+- Focused local SQL check passed in supabase/tests/resource_workflow.sql. Verified idempotent link submission, denial of unauthorized moderation, scoped publication, normalized course-code search, alias refresh, replacement, automatic hiding after three distinct reports, removal from search, event/audit records, and closed table grants. Synthetic records rolled back. Live Auth, file scanner, notification delivery, concurrency and load were not tested.
+
+## Next action
+The approved contribution and support changes are applied locally:
+
+- Step 1, 20261125000900: renamed the batch request table to support_requests in place. Batch correction is one category and retains admin approval after a student's self-correction.
+- Step 2, 20261125001000: owner-only title, description and tag edits. File or link replacement retains the existing revision workflow.
+- Steps 3–4, 20261125001100: typed course, instructor, term and resource-type requests link to the draft. Catalogue reviews save the reviewer, timestamp and reason on the request and in the audit log. Declines require a reason. New entries follow moderator review then administrator approval.
+- Step 5: the expanded resource_workflow.sql exposed an ambiguous support review reason. Fixed it in forward migration 20261125001200. Rerun passed for support, owner edits, reasoned declines and audits, plus the previous submission, replacement, search and report flow. Fixtures rolled back. Legacy request row preservation relies on the in-place rename. Backend and form integration remain pending.
+
+Inspect the local public schema in Studio at http://127.0.0.1:54323/project/default/editor. Review backend grants and the trust model with Hanzila and Ali before wiring the Auth, API and worker flows. See docs/database/application-schema.md for file purposes, decisions and integration boundaries. Hosted setup, commits, pushes, and destructive operations require separate approval.
+
+## Local verification and deployment handoff
+
+- `npm.cmd run db:test` passed a clean replay of all 12 migrations through 20261125001200 using PostgreSQL 17.12 and the local GoTrue image in a disposable Docker namespace. The main development database was untouched.
+- Passed catalogue and resource workflows, preserved synthetic pending and approved batch requests and their historical audit ID through the rename, and verified concurrent same-key submission, duplicate hash arbitration and three-reporter hiding. The disposable database was removed.
+- Added docs/database/hosted-deployment.md for hosted verification, release gates, recovery, and GitHub handoff.
+- Hanzila applied all 12 migrations to the team Supabase project and confirmed the hosted checks: 42 public tables, support_requests present, batch_change_requests absent, and the resources SELECT and profiles UPDATE samples denied for anon, authenticated and service_role.
+- GitHub read-only check: default and only remote branch is main at ecd93cf, with README.md and the requirements index tracked. Local branch feat/local-database-setup is ready for diff review and approved staging. No Git staging, commits or pushes performed in this review.
+- Live Auth, API authorization, pending catalogue choice enforcement, object storage, workers, load testing and restore rehearsal remain application or production release gates.
+
+## Update template (replace with concise current evidence at each milestone)
+- Date / task / branch:
+- Completed and verified:
+- Decisions and rationale:
+- Files / migrations changed:
+- Tests run and results (or not run):
+- Open issues / blockers:
+- Next action:

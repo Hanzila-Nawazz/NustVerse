@@ -1,0 +1,46 @@
+# Application database
+
+The local database holds the academic catalogue and the records that support the NustVerse application. The frontend, NestJS handlers, and background workers will use this schema as they are integrated.
+
+| Migration | Purpose |
+| --- | --- |
+| 20261125000100 | Campuses, schools, programmes, courses, offerings, instructors, allowed domains and resource types |
+| 20261125000200 | Profiles linked to Supabase Auth, roles, moderator assignments, batch requests and platform settings |
+| 20261125000300 | Drafts, revisions, file metadata, signed upload session records, quotas, tags and check jobs |
+| 20261125000400 | Scoped reviews, escalation deadlines, catalogue requests and append-only audit log |
+| 20261125000500 | Bookmarks, helpful votes, reports, automatic hiding and download records |
+| 20261125000600 | Course follows, notification inbox and preferences, email delivery records and transactional outbox |
+| 20261125000700 | Published search documents, weighted text matching, typo fallback, filters, sorting and optional no-result records |
+| 20261125000800 | Revision replacement, batch request review, allowed-domain lookup and search suggestions |
+| 20261125000900 | General support requests replace the dedicated batch table while preserving rows and IDs |
+| 20261125001000 | Owner-only edits to title, description and tags |
+| 20261125001100 | Draft-linked catalogue requests and saved review reasons |
+| 20261125001200 | Disambiguates the request and decision reasons during support review |
+
+## How the records connect
+
+A student signs in through Supabase Auth. Their profile links that account to a programme, which identifies their school and campus. The profile stores admission year and visibility preferences. Every new profile receives the Student role, and moderator assignments link a moderator to programme and batch records.
+
+The student saves a resource draft and selects a course offering and resource type. The offering supplies the course, term and instructor. A revision points to one external link or a set of file records. The actual file bytes stay in object storage. Submission checks the profile, required metadata, sharing confirmation and quota, then records a check job and an event together. A later replacement enters checks again with a new revision.
+
+A scoped moderator can publish, request changes or reject a checked resource. The queue exposes the escalation deadline for older items. Moderation writes audit history. Published resources appear in the search index and can be bookmarked, voted on, reported or downloaded. The third distinct report hides the resource and removes it from the search index in the same transaction.
+
+Students can follow courses and set email preferences. Workers will relay the saved events, create inbox entries and send email according to preferences. Unique delivery keys let workers retry without creating duplicate notification records.
+
+## Integration boundaries
+
+Batch corrections use `support_requests` alongside account issues, feedback and other queries. The migration renamed the original table in place so request IDs, previous reviews and historical audit references survive. `reason` holds the student's request text and `review_reason` holds the administrator's decision. Future intake must check the verified requester and apply the existing self-correction policy.
+
+NestJS can call `app_private.edit_contribution` with the verified actor and the complete desired title, description and tag ID list. A metadata edit preserves the current revision and publication state. Changing a file or link starts a new revision and temporarily removes the public listing until reapproval.
+
+For missing course, instructor, term or resource type options, `app_private.request_contribution_option` records the typed text against the student's draft. Moderators see it in the catalogue request queue. Administrators resolve escalated requests to a catalogue entry. The form should keep a draft with a pending required option in draft and offer the resolved choice when the student resumes. NestJS and the form still need to wire this behavior, including showing the requester their review reason and validating the selected offering on submission.
+
+Support and catalogue review helpers write decisions and their audit entries together. A declined catalogue request or a resource rejection or change request requires a reason. Existing moderation and automatic hiding flows also write to the audit log. Future administrative role, suspension and catalogue write endpoints must record their actions in the same transaction. Keep routine draft edits, searches and bookmarks out of the audit log.
+
+- All application tables remain closed to the browser API and the ordinary Supabase application roles. NestJS must verify JWTs and bind each operation to the verified actor. Decide the backend connection role and narrow privileges before exposing endpoints. Database-owner test calls are useful for local SQL verification.
+- Allowed domains are checked by a database helper. Supabase Auth signup integration, including activating domain and email verification rules, remains pending. Passwords stay in Supabase Auth.
+- The backend and workers still need handlers for file checks, equivalent-file resolution, signed URLs, request intake, admin removal and audit, event relay, notification delivery, and API authorization. The download records count issued download URLs. Already issued URLs remain subject to their short expiry.
+- Defaults are September academic rollover, Year 4 before Senior in five-year programmes, and a 15-new-resource daily quota in Pakistan time. Drafts and replacement revisions do not consume quota. Moderator authority follows linked programme courses. Batch is stored on appointments and does not limit which uploaded papers a moderator can see. Confirm this interpretation and the defaults before backend rollout.
+- Search ranking boosts use initial weights in SQL. Local concurrency checks passed for submission retries, duplicate hash claims, and reports. Representative search load testing remains pending. No-result logging can be enabled by the backend after deciding which queries to retain.
+
+Open [local Studio](http://127.0.0.1:54323/project/default/editor) and select the `public` schema to inspect these tables. Synthetic fixtures in `supabase/tests/resource_workflow.sql` verify the main link submission and review path and roll back at the end.

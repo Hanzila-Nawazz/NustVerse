@@ -1,0 +1,20 @@
+{
+  "name": "nustverse",
+  "version": "0.0.0",
+  "private": true,
+  "description": "NustVerse local database development tooling",
+  "scripts": {
+    "db:start": "supabase start --network-id nustverse-local",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:migration:new": "supabase migration new",
+    "db:test:catalogue": "node scripts/test-catalogue.mjs",
+    "db:test": "node scripts/test-catalogue.mjs --full"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  }
+}

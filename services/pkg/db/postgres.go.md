@@ -53,3 +53,13 @@ Current migrations revoke ordinary role access. Restricted worker roles/grants r
 migration before runtime integration; never imply nustverse_backend already exists or use DB owner fallback.
 Tests: tx commit/rollback/cancel, pool cleanup, TLS validation, classification by SQLSTATE/constraint,
 concurrent lease/hash/report fixtures locally with granted restricted test roles; denied writes otherwise.
+
+## Connection and test details
+Require a postgres/postgresql URL with an explicit username and hostname, rather than implicit
+PGUSER/PGHOST settings or a database-owner default. Verified TLS clones the pgx TLS config, sets hostname verification and
+TLS 1.2 minimum, and removes plaintext fallback hosts. Generic transaction commits honor caller
+cancellation. Read-only transactions use repeatable-read snapshots; rollback uses a detached 2s
+cleanup context on errors, cancellation and panic. NewPool always pings before returning.
+Unit transaction fakes and local outbox integration cover commit/rollback/cancellation, cleanup and
+restricted/denied/read-only writes. Whole-schema lease/hash/report concurrency fixtures belong to
+the later worker/API integration phase and are not claimed as shared-module verification.

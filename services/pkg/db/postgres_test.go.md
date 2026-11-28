@@ -12,3 +12,7 @@ concurrent lease/hash/report fixtures locally with granted restricted test roles
 Run with the owning module's go build/vet/test gates. Worker coverage is measured independently,>=60%;
 shared packages are included in CI coverage reports. Assert externally meaningful behavior and error/cleanup
 outcomes, not private implementation line order. No skipped tests presented as passed.
+
+Current shared-module tests use unit transaction fakes plus the disposable outbox integration in
+events/outbox_test.go. Full-schema lease/hash/report concurrency is deferred to worker/API
+integration; running the pkg suite does not imply those fixtures ran.

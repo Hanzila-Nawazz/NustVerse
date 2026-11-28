@@ -245,3 +245,9 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [ ] CI lint+tests;>=60% coverage for Next API and each Go worker independently.
 - [ ] Local disposable end-to-end, security/concurrency, performance and restore verification.
 - [ ] Reviewed PR before merge; no direct main push, no external deployment in this phase.
+
+## Shared Go implementation checkpoint
+- services/pkg and the pkg-only services/go.work are implemented on feat/shared-go-pkg.
+- All shared-package sibling contracts remain; SDK/workspace/cancellation corrections are recorded there.
+- API and worker executable implementation gates above remain open. Add each worker workspace entry
+  when its manifest exists. See services/pkg/README.md and DATABASE_PROGRESS.md for verification evidence.

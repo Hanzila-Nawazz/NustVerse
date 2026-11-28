@@ -127,11 +127,11 @@ and Nats-Msg-Id. No HTTP API service/module. Ensure stream config matches infra/
     - Fetches batches via `consumer.Fetch(cfg.FetchBatch, jetstream.FetchMaxWait(cfg.FetchMaxWait))`.
     - Treats empty timeouts (`nats.ErrTimeout`) as normal idle cycles; exits cleanly returning `nil` when `ctx.Err() != nil`.
     - For each `jetstream.Msg`:
-      1. Decodes `EventEnvelope` from `msg.Data()`; on JSON error or `env.EventID == uuid.Nil`, calls `msg.Term(jetstream.TermCtx(ackCtx))` (`ackCtx` bounded `2s` via `context.WithoutCancel(ctx)`) and continues.
+      1. Decodes `EventEnvelope` from `msg.Data()`; on JSON error or `env.EventID == uuid.Nil`, calls `msg.Term()` and continues. Success acknowledgment uses `ackCtx` bounded to `2s` via `context.WithoutCancel(ctx)`.
       2. Calls `handler(msgCtx, env)` with `msgCtx` bounded by `min(ctx, cfg.AckWait)`.
       3. Outcome handling:
-         - `nil` -> `msg.Ack(jetstream.AckCtx(ackCtx))`
-         - `errors.Is(err, ErrPoisonMessage)` -> `msg.Term(jetstream.TermCtx(ackCtx))` (prevents infinite redelivery of corrupt payloads)
+         - `nil` -> `msg.DoubleAck(ackCtx)`
+         - `errors.Is(err, ErrPoisonMessage)` -> `msg.Term()` (prevents infinite redelivery of corrupt payloads)
          - Transient error -> computes bounded backoff from `msg.Metadata()` `NumDelivered` (`5s`, `15s`, `45s`, `120s`) and calls `msg.NakWithDelay(delay)`.
     - Returns `nil` cleanly when `ctx.Done()` closes after finishing active batch messages.
 
@@ -154,6 +154,15 @@ and Nats-Msg-Id. No HTTP API service/module. Ensure stream config matches infra/
 - Unit tests (`nats_test.go`):
   - `SubjectForTopic` rejects `""`, `"resource.*"`, `"resource.>"`, `"resource..changed"`, `".resource"`, and `"resource changed"`; accepts `"resource.check_requested"` -> `"nustverse.resource.check_requested"`.
   - `EventEnvelope` + `ResourceStatusChangedPayload` and `ResourceCheckRequestedPayload` JSON round-trip matches `app_private.enqueue_workflow_event()` (`from`, `to`, `uploader_id`, `offering_id`, `revision_id` and `revision_id` including nullable fields).
-  - `ConsumeLoop` unit test with mock `jetstream.Msg` verifies `nil` calls `Ack()`, `ErrPoisonMessage` or invalid JSON calls `Term()`, transient error calls `NakWithDelay()`, and cancelling `ctx` exits `nil` after finishing in-flight messages.
+  - `ConsumeLoop` unit test with mock `jetstream.Msg` verifies `nil` calls `DoubleAck()`, `ErrPoisonMessage` or invalid JSON calls `Term()`, transient error calls `NakWithDelay()`, and cancelling `ctx` exits `nil` after finishing in-flight messages.
 - Integration test (disposable NATS JetStream server in CI):
   - Duplicate `Publish` calls with identical `EventID` are deduplicated by `NUSTVERSE_EVENTS`; two concurrent pull consumers sharing `DurableName` exercise redelivery with DB idempotency; transport is at least once.
+
+## Pinned SDK implementation corrections
+The v1.39.1 `jetstream.Msg` interface has `DoubleAck(context.Context)`, `Term()` and
+`NakWithDelay(time.Duration)`; AckCtx/TermCtx options do not exist. Success uses a bounded
+DoubleAck. Term/NAK enqueue protocol acknowledgments through the SDK. Fetch has no context
+argument, so each fetch wait is capped at 250ms for prompt cancellation. Do not invoke new
+handlers after cancellation; unhandled fetched messages remain unacked for redelivery.
+Consumer filters are exact subjects for the two retained worker pipelines. Reject negative
+limits and topic/subject mismatches. Transport errors use safe static messages.

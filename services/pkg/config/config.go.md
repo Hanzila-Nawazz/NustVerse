@@ -93,3 +93,8 @@ pool bounds, durations, bucket equality, unknown provider, wildcard NATS prefixe
 Use separate restricted worker credentials, no Supabase JWT/anon/service-role key. TLS verified outside local;
 APP_ENV validated local/staging/production. Redacted never prints DSNs/passwords/keys; errors name fields only.
 Tests: minimum config each worker, defaults, unused-group isolation, all parsing/bounds, TLS and redaction.
+
+A worker-only executable env template also lives at services/pkg/.env.example; it keeps probe
+PORT=8080 distinct from the future Next API PORT=3000. Load reads process env only, never dotenv.
+Staging/production require verified PostgreSQL TLS, a tls:// NATS URL, scanner storage TLS and
+notification SMTP TLS. SMTP TLS defaults on outside local; credentials must be paired.

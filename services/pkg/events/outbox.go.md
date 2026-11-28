@@ -21,7 +21,7 @@ Implements the transactional outbox relay (`OutboxRelay`) that bridges PostgreSQ
 package events
 
 type OutboxRelay struct {
-	pool         *db.Pool
+	pool         outboxStore
 	pub          Publisher
 	pollInterval time.Duration
 	batchSize    int
@@ -78,7 +78,7 @@ func nextBackoff(current, base time.Duration) time.Duration
   - Exits returning `nil` when `ctx.Done()` closes (during graceful `SIGTERM` drain after worker consumers finish).
 - **Transactional Batch Relay (`RelayOnce`)**:
   - Executes inside `r.pool.WithTx`:
-    1. Claims up to `r.batchSize` pending rows in strict FIFO order without blocking concurrent replicas (`FOR UPDATE SKIP LOCKED`):
+    1. Claims up to `r.batchSize` pending rows in creation order within a claim without blocking concurrent replicas (`FOR UPDATE SKIP LOCKED`):
        ```sql
        SELECT id, topic, entity_id, payload, created_at
        FROM public.event_outbox
@@ -134,3 +134,14 @@ poll loop. Do not claim FIFO across SKIP LOCKED replicas: status event consumers
 messages, use event created_at and payload, verify current resource visibility when notifying, and idempotent
 notification keys. A trigger event is durable independently of NATS, and puback-before-delivered_at crash
 replays safely. No new columns or per-entity ordering promises. Tests explicitly permute delivery order.
+
+## Transaction cancellation and test boundary
+`WithTx` honors its caller context, including commit. The relay supplies a separate transaction
+context bounded to seven seconds; selection/publish use the original five-second work context,
+and completion uses an independent two-second context. This permits a partial publish to commit
+during shutdown without allowing generic transactions to commit cancelled work. Return processed
+zero on update/commit failure because delivery is not durably recorded. Close query rows before
+publishing or updating on the same pgx connection. The internal pool field uses a narrow transaction
+interface for unit fakes; the public constructor still accepts *db.Pool.
+Local integration uses only a disposable loopback PostgreSQL database and an outbox table/index
+extracted verbatim from migration 006; it does not claim full workflow migration coverage.

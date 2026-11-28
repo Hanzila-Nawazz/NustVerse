@@ -14,3 +14,11 @@ Internal GET /healthz process-only200, /readyz bounded dependency checks200 or50
 No application endpoints, no Kong route, no published worker port. Bound server timeouts/header sizes,
 shutdown with context and 5s budget. JSON safe dependency status only, never raw errors.
 Tests: probes without JWT, dependency timeout/failure, draining503, concurrent AddCheck, graceful close.
+
+## Concrete report and synchronization
+HealthReport has JSON service, version, status and optional dependencies (name -> ok, timeout
+or unavailable). Checker protects check registration with an RWMutex, snapshots checks for each
+request, and runs independent checks concurrently with per-check deadlines. Check functions must
+honor context cancellation so their own work stops after timeout. Re-registering a name replaces
+its prior check. Internal server route patterns match GET only, with 8KiB headers, 2s header,
+5s read/write and 30s idle timeouts.

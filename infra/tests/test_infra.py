@@ -90,6 +90,11 @@ class InfrastructureTests(unittest.TestCase):
         for name in ['register', 'login', 'refresh', 'verify', 'resend']:
             self.assertEqual(match('/api/v1/auth/' + name, 'POST')['name'], 'auth-public')
             self.assertEqual(match('/api/v1/auth/' + name + '/extra', 'POST')['name'], 'protected-api')
+        for path in ['/api/docs', '/api/docs/']:
+            self.assertEqual(match(path, 'GET')['name'], 'operations-public')
+            self.assertEqual(match(path, 'POST')['name'], 'public-method-fallback')
+            self.assertNotIn('jwt', {p['name'] for p in match(path, 'GET')['plugins']})
+        self.assertIsNone(match('/api/docs/extra', 'GET'))
         self.assertEqual(match('/api/v1/auth/logout', 'POST')['name'], 'protected-api')
         self.assertEqual(match('/api/v1/search', 'GET')['name'], 'search-protected')
         self.assertEqual(match('/api/v1/resources/drafts', 'POST')['name'], 'protected-api')

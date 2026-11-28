@@ -10,3 +10,6 @@ For unknown /api/v1 paths return standardized JSON404 using a generated lightwei
 method fallback405/Allow includes HEAD prevention. Exact static routes outrank dynamic UUID routes.
 Do not use middleware for secret or internal network trust alone. Tests: unknown route, preflight origin,
 method parity, no redirects, only /api/v1 matching, no Node server modules in middleware bundle.
+
+Developer handoff: include /api/docs in matcher and normalize it to /api/v1/docs before inventory and
+allowed-method lookups. Apply the same CORS, method, request-ID and no-store policy before its rewrite.

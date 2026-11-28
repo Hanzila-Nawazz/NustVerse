@@ -6,8 +6,9 @@ export function middleware(request: NextRequest): NextResponse {
   const origin = request.headers.get('origin');
   const origins = (process.env.CORS_ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim());
   const headers = new Headers(request.headers); headers.set('x-request-id',id);
-  const endpoint = matchEndpoint(request.nextUrl.pathname);
-  const allowed = allowedMethods(request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname === "/api/docs" ? "/api/v1/docs" : request.nextUrl.pathname;
+  const endpoint = matchEndpoint(pathname);
+  const allowed = allowedMethods(pathname);
   const fail = (status: number, code: string) => NextResponse.json({ error: { code,message: code.replaceAll('_',' '),request_id:id } },{ status });
   let response: NextResponse;
   if (!endpoint || (['Hook','Internal'].includes(endpoint.guard) && process.env.API_PRIVATE_ROUTES_ENABLED !== 'true')) response = fail(404,'not_found');
@@ -31,4 +32,4 @@ export function middleware(request: NextRequest): NextResponse {
   if (origin && origins.includes(origin)) { response.headers.set('Access-Control-Allow-Origin',origin); response.headers.set('Access-Control-Expose-Headers','X-Request-ID, Retry-After'); response.headers.set('Vary','Origin'); }
   return response;
 }
-export const config = { matcher: ['/api/v1/:path*'] };
+export const config = { matcher: ['/api/v1/:path*', '/api/docs'] };

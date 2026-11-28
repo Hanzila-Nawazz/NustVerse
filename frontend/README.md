@@ -6,7 +6,7 @@ contributions and signed uploads/downloads, interactions, scoped moderation, sea
 and catalogue/account/support administration. Contracts remain in `../blueprint/ENDPOINTS.md`
 and each source file's Markdown sibling. Runtime release gates remain explicit below.
 
-Use Node 22.12+ or Node 24 (verified with 24.22.3), and npm 10+. From this directory:
+Use Node 22.19+ or Node 24 (verified with 24.22.3), and npm 10+. From this directory:
 
 ```sh
 npm ci
@@ -93,3 +93,12 @@ clock synchronization, quarantine lifecycle, full-stack load and recovery remain
 
 For combined unit plus PostgreSQL coverage, run `API_TEST_COVERAGE=true npm run test:integration`.
 Ordinary `npm run test:coverage` also enforces all four >=60% API thresholds without Docker.
+
+## Frontend developer handoff
+
+Use [API_GUIDE.md](../docs/api/API_GUIDE.md), [OpenAPI YAML](../docs/api/openapi.yaml) and the
+[Postman collection](../docs/api/NustVerse.postman_collection.json). Swagger is served at `/api/docs`
+and `/api/v1/docs`; the live specification is `/api/v1/openapi.json`. `npm run docs:generate` refreshes
+artifacts from runtime contracts and `npm run docs:validate` detects drift and validates OpenAPI 3.1.
+The complete local stack and restricted runtime grants are implemented; earlier core-phase grant/Kong
+release notes above describe historical boundaries. Current setup is in [infra/README.md](../infra/README.md).

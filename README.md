@@ -7,7 +7,41 @@ The database schema is applied locally and privately hosted in the team's Supaba
 
 ## Start here
 
-Follow the [local setup guide](docs/database/local-development.md) for prerequisites and Windows network setup. Then run `npm.cmd run db:test` for the disposable database test suite. Open the [local table editor](http://127.0.0.1:54323/project/default/editor) while the local Supabase stack is running.
+Use Docker with Compose v2, Python 3, Node 22.19+ (Node 24 recommended), npm 10+ and Go 1.24+ for source checks. The backend runs locally without connecting to hosted Supabase. From the repository root:
+
+```sh
+python3 infra/init-local.py  # first run only; creates ignored local credentials
+python3 infra/preflight.py
+DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build next-api
+docker image prune -f
+DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build file-check-worker
+docker image prune -f
+DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build notification-worker
+docker image prune -f
+DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build minio-init
+docker image prune -f
+python3 infra/preflight.py --runtime
+COMPOSE_PARALLEL_LIMIT=1 docker compose --env-file infra/.env.local -f infra/docker-compose.yml up -d --no-build
+docker compose --env-file infra/.env.local -f infra/docker-compose.yml ps -a
+curl --fail http://127.0.0.1:8000/api/v1/healthz
+```
+
+Build one image at a time and keep at least 2.5 GiB free for runtime storage writes. If `infra/.env.local` already exists, preserve it and skip initialization. The first startup pulls missing images, initializes local Auth, replays immutable migrations, and creates private storage credentials/policies. See the [infra runbook](infra/README.md) for exact services, setup failures and disk requirements. To stop while preserving data, run `docker compose --env-file infra/.env.local -f infra/docker-compose.yml stop`. Never prune volumes.
+
+Open [Swagger UI](http://127.0.0.1:8000/api/docs), read the [API guide](docs/api/API_GUIDE.md), or import the [Postman collection](docs/api/NustVerse.postman_collection.json). The [OpenAPI YAML](docs/api/openapi.yaml) describes all 110 canonical operations. Mailpit captures local verification messages at `http://127.0.0.1:8025`. There is no application UI or client confirmation page yet. The separate [CLI database setup](docs/database/local-development.md) is for database work, not this Compose backend.
+
+For a fresh development stack, `python3 infra/tests/smoke.py` creates synthetic catalogue/accounts, bootstraps an audited test reviewer and exercises Auth plus a real upload lifecycle. It retains synthetic data and takes over ten minutes at the normal upload expiry. It is a development acceptance command, not a production seed. Without it, provision approved local catalogue/domain records before signing up. Source-only API checks need no running services:
+
+```sh
+cd frontend
+npm ci
+npm run docs:validate
+npm run lint
+npm run typecheck
+npm run test:coverage
+npm run build
+npm run test:smoke
+```
 
 | Path | What belongs there |
 | --- | --- |

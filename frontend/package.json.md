@@ -76,3 +76,8 @@ version ranges. Runtime secrets only from env, documented in infra/.env.example.
 Node 22.12+ and 24 are supported; local verification uses 24.22.3. The exact pinned dependencies remain,
 with compatible patched PostCSS 8.5.34 and decode-uri-component 0.5.1 overrides. Generated lock data is real.
 See README.md for the two remaining moderate MinIO transitive advisories and release boundaries.
+
+Developer handoff: add pinned dev-only @apidevtools/swagger-parser and yaml for offline OpenAPI 3.1
+validation and YAML generation. docs:generate runs the handoff test with WRITE_API_DOCS=1;
+docs:validate runs its read-only parity/validation check. Minimum Node is22.19 for the parser dependency;
+Node24.22.3 remains the verified build runtime. No runtime environment keys or credentials are added.

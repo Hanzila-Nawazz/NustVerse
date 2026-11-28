@@ -23,6 +23,8 @@ try {
   const plainSpec=await fetch(`${origin}/api/v1/openapi.json`,{headers:{'Accept-Encoding':'gzip;q=0,identity;q=1'}});assert.equal(plainSpec.headers.get('content-encoding'),null);assert.equal(plainSpec.status,200);
   const doc=await spec.json();assert.equal(doc.openapi,'3.1.0');
   assert.equal(Object.values(doc.paths).flatMap(p=>Object.values(p)).length,110);
+  const alias=await fetch(`${origin}/api/docs`);assert.equal(alias.status,200);assert.match(alias.headers.get('content-type'),/text\/html/);assert.match(alias.headers.get('content-security-policy'),/nonce-/);assert.match(await alias.text(),/SwaggerUIBundle/);
+  const deniedAlias=await fetch(`${origin}/api/docs`,{method:'POST'});assert.equal(deniedAlias.status,405);
   const docs=await fetch(`${origin}/api/v1/docs`);assert.equal(docs.status,200);
   assert.match(docs.headers.get('content-security-policy'),/nonce-/);assert.match(await docs.text(),/SwaggerUIBundle/);
   for(const [path,method,status] of [['/api/v1/unknown','GET',404],['/api/v1/healthz','HEAD',405],['/api/v1/healthz','DELETE',405],['/api/v1/readyz','GET',404]]){

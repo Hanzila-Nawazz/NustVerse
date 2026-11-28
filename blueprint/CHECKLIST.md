@@ -310,3 +310,12 @@ Fixed ingress-object rejection cleanup and the unsupported same-school linking r
 and corrected sibling contracts. All migrations unchanged. API 381 tests plus the separate SDK case,
 all Go build/vet/test/race/integration gates and both final slim image builds pass above 60% coverage.
 See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbers and remaining gates.
+
+## Frontend developer handoff - 29 November 2026
+- [x] Generated and locally validated OpenAPI3.1 YAML for all110 canonical operations, with Swagger alias metadata.
+- [x] /api/docs offline Swagger rewrite, middleware/method/CORS policy, Kong public docs rate policy and smoke checks.
+- [x] Postman examples for every operation, session-token capture, private-server notes and direct signed binary PUT.
+- [x] API guide with onboarding/upload/pagination/errors/rates and generated per-operation SRS traceability; root local startup guide.
+- [x] Artifact drift/input validation in ordinary API tests; API build/lint/typecheck/coverage and sequential Go build/vet/test passed.
+- Existing running Docker stack was not rebuilt/reconfigured in this docs phase; reload instructions are in infra/README.md.
+- Production and performance/recovery gates above remain separate. Exact results are in DATABASE_PROGRESS.md.

@@ -21,3 +21,10 @@ For standalone packaging, assets use explicit node_modules/swagger-ui-dist files
 Live GoTrue correction: a signature-validated domain policy denial returns HTTP200 with HookError.error.
 http_code403; GoTrue converts it to a rejected signup. Transport403 produced unexpected_failure500.
 Signature/configuration failures retain their non-2xx status. OpenAPI200 documents both {} and HookError.
+
+## Developer handoff phase
+All 110 canonical operations now exist. Generate docs/api/openapi.yaml and Postman examples from
+this registry; validate OpenAPI 3.1 locally with external resolution disabled and reject artifact drift.
+Document precise guard semantics, gateway {message} errors alongside Next error envelopes, and tags.
+The canonical swagger operation includes x-aliases: [/api/docs], served by a Next rewrite with the same
+middleware and Kong public docs rate limit. The alias adds no business operation or new environment key.

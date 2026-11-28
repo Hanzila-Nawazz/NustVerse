@@ -11,3 +11,8 @@ SRS mapping: ENDPOINTS IDs for every covered operation, SEC1-8, REL3 and MNT1-3 
 
 ## API core phase clarification
 Phase acceptance checks all 110 planned inventory rows, exact parity of the implemented 33-operation subset with route siblings/OpenAPI, migration identifiers/enums/helpers used by this phase, strict input schemas and private output projection. Full remaining workflow contracts are deferred.
+
+Developer handoff validation also lives in api-handoff.test.ts: validate OpenAPI 3.1 structure/references
+without external resolution, local YAML and Postman parity, all body/enabled-query examples against Zod,
+and exact generated endpoint/SRS table. WRITE_API_DOCS=1 regenerates the three handoff artifacts locally.
+Standalone smoke covers /api/docs HTML/CSP and unsupported method denial; offline Kong tests cover its policy.

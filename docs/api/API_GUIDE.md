@@ -1,0 +1,233 @@
+# NustVerse API handoff
+
+The backend is API only. A separate client consumes Next.js through Kong. Go workers process checks and notifications over NATS. PostgreSQL, Auth, Redis, NATS, Next and worker probes stay private.
+
+## Addresses and contracts
+
+| Purpose | Local address |
+| --- | --- |
+| Gateway origin (`base_url` in Postman) | `http://127.0.0.1:8000` |
+| Business API | `http://127.0.0.1:8000/api/v1` |
+| Swagger UI | `http://127.0.0.1:8000/api/docs` |
+| Canonical Swagger route | `http://127.0.0.1:8000/api/v1/docs` |
+| Live OpenAPI JSON | `http://127.0.0.1:8000/api/v1/openapi.json` |
+| Local confirmation mailbox | `http://127.0.0.1:8025` |
+| Signed object URLs | `http://127.0.0.1:9000/...` |
+
+[openapi.yaml](openapi.yaml) covers all 110 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. Production origins require HTTPS; this guide describes local Docker only.
+
+Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, and a direct signed PUT example. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
+
+Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthetic account on an active allowed domain, and set `password` locally (8-128 characters, including a letter and digit). Credentials and token variables ship empty. Set `id`, `revisionId`, `fileId`, `programmeId`, `schoolId`, `aliasId` and body UUIDs from actual local responses for the operation you are testing. Synthetic UUIDs illustrate shape; use records from your local catalogue rather than assuming those IDs exist. Optional query parameters are disabled initially. DELETE requests for administrative unlink/revoke/removal operations can require a JSON reason body.
+
+## Authentication and onboarding
+
+1. `GET /auth/allowed-domains` returns active exact domains. The local smoke suite provisions synthetic fixtures; do not use real student data. Administrator-managed domain hints do not grant roles or academic affiliation.
+2. `POST /auth/register` with `{"email":"student@example.test","password":"<local password>"}` returns `202 {"verification_required":true}`. Duplicate signup deliberately has the same accepted response. Disallowed domains return 422. Registration does not return a session.
+3. Open the confirmation message in Mailpit. The link targets `AUTH_CONFIRM_REDIRECT_URL` (default future client `http://127.0.0.1:3001/verify`) with `token_hash` and `type=signup`. No client page is included. Copy the hash into Postman's `token_hash`, then `POST /auth/verify` with `{"token_hash":"{{token_hash}}","type":"signup"}`. Confirmation expires after 24 hours. `POST /auth/resend` requests another message without revealing account existence.
+4. Verify, login and refresh return `access_token`, `refresh_token`, `expires_in`, `token_type:"bearer"` and `user:{id,email_verified}`. Their Postman test scripts save both tokens only after HTTP 200. Use `POST /auth/login` for subsequent password login and `POST /auth/refresh` with the latest refresh token. Refresh replaces both saved tokens. Keep real credentials out of shared exports and source control.
+5. Send `Authorization: Bearer <access_token>` to protected API calls. Sessions are explicit JSON tokens, not application cookies. The client should refresh before expiration using `expires_in` and handle refresh failure by signing in again. `POST /auth/logout` returns 204 and revokes the current refresh session. An issued access JWT may remain valid until expiry; clear client tokens on logout.
+6. `GET /me/profile` works before profile completion. Fetch `/catalogue/campuses`, `/catalogue/schools?campus_id=...` and `/catalogue/programmes?school_id=...` using the verified token. `PUT /me/profile` with display name, programme UUID, admission year and both visibility booleans completes onboarding. Campus and school derive from the programme. Do not send roles or password fields.
+
+```json
+{
+  "display_name": "Synthetic Student",
+  "programme_id": "<programme UUID from catalogue>",
+  "admission_year": 2026,
+  "show_section": false,
+  "show_residence": false
+}
+```
+
+Most operations require verified email, an active account, a complete academic profile and the Student role. `Token` guards allow onboarding reads/logout; `Verified` guards allow initial catalogue/profile setup. `Owner` additionally checks contribution ownership and file lineage. `Reviewer` requires a current moderator scope or administrator role; each resource and review stage has further checks. `Admin` requires administrator. Scoped moderation follows programme-course membership; batch is stored but does not filter papers. No self-approval. Catalogue requests pass moderator then administrator stages, so administrator status alone cannot complete the first stage. Suspended users with existing profiles can use their own support endpoints (`Appeal`). Roles are checked freshly by the server, not trusted from client state.
+
+The signed `POST /auth/hooks/before-user-created` callback and `GET /readyz` are server-only. Kong returns 404 for both. Hook examples require real Standard Webhooks signatures and private server access; placeholder headers are deliberately invalid. Never expose hook keys or direct Next access in the client.
+
+## Contribution and upload flow
+
+Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
+
+1. `GET /me/upload-quota` shows today's quota. `POST /resources/drafts` saves metadata (`title`, `offering_id`, `resource_type_id`, optional `description`, up to five distinct `tag_ids`). Draft fields may be incomplete. Keep the returned resource `id`. Use `PATCH /resources/{id}/draft` for corrections. Submission requires a 5-120 character title and resolved required catalogue options.
+2. `POST /resources/{id}/revisions` creates a revision. A file revision uses `{"content_kind":"files","confirm_sharing_rights":true}`. A link revision uses `{"content_kind":"link","link_url":"https://example.test/notes","confirm_sharing_rights":true}`. Keep its revision `id`. A revision is either files or one HTTP(S) link without embedded credentials. Link checks do not fetch external URLs.
+3. For files, call `POST /resources/{id}/revisions/{revisionId}/upload-urls` once per slot (1-5) with `slot`, `original_name`, `byte_size`, optional `content_type`. Supported extensions: PDF, DOCX, PPTX, XLSX, JPG/JPEG, PNG and ZIP; each file is 1-26,214,400 bytes (25 MiB). Signatures are checked later, so renaming a file cannot bypass validation. Save `file_id`, `session_id`, `upload.url`, `upload.headers`, `upload.method` and `expires_at` from each response.
+4. PUT raw bytes directly to `upload.url` before expiry, using exactly `upload.headers`. Do not use multipart/form-data or send the API bearer token to MinIO. Default signed PUT lifetime is 10 minutes. The collection includes a binary PUT example: choose your local file, update the headers, and copy the returned URL into `upload_url`. A browser client uses the returned URL and headers directly; MinIO CORS allows configured exact client origins.
+5. Wait until the returned `expires_at` **plus one second**, then `POST /resources/{id}/revisions/{revisionId}/files/{fileId}/complete` with `{"session_id":"<session UUID>"}`. Earlier calls return `409 upload_not_finalized`. This is intentional: completion pins immutable bytes after the signed source window closes. Retry completion after that deadline. It verifies size/time/ETag and copies to a server-only quarantine key; it does not scan synchronously. Do not generate a new signed URL just to retry completion. Deleting a draft/file with a live upload session also returns 409.
+6. After every file completes, `POST /resources/{id}/submit` with `{"idempotency_key":"<new UUID>","revision_id":"<revision UUID>"}` returns 202 and a submission ID. Keep and reuse the same key for retries of that submission. Optional `Idempotency-Key` header must match the body. Reusing a key for different work returns `409 idempotency_conflict`. Drafts and replacements do not consume quota; first submissions allow 15 new resources per day in `Asia/Karachi`.
+7. Poll `GET /resources/{id}/manage` or `/me/resources` at a modest interval, backing off on 429/503. NATS workers run signature, antivirus, exact hash, title similarity and bounded text checks. States are `draft`, `processing`, `pending_review`, `published`, `changes_requested`, `rejected`, `hidden`, `archived`, `check_failed`. Scanning has an initial attempt plus up to three retries. A failure needs a new revision; use returned review/check state to guide the user. Quarantine bytes are never signed for a client.
+8. Scoped reviewers use `/moderation/queue`, resource detail, clean-file `/preview-url` and `/review`. Approving uses `decision:"published"`; requesting changes or rejecting requires a reason. Publication makes the resource visible in search and read APIs. Missing catalogue choices can be requested against the owned draft via `/catalogue/requests`; unresolved choices block submission.
+9. `GET /resources/{id}` reads a published resource. `POST /resources/{id}/files/{fileId}/download-url` with `{"disposition":"attachment"}` returns a clean signed URL valid for five minutes. Use `inline` for PDF/image preview. Fetch that URL directly without API authorization headers; obtain a new URL after expiry. Reviewers have a separate scoped clean-preview operation. A metadata read contains file metadata, never raw storage credentials.
+
+`PATCH /resources/{id}/metadata` edits published title/description/tags without a new file check. File or link replacement creates a new revision and temporarily removes public visibility until reapproval. Owners cannot edit another student's contribution. Three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for the exact report categories and operation schemas.
+
+## Pagination and search
+
+Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_more":false}}`. `total` may be absent; always use `has_more` to decide whether another page exists. Ordinary list inputs use decimal strings: `page` defaults 1 (maximum 500); `per_page` defaults 20 (maximum 100). Do not send duplicate or unknown query keys. Optional response fields are usually omitted rather than null; only send null where the request schema allows clearing a field.
+
+`GET /search?q=calculus&page=1&sort=relevance` always returns 20 per page and **does not accept `per_page`**. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Configurable ranking weights remain a release gate. `/search/suggestions?q=ca` returns at most ten suggestions after two characters. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
+
+## Errors and retries
+
+Next errors use this JSON envelope and `X-Request-ID`:
+
+```json
+{"error":{"code":"validation_error","message":"validation error","request_id":"synthetic_request_123","details":{"title":"invalid"}}}
+```
+
+`details` is optional. Treat `code` as the machine value and use safe client-facing copy. Keep `request_id` for debugging; never log tokens or signed URLs. Bad path/query is 400, invalid JSON body fields 422, wrong content type 415, and bodies over the default 65,536-byte JSON limit 413. Do not send file bytes through JSON endpoints. Unsupported methods return 405 with `Allow`. Dependency outages return 503 without internal diagnostics.
+
+| Status/code | Client action |
+| --- | --- |
+| 401 `unauthorized` | Refresh once or sign in; failed confirmation/login can also return this |
+| 403 `email_not_verified`, `profile_incomplete`, `account_suspended`, `forbidden` | Show the relevant onboarding, support or permission state |
+| 404 `not_found` | Missing, unpublished, inaccessible or private endpoint; do not infer record existence |
+| 409 `upload_not_finalized` | Wait for signed expiry plus one second, then retry completion |
+| 409 `invalid_state`, `idempotency_conflict`, `unresolved_catalogue_choice` | Re-read state and correct the action; preserve submission retry keys |
+| 422 `validation_error`, `invalid_catalogue_choice`, `invalid_upload` | Correct input or upload; do not blindly retry |
+| 429 `rate_limited`, `upload_quota_exceeded` | Honor `Retry-After` seconds; quota response is 86400 seconds, with exact current allowance from `/me/upload-quota` |
+| 503 `dependency_unavailable` | Back off; preserve idempotency for mutation retries |
+
+Kong may reject a request before Next with `{"message":"..."}` (JWT rejection, rate limiting, private-path denial, unavailable upstream). That response may have no application request ID or error code. Handle status and optional headers even when the application envelope is absent. Private readiness returns `503 {"status":"unready"}`; the Auth hook uses its provider-specific `error:{http_code,message}` format, including HTTP 200 for a signed domain policy denial. Neither is a browser flow.
+
+## Rate limits and browser integration
+
+Limits are fixed 60-second windows and can apply at both Kong and Next. Counters persist in Redis and fail closed on an outage.
+
+| Traffic | Limit |
+| --- | --- |
+| Public register/login/refresh/verify/resend | Shared 10/minute per IP at gateway and API |
+| Auth logout | API auth bucket 10/minute; protected gateway bucket also applies |
+| Allowed domains | 120/minute per IP |
+| Search + suggestions | Shared 60/minute per IP at each layer |
+| Download + moderation preview signing | Shared API 60/minute per actor; gateway protected limit also applies |
+| Other protected operations | Shared 120/minute per IP at each layer |
+| Swagger, OpenAPI and Swagger alias | Shared gateway 120/minute per IP; no dependency-based Next limiter |
+| Process health | No application rate limit |
+
+Honor `Retry-After` when supplied; gateway may also expose `RateLimit-*` headers. A gateway and API window can expire at different times, so retry with backoff. The daily upload quota is independent. Do not clear counters to retry a request.
+
+Default exact allowed client origin is `http://127.0.0.1:3001`; the local Swagger origin is `http://127.0.0.1:8000`. Configure `CORS_ALLOWED_ORIGINS` for the actual client origin (`localhost` and `127.0.0.1` are distinct). Allowed API request headers include Authorization, Content-Type, Idempotency-Key and X-Request-ID. Browser preflights are handled centrally; use bearer headers without cross-origin cookies. No frontend code needs database, Auth admin, Redis, NATS, hook or storage secrets.
+
+## Contract maintenance and verification
+
+From `frontend/`, run `npm run docs:generate` after route/schema changes, then `npm run docs:validate`. Generation reads local source only. Validation uses Swagger Parser for OpenAPI 3.1 structure and references with external resolution disabled, parses YAML, checks artifact parity and validates all request-body examples plus enabled query examples against the runtime Zod schemas. Runtime references, guard exceptions, statuses and source inventory also have contract tests. Run `npm run build` and `npm run test:smoke` to verify the standalone Swagger alias and CSP without credentials or services. The generated artifacts contain synthetic examples only.
+
+The submitted SRS originals are not in this repository; [the requirements index](../requirements/SRS.md), approved [project context](../../PROJECT_CONTEXT.md), migrations and endpoint contracts supply the traceability below. It maps implemented operations, not a claim that all production capacity/recovery requirements are complete. Remaining release gates are recorded in [database progress](../../DATABASE_PROGRESS.md).
+
+## Endpoint to SRS feature table
+
+All paths below are relative to the gateway origin. Guard names are defined in the onboarding section. The table is generated from the implemented inventory.
+
+<!-- ENDPOINT_TABLE -->
+| Method | Endpoint | Operation | Guard | SRS features |
+| --- | --- | --- | --- | --- |
+| GET | `/api/v1/auth/allowed-domains` | allowedDomains | Public | AUTH1 |
+| POST | `/api/v1/auth/register` | register | Public | AUTH1-5 |
+| POST | `/api/v1/auth/login` | login | Public | AUTH2-4 |
+| POST | `/api/v1/auth/refresh` | refreshSession | Public | AUTH3-4 |
+| POST | `/api/v1/auth/logout` | logout | Token | AUTH3-4 |
+| POST | `/api/v1/auth/verify` | verifyEmail | Public | AUTH3-4 |
+| POST | `/api/v1/auth/resend` | resendVerification | Public | AUTH3-4 |
+| POST | `/api/v1/auth/hooks/before-user-created` | beforeUserCreated | Hook | AUTH1 SEC6-8 |
+| GET | `/api/v1/me/profile` | getMyProfile | Token | PROF1-6 AUTH5 |
+| PUT | `/api/v1/me/profile` | upsertMyProfile | Verified | PROF1-6 AUTH5 |
+| POST | `/api/v1/me/batch` | changeOwnBatch | Student | PROF5 |
+| GET | `/api/v1/users/{id}` | getPublicProfile | Student | PROF3-6 SEC7 |
+| GET | `/api/v1/users/{id}/resources` | listUserResources | Student | PROF6 RES1 PER4 |
+| POST | `/api/v1/me/support-requests` | createSupport | Appeal | PROF5 ADM2 |
+| GET | `/api/v1/me/support-requests` | listMySupport | Appeal | PROF5 ADM2 |
+| GET | `/api/v1/catalogue/campuses` | listCampuses | Verified | CAT1 PROF1 |
+| GET | `/api/v1/catalogue/schools` | listSchools | Verified | CAT1 PROF1 |
+| GET | `/api/v1/catalogue/programmes` | listProgrammes | Verified | CAT1-2 PROF1 |
+| GET | `/api/v1/catalogue/courses` | listCourses | Student | CAT2-4 SRCH1-2 |
+| GET | `/api/v1/catalogue/instructors` | listInstructors | Student | CAT3 |
+| GET | `/api/v1/catalogue/terms` | listTerms | Student | CAT3 |
+| GET | `/api/v1/catalogue/resource-types` | listResourceTypes | Student | UPL1 ADM1 |
+| GET | `/api/v1/catalogue/offerings` | listOfferings | Student | CAT3-4 UPL1 |
+| GET | `/api/v1/catalogue/tags` | listTags | Student | UPL1 ADM1 |
+| GET | `/api/v1/catalogue/courses/{id}` | getCourse | Student | CAT2-4 |
+| POST | `/api/v1/catalogue/requests` | createCatalogueRequest | Student | CAT5 UPL6 |
+| GET | `/api/v1/me/catalogue-requests` | listMyCatalogueRequests | Student | CAT5 UPL6 |
+| GET | `/api/v1/catalogue/requests/queue` | catalogueQueue | Reviewer | CAT5 MOD1 ADM2 |
+| POST | `/api/v1/catalogue/requests/{id}/review` | reviewCatalogueRequest | Reviewer | CAT5 ADM2 ADM4 |
+| GET | `/api/v1/me/upload-quota` | getQuota | Student | UPL8 |
+| GET | `/api/v1/me/resources` | listMyResources | Student | UPL5-7 PER4 |
+| POST | `/api/v1/resources/drafts` | createDraft | Student | UPL1 UPL5-6 |
+| GET | `/api/v1/resources/{id}/manage` | manageContribution | Owner | UPL5-7 CHK3-6 |
+| PATCH | `/api/v1/resources/{id}/draft` | updateDraft | Owner | UPL5-6 |
+| DELETE | `/api/v1/resources/{id}/draft` | deleteDraft | Owner | UPL5 |
+| PATCH | `/api/v1/resources/{id}/metadata` | editMetadata | Owner | UPL7 |
+| POST | `/api/v1/resources/{id}/revisions` | createRevision | Owner | UPL2-3 UPL7 |
+| POST | `/api/v1/resources/{id}/revisions/{revisionId}/upload-urls` | uploadURL | Owner | UPL2 UPL4 |
+| POST | `/api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete` | completeUpload | Owner | UPL4 CHK7 |
+| DELETE | `/api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}` | removeDraftFile | Owner | UPL2 UPL5 |
+| POST | `/api/v1/resources/{id}/submit` | submitResource | Owner | UPL1-8 CHK1-7 |
+| GET | `/api/v1/resources/{id}` | getResource | Student | RES1-3 CHK7 |
+| GET | `/api/v1/resources/{id}/related` | relatedResources | Student | RES7 PER4 |
+| POST | `/api/v1/resources/{id}/files/{fileId}/download-url` | downloadURL | Student | RES2-3 CHK7 |
+| GET | `/api/v1/me/bookmarks` | listBookmarks | Student | RES4 PER4 |
+| PUT | `/api/v1/resources/{id}/bookmark` | addBookmark | Student | RES4 |
+| DELETE | `/api/v1/resources/{id}/bookmark` | removeBookmark | Student | RES4 |
+| PUT | `/api/v1/resources/{id}/helpful` | addHelpful | Student | RES5 |
+| DELETE | `/api/v1/resources/{id}/helpful` | removeHelpful | Student | RES5 |
+| POST | `/api/v1/resources/{id}/reports` | reportResource | Student | RES6 MOD5 |
+| GET | `/api/v1/search` | search | Student | SRCH1-9 PER1 PER4 |
+| GET | `/api/v1/search/suggestions` | suggestions | Student | SRCH7 |
+| GET | `/api/v1/me/notifications` | notifications | Student | NOTF1-5 |
+| GET | `/api/v1/me/notifications/unread-count` | unreadCount | Student | NOTF5 |
+| POST | `/api/v1/me/notifications/{id}/read` | readNotification | Student | NOTF5 |
+| POST | `/api/v1/me/notifications/read-all` | readAllNotifications | Student | NOTF5 |
+| GET | `/api/v1/me/notification-preferences` | getPreferences | Student | NOTF6 |
+| PUT | `/api/v1/me/notification-preferences` | putPreferences | Student | NOTF6 |
+| GET | `/api/v1/me/course-follows` | listFollows | Student | NOTF4 |
+| PUT | `/api/v1/courses/{id}/follow` | follow | Student | NOTF4 |
+| DELETE | `/api/v1/courses/{id}/follow` | unfollow | Student | NOTF4 |
+| GET | `/api/v1/moderation/queue` | moderationQueue | Reviewer | MOD1-2 MOD7 |
+| GET | `/api/v1/moderation/resources/{id}` | moderationDetail | Reviewer | MOD1-7 CHK3-7 |
+| POST | `/api/v1/moderation/resources/{id}/files/{fileId}/preview-url` | moderationPreview | Reviewer | MOD3 RES2 CHK7 |
+| POST | `/api/v1/moderation/resources/{id}/review` | reviewResource | Reviewer | MOD3-7 ADM4 |
+| GET | `/api/v1/moderation/resources/{id}/history` | resourceHistory | Reviewer | MOD6 ADM4 |
+| GET | `/api/v1/admin/moderation/escalated` | escalated | Admin | MOD7 |
+| GET | `/api/v1/admin/resources/hidden` | hiddenResources | Admin | ADM3 MOD5 |
+| GET | `/api/v1/admin/no-result-queries` | noResultQueries | Admin | ADM5 SRCH9 |
+| DELETE | `/api/v1/admin/resources/{id}` | removeResource | Admin | ADM3 MOD5 ADM4 |
+| POST | `/api/v1/admin/campuses` | createAdminCampus | Admin | CAT1 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/campuses/{id}` | updateAdminCampus | Admin | CAT1 ADM1 ADM4 |
+| POST | `/api/v1/admin/schools` | createAdminSchool | Admin | CAT1 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/schools/{id}` | updateAdminSchool | Admin | CAT1 ADM1 ADM4 |
+| POST | `/api/v1/admin/programmes` | createAdminProgramme | Admin | CAT1-2 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/programmes/{id}` | updateAdminProgramme | Admin | CAT1-2 ADM1 ADM4 |
+| POST | `/api/v1/admin/courses` | createAdminCourse | Admin | CAT2 CAT6 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/courses/{id}` | updateAdminCourse | Admin | CAT2 CAT6 ADM1 ADM4 |
+| POST | `/api/v1/admin/instructors` | createAdminInstructor | Admin | CAT3 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/instructors/{id}` | updateAdminInstructor | Admin | CAT3 ADM1 ADM4 |
+| POST | `/api/v1/admin/resource-types` | createAdminResourceType | Admin | ADM1 UPL1 ADM4 |
+| PATCH | `/api/v1/admin/resource-types/{id}` | updateAdminResourceType | Admin | ADM1 UPL1 ADM4 |
+| POST | `/api/v1/admin/domains` | createAdminAllowedDomain | Admin | AUTH1 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/domains/{id}` | updateAdminAllowedDomain | Admin | AUTH1 ADM1 ADM4 |
+| POST | `/api/v1/admin/tags` | createAdminTag | Admin | UPL1 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/tags/{id}` | updateAdminTag | Admin | UPL1 ADM1 ADM4 |
+| GET | `/api/v1/admin/domains` | adminDomains | Admin | AUTH1 ADM1 |
+| POST | `/api/v1/admin/terms` | createTerm | Admin | CAT3 ADM1 ADM4 |
+| POST | `/api/v1/admin/offerings` | createOffering | Admin | CAT3 ADM1 ADM4 |
+| POST | `/api/v1/admin/offerings/merge` | mergeOfferings | Admin | CAT3 ADM1 ADM4 |
+| POST | `/api/v1/admin/courses/{id}/programmes` | linkCoursesProgrammes | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| DELETE | `/api/v1/admin/courses/{id}/programmes/{programmeId}` | unlinkCoursesProgrammes | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| POST | `/api/v1/admin/courses/{id}/aliases` | linkCoursesAliases | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| DELETE | `/api/v1/admin/courses/{id}/aliases/{aliasId}` | unlinkCoursesAliases | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| POST | `/api/v1/admin/instructors/{id}/schools` | linkInstructorsSchools | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| DELETE | `/api/v1/admin/instructors/{id}/schools/{schoolId}` | unlinkInstructorsSchools | Admin | CAT2-3 CAT6 ADM1 ADM4 |
+| GET | `/api/v1/admin/users` | adminUsers | Admin | ADM2 SEC7 |
+| POST | `/api/v1/admin/users/{id}/roles` | grantRole | Admin | AUTH5 ADM2 ADM4 |
+| DELETE | `/api/v1/admin/users/{id}/roles/{role}` | revokeRole | Admin | AUTH5 ADM2 ADM4 |
+| PUT | `/api/v1/admin/users/{id}/moderator-scopes` | replaceScopes | Admin | MOD1 ADM2 ADM4 |
+| POST | `/api/v1/admin/users/{id}/suspend` | suspendUser | Admin | ADM2 ADM4 SEC3 |
+| POST | `/api/v1/admin/users/{id}/unsuspend` | unsuspendUser | Admin | ADM2 ADM4 SEC3 |
+| GET | `/api/v1/admin/support-requests` | adminSupport | Admin | PROF5 ADM2 |
+| POST | `/api/v1/admin/support-requests/{id}/review` | reviewSupport | Admin | PROF5 ADM2 ADM4 |
+| GET | `/api/v1/admin/audit-logs` | auditLogs | Admin | ADM4 |
+| GET | `/api/v1/admin/stats` | stats | Admin | ADM5 |
+| GET | `/api/v1/healthz` | healthz | Public | REL1 |
+| GET | `/api/v1/readyz` | readyz | Internal | REL1 |
+| GET | `/api/v1/openapi.json` | openapi | Public | MNT1-3 |
+| GET | `/api/v1/docs` | swagger | Public | MNT1-3 |
+| GET | `/api/docs` | Swagger alias | Public | MNT1-3 |

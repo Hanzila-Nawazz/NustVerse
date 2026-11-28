@@ -9,6 +9,7 @@ const config: NextConfig = {
   async headers() {
     return [{ source: "/api/v1/:path((?!docs$).*)", headers: [{ key: "Content-Type", value: "application/json; charset=utf-8" }] }];
   },
+  async rewrites() { return [{ source: "/api/docs", destination: "/api/v1/docs" }]; },
   experimental: { cpus: 1 },
 };
 export default config;

@@ -142,6 +142,9 @@ describe('HTTP boundary', () => {
 describe('Edge routing policy',()=>{
   it('gives static catalogue queue priority and rejects unknown paths/HEAD/methods',()=>{
     expect(matchEndpoint('/api/v1/catalogue/requests/queue')?.operationId).toBe('catalogueQueue');
+    expect(middleware(new NextRequest('http://local/api/docs')).headers.get('x-middleware-next')).toBe('1');
+    expect(middleware(new NextRequest('http://local/api/docs',{method:'POST'})).status).toBe(405);
+    expect(middleware(new NextRequest('http://local/api/docs',{headers:{origin:'https://untrusted.test'}})).status).toBe(403);
     expect(middleware(new NextRequest('http://local/api/v1/absent')).status).toBe(404);
     expect(middleware(new NextRequest('http://local/api/v1/catalogue/courses',{method:'HEAD'})).status).toBe(405);
     expect(methodNotAllowed(['GET']).headers.get('allow')).toBe('GET, OPTIONS');

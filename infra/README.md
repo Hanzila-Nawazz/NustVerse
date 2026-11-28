@@ -118,3 +118,9 @@ and the Swagger/API origin8000, using exact origins with no wildcard.
 MinIO can remain healthy while rejecting writes below its disk watermark. The runtime preflight reserves
 at least2.5GiB on this laptop; verify a real write with smoke.py. Remove only completed build caches/images
 when needed. Never remove data volumes to make a capacity test pass.
+
+Frontend handoff: public Swagger also serves at `http://127.0.0.1:8000/api/docs`, sharing the canonical
+`/api/v1/docs` policy and rate bucket. After updating this phase on an existing stack, rebuild `next-api`,
+run `docker compose --env-file infra/.env.local -f infra/docker-compose.yml run --rm kong-config`, then
+recreate `next-api` and restart `kong` with the same Compose arguments. This reloads the alias route;
+it does not require database resets. See [the API guide](../docs/api/API_GUIDE.md) for client flows.

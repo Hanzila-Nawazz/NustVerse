@@ -17,3 +17,6 @@ compression rejects. headers() sets application/json for /api/v1 paths except do
 so native compression receives a string. This is response configuration and does not alter input Content-Type.
 Swagger keeps its handler text/html type. No handler gzips bytes or sets encoding headers that Next strips.
 The standalone smoke test proves gzip and explicit gzip;q=0 handling on the wire.
+
+Developer handoff: rewrite /api/docs internally to /api/v1/docs. It serves identical offline HTML/CSP,
+without a redirect or UI page. Middleware includes and normalizes this alias for method/CORS policy.

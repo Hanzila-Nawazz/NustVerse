@@ -9,3 +9,6 @@ no expression eval. Write atomic temp+rename with 0600 under same filesystem. In
 with Kong uid-readable file, then exits; never print rendered config in CI or command output.
 Tests with synthetic secrets containing quotes/newlines, wrong algorithm/missing fields, anchored exception
 paths/methods, all upstreams next-api:3000, no old Go service hosts, file mode and zero network calls.
+
+Developer handoff: anchored /api/docs/?$ joins operations-public GET and public-method-fallback routes,
+sharing docs' 120/minute IP limit without JWT. Do not allow /api/docs/extra or alter private-route blocks.

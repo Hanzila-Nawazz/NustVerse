@@ -155,3 +155,11 @@ Receives `SchedulerConfig` populated in `services/notification-worker/cmd/worker
 Set EmailMessage.DeliveryID=job.ID before Send. Templates include resource IDs/reasons and queue counts,
 with no links to removed UI pages. SMTP success followed by DB failure may resend; do not claim transport
 exactly once. Notification preference changes are checked immediately before send, not cached indefinitely.
+
+## Implementation corrections
+SweepPendingEmails claims one row immediately before each dispatch, up to maxBatchesPerSweep*SweepBatchSize
+rows per tick. A preclaimed sequential SMTP batch could otherwise expire leases before later dispatches.
+ClaimLease must exceed the 15s send plus 5s outcome budget. MaxEmailAttempts is bounded at 5 to match recovery.
+renderJobMessage reloads current recipient preference, status, ownership and revision before decision mail.
+DispatchEmailJob(ctx, job) exposes the same path for first attempts, with 30s initial retry; scheduled retries
+use the documented 1m/5m/15m/45m backoff. All sends set DeliveryID, and outcome updates carry WithAttempt.

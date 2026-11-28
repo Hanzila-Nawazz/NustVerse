@@ -8,6 +8,7 @@ net/mail, net/textproto, mime, html/template, text/template, context, time, cryp
 package mailer
 
 type EmailMessage struct {
+ DeliveryID uuid.UUID
 	To       string
 	ToName   string
 	Subject  string
@@ -68,3 +69,10 @@ email_deliveries.id by adding DeliveryID uuid.UUID to EmailMessage, all dispatch
 exactly-once SMTP; DB unique delivery keys suppress routine duplicates but cannot solve ambiguous acceptance.
 Tests smtp_test.go: local fake SMTP, STARTTLS enforcement, cancellation, header injection, escaped templates,
 permanent/transient classification, synthetic recipients, stable Message-ID and no dead UI links.
+
+## Transport implementation details
+DeliveryID is required by Send. Plaintext unauthenticated SMTP is restricted to loopback, localhost or mailpit
+on port 1025, with local APP_ENV enforced by config.Load. Tests inject only the dial boundary to use random
+loopback ports. TLS uses certificate verification; missing STARTTLS fails closed. Context cancellation closes
+the underlying socket. SMTP errors are classified without persisting server messages or email addresses.
+DATA acceptance is success even if QUIT fails. MIME text and HTML parts use quoted-printable encoding.

@@ -21,6 +21,8 @@ package repository
 
 type ResourceContext struct {
 	ResourceID           uuid.UUID
+ Status string
+ RevisionID *uuid.UUID
 	Title                string
 	UploaderID           uuid.UUID
 	UploaderName         string
@@ -35,6 +37,7 @@ type ResourceContext struct {
 
 type EmailJob struct {
 	ID            uuid.UUID
+ RevisionID *uuid.UUID
 	UserID        uuid.UUID
 	Email         string
 	DisplayName   string
@@ -107,7 +110,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
   - Runs in `WithTx`:
     ```sql
     INSERT INTO public.notifications (user_id, event_id, kind)
-    SELECT uid, $2, $3 FROM unnest($1::uuid[]) AS uid
+    SELECT uid, $2::uuid, $3::text FROM unnest($1::uuid[]) AS uid
     ON CONFLICT (user_id, event_id, kind) DO NOTHING;
     ```
   - Relies on `UNIQUE (user_id, event_id, kind)` (`20261125000600`) so NATS redelivery never duplicates inbox rows.
@@ -228,3 +231,13 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
   - Concurrent `ClaimDueEmailDeliveries` calls claim disjoint `email_deliveries` rows via `FOR UPDATE SKIP LOCKED`, and hydrate `moderator_digest` and deleted-resource rows cleanly with `LEFT JOIN`.
   - `EnqueueDailyModeratorDigests` called concurrently by two workers for the same `digest_date` inserts each moderator once (`UNIQUE NULLS NOT DISTINCT (user_id, kind, event_id, digest_date)`) and excludes moderators whose only pending resource is their own upload.
   - `LoadModeratorDigestCounts` accurately separates total pending vs `escalation_at <= now()` (`>72h`).
+
+## Implementation corrections
+ResourceContext includes current Status and RevisionID; EmailJob includes the immutable event RevisionID.
+Email reasons match the event status and its timestamp, rather than an unrelated later audit action.
+Inbox INSERT deduplicates input IDs, explicitly casts UUID/text parameters and filters eligible recipients.
+Digest counts also recheck active moderator role, profile eligibility and current email preference.
+ClaimDueEmailDeliveries terminates expired attempts >=5 with infinity availability after a final-attempt crash.
+WithAttempt fences completion/retry/suppression against a later claim. Mutable delivery writes use the claimed
+attempt where supplied. Internal transactionStore permits unit injection without changing public constructors.
+Tagged integration uses fresh full-migration disposable databases and synthetic Auth fixture columns only.

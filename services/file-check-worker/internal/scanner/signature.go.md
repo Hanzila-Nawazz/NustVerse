@@ -137,3 +137,9 @@ HashSHA256Reader copies and hashes one bounded stream, rejects maxBytes+1 withou
 loading the full upload, and emits lowercase hex. Path wrappers open/close locally
 and reuse inspection/hash logic; no weaker filename-only detection. Test exact
 limit, oversized stream, reader/writer failures and known SHA-256 vectors.
+
+## Archive validation refinements
+Reject duplicate entry names, symlink entries, encrypted ZIP entries, colon paths and ambiguous OOXML families
+in addition to the stated traversal/count/expanded-byte checks. A valid OOXML family requires its canonical
+main document/workbook/presentation part (or a PPTX slide for the documented minimal fixtures), plus content types.
+ZIP inspection uses a bounded ReaderAt fallback. No archive is extracted onto the filesystem.

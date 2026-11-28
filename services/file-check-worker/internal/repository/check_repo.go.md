@@ -188,12 +188,12 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
     4. Updates `public.resources SET status = 'pending_review' WHERE id = $1 AND status = 'processing'` (satisfies `app_private.resource_state_guard`, sets `pending_since = now()`, and fires `resources_outbox` -> `public.event_outbox` topic `'resource.status_changed'`).
     5. Marks `public.file_check_jobs SET state = 'succeeded', lease_until = NULL, last_error = NULL, completed_at = now() WHERE id = $1`.
 - **Deterministic Rejection (`RejectRevision`, `CHK1`, `CHK2`, `CHK3`)**:
-  - Runs inside `WithTx`:
-    - Updates each `public.resource_files` row (`detected_format`, `sha256`, `antivirus_result`, `duplicate_of_file_id`, `storage_state = 'deleted'`, `check_status = 'failed'`).
-    - Updates `public.resource_revisions SET check_status = 'failed' WHERE id = $1`.
-    - Updates `public.resources SET status = 'rejected' WHERE id = $1 AND status = 'processing'` (fires `resources_outbox` and clears any stale `file_hash_claims` via `resources_hash_claims`).
-    - Inserts `public.audit_log (actor_id, entity_type, entity_id, action, reason, details)` with `actor_id = NULL` (system decision), `entity_type = 'resource'`, `entity_id = params.ResourceID`, `action = 'rejected'`, `reason = params.Reason`, and marshaled `params.Details`.
-    - Marks `public.file_check_jobs SET state = 'succeeded', lease_until = NULL, last_error = NULL, completed_at = now() WHERE id = $1`.
+  - Lock and validate the running job's attempt, unexpired lease and current processing revision.
+  - In one transaction, set the revision check status to failed and resource status to rejected FIRST.
+    This releases hash claims through resources_hash_claims before duplicate SHA/clean AV metadata
+    can fire resource_files_hash. Updating duplicate file hashes while still processing would raise 23505.
+  - Mark every sibling file failed/deleted, then record verified formats, SHA, antivirus and duplicate IDs.
+    Unverified formats remain NULL. Insert system audit reason/details and complete the job atomically.
 - **Retry Scheduling & Terminal Failure (`RequeueJob`, `MarkCheckFailed`, `CHK6`, `REL3`)**:
   - `RequeueJob`: updates `public.file_check_jobs SET state = 'queued', available_at = now() + $2::interval, lease_until = NULL, last_error = left($3, 500) WHERE id = $1 AND state = 'running'`.
   - `MarkCheckFailed`: inside `WithTx`, updates:
@@ -229,3 +229,10 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
   - Concurrent `MarkRevisionPassed` with identical SHA-256 across two different resources succeeds for the first and returns `*HashDuplicateError` for the second (`CHK3`).
   - `RejectRevision` with infected/spoofed/duplicate files records `audit_log` (`actor_id IS NULL`), sets `storage_state = 'deleted'`, leaves `detected_format = NULL` when unverified, and transitions resource to `rejected`.
   - `MarkCheckFailed` and `FailExpiredExhaustedJobs` transition to `check_failed` while preserving `resources` and `resource_revisions` metadata (`CHK6`, `REL3`).
+
+## Implemented lease fencing and tests
+WithAttempt(ctx, attempts) carries the claimed attempt into heartbeat, completion, requeue and failure writes.
+ErrLeaseLost rejects expired or superseded attempts before mutations; job and resource locks serialize final
+transitions. Repository pool fields use an internal transactionStore interface for unit injection, while public
+constructors still accept *db.Pool. Tagged local integration replays all 12 migrations with synthetic auth.users
+fixture columns, and checks claiming, duplicate rollback/rejection, title flags, retries, events and recovery.

@@ -16,3 +16,8 @@ Report skipped integration explicitly. Validate endpoint/OpenAPI/SQL parity and 
 No UI/browser tests, no remote deployment. Build Docker images only as separately requested validation,
 serially with disk check and docker image prune -f after builds; never docker system prune --volumes.
 Current phase: Markdown-only, CI is a future executable blueprint, not a claimed passing pipeline.
+
+## Worker phase CI
+The focused executable go-workers.yml runs scripts/check-go-workers.sh for pkg and both workers sequentially,
+with immutable checkout/setup-go action commits, read-only contents and no deployment. Manual local Docker
+integration is optional via workflow_dispatch. The full ci.yml API checks remain blueprinted until frontend exists.

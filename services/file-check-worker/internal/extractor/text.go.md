@@ -115,3 +115,8 @@ and delegates to Extract after canonical format/MIME normalization. It must reta
 the same 50-page, XML-entry and output byte limits, no OCR and scratch cleanup; do
 not introduce LibreOffice or a second parser. Tests include cancellation before
 work, malformed OOXML, oversized XML parts, page boundaries and empty documents.
+
+## Extraction bounds in the implementation
+XML entries exceeding the declared 10MiB limit are rejected before decompression, not silently truncated.
+Whitespace between adjacent text runs is preserved until final normalization. Input, XML, page and UTF-8
+output caps apply to every parser. Synthetic 60-page PDF and 60-slide PPTX fixtures verify the 50-page limit.

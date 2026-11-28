@@ -3,12 +3,14 @@
 ## Workspace contents
 ```go
 go 1.24
-use ./pkg
+use (
+ ./pkg
+ ./file-check-worker
+ ./notification-worker
+)
 ```
-The final workspace contains only three modules. This shared-package phase lists only `./pkg`,
-because the two worker manifests have not been implemented. Add `./file-check-worker` and
-`./notification-worker` to `use` in their respective implementation phases. Listing a missing
-module makes even shared-package Go commands fail. Every module path github.com/nustverse/nustverse/services/<directory>.
+All three modules are implemented. Every module path is
+`github.com/nustverse/nustverse/services/<directory>`.
 Workers cmd/worker; only internal probes/metrics on HEALTH_ADDR=:8080, no application HTTP handlers.
 Identity/catalogue, resources, search/moderation HTTP implementations moved into Next API domain modules.
 PostgreSQL search document triggers handle indexing; title similarity scoring is in scanner job. No extra

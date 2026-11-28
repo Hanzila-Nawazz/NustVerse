@@ -172,3 +172,15 @@ Resolve the filter with events.Client.SubjectForTopic("resource.check_requested"
 EnsurePullConsumer. The shown nustverse prefix is the default only. A non-default
 NATS_SUBJECT_PREFIX must work for publishing and consuming together; add that unit
 case. Durable names stay tied to the canonical worker directories.
+
+## Implementation corrections
+NewJobRunner applies local concurrency 1 defaults; Validate rejects out-of-range limits before startup.
+A shared semaphore bounds NATS and recovery work together. FetchBatch is 1 per intake loop to avoid
+prefetched message lease expiry. Each attempt has a 110s context; a failed heartbeat cancels processing.
+Repository.WithAttempt fences all final/retry writes. Runner.Metrics records attempts, failures and retries.
+The pipeline verifies declared byte size and storage provider/container as well as the streamed cap.
+RejectRevision deletes this revision's copies in both buckets, including clean copies from earlier attempts.
+A deletion outage retries rather than falsely recording successful deletion. Persisted errors are fixed safe
+messages. SHA/AV rejection writes follow the corrected repository trigger order. Extractor failures are
+nonfatal. Antivirus signatures are included in malware audit details. No object belonging to a winning
+hash claim is removed. Public methods and temporary-file cleanup remain as specified.

@@ -37,5 +37,5 @@ promotion, retries, copy/delete failure preservation, missing/denied objects and
 Full application migrations, hash/report/job concurrency and actual MinIO permissions remain
 worker/API integration checks. No real student records or remote services are used.
 
-The workspace currently lists only pkg. Add each worker to `services/go.work` when its go.mod exists.
+The workspace lists pkg, file-check-worker and notification-worker. See ../README.md for worker gates.
 Standalone Docker builds use GOWORK=off. Keep builds/tests sequential on this laptop.

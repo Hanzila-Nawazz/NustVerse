@@ -247,7 +247,14 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [ ] Reviewed PR before merge; no direct main push, no external deployment in this phase.
 
 ## Shared Go implementation checkpoint
-- services/pkg and the pkg-only services/go.work are implemented on feat/shared-go-pkg.
+- The earlier feat/shared-go-pkg phase implemented services/pkg and the initial pkg-only workspace.
 - All shared-package sibling contracts remain; SDK/workspace/cancellation corrections are recorded there.
-- API and worker executable implementation gates above remain open. Add each worker workspace entry
-  when its manifest exists. See services/pkg/README.md and DATABASE_PROGRESS.md for verification evidence.
+- The worker phase below implements both executables and expands the workspace. The API remains open.
+  See services/pkg/README.md and DATABASE_PROGRESS.md for verification evidence.
+
+## Go workers implementation checkpoint - 29 November 2026
+- Both worker modules, all worker source/test siblings, Dockerfiles and three-module workspace are implemented.
+- scripts/check-go-workers.sh enforces sequential build/vet/gofmt/tests, race detection and >=60% unit coverage per module.
+- scripts/test-go-workers.sh replays all migrations on fresh disposable loopback databases and tests repository/NATS concurrency.
+- Focused .github/workflows/go-workers.yml runs unit gates; manual local Docker integration is available.
+- Next API, runtime grants and full-stack release gates above remain open. No migration or remote state changed.

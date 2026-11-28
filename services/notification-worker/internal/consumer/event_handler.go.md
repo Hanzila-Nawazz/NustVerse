@@ -72,7 +72,7 @@ func emailKindForStatus(toStatus string) (string, bool)
 *(Background NATS JetStream consumer ; exposes no HTTP routes directly.)*
 
 - **Consumer Lifecycle (`Run`, `buildConsumerConfig`, `applyHandlerDefaults`)**:
-  - Normalizes defaults: `Concurrency = 4` (clamped `1..32`), `AckWait = 30s`, `MaxDeliver = 5`, `MaxAckPending = Concurrency * 8`, `FetchBatch = 16`, and `FetchMaxWait = 5s`.
+  - Normalizes defaults: `Concurrency = 1` (validated `1..4`), `AckWait = 30s`, `MaxDeliver = 5`, `MaxAckPending = Concurrency * 8`, `FetchBatch = 16`, and `FetchMaxWait = 5s`.
   - Resolves filter subject via `h.nats.SubjectForTopic(events.TopicResourceStatusChanged)` and ensures durable pull consumer `"notification-worker"` via `h.nats.EnsurePullConsumer`.
   - Runs `cfg.Concurrency` goroutines inside `errgroup.WithContext(ctx)`, each executing `h.nats.ConsumeLoop(groupCtx, consumer, consumerCfg, h.HandleEvent)` so multiple pods and goroutines share the durable pull consumer safely.
 - **Event Parsing & Poison Isolation (`HandleEvent`)**:
@@ -126,7 +126,7 @@ Delegates all SQL operations to `repository.DeliveryRepository` (`services/notif
 
 ## Config / Env Vars
 Receives `HandlerConfig` populated in `services/notification-worker/cmd/worker/main.go` (`infra/.env.example`):
-- `WORKER_CONCURRENCY` (default `4`, `1..32`)
+- `WORKER_CONCURRENCY` (default `1`, `1..4`)
 - `NOTIFICATION_ACK_WAIT` (default `30s`)
 - `NOTIFICATION_MAX_DELIVER` (default `5`)
 - `NOTIFICATION_MAX_ACK_PENDING` (default `32`)
@@ -154,3 +154,11 @@ then recheck current resource visibility and recipient eligibility before exposi
 A stale published event must not notify followers of a currently hidden resource. Missing/deleted records
 are safe no-op or unavailable notices. No assumed UI routes. All SMTP dispatches set EmailMessage.DeliveryID
 from persisted email_deliveries.id for stable Message-ID; SMTP acknowledgement ambiguity remains at least once.
+
+## Implementation corrections
+Validate fails invalid runtime bounds. Runner metrics record handler outcomes. Each ConsumeLoop fetches one
+message to avoid serially processing a batch beyond its AckWait; FetchBatch remains the configured upper bound.
+Uploader inbox kinds use immutable event status. Moderator/follower fanout and decision email require the
+resource still to have that status/revision. The shared scheduler dispatch method performs the immediate
+eligibility recheck, rendering, bounded send and outcome write; immediate transient backoff is 30 seconds.
+Scheduler.DispatchEmailJob is the common first-attempt entrypoint, avoiding duplicate dispatch logic.

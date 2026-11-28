@@ -258,3 +258,14 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - scripts/test-go-workers.sh replays all migrations on fresh disposable loopback databases and tests repository/NATS concurrency.
 - Focused .github/workflows/go-workers.yml runs unit gates; manual local Docker integration is available.
 - Next API, runtime grants and full-stack release gates above remain open. No migration or remote state changed.
+
+## API core implementation evidence - 29 November 2026
+- [x] Project setup, real npm lockfile, shared server libraries, strict phase contracts and 33 operations in 31 route handlers.
+- [x] Auth, own/public profiles, published uploader history, own support requests, catalogue reads/requests and staged review.
+- [x] OpenAPI for implemented operations, offline Swagger, JSON errors, request limits, CORS/method guards and sequential API CI.
+- [x] Unit coverage thresholds, disposable full-migration PostgreSQL checks and standalone health/docs/gzip checks. See DATABASE_PROGRESS.md for results.
+- [ ] Remaining resource/admin/search/moderation/notification operations and corresponding domain methods. Retained sibling Markdown is the contract, not an executable stub.
+- [ ] Runtime grants, live Auth/Kong/storage acceptance, MinIO parser advisory resolution and full-stack performance/recovery.
+
+The source/Edge/OpenAPI inventories intentionally contain the implemented 33-operation subset of the
+110 planned operations. Full endpoint parity is required as later bounded phases implement their handlers.

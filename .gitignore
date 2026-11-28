@@ -24,3 +24,7 @@ supabase/signing_keys.json
 command for gpt
 .DS_Store
 Thumbs.db
+
+# Next API build output
+frontend/.next/
+frontend/*.tsbuildinfo

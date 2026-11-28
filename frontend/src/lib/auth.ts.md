@@ -21,3 +21,7 @@ Fresh DB reads on privileged reads and every protected write, not cached authori
 DTOs cannot permit stale role/suspension writes. Redis outage never bypasses authorization.
 Tests: tampered/expired/wrong issuer/aud/nbf/kid, rotation, local-only HMAC, missing profile, suspended appeal,
 role spoofing, cross-programme moderators, batch recorded without filtering papers, non-self publication.
+
+## API core type clarification
+Actor also includes hasProfile:boolean, derived from the actual profiles row. Token may have no profile;
+Appeal requires an existing verified profile while allowing suspension. This flag never comes from JWT metadata.

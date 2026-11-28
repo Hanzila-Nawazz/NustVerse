@@ -10,3 +10,6 @@ CMD ["node","server.js"], expose3000 internally. Health via built-in Node fetch 
 No Go compilation, browser bundle pipeline, fonts or API rewrite args. Credentials runtime env only.
 Test offline standalone startup/build, Swagger asset tracing, nonroot and healthcheck. One heavy image build
 at a time then docker image prune -f. Never build without executable implementation/lockfile.
+
+## API core phase clarification
+API core implements this canonical file and frontend/Dockerfile identically using Node 24.22.3 alpine, which matches the verified local runtime and supported engine range. No Docker image build is claimed.

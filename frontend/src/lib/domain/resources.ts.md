@@ -39,3 +39,6 @@ P0002 not_found; P0001 business helpers use operation-specific explicit mapping,
 Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
 all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
 validate exact output schemas. This module participates in >=60% API coverage across all source.
+
+## API core phase clarification
+API core phase implements listUserResources only, as required by identity/public-profile history. All contribution mutation, upload, download and workflow methods above remain future-phase contracts, without executable stubs.

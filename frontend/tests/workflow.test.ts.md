@@ -8,3 +8,6 @@ local disposable services for integration. No production network or credentials.
 negative/security paths and transaction outcomes, not repeat the implementation. Unit suite mandatory,
 integration skips clearly reported. API coverage >=60% for lines, statements, functions and branches.
 SRS mapping: ENDPOINTS IDs for every covered operation, SEC1-8, REL3 and MNT1-3 cross-cutting.
+
+## API core phase clarification
+Current unit scenarios cover profile onboarding/privacy, active hierarchy, batch helper dispatch, own support requests, parameterized catalogue reads and two-stage review. Other resource/moderation/notification workflow scenarios remain future-phase requirements.

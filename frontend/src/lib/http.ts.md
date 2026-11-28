@@ -17,3 +17,13 @@ Next compress:true compresses JSON >1KB on production server (PER4); confirm gzi
 Add explicit HEAD handling returning 405 where framework would otherwise synthesize GET behavior, so
 OpenAPI inventory represents public methods. Timeout releases DB/storage handles through finally/abort.
 Tests: chunked oversized payload, errors, CORS, 405, unknown path404, no-store, abort, masked logs, gzip.
+
+## API core phase clarification
+Dependencies are explicitly injectable, including stateless Auth transport and transaction boundary. Only documented operational health/spec/docs bypass service configuration. Public private-route guards default closed through API_PRIVATE_ROUTES_ENABLED; network isolation is a deployment requirement, never inferred from forwarded headers. TRUSTED_PROXY_SECRET authenticates the Kong-injected x-real-ip for rate buckets; absent/mismatched secret uses a conservative shared direct bucket. Request logs contain operation/path template/status/duration/id only. Abort is checked before transaction commit; external dependencies have their own bounded timeouts.
+
+Static route params normalize undefined to {}, matching Next runtime behavior. Compression is handled by
+Next with the JSON response-type configuration documented in next.config.ts.md; handlers always return
+uncompressed Response bodies because the pinned sender strips Content-Encoding response headers.
+
+RequestContext has optional accessToken:string for the logout operation only. It is request-local and never
+logged or cached. OpenAPI 405 and 429 responses declare Allow and Retry-After headers through Zod schemas.

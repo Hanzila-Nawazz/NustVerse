@@ -1,0 +1,38 @@
+import 'server-only';
+import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { endpoints } from './endpoint-manifest';
+import { z } from 'zod';
+import { schemas, errorSchema, type OperationId } from './validation';
+export const registry = new OpenAPIRegistry();
+const hookError = z.object({error:z.object({http_code:z.number().int(),message:z.string()})});
+registry.registerComponent('securitySchemes','bearerAuth',{type:'http',scheme:'bearer',bearerFormat:'JWT'});
+registry.register('ErrorResponse',errorSchema);
+for (const endpoint of endpoints) {
+  const schema = schemas[endpoint.operationId as OperationId];
+  const responseSchema = schema.responses[endpoint.status];
+  const body = !schema.body.safeParse(undefined).success;
+  const contentType = endpoint.operationId === 'swagger' ? 'text/html' : 'application/json';
+  const responses: Record<string, { description: string; headers?: z.ZodObject; content?: Record<string,{schema: z.ZodType}> }> = {
+    [endpoint.status]: { description: 'Success', ...(endpoint.status === 204 ? {} : { content:{[contentType]:{schema:responseSchema}} }) },
+  };
+  for (const status of [400,401,403,404,405,409,413,415,422,429,500,503]) responses[status] = { description: status === 429 ? 'Rate limited; Retry-After gives seconds' : 'Standard API error', content:{'application/json':{schema:endpoint.guard === 'Hook' ? hookError : endpoint.operationId === 'readyz' && status === 503 ? z.object({status:z.literal('unready')}) : errorSchema}} };
+  responses[405].headers = z.object({Allow:z.string()});
+  responses[429].headers = z.object({'Retry-After':z.string()});
+  registry.registerPath({
+    method:endpoint.method.toLowerCase() as 'get' | 'post' | 'put', path:endpoint.path, operationId:endpoint.operationId,
+    summary:endpoint.operationId, description:`${endpoint.srs}. Guard: ${endpoint.guard}. ${endpoint.guard === 'Reviewer' ? 'Fresh moderator appointment and programme scope, or administrator for the second review stage.' : ''}${['Hook','Internal'].includes(endpoint.guard) ? 'Private listener only; blocked at public Kong ingress.' : ''}`,
+    security:['Public','Hook','Internal'].includes(endpoint.guard) ? [] : [{bearerAuth:[]}],
+    request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body}}}} : {}) },
+    responses,
+  });
+}
+export function getOpenApiDocument() {
+  return new OpenApiGeneratorV31(registry.definitions).generateDocument({openapi:'3.1.0',info:{title:'NustVerse API',version:'0.1.0',description:'Implemented API core phase. Remaining endpoint contracts are in blueprint/ENDPOINTS.md.'},servers:[{url:'/'}]});
+}
+export async function getSwaggerHtml(nonce: string): Promise<string> {
+  if (!/^[a-zA-Z0-9_-]{16,128}$/.test(nonce)) throw new Error('Invalid CSP nonce');
+  const [js,css] = await Promise.all([readFile(join(process.cwd(),'node_modules/swagger-ui-dist/swagger-ui-bundle.js'),'utf8'),readFile(join(process.cwd(),'node_modules/swagger-ui-dist/swagger-ui.css'),'utf8')]);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NustVerse API</title><style nonce="${nonce}">${css.replace(/<\/style/gi,'<\\/style')}</style></head><body><div id="swagger-ui"></div><script nonce="${nonce}">${js.replace(/<\/script/gi,'<\\/script')}</script><script nonce="${nonce}">SwaggerUIBundle({url:'/api/v1/openapi.json',dom_id:'#swagger-ui',validatorUrl:null,persistAuthorization:false});</script></body></html>`;
+}

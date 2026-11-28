@@ -7,3 +7,6 @@ Static route priority before dynamic segments, path comparison retains segment b
 encoding. Middleware uses it only for404/405/CORS, never authorizes users. Registry/contract tests compare
 all entries with actual route handlers. Implement as explicit generated literals from ENDPOINTS at code phase;
 commit generated target with its spec, do not parse Markdown at production runtime.
+
+## API core phase clarification
+The current Edge-safe inventory contains only the 33 implemented phase operations. Deferred blueprint paths return standardized 404 until their handlers exist. Static routes outrank parameter routes; methods come from this same phase inventory.

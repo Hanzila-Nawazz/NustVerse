@@ -8,3 +8,6 @@ local disposable services for integration. No production network or credentials.
 negative/security paths and transaction outcomes, not repeat the implementation. Unit suite mandatory,
 integration skips clearly reported. API coverage >=60% for lines, statements, functions and branches.
 SRS mapping: ENDPOINTS IDs for every covered operation, SEC1-8, REL3 and MNT1-3 cross-cutting.
+
+## API core phase clarification
+Current table-driven suite covers all 33 implemented contracts and imports every generated route module. Future operations remain in ENDPOINTS.md and do not count as tested runtime endpoints.

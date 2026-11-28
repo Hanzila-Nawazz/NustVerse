@@ -12,3 +12,8 @@ Swagger route HTML embeds local swagger-ui-dist assets from node_modules via tra
 CSP nonce and escape closing script tags. No remote CDN, React page/layout, or external validation fetch.
 Tests: every method/path/operationId exactly once, no dangling component refs, auth exceptions, schemas match
 requests/responses, served doc parses and local Swagger works with no internet.
+
+## API core phase clarification
+The current document contains exactly the 33 implemented phase operations, including provider HookError envelopes/signature headers and readiness 503. Later endpoints enter the registry when implemented; no undocumented stub handlers are exposed. Swagger assets resolve from the standalone process working directory and are traced explicitly.
+
+For standalone packaging, assets use explicit node_modules/swagger-ui-dist filesystem paths beneath process.cwd(); dynamic createRequire paths produced a webpack warning and were removed.

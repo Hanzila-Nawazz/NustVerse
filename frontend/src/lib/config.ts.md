@@ -12,3 +12,6 @@ Reject URL credentials printed in errors; HTTPS/TLS mandatory outside local; exa
 container URL. STORAGE_PROVIDER=minio only in this architecture, preserve relational provider abstraction.
 Do not demand SMTP or ClamAV env in Next. Do not require DB/NATS connectivity to build or generate spec.
 Tests: missing values named without values, invalid limits/provider, TLS/issuer rules, lazy build, redaction.
+
+## API core phase clarification
+Added DB_CA_CERT for verified private-CA TLS, API_PRIVATE_ROUTES_ENABLED (false by default), and optional TRUSTED_PROXY_SECRET (at least 32 characters) for ingress-authenticated rate identity. No header enables private routes. DB owner usernames postgres/supabase_admin are refused. API examples live in frontend/.env.example; no service-role key is accepted.

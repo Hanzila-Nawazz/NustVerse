@@ -15,3 +15,8 @@ Next needs domain tables plus minimal auth.users(id,email,email_confirmed_at) pr
 workers need separate narrow grants; grants must cover SECURITY INVOKER helpers/views/triggers too.
 Tests: commit, rollback, release on exception, concurrent actor isolation, read snapshot, parameterization,
 permission denial without grants. Local fixture credentials only, no hosted access.
+
+## API core phase clarification
+withTx also accepts an optional signal, checks it before acquisition and commit, and rolls back/releases on failure. Actor transactions use a per-subject advisory lock plus existing profile row lock before fresh authorization. Read operations use repeatable-read snapshots. Disposable tests use nonowner api_fixture and api_denied roles with fixture-only policies, not proposed production grants.
+
+A rollback failure marks the client for disposal before release; broken transaction state is never returned to the pool.

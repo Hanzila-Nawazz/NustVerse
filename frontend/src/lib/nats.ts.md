@@ -15,3 +15,5 @@ No background polling in Next request handlers, no response dependency on a live
 No build-time connections, reconnect with bounded backoff; stream provisioning is local infra/Go startup.
 Tests: TypeScript/Go JSON fixture parity, custom prefix, duplicate MsgID, broker-down accepted submit,
 crash after PubAck before DB update, relay races with worker safe through consumer DB idempotency.
+
+Closed connections are replaced on a later request after bounded reconnect attempts are exhausted. Concurrent callers share the replacement promise. No background connection is opened during import.

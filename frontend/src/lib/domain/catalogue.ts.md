@@ -37,3 +37,6 @@ P0002 not_found; P0001 business helpers use operation-specific explicit mapping,
 Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
 all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
 validate exact output schemas. This module participates in >=60% API coverage across all source.
+
+## API core phase clarification
+Implemented all 14 operations. Terms have no is_active filter. Offerings have no is_active column and filter their course/school/campus and known instructor instead. include_inactive is explicitly accepted only on catalogue types with active flags and requires current administrator role. Resolved courses must be active and linked to the requesting programme; resolved instructors must be active and linked to its active school. Term/type resolutions are checked against their exact tables. Review never changes the draft offering.

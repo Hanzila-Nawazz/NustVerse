@@ -19,3 +19,6 @@ no browser bucket listing or public policy. Treat missing object delete as succe
 Never proxy file bytes through Next; link resources return URL text only, no fetch/SSRF or health crawler.
 Tests: exact TTL/headers/content length, URL not rewritten, wrong lineage/storage state rejection,
 replayed pre-expiry PUT cannot replace scanned bytes, expiry boundary, HEAD mismatch and partial deletes.
+
+## API core phase clarification
+The SDK PUT helper cannot sign the required exact headers, so createUpload uses a narrow SigV4 adapter signing content-length/content-type/host with a fixed public endpoint. Internal SDK HTTP requests have a five-second destruction deadline and retries disabled. Helpers do not mark files complete or check resource ownership; those belong to the deferred resource domain. Unit signing checks are not a claim of live MinIO replay/finalization acceptance.

@@ -8,3 +8,6 @@ local disposable services for integration. No production network or credentials.
 negative/security paths and transaction outcomes, not repeat the implementation. Unit suite mandatory,
 integration skips clearly reported. API coverage >=60% for lines, statements, functions and branches.
 SRS mapping: ENDPOINTS IDs for every covered operation, SEC1-8, REL3 and MNT1-3 cross-cutting.
+
+## API core phase clarification
+Phase acceptance checks all 110 planned inventory rows, exact parity of the implemented 33-operation subset with route siblings/OpenAPI, migration identifiers/enums/helpers used by this phase, strict input schemas and private output projection. Full remaining workflow contracts are deferred.

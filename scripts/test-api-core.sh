@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Fresh loopback PostgreSQL only. Never targets an existing database.
+set -euo pipefail
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+pg_name="nustverse-api-pg-$$"
+cleanup() { docker rm -f "$pg_name" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+docker run -d --name "$pg_name" -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=nustverse_api_test -p 127.0.0.1::5432 --mount "type=bind,src=$repo_dir/supabase/migrations,dst=/migrations,readonly" postgres:17.12-alpine >/dev/null
+for _ in {1..60}; do
+  if docker exec "$pg_name" pg_isready -h 127.0.0.1 -U postgres -d nustverse_api_test >/dev/null 2>&1; then break; fi
+  sleep 0.2
+done
+docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+CREATE ROLE anon;
+CREATE ROLE authenticated;
+CREATE ROLE service_role;
+CREATE SCHEMA auth;
+CREATE SCHEMA extensions;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz);
+SQL
+docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'
+docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-core.sql" >/dev/null
+pg_port=$(docker port "$pg_name" 5432/tcp)
+export LOCAL_INTEGRATION=true
+export API_TEST_DATABASE_URL="postgresql://api_fixture@${pg_port}/nustverse_api_test?sslmode=disable"
+export API_DENIED_DATABASE_URL="postgresql://api_denied@${pg_port}/nustverse_api_test?sslmode=disable"
+cd "$repo_dir/frontend"
+npm exec -- vitest run tests/integration.test.ts

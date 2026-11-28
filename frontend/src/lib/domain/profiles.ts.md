@@ -27,3 +27,6 @@ P0002 not_found; P0001 business helpers use operation-specific explicit mapping,
 Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
 all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
 validate exact output schemas. This module participates in >=60% API coverage across all source.
+
+## API core phase clarification
+Implemented all four profile methods plus separate published-contribution listing in resources.ts. Initial completion requires programme/year and active campus/school/programme hierarchy. Omitted optional section/residence preserve existing values; explicit null clears them. Existing admission-year changes cannot pass through PUT. Public output uses profile_directory and published-only counts.

@@ -15,7 +15,7 @@ and build compatibility remain implementation checks, not inferred from metadata
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.12.0 <23",
+    "node": ">=22.12.0 <25",
     "npm": ">=10"
   },
   "scripts": {
@@ -25,7 +25,9 @@ and build compatibility remain implementation checks, not inferred from metadata
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:integration": "bash ../scripts/test-api-core.sh",
+    "test:smoke": "node tests/smoke.mjs"
   },
   "dependencies": {
     "next": "15.5.29",
@@ -54,6 +56,11 @@ and build compatibility remain implementation checks, not inferred from metadata
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0"
+  },
+  "type": "module",
+  "overrides": {
+    "postcss": "8.5.34",
+    "decode-uri-component": "0.5.1"
   }
 }
 ```
@@ -64,3 +71,8 @@ Node22.12+ supports current Vitest/Vite; Next15 keeps src/middleware.ts contract
 compatible Node22 patch. Build emits standalone server and every endpoint without UI pages/layouts.
 No build-time DB/Auth/object-store/network call, remote fonts or real env secret required. No dynamic
 version ranges. Runtime secrets only from env, documented in infra/.env.example.md.
+
+## API core implementation correction
+Node 22.12+ and 24 are supported; local verification uses 24.22.3. The exact pinned dependencies remain,
+with compatible patched PostCSS 8.5.34 and decode-uri-component 0.5.1 overrides. Generated lock data is real.
+See README.md for the two remaining moderate MinIO transitive advisories and release boundaries.

@@ -3,7 +3,6 @@
 ## Current checkpoint
 - Submitted baseline: Web Engineering SRS v1.0 (4 October 2026); Cloud Computing proposal (19 October 2026).
 - Owner: Hanzila Nawaz (team lead, database; possible backend contributions).
-- Codex CLI: user reports authentication and model now working.
 - Repository discovery completed. Original tracked files were README.md and an empty docs/requirements/SRS.md; no application code or tooling existed.
 - Approved: local Supabase/PostgreSQL, Supabase CLI SQL migrations, and the academic catalogue implementation. ORM and later feature schemas remain undecided.
 

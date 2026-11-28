@@ -20,9 +20,14 @@ CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timest
 SQL
 docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-core.sql" >/dev/null
+docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-features.sql" >/dev/null
 pg_port=$(docker port "$pg_name" 5432/tcp)
 export LOCAL_INTEGRATION=true
 export API_TEST_DATABASE_URL="postgresql://api_fixture@${pg_port}/nustverse_api_test?sslmode=disable"
 export API_DENIED_DATABASE_URL="postgresql://api_denied@${pg_port}/nustverse_api_test?sslmode=disable"
 cd "$repo_dir/frontend"
-npm exec -- vitest run tests/integration.test.ts
+if [[ "${API_TEST_COVERAGE:-false}" == true ]]; then
+  npm run test:coverage
+else
+  npm exec -- vitest run tests/integration.test.ts tests/features-integration.test.ts
+fi

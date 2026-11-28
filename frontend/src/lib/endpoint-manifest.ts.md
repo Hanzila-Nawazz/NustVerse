@@ -9,4 +9,4 @@ all entries with actual route handlers. Implement as explicit generated literals
 commit generated target with its spec, do not parse Markdown at production runtime.
 
 ## API core phase clarification
-The current Edge-safe inventory contains only the 33 implemented phase operations. Deferred blueprint paths return standardized 404 until their handlers exist. Static routes outrank parameter routes; methods come from this same phase inventory.
+The API features phase completes all 110 operations and 102 route files. Static routes outrank parameter routes; middleware, runtime schemas and OpenAPI share this complete inventory.

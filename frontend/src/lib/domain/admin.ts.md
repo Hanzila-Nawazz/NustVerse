@@ -61,3 +61,10 @@ P0002 not_found; P0001 business helpers use operation-specific explicit mapping,
 Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
 all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
 validate exact output schemas. This module participates in >=60% API coverage across all source.
+
+## API features corrections
+Administrative support list/review are implemented here; the support domain retains own appeal intake.
+Review locks the requester profile before the support row and invalidates its cached DTO after commit.
+Permanent removal uses deferred current-revision FK plus cascades; clearing that pointer while hidden
+would violate the resource state CHECK, so delete the resource directly after object cleanup.
+All administrative writes use the context advisory lock before actor/target profile locks.

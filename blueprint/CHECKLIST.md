@@ -235,13 +235,13 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [x] .github/workflows/ci.yml
 
 ## Required implementation gates (not completed by this phase)
-- [ ] Implement API and each worker, generate lockfiles/checksums, keep sibling.md files.
+- [x] Implement API and each worker, generate lockfiles/checksums, keep sibling.md files.
 - [ ] Approve restricted runtime role/grants forward migration; preserve existing migration history.
 - [ ] Locally verify Auth hook/domain/password/24h policy and Kong JWT algorithm/rotation.
-- [ ] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing.
+- [x] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing locally.
 - [ ] Resolve configurable search-weight gap through separately approved schema work.
-- [ ] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
-- [ ] Each Go module go build ./... && go vet ./... && go test ./..., sequentially.
+- [x] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
+- [x] Each Go module go build ./... && go vet ./... && go test ./..., sequentially.
 - [ ] CI lint+tests;>=60% coverage for Next API and each Go worker independently.
 - [ ] Local disposable end-to-end, security/concurrency, performance and restore verification.
 - [ ] Reviewed PR before merge; no direct main push, no external deployment in this phase.
@@ -264,8 +264,16 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [x] Auth, own/public profiles, published uploader history, own support requests, catalogue reads/requests and staged review.
 - [x] OpenAPI for implemented operations, offline Swagger, JSON errors, request limits, CORS/method guards and sequential API CI.
 - [x] Unit coverage thresholds, disposable full-migration PostgreSQL checks and standalone health/docs/gzip checks. See DATABASE_PROGRESS.md for results.
-- [ ] Remaining resource/admin/search/moderation/notification operations and corresponding domain methods. Retained sibling Markdown is the contract, not an executable stub.
+- [x] Remaining resource/admin/search/moderation/notification operations and corresponding domain methods. Retained sibling Markdown is the contract, not an executable stub.
 - [ ] Runtime grants, live Auth/Kong/storage acceptance, MinIO parser advisory resolution and full-stack performance/recovery.
 
-The source/Edge/OpenAPI inventories intentionally contain the implemented 33-operation subset of the
-110 planned operations. Full endpoint parity is required as later bounded phases implement their handlers.
+The API features phase completes source/Edge/OpenAPI parity for all 110 operations and 102 route files.
+See DATABASE_PROGRESS.md for actual local validation and the remaining release gates.
+
+## API features verification checkpoint - 29 November 2026
+- All 110 operations/102 route handlers implemented, including the remaining 77 feature operations.
+- Unit-only and combined local PostgreSQL coverage exceed all >=60% thresholds; nineteen SQL workflows pass.
+- Live disposable MinIO proves conditional finalization against an in-flight overwrite and expired replay.
+- Production Next build/standalone smoke and all three sequential Go build/vet/test gates pass.
+- Migrations unchanged; no hosted access, runtime grant approval, deployment, push or merge.
+- Production Auth/Kong/IAM/quarantine lifecycle, search configurability and full-stack load/recovery remain open.

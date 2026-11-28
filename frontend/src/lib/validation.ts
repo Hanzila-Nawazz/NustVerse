@@ -85,7 +85,200 @@ export const healthzSchema = op(z.object({ status: z.literal('ok') }));
 export const readyzSchema = op(z.object({ status: z.literal('ready') }));
 export const openapiSchema = op(z.record(z.string(), z.unknown()));
 export const swaggerSchema = op(z.string());
+const idParams = z.strictObject({ id: uuid });
+const revisionParams = idParams.extend({ revisionId: uuid });
+const fileParams = revisionParams.extend({ fileId: uuid });
+const downloadParams = idParams.extend({ fileId: uuid });
+const pageQuery = z.strictObject(page);
+const tags = z.array(uuid).max(5).refine(v => new Set(v).size === v.length, 'Tags must be distinct');
+const format = z.enum(['pdf','docx','pptx','xlsx','jpg','png','zip']);
+const contentKind = z.enum(['files','link']);
+const checkStatus = z.enum(['pending','running','passed','failed']);
+const tagRef = z.object({id:uuid,name:z.string()});
+export const fileViewSchema = z.object({ ...base, revision_id:uuid, slot:z.number().int().min(1).max(5), original_name:z.string(), byte_size:z.number().int().positive(), storage_state:z.enum(['quarantine','clean','deleted']), upload_completed_at:timestamp.optional(), detected_format:format.optional(), sha256:optText, antivirus_result:z.enum(['pending','clean','infected','error']), check_status:checkStatus, extracted_pages:z.number().int().nonnegative(), duplicate_of_file_id:uuid.optional() }) satisfies z.ZodType<DTO.ResourceFileView>;
+export const revisionViewSchema = z.object({ ...base, resource_id:uuid, revision_number:z.number().int().positive(), content_kind:contentKind, link_url:optText, sharing_rights_confirmed_at:timestamp.optional(), check_status:checkStatus, check_job_state:z.enum(['queued','running','succeeded','failed']).optional(), check_last_error:optText, files:z.array(fileViewSchema) }) satisfies z.ZodType<DTO.ResourceRevisionView>;
+const linkedRequest = z.object({ ...base, kind, proposed_name:z.string(), proposed_code:optText, status:requestStatus, review_reason:optText, resolved_id:uuid.optional(), reviewed_at:timestamp.optional() });
+export const contributionDetailSchema = z.object({ ...base, uploader_id:uuid, offering_id:uuid.optional(), resource_type_id:uuid.optional(), title:optText, description:optText, status:resourceStatus, current_revision_id:uuid.optional(), first_submitted_at:timestamp.optional(), pending_since:timestamp.optional(), published_at:timestamp.optional(), updated_at:timestamp, tags:z.array(tagRef), current_revision:revisionViewSchema.optional(), revisions:z.array(revisionViewSchema), catalogue_requests:z.array(linkedRequest), duplicate_flags:z.array(z.object({candidate_resource_id:uuid,candidate_title:z.string(),similarity:z.number()})).optional(), last_review_action:optText, last_review_reason:optText }) satisfies z.ZodType<DTO.ContributionDetail>;
+const resourceFields = { id:uuid,title:z.string(),description:optText,status:resourceStatus,uploader_id:uuid,uploader_name:z.string(),uploader_year_tag:optText,offering_id:uuid,course_id:uuid,course_code:z.string(),course_title:z.string(),school_id:uuid,school_abbreviation:z.string(),term_id:uuid.optional(),term_season:season.optional(),term_year:z.number().int().optional(),instructor_id:uuid.optional(),instructor_name:optText,resource_type_id:uuid,resource_type_name:z.string(),content_kind:contentKind,link_url:optText,helpful_count:z.number().int().nonnegative(),bookmark_count:z.number().int().nonnegative(),download_count:z.number().int().nonnegative(),is_bookmarked:z.boolean(),has_voted_helpful:z.boolean(),published_at:timestamp.optional() };
+export const resourceDetailSchema = z.object({...resourceFields,files:z.array(fileViewSchema),tags:z.array(tagRef),has_reported:z.boolean(),is_owner:z.boolean(),updated_at:timestamp}) satisfies z.ZodType<DTO.ResourceDetail>;
+const draftFields = { offering_id:uuid.optional(),resource_type_id:uuid.optional(),title:z.string().trim().max(120).optional(),description:z.string().trim().max(10000).optional(),tag_ids:tags.optional() };
+export const getQuotaSchema = op(z.object({used_today:z.number().int(),daily_limit:z.number().int(),remaining_today:z.number().int(),timezone:z.string(),upload_date:z.iso.date()}));
+export const listMyResourcesSchema = op(listSchema(contributionSummarySchema),200,z.strictObject({...page,status:resourceStatus.optional()}));
+export const createDraftSchema = op(contributionDetailSchema,201,empty,z.strictObject(draftFields));
+export const manageContributionSchema = op(contributionDetailSchema,200,empty,noBody,idParams);
+export const updateDraftSchema = op(contributionDetailSchema,200,empty,z.strictObject(draftFields).refine(v=>Object.keys(v).length>0),idParams);
+export const deleteDraftSchema = op(noBody,204,empty,noBody,idParams);
+export const editMetadataSchema = op(contributionDetailSchema,200,empty,z.strictObject({title:text(120).min(5),description:z.string().trim().max(10000).nullable().optional(),tag_ids:tags}),idParams);
+const link = z.url().max(4096).refine(v=>{const u=new URL(v);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;});
+export const createRevisionSchema = op(revisionViewSchema,201,empty,z.strictObject({content_kind:contentKind,link_url:link.optional(),confirm_sharing_rights:z.boolean()}).refine(v=>(v.content_kind==='link')===(v.link_url!==undefined)),idParams);
+export const uploadURLSchema = op(z.object({session_id:uuid,file_id:uuid,revision_id:uuid,slot:z.number().int(),upload:z.object({url:z.url(),method:z.literal('PUT'),headers:z.record(z.string(),z.string()),expires_at:timestamp}),expires_at:timestamp}),201,empty,z.strictObject({slot:z.number().int().min(1).max(5),original_name:text(180).regex(/\.(pdf|docx|pptx|xlsx|jpe?g|png|zip)$/i).refine(v=>!/[\x00-\x1f\x7f/\\]/.test(v)),byte_size:z.number().int().min(1).max(26214400),content_type:text(150).regex(/^[\w.+-]+\/[\w.+-]+$/).optional()}),revisionParams);
+export const completeUploadSchema = op(fileViewSchema,200,empty,z.strictObject({session_id:uuid}),fileParams);
+export const removeDraftFileSchema = op(noBody,204,empty,noBody,fileParams);
+export const submitResourceSchema = op(z.object({submission_id:uuid,resource:contributionDetailSchema}),202,empty,z.strictObject({idempotency_key:uuid,revision_id:uuid.optional()}),idParams);
+export const getResourceSchema = op(resourceDetailSchema,200,empty,noBody,idParams);
+export const relatedResourcesSchema = op(listSchema(z.object({id:uuid,title:z.string(),resource_type_name:z.string(),term_season:season.optional(),term_year:z.number().int().optional(),instructor_name:optText,helpful_count:z.number().int(),published_at:timestamp})),200,pageQuery,noBody,idParams);
+export const downloadURLSchema = op(z.object({download_id:uuid,file_id:uuid,url:z.url(),expires_at:timestamp,disposition:z.enum(['attachment','inline'])}),201,empty,z.strictObject({disposition:z.enum(['attachment','inline']).optional()}),downloadParams);
+export const listBookmarksSchema = op(listSchema(z.object({resource_id:uuid,title:z.string(),course_code:z.string(),course_title:z.string(),resource_type_name:z.string(),content_kind:contentKind,helpful_count:z.number().int(),published_at:timestamp,bookmarked_at:timestamp})),200,pageQuery);
+export const addBookmarkSchema = op(z.object({resource_id:uuid,bookmarked:z.boolean()}),200,empty,noBody,idParams);
+export const removeBookmarkSchema = addBookmarkSchema;
+export const addHelpfulSchema = op(z.object({resource_id:uuid,helpful_count:z.number().int(),has_voted_helpful:z.boolean()}),200,empty,noBody,idParams);
+export const removeHelpfulSchema = addHelpfulSchema;
+export const reportResourceSchema = op(z.object({resource_id:uuid,reported:z.boolean(),auto_hidden:z.boolean()}),201,empty,z.strictObject({category:z.enum(['wrong_course','duplicate','broken_file_or_link','copyright','inappropriate','other']),details:text(10000).optional()}).refine(v=>v.category!=='other'||!!v.details),idParams);
+const searchCard = z.object({...resourceFields,file_formats:z.array(format),file_count:z.number().int(),total_bytes:z.number().int(),tags:z.array(z.string()),score:z.number(),published_at:timestamp}).omit({status:true,offering_id:true,link_url:true}) satisfies z.ZodType<DTO.SearchResultItem>;
+export const searchSchema = op(listSchema(searchCard),200,z.strictObject({q:z.string().trim().max(200).optional(),school_id:uuid.optional(),programme_id:uuid.optional(),course_id:uuid.optional(),instructor_id:uuid.optional(),type_id:uuid.optional(),term_id:uuid.optional(),format:format.optional(),sort:z.enum(['relevance','newest','helpful']).default('relevance'),page:page.page}));
+export const suggestionsSchema = op(z.object({items:z.array(z.object({kind:z.enum(['course','instructor']),id:uuid,label:z.string()})).max(10)}),200,z.strictObject({q:z.string().trim().max(200)}));
+const auditSchema = z.object({...base,actor_id:uuid.optional(),actor_name:optText,entity_type:z.string(),entity_id:uuid,action:z.string(),reason:optText,details:z.record(z.string(),z.unknown())}) satisfies z.ZodType<DTO.AuditLogEntry>;
+const queueItem = z.object({resource_id:uuid,title:z.string(),status:resourceStatus,uploader_id:uuid,uploader_name:z.string(),uploader_year_tag:optText,course_id:uuid,course_code:z.string(),course_title:z.string(),school_abbreviation:z.string(),term_season:season.optional(),term_year:z.number().int().optional(),instructor_name:optText,resource_type_name:z.string(),content_kind:contentKind,file_count:z.number().int(),duplicate_count:z.number().int(),pending_since:timestamp,escalation_at:timestamp,is_escalated:z.boolean(),is_own_upload:z.boolean()}) satisfies z.ZodType<DTO.ModerationQueueItem>;
+const moderationQuery = z.strictObject({...page,course_id:uuid.optional(),school_id:uuid.optional()});
+export const moderationQueueSchema = op(listSchema(queueItem),200,moderationQuery);
+export const escalatedSchema = op(listSchema(queueItem),200,moderationQuery);
+const moderationFile = fileViewSchema.omit({revision_id:true,created_at:true,upload_completed_at:true}).extend({extracted_preview:optText});
+const moderationDetail = z.object({...resourceFields,resource_id:uuid,revision_id:uuid,revision_number:z.number().int(),tags:z.array(z.string()),files:z.array(moderationFile),duplicate_flags:z.array(z.object({candidate_resource_id:uuid,candidate_title:z.string(),candidate_status:resourceStatus,similarity:z.number(),created_at:timestamp})),reports:z.array(z.object({reporter_id:uuid,reporter_name:z.string(),reason:z.string(),created_at:timestamp})),audit_history:z.array(auditSchema.omit({entity_type:true,entity_id:true})),pending_since:timestamp.optional(),escalation_at:timestamp.optional(),is_escalated:z.boolean(),is_own_upload:z.boolean(),updated_at:timestamp}).omit({id:true,term_id:true,instructor_id:true,helpful_count:true,bookmark_count:true,download_count:true,is_bookmarked:true,has_voted_helpful:true}) satisfies z.ZodType<DTO.ModerationResourceDetail>;
+export const moderationDetailSchema = op(moderationDetail,200,empty,noBody,idParams);
+export const moderationPreviewSchema = op(z.object({file_id:uuid,url:z.url(),expires_at:timestamp}),201,empty,noBody,downloadParams);
+export const reviewResourceSchema = op(z.object({resource_id:uuid,status:resourceStatus}),200,empty,z.strictObject({decision:z.enum(['published','changes_requested','rejected','hidden','archived']),reason:text(2000).optional()}).refine(v=>!['changes_requested','rejected'].includes(v.decision)||!!v.reason),idParams);
+export const resourceHistorySchema = op(listSchema(auditSchema),200,pageQuery,noBody,idParams);
+const notificationSchema = z.object({...base,event_id:uuid,kind:z.string(),topic:z.string(),entity_id:uuid,resource_id:uuid.optional(),resource_title:optText,course_id:uuid.optional(),course_code:optText,course_title:optText,payload:z.record(z.string(),z.unknown()),is_read:z.boolean(),read_at:timestamp.optional()}) satisfies z.ZodType<DTO.NotificationItem>;
+export const notificationsSchema = op(listSchema(notificationSchema),200,z.strictObject({...page,unread_only:flag}));
+export const unreadCountSchema = op(z.object({unread_count:z.number().int()}));
+export const readNotificationSchema = op(z.object({id:uuid,read_at:timestamp}),200,empty,noBody,idParams);
+export const readAllNotificationsSchema = op(z.object({marked_count:z.number().int()}));
+const preferencesSchema = z.object({user_id:uuid,email_enabled:z.boolean()}) satisfies z.ZodType<DTO.NotificationPreferences>;
+export const getPreferencesSchema = op(preferencesSchema);
+export const putPreferencesSchema = op(preferencesSchema,200,empty,z.strictObject({email_enabled:z.boolean()}));
+export const listFollowsSchema = op(listSchema(z.object({course_id:uuid,course_code:z.string(),course_title:z.string(),school_id:uuid,school_abbreviation:z.string(),followed_at:timestamp})),200,pageQuery);
+export const followSchema = op(z.object({course_id:uuid,following:z.boolean()}),200,empty,noBody,idParams);
+export const unfollowSchema = followSchema;
+const reason = {reason:text(2000)};
+const reasonBody = z.strictObject(reason);
+const upperCode = text(60).regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/);
+const durationYears = z.number().int().min(1).max(32767);
+const named = {name:text(200)};
+const description = text(10000);
+const patch = <T extends z.ZodRawShape>(shape:T) => z.strictObject({...shape,...reason}).refine(v=>Object.keys(v).some(k=>k!=='reason'), 'At least one change required');
+export const createAdminCampusSchema = op(campusSchema,201,empty,z.strictObject({code:upperCode,...named,city:text(200),location:text(500).optional(),...reason}));
+export const updateAdminCampusSchema = op(campusSchema,200,empty,patch({name:named.name.optional(),city:text(200).optional(),location:text(500).nullable().optional(),is_active:z.boolean().optional()}),idParams);
+export const createAdminSchoolSchema = op(schoolSchema,201,empty,z.strictObject({campus_id:uuid,...named,abbreviation:upperCode,...reason}));
+export const updateAdminSchoolSchema = op(schoolSchema,200,empty,patch({name:named.name.optional(),abbreviation:upperCode.optional(),is_active:z.boolean().optional()}),idParams);
+export const createAdminProgrammeSchema = op(programmeSchema,201,empty,z.strictObject({school_id:uuid,...named,duration_years:durationYears,...reason}));
+export const updateAdminProgrammeSchema = op(programmeSchema,200,empty,patch({name:named.name.optional(),duration_years:durationYears.optional(),is_active:z.boolean().optional()}),idParams);
+const courseCode = text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/);
+export const createAdminCourseSchema = op(courseSchema,201,empty,z.strictObject({school_id:uuid,code:courseCode,title:text(200),...reason}));
+export const updateAdminCourseSchema = op(courseSchema,200,empty,patch({code:courseCode.optional(),title:text(200).optional(),is_active:z.boolean().optional()}),idParams);
+export const createAdminInstructorSchema = op(instructorSchema,201,empty,z.strictObject({...named,description:description.optional(),school_ids:z.array(uuid).max(100).refine(v=>new Set(v).size===v.length),...reason}));
+export const updateAdminInstructorSchema = op(instructorSchema,200,empty,patch({name:named.name.optional(),description:description.nullable().optional(),is_active:z.boolean().optional()}),idParams);
+export const createAdminResourceTypeSchema = op(resourceTypeSchema,201,empty,z.strictObject({...named,description:description.optional(),...reason}));
+export const updateAdminResourceTypeSchema = op(resourceTypeSchema,200,empty,patch({name:named.name.optional(),description:description.nullable().optional(),is_active:z.boolean().optional()}),idParams);
+const domainSchema = z.object({...base,domain:z.string(),school_id:uuid.optional(),is_active:z.boolean()});
+export const createAdminAllowedDomainSchema = op(domainSchema,201,empty,z.strictObject({domain:text(253).toLowerCase().regex(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/),school_id:uuid.optional(),...reason}));
+export const updateAdminAllowedDomainSchema = op(domainSchema,200,empty,patch({school_id:uuid.optional(),clear_school:z.boolean().optional(),is_active:z.boolean().optional()}).refine(v=>!(v.school_id&&v.clear_school)),idParams);
+export const createAdminTagSchema = op(tagSchema,201,empty,z.strictObject({name:text(60),...reason}));
+export const updateAdminTagSchema = op(tagSchema,200,empty,patch({name:text(60).optional(),is_active:z.boolean().optional()}),idParams);
+export const adminDomainsSchema = op(listSchema(domainSchema),200,pageQuery);
+export const createTermSchema = op(termSchema,201,empty,z.strictObject({season,year:z.number().int().min(1).max(9999),...reason}));
+export const createOfferingSchema = op(offeringSchema,201,empty,z.strictObject({course_id:uuid,term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),...reason}));
+export const mergeOfferingsSchema = op(z.object({reassigned_resources:z.number().int()}),200,empty,z.strictObject({source_offering_id:uuid,target_offering_id:uuid,...reason}).refine(v=>v.source_offering_id!==v.target_offering_id));
+export const linkCoursesProgrammesSchema = op(noBody,204,empty,z.strictObject({programme_id:uuid,...reason}),idParams);
+export const unlinkCoursesProgrammesSchema = op(noBody,204,empty,reasonBody,idParams.extend({programmeId:uuid}));
+export const linkCoursesAliasesSchema = op(aliasSchema,201,empty,z.strictObject({alias:text(200),...reason}),idParams);
+export const unlinkCoursesAliasesSchema = op(noBody,204,empty,reasonBody,idParams.extend({aliasId:uuid}));
+export const linkInstructorsSchoolsSchema = op(noBody,204,empty,z.strictObject({school_id:uuid,...reason}),idParams);
+export const unlinkInstructorsSchoolsSchema = op(noBody,204,empty,reasonBody,idParams.extend({schoolId:uuid}));
+const adminUserSchema = z.object({...base,email:z.email(),email_verified:z.boolean(),display_name:z.string(),programme_id:uuid.optional(),programme_name:optText,admission_year:year.optional(),is_suspended:z.boolean(),suspended_at:timestamp.optional(),suspension_reason:optText,roles:z.array(role),moderator_scopes:z.array(scopeSchema).optional()}) satisfies z.ZodType<DTO.AdminUserSummary>;
+export const adminUsersSchema = op(listSchema(adminUserSchema),200,z.strictObject({...page,q:text(200).optional(),role:role.optional(),is_suspended:flag,programme_id:uuid.optional()}));
+const privilegedRole = z.enum(['moderator','administrator']);
+export const grantRoleSchema = op(adminUserSchema,200,empty,z.strictObject({role_code:privilegedRole,...reason}),idParams);
+export const revokeRoleSchema = op(noBody,204,empty,reasonBody,idParams.extend({role:privilegedRole}));
+export const replaceScopesSchema = op(adminUserSchema,200,empty,z.strictObject({scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100).refine(v=>new Set(v.map(s=>s.programme_id+':'+s.admission_year)).size===v.length),...reason}),idParams);
+export const suspendUserSchema = op(adminUserSchema,200,empty,reasonBody,idParams);
+export const unsuspendUserSchema = suspendUserSchema;
+export const adminSupportSchema = op(listSchema(supportRequestSchema.extend({requester_name:z.string(),requester_email:z.email()})),200,z.strictObject({...page,status:supportRequestSchema.shape.status.optional(),category:supportRequestSchema.shape.category.optional()}));
+export const reviewSupportSchema = op(supportRequestSchema,200,empty,z.strictObject({approve:z.boolean(),...reason}),idParams);
+export const hiddenResourcesSchema = op(listSchema(contributionSummarySchema),200,pageQuery);
+export const removeResourceSchema = op(noBody,204,empty,reasonBody,idParams);
+export const noResultQueriesSchema = op(listSchema(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp})),200,pageQuery);
+export const auditLogsSchema = op(listSchema(auditSchema),200,z.strictObject({...page,actor_id:uuid.optional(),entity_type:text(100).optional(),entity_id:uuid.optional(),action:text(100).optional()}));
+export const statsSchema = op(z.object({total_users:z.number().int(),verified_active_users:z.number().int(),suspended_users:z.number().int(),published_resources:z.number().int(),pending_review_resources:z.number().int(),hidden_resources:z.number().int(),check_failed_resources:z.number().int(),pending_support_requests:z.number().int(),pending_catalogue_moderator:z.number().int(),pending_catalogue_admin:z.number().int(),top_no_result_searches:z.array(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp}))}));
+
 export const schemas = {
+  getQuota: getQuotaSchema,
+  listMyResources: listMyResourcesSchema,
+  createDraft: createDraftSchema,
+  manageContribution: manageContributionSchema,
+  updateDraft: updateDraftSchema,
+  deleteDraft: deleteDraftSchema,
+  editMetadata: editMetadataSchema,
+  createRevision: createRevisionSchema,
+  uploadURL: uploadURLSchema,
+  completeUpload: completeUploadSchema,
+  removeDraftFile: removeDraftFileSchema,
+  submitResource: submitResourceSchema,
+  getResource: getResourceSchema,
+  relatedResources: relatedResourcesSchema,
+  downloadURL: downloadURLSchema,
+  listBookmarks: listBookmarksSchema,
+  addBookmark: addBookmarkSchema,
+  removeBookmark: removeBookmarkSchema,
+  addHelpful: addHelpfulSchema,
+  removeHelpful: removeHelpfulSchema,
+  reportResource: reportResourceSchema,
+  search: searchSchema,
+  suggestions: suggestionsSchema,
+  moderationQueue: moderationQueueSchema,
+  escalated: escalatedSchema,
+  moderationDetail: moderationDetailSchema,
+  moderationPreview: moderationPreviewSchema,
+  reviewResource: reviewResourceSchema,
+  resourceHistory: resourceHistorySchema,
+  notifications: notificationsSchema,
+  unreadCount: unreadCountSchema,
+  readNotification: readNotificationSchema,
+  readAllNotifications: readAllNotificationsSchema,
+  getPreferences: getPreferencesSchema,
+  putPreferences: putPreferencesSchema,
+  listFollows: listFollowsSchema,
+  follow: followSchema,
+  unfollow: unfollowSchema,
+  createAdminCampus: createAdminCampusSchema,
+  updateAdminCampus: updateAdminCampusSchema,
+  createAdminSchool: createAdminSchoolSchema,
+  updateAdminSchool: updateAdminSchoolSchema,
+  createAdminProgramme: createAdminProgrammeSchema,
+  updateAdminProgramme: updateAdminProgrammeSchema,
+  createAdminCourse: createAdminCourseSchema,
+  updateAdminCourse: updateAdminCourseSchema,
+  createAdminInstructor: createAdminInstructorSchema,
+  updateAdminInstructor: updateAdminInstructorSchema,
+  createAdminResourceType: createAdminResourceTypeSchema,
+  updateAdminResourceType: updateAdminResourceTypeSchema,
+  createAdminAllowedDomain: createAdminAllowedDomainSchema,
+  updateAdminAllowedDomain: updateAdminAllowedDomainSchema,
+  createAdminTag: createAdminTagSchema,
+  updateAdminTag: updateAdminTagSchema,
+  adminDomains: adminDomainsSchema,
+  createTerm: createTermSchema,
+  createOffering: createOfferingSchema,
+  mergeOfferings: mergeOfferingsSchema,
+  linkCoursesProgrammes: linkCoursesProgrammesSchema,
+  unlinkCoursesProgrammes: unlinkCoursesProgrammesSchema,
+  linkCoursesAliases: linkCoursesAliasesSchema,
+  unlinkCoursesAliases: unlinkCoursesAliasesSchema,
+  linkInstructorsSchools: linkInstructorsSchoolsSchema,
+  unlinkInstructorsSchools: unlinkInstructorsSchoolsSchema,
+  adminUsers: adminUsersSchema,
+  grantRole: grantRoleSchema,
+  revokeRole: revokeRoleSchema,
+  replaceScopes: replaceScopesSchema,
+  suspendUser: suspendUserSchema,
+  unsuspendUser: unsuspendUserSchema,
+  adminSupport: adminSupportSchema,
+  reviewSupport: reviewSupportSchema,
+  hiddenResources: hiddenResourcesSchema,
+  removeResource: removeResourceSchema,
+  noResultQueries: noResultQueriesSchema,
+  auditLogs: auditLogsSchema,
+  stats: statsSchema,
+
   allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, beforeUserCreated: beforeUserCreatedSchema,
   getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
   listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,

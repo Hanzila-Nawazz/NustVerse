@@ -20,3 +20,7 @@ permission denial without grants. Local fixture credentials only, no hosted acce
 withTx also accepts an optional signal, checks it before acquisition and commit, and rolls back/releases on failure. Actor transactions use a per-subject advisory lock plus existing profile row lock before fresh authorization. Read operations use repeatable-read snapshots. Disposable tests use nonowner api_fixture and api_denied roles with fixture-only policies, not proposed production grants.
 
 A rollback failure marks the client for disposal before release; broken transaction state is never returned to the pool.
+
+## API features snapshot option
+withTx also accepts repeatableRead?:boolean for the optional search analytics transaction. Set isolation
+in BEGIN before the statement-timeout query; ordinary read-only snapshots remain REPEATABLE READ READ ONLY.

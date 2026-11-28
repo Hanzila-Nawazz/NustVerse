@@ -28,3 +28,8 @@ P0002 not_found; P0001 business helpers use operation-specific explicit mapping,
 Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
 all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
 validate exact output schemas. This module participates in >=60% API coverage across all source.
+
+## API features privacy
+Unsubmitted drafts are unavailable to reviewers. Detail history is bounded to the latest 100 audit entries;
+the dedicated history endpoint paginates all entries. Duplicate candidates require publication or the
+reviewer's own course scope. Audit details are allowlisted; raw scanner or storage diagnostics stay private.

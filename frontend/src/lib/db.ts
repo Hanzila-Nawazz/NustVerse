@@ -14,12 +14,12 @@ export function getPool(): Pool {
   }
   return state.nustversePool;
 }
-export async function withTx<T>(fn: (tx: PoolClient) => Promise<T>, options: { readOnly?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+export async function withTx<T>(fn: (tx: PoolClient) => Promise<T>, options: { readOnly?: boolean; repeatableRead?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   options.signal?.throwIfAborted();
   const tx = await getPool().connect();
   let discard = false;
   try {
-    await tx.query(options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
+    await tx.query(options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : options.repeatableRead ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
     await tx.query("SELECT set_config('statement_timeout',$1,true)", [String(getConfig().DB_STATEMENT_TIMEOUT)]);
     const result = await fn(tx);
     options.signal?.throwIfAborted();

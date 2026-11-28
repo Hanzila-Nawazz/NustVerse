@@ -1,5 +1,5 @@
 import 'server-only';
-import { Client } from 'minio';
+import { Client, CopyConditions } from 'minio';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { createHash, createHmac } from 'node:crypto';
@@ -55,9 +55,9 @@ export async function createUpload(input: { key: string; byteSize: number; conte
   const signature = hmac(key, `AWS4-HMAC-SHA256\n${date}\n${scope}\n${hash(canonical)}`).toString('hex');
   return { url: `${url.origin}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`, method: 'PUT', headers: { 'Content-Length': String(input.byteSize), 'Content-Type': input.contentType }, expires_at: input.expiresAt.toISOString() };
 }
-export async function headQuarantine(key: string): Promise<{ size: number; lastModified: Date }> {
+export async function headQuarantine(key: string): Promise<{ size: number; lastModified: Date; etag: string }> {
   validKey(key);
-  try { const stat = await getClients().internal.statObject(getConfig().STORAGE_QUARANTINE_BUCKET, key); return { size: stat.size, lastModified: stat.lastModified }; }
+  try { const stat = await getClients().internal.statObject(getConfig().STORAGE_QUARANTINE_BUCKET, key); return { size: stat.size, lastModified: stat.lastModified, etag: stat.etag }; }
   catch { throw new AppError(503, 'dependency_unavailable'); }
 }
 const mime: Record<FileFormat, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip' };
@@ -79,4 +79,14 @@ export async function deleteObject(container: string, key: string): Promise<void
 export async function probeStorage(): Promise<void> {
   const c = getConfig();
   if (!await getClients().internal.bucketExists(c.STORAGE_QUARANTINE_BUCKET) || !await getClients().internal.bucketExists(c.STORAGE_CLEAN_BUCKET)) throw new Error('Storage unavailable');
+}
+
+// The destination has no client PUT URL. Conditional copy pins the HEAD-validated bytes even
+// if a previously started PUT finishes on the source after its signed request has expired.
+export async function pinQuarantine(source: string, destination: string, etag: string): Promise<void> {
+  validKey(source); validKey(destination);
+  if(source===destination || !/^[a-f0-9]{32}(?:-[0-9]+)?$/i.test(etag))throw new AppError(422,'invalid_upload');
+  const c=getConfig(),conditions=new CopyConditions();conditions.setMatchETag(etag);
+  try { await getClients().internal.copyObject(c.STORAGE_QUARANTINE_BUCKET,destination,`/${c.STORAGE_QUARANTINE_BUCKET}/${source}`,conditions); }
+  catch(e) { if((e as {code?:string}).code==='PreconditionFailed')throw new AppError(409,'upload_not_finalized');throw new AppError(503,'dependency_unavailable'); }
 }

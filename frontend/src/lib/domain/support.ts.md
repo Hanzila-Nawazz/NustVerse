@@ -29,4 +29,8 @@ all operations success, every guard boundary, invalid state, rollback, repeat su
 validate exact output schemas. This module participates in >=60% API coverage across all source.
 
 ## API core phase clarification
-API core phase implements createSupport and listMySupport for verified existing profiles, including suspended-account appeals. Administrative support review remains a later identity/admin phase and has no executable stub.
+API core phase implements createSupport and listMySupport for verified existing profiles, including suspended-account appeals. Administrative support review and listing are now implemented in domain/admin.ts.
+
+## API features ownership
+Administrative adminSupport and reviewSupport operations are implemented in domain/admin.ts, sharing
+its global account-write serialization and audits. This module continues to own createSupport/listMySupport.

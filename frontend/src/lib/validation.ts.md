@@ -18,4 +18,9 @@ Create tests for every operation, valid and invalid samples, SQL enum parity, ch
 headers/body idempotency mismatch, nullable patch semantics and pagination.
 
 ## API core phase clarification
-This bounded phase explicitly enumerates its 33 implemented operations. Future operations stay blueprinted, without permissive runtime schemas. The full planned inventory remains 110. The generated OpenAPI and Edge inventory expose only implemented operations. Output projections run in production as well as tests. Terms and offerings reject include_inactive because those tables have no is_active column; offerings filter active parent entities.
+The implementation explicitly enumerates all 110 operations, without permissive runtime schemas. OpenAPI and the Edge inventory expose the same complete operation set. Output projections run in production as well as tests. Terms and offerings reject include_inactive because those tables have no is_active column; offerings filter active parent entities.
+
+## API features completion
+All 110 operations now have explicit schemas. Core and feature output projections satisfy the wire DTOs.
+Submission documents its optional Idempotency-Key header and rejects any supplied mismatch, including empty.
+Permanent administrative resource removal requires ReasonRequest for its immutable audit tombstone.

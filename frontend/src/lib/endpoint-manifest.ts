@@ -235,6 +235,622 @@ export const endpoints = [
     "srs": "CAT5 ADM2 ADM4"
   },
   {
+    "operationId": "getQuota",
+    "method": "GET",
+    "path": "/api/v1/me/upload-quota",
+    "guard": "Student",
+    "status": 200,
+    "srs": "UPL8"
+  },
+  {
+    "operationId": "listMyResources",
+    "method": "GET",
+    "path": "/api/v1/me/resources",
+    "guard": "Student",
+    "status": 200,
+    "srs": "UPL5-7 PER4"
+  },
+  {
+    "operationId": "createDraft",
+    "method": "POST",
+    "path": "/api/v1/resources/drafts",
+    "guard": "Student",
+    "status": 201,
+    "srs": "UPL1 UPL5-6"
+  },
+  {
+    "operationId": "manageContribution",
+    "method": "GET",
+    "path": "/api/v1/resources/{id}/manage",
+    "guard": "Owner",
+    "status": 200,
+    "srs": "UPL5-7 CHK3-6"
+  },
+  {
+    "operationId": "updateDraft",
+    "method": "PATCH",
+    "path": "/api/v1/resources/{id}/draft",
+    "guard": "Owner",
+    "status": 200,
+    "srs": "UPL5-6"
+  },
+  {
+    "operationId": "deleteDraft",
+    "method": "DELETE",
+    "path": "/api/v1/resources/{id}/draft",
+    "guard": "Owner",
+    "status": 204,
+    "srs": "UPL5"
+  },
+  {
+    "operationId": "editMetadata",
+    "method": "PATCH",
+    "path": "/api/v1/resources/{id}/metadata",
+    "guard": "Owner",
+    "status": 200,
+    "srs": "UPL7"
+  },
+  {
+    "operationId": "createRevision",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/revisions",
+    "guard": "Owner",
+    "status": 201,
+    "srs": "UPL2-3 UPL7"
+  },
+  {
+    "operationId": "uploadURL",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/revisions/{revisionId}/upload-urls",
+    "guard": "Owner",
+    "status": 201,
+    "srs": "UPL2 UPL4"
+  },
+  {
+    "operationId": "completeUpload",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete",
+    "guard": "Owner",
+    "status": 200,
+    "srs": "UPL4 CHK7"
+  },
+  {
+    "operationId": "removeDraftFile",
+    "method": "DELETE",
+    "path": "/api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}",
+    "guard": "Owner",
+    "status": 204,
+    "srs": "UPL2 UPL5"
+  },
+  {
+    "operationId": "submitResource",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/submit",
+    "guard": "Owner",
+    "status": 202,
+    "srs": "UPL1-8 CHK1-7"
+  },
+  {
+    "operationId": "getResource",
+    "method": "GET",
+    "path": "/api/v1/resources/{id}",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES1-3 CHK7"
+  },
+  {
+    "operationId": "relatedResources",
+    "method": "GET",
+    "path": "/api/v1/resources/{id}/related",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES7 PER4"
+  },
+  {
+    "operationId": "downloadURL",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/files/{fileId}/download-url",
+    "guard": "Student",
+    "status": 201,
+    "srs": "RES2-3 CHK7"
+  },
+  {
+    "operationId": "listBookmarks",
+    "method": "GET",
+    "path": "/api/v1/me/bookmarks",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES4 PER4"
+  },
+  {
+    "operationId": "addBookmark",
+    "method": "PUT",
+    "path": "/api/v1/resources/{id}/bookmark",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES4"
+  },
+  {
+    "operationId": "removeBookmark",
+    "method": "DELETE",
+    "path": "/api/v1/resources/{id}/bookmark",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES4"
+  },
+  {
+    "operationId": "addHelpful",
+    "method": "PUT",
+    "path": "/api/v1/resources/{id}/helpful",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES5"
+  },
+  {
+    "operationId": "removeHelpful",
+    "method": "DELETE",
+    "path": "/api/v1/resources/{id}/helpful",
+    "guard": "Student",
+    "status": 200,
+    "srs": "RES5"
+  },
+  {
+    "operationId": "reportResource",
+    "method": "POST",
+    "path": "/api/v1/resources/{id}/reports",
+    "guard": "Student",
+    "status": 201,
+    "srs": "RES6 MOD5"
+  },
+  {
+    "operationId": "search",
+    "method": "GET",
+    "path": "/api/v1/search",
+    "guard": "Student",
+    "status": 200,
+    "srs": "SRCH1-9 PER1 PER4"
+  },
+  {
+    "operationId": "suggestions",
+    "method": "GET",
+    "path": "/api/v1/search/suggestions",
+    "guard": "Student",
+    "status": 200,
+    "srs": "SRCH7"
+  },
+  {
+    "operationId": "notifications",
+    "method": "GET",
+    "path": "/api/v1/me/notifications",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF1-5"
+  },
+  {
+    "operationId": "unreadCount",
+    "method": "GET",
+    "path": "/api/v1/me/notifications/unread-count",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF5"
+  },
+  {
+    "operationId": "readNotification",
+    "method": "POST",
+    "path": "/api/v1/me/notifications/{id}/read",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF5"
+  },
+  {
+    "operationId": "readAllNotifications",
+    "method": "POST",
+    "path": "/api/v1/me/notifications/read-all",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF5"
+  },
+  {
+    "operationId": "getPreferences",
+    "method": "GET",
+    "path": "/api/v1/me/notification-preferences",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF6"
+  },
+  {
+    "operationId": "putPreferences",
+    "method": "PUT",
+    "path": "/api/v1/me/notification-preferences",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF6"
+  },
+  {
+    "operationId": "listFollows",
+    "method": "GET",
+    "path": "/api/v1/me/course-follows",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF4"
+  },
+  {
+    "operationId": "follow",
+    "method": "PUT",
+    "path": "/api/v1/courses/{id}/follow",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF4"
+  },
+  {
+    "operationId": "unfollow",
+    "method": "DELETE",
+    "path": "/api/v1/courses/{id}/follow",
+    "guard": "Student",
+    "status": 200,
+    "srs": "NOTF4"
+  },
+  {
+    "operationId": "moderationQueue",
+    "method": "GET",
+    "path": "/api/v1/moderation/queue",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD1-2 MOD7"
+  },
+  {
+    "operationId": "moderationDetail",
+    "method": "GET",
+    "path": "/api/v1/moderation/resources/{id}",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD1-7 CHK3-7"
+  },
+  {
+    "operationId": "moderationPreview",
+    "method": "POST",
+    "path": "/api/v1/moderation/resources/{id}/files/{fileId}/preview-url",
+    "guard": "Reviewer",
+    "status": 201,
+    "srs": "MOD3 RES2 CHK7"
+  },
+  {
+    "operationId": "reviewResource",
+    "method": "POST",
+    "path": "/api/v1/moderation/resources/{id}/review",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD3-7 ADM4"
+  },
+  {
+    "operationId": "resourceHistory",
+    "method": "GET",
+    "path": "/api/v1/moderation/resources/{id}/history",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD6 ADM4"
+  },
+  {
+    "operationId": "escalated",
+    "method": "GET",
+    "path": "/api/v1/admin/moderation/escalated",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "MOD7"
+  },
+  {
+    "operationId": "hiddenResources",
+    "method": "GET",
+    "path": "/api/v1/admin/resources/hidden",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM3 MOD5"
+  },
+  {
+    "operationId": "noResultQueries",
+    "method": "GET",
+    "path": "/api/v1/admin/no-result-queries",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM5 SRCH9"
+  },
+  {
+    "operationId": "removeResource",
+    "method": "DELETE",
+    "path": "/api/v1/admin/resources/{id}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "ADM3 MOD5 ADM4"
+  },
+  {
+    "operationId": "createAdminCampus",
+    "method": "POST",
+    "path": "/api/v1/admin/campuses",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT1 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminCampus",
+    "method": "PATCH",
+    "path": "/api/v1/admin/campuses/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT1 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminSchool",
+    "method": "POST",
+    "path": "/api/v1/admin/schools",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT1 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminSchool",
+    "method": "PATCH",
+    "path": "/api/v1/admin/schools/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT1 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminProgramme",
+    "method": "POST",
+    "path": "/api/v1/admin/programmes",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT1-2 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminProgramme",
+    "method": "PATCH",
+    "path": "/api/v1/admin/programmes/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT1-2 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminCourse",
+    "method": "POST",
+    "path": "/api/v1/admin/courses",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT2 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminCourse",
+    "method": "PATCH",
+    "path": "/api/v1/admin/courses/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT2 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminInstructor",
+    "method": "POST",
+    "path": "/api/v1/admin/instructors",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT3 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminInstructor",
+    "method": "PATCH",
+    "path": "/api/v1/admin/instructors/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT3 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminResourceType",
+    "method": "POST",
+    "path": "/api/v1/admin/resource-types",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "ADM1 UPL1 ADM4"
+  },
+  {
+    "operationId": "updateAdminResourceType",
+    "method": "PATCH",
+    "path": "/api/v1/admin/resource-types/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM1 UPL1 ADM4"
+  },
+  {
+    "operationId": "createAdminAllowedDomain",
+    "method": "POST",
+    "path": "/api/v1/admin/domains",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "AUTH1 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminAllowedDomain",
+    "method": "PATCH",
+    "path": "/api/v1/admin/domains/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH1 ADM1 ADM4"
+  },
+  {
+    "operationId": "createAdminTag",
+    "method": "POST",
+    "path": "/api/v1/admin/tags",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "UPL1 ADM1 ADM4"
+  },
+  {
+    "operationId": "updateAdminTag",
+    "method": "PATCH",
+    "path": "/api/v1/admin/tags/{id}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "UPL1 ADM1 ADM4"
+  },
+  {
+    "operationId": "adminDomains",
+    "method": "GET",
+    "path": "/api/v1/admin/domains",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH1 ADM1"
+  },
+  {
+    "operationId": "createTerm",
+    "method": "POST",
+    "path": "/api/v1/admin/terms",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT3 ADM1 ADM4"
+  },
+  {
+    "operationId": "createOffering",
+    "method": "POST",
+    "path": "/api/v1/admin/offerings",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT3 ADM1 ADM4"
+  },
+  {
+    "operationId": "mergeOfferings",
+    "method": "POST",
+    "path": "/api/v1/admin/offerings/merge",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "CAT3 ADM1 ADM4"
+  },
+  {
+    "operationId": "linkCoursesProgrammes",
+    "method": "POST",
+    "path": "/api/v1/admin/courses/{id}/programmes",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "unlinkCoursesProgrammes",
+    "method": "DELETE",
+    "path": "/api/v1/admin/courses/{id}/programmes/{programmeId}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "linkCoursesAliases",
+    "method": "POST",
+    "path": "/api/v1/admin/courses/{id}/aliases",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "unlinkCoursesAliases",
+    "method": "DELETE",
+    "path": "/api/v1/admin/courses/{id}/aliases/{aliasId}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "linkInstructorsSchools",
+    "method": "POST",
+    "path": "/api/v1/admin/instructors/{id}/schools",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "unlinkInstructorsSchools",
+    "method": "DELETE",
+    "path": "/api/v1/admin/instructors/{id}/schools/{schoolId}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "CAT2-3 CAT6 ADM1 ADM4"
+  },
+  {
+    "operationId": "adminUsers",
+    "method": "GET",
+    "path": "/api/v1/admin/users",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM2 SEC7"
+  },
+  {
+    "operationId": "grantRole",
+    "method": "POST",
+    "path": "/api/v1/admin/users/{id}/roles",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "revokeRole",
+    "method": "DELETE",
+    "path": "/api/v1/admin/users/{id}/roles/{role}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "replaceScopes",
+    "method": "PUT",
+    "path": "/api/v1/admin/users/{id}/moderator-scopes",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "MOD1 ADM2 ADM4"
+  },
+  {
+    "operationId": "suspendUser",
+    "method": "POST",
+    "path": "/api/v1/admin/users/{id}/suspend",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM2 ADM4 SEC3"
+  },
+  {
+    "operationId": "unsuspendUser",
+    "method": "POST",
+    "path": "/api/v1/admin/users/{id}/unsuspend",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM2 ADM4 SEC3"
+  },
+  {
+    "operationId": "adminSupport",
+    "method": "GET",
+    "path": "/api/v1/admin/support-requests",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "PROF5 ADM2"
+  },
+  {
+    "operationId": "reviewSupport",
+    "method": "POST",
+    "path": "/api/v1/admin/support-requests/{id}/review",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "PROF5 ADM2 ADM4"
+  },
+  {
+    "operationId": "auditLogs",
+    "method": "GET",
+    "path": "/api/v1/admin/audit-logs",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM4"
+  },
+  {
+    "operationId": "stats",
+    "method": "GET",
+    "path": "/api/v1/admin/stats",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM5"
+  },
+  {
     "operationId": "healthz",
     "method": "GET",
     "path": "/api/v1/healthz",

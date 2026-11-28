@@ -8,6 +8,7 @@ export async function actorTx<T>(ctx: RequestContext, guard: Guard, readOnly: bo
   if (!ctx.actor) throw new AppError(401, 'unauthorized');
   return ctx.deps.withTx(async tx => {
     if (!readOnly) {
+      if (guard === 'Admin') await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('nustverse:admin-writes',0))");
       // Serialize first profile creation and subsequent account writes for the same verified subject.
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [ctx.actor!.id]);
       await tx.query('SELECT id FROM public.profiles WHERE id=$1 FOR UPDATE', [ctx.actor!.id]);
@@ -24,3 +25,10 @@ export async function listRows<T>(tx: PoolClient, sql: string, values: unknown[]
   const rows = (await tx.query(sql + ` LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, query.per_page + 1, (query.page - 1) * query.per_page])).rows as T[];
   return listResponse(omitNulls(rows.slice(0, query.per_page)), query.page, query.per_page, undefined, rows.length > query.per_page);
 }
+
+export async function audit(tx: PoolClient, actorId: string, entity: string, id: string, action: string, reason?: string, details: Record<string,unknown> = {}) {
+  await tx.query('INSERT INTO public.audit_log(actor_id,entity_type,entity_id,action,reason,details) VALUES($1,$2,$3,$4,$5,$6)',[actorId,entity,id,action,reason??null,JSON.stringify(details)]);
+}
+// Audit consumers receive only fields intentionally written for the API, never arbitrary worker details.
+export const safeAuditDetails = `jsonb_strip_nulls(jsonb_build_object('previous_status',a.details->'previous_status','role_code',a.details->'role_code','file_id',a.details->'file_id','source_offering_id',a.details->'source_offering_id','target_offering_id',a.details->'target_offering_id'))`;
+export const auditFields = `a.id,a.actor_id,p.display_name AS actor_name,a.entity_type,a.entity_id,a.action,a.reason,${safeAuditDetails} AS details,a.created_at`;

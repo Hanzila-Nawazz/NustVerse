@@ -6,7 +6,20 @@ export class AppError extends Error {
     this.name = 'AppError';
   }
 }
+const submitErrors: Record<string,[number,string]> = {
+  'Idempotency key already used':[409,'idempotency_conflict'],
+  'Resource cannot be submitted by this user in this state':[409,'invalid_state'],
+  'Sharing rights confirmation required':[422,'validation_error'],
+  'Complete the upload details before submission':[422,'validation_error'],
+  'Resource type is inactive':[422,'validation_error'],
+  'Complete all file uploads before submission':[422,'validation_error'],
+  'Daily upload limit reached':[429,'upload_quota_exceeded'],
+};
 const helperErrors: Record<string, Record<string, [number, string]>> = {
+  submitResource: submitErrors,
+  editMetadata: {'Contribution cannot be edited in its current state':[409,'invalid_state']},
+  reviewResource: {'Invalid review decision':[409,'invalid_state'],'A reason is required':[422,'validation_error']},
+  reviewSupport: {'Request already reviewed':[409,'invalid_state'],'Decision and reason required':[422,'validation_error']},
   changeOwnBatch: { 'Further batch changes require administrator approval': [409, 'batch_change_requires_approval'] },
   createCatalogueRequest: { 'A missing option must be requested from an editable draft': [409, 'invalid_state'] },
 };
@@ -18,7 +31,7 @@ export function toAppError(error: unknown, operationId = ''): AppError {
   const status = ({ '23505': 409, '23514': 422, '23503': 422, '22P02': 400, '42501': 403, P0002: 404 } as Record<string, number>)[sqlCode];
   if (status) return new AppError(status, ({ 409: 'conflict', 422: 'validation_error', 400: 'bad_request', 403: 'forbidden', 404: 'not_found' })[status as 409]);
   const helper = sqlCode === 'P0001' && helperErrors[operationId]?.[e?.message ?? ''];
-  if (helper) return new AppError(...helper);
+  if (helper) return new AppError(helper[0],helper[1],undefined,helper[1]==='upload_quota_exceeded'?86400:undefined);
   if (sqlCode === '57014' || sqlCode.startsWith('08') || ['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'ENOTFOUND', '53300', '57P01'].includes(sqlCode) || ['AbortError', 'TimeoutError'].includes(e?.name ?? '')) return new AppError(503, 'dependency_unavailable');
   return new AppError(500, 'internal_error');
 }

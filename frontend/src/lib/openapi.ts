@@ -24,12 +24,12 @@ for (const endpoint of endpoints) {
     method:endpoint.method.toLowerCase() as 'get' | 'post' | 'put', path:endpoint.path, operationId:endpoint.operationId,
     summary:endpoint.operationId, description:`${endpoint.srs}. Guard: ${endpoint.guard}. ${endpoint.guard === 'Reviewer' ? 'Fresh moderator appointment and programme scope, or administrator for the second review stage.' : ''}${['Hook','Internal'].includes(endpoint.guard) ? 'Private listener only; blocked at public Kong ingress.' : ''}`,
     security:['Public','Hook','Internal'].includes(endpoint.guard) ? [] : [{bearerAuth:[]}],
-    request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body}}}} : {}) },
+    request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : endpoint.operationId === 'submitResource' ? {headers:z.object({'Idempotency-Key':z.uuid().optional()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body}}}} : {}) },
     responses,
   });
 }
 export function getOpenApiDocument() {
-  return new OpenApiGeneratorV31(registry.definitions).generateDocument({openapi:'3.1.0',info:{title:'NustVerse API',version:'0.1.0',description:'Implemented API core phase. Remaining endpoint contracts are in blueprint/ENDPOINTS.md.'},servers:[{url:'/'}]});
+  return new OpenApiGeneratorV31(registry.definitions).generateDocument({openapi:'3.1.0',info:{title:'NustVerse API',version:'0.1.0',description:'Complete backend endpoint inventory. Release acceptance gates are documented in DATABASE_PROGRESS.md.'},servers:[{url:'/'}]});
 }
 export async function getSwaggerHtml(nonce: string): Promise<string> {
   if (!/^[a-zA-Z0-9_-]{16,128}$/.test(nonce)) throw new Error('Invalid CSP nonce');

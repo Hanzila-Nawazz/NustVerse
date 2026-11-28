@@ -62,6 +62,6 @@ export async function requireOwner(tx: Querier, actor: Actor, resourceId: string
 export async function requireReviewer(tx: Querier, actor: Actor, resourceId: string): Promise<void> {
   await authorize(await loadActor(tx, actor.id), 'Reviewer');
   const result = await tx.query(`SELECT r.id FROM public.resources r JOIN public.course_offerings o ON o.id=r.offering_id
-    WHERE r.id=$1 AND app_private.can_moderate_course($2,o.course_id)`, [resourceId, actor.id]);
+    WHERE r.id=$1 AND (app_private.has_role($2,'administrator') OR app_private.can_moderate_course($2,o.course_id))`, [resourceId, actor.id]);
   if (!result.rows.length) throw new AppError(404, 'not_found');
 }

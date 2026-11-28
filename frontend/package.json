@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "bash ../scripts/test-api-core.sh",
+    "test:storage": "bash ../scripts/test-api-storage.sh",
     "test:smoke": "node tests/smoke.mjs"
   },
   "dependencies": {

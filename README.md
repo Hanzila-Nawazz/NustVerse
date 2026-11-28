@@ -32,7 +32,7 @@ Follow the [local setup guide](docs/database/local-development.md) for prerequis
 
 Work on a feature branch and open a pull request for a teammate to review before merging into `main`. Keep each change focused and describe its purpose and verification. Never commit secrets or real student data.
 
-Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory contains the API-only Next.js core and later-phase blueprints; services/ contains the implemented NATS Go workers and [shared Go library](services/pkg/README.md). See the [worker runbook](services/README.md). The [API core runbook](frontend/README.md) documents the implemented auth, profile and catalogue phase and its local checks.
+Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory contains the complete API-only Next.js backend and retained blueprints; services/ contains the implemented NATS Go workers and [shared Go library](services/pkg/README.md). See the [worker runbook](services/README.md). The [API runbook](frontend/README.md) documents the implemented backend and local verification and its local checks.
 
 ## Approved API architecture
 Backend only: Kong -> Next.js route handlers in frontend/src/app/api/v1 -> Supabase PostgreSQL/Auth,

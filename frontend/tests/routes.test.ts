@@ -7,6 +7,7 @@ import { endpoints,matchEndpoint } from '@/lib/endpoint-manifest';
 import { middleware } from '@/middleware';
 import { AppError } from '@/lib/errors';
 import { id,otherId,time,actor,config,makeDeps,ownProfile,session } from './helpers';
+import { featureOutputs,featureBodies } from './feature-fixtures';
 const base={id,created_at:time,is_active:true};
 const campus={...base,code:'TEST',name:'Test',city:'Test'};
 const school={...base,campus_id:id,name:'Test',abbreviation:'TEST'};
@@ -14,11 +15,13 @@ const programme={...base,school_id:id,name:'Test',duration_years:4};
 const course={...base,school_id:id,code:'CS-101',normalized_code:'CS101',title:'Testing'};
 const request={id,created_at:time,requester_id:id,programme_id:id,kind:'course',proposed_name:'Testing',status:'pending_moderator'};
 function sample(operationId: OperationId): unknown {
+  if(Object.hasOwn(featureOutputs,operationId))return featureOutputs[operationId];
   const item=({listCampuses:campus,listSchools:school,listProgrammes:programme,listCourses:course,listInstructors:{...base,name:'Test'},listTerms:{id,created_at:time,season:'Fall',year:2026},listResourceTypes:{...base,name:'Notes'},listOfferings:{id,created_at:time,course_id:id,course_code:'CS101',course_title:'Testing'},listTags:{...base,name:'test'},listMyCatalogueRequests:request,catalogueQueue:request,listUserResources:{id,status:'published',updated_at:time},listMySupport:{id,user_id:id,category:'other',reason:'Help',status:'pending',created_at:time}} as Record<string,unknown>)[operationId];
   if(item) return {items:[item],pagination:{page:1,per_page:20,has_more:false}};
   return ({allowedDomains:{domains:['example.test']},register:{verification_required:true},login:session,refreshSession:session,logout:undefined,verifyEmail:session,resendVerification:{verification_required:true},beforeUserCreated:{},getMyProfile:ownProfile,upsertMyProfile:ownProfile,changeOwnBatch:ownProfile,getPublicProfile:{id,display_name:'Student',published_resource_count:0,helpful_vote_total:0},createSupport:{id,user_id:id,category:'other',reason:'Help',status:'pending',created_at:time},getCourse:{...course,aliases:[],programmes:[]},createCatalogueRequest:request,reviewCatalogueRequest:request,healthz:{status:'ok'},readyz:{status:'ready'},openapi:{openapi:'3.1.0'},swagger:'<html></html>'} as Record<string,unknown>)[operationId];
 }
 function body(operationId: OperationId): unknown {
+  if(Object.hasOwn(featureBodies,operationId))return featureBodies[operationId];
   return ({register:{email:'a@example.test',password:'abcdef12'},login:{email:'a@example.test',password:'abcdef12'},refreshSession:{refresh_token:'test'},verifyEmail:{token_hash:'hash',type:'signup'},resendVerification:{email:'a@example.test'},beforeUserCreated:{user:{id:otherId,email:'a@example.test'}},upsertMyProfile:{display_name:'Student',programme_id:id,admission_year:2026,show_section:false,show_residence:false},changeOwnBatch:{admission_year:2025},createSupport:{category:'other',reason:'Help'},createCatalogueRequest:{kind:'course',proposed_name:'Testing'},reviewCatalogueRequest:{decision:'pending_admin',reason:'Reviewed'}} as Record<string,unknown>)[operationId];
 }
 const context={params:Promise.resolve({})};
@@ -44,8 +47,8 @@ describe('HTTP boundary', () => {
     const operation=vi.fn(async()=>sample(endpoint.operationId));
     const handler=apiRoute(endpoint.operationId,endpoint.guard,schemas[endpoint.operationId],operation,deps);
     const payload=body(endpoint.operationId);
-    const request=new NextRequest(`http://localhost${endpoint.path.replace('{id}',id)}`,{method:endpoint.method,headers:{authorization:'Bearer synthetic',...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
-    const response=await handler(request,{params:Promise.resolve(endpoint.path.includes('{id}')?{id}:{} as Record<string,string>)});
+    const request=new NextRequest(`http://localhost${endpoint.path.replace(/\{(\w+)\}/g,(_m,key)=>key==='role'?'moderator':id)+(endpoint.operationId==='suggestions'?'?q=te':'')}`,{method:endpoint.method,headers:{authorization:'Bearer synthetic',...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
+    const response=await handler(request,{params:Promise.resolve(Object.fromEntries([...endpoint.path.matchAll(/\{(\w+)\}/g)].map(m=>[m[1],m[1]==='role'?'moderator':id])))});
     expect(response.status).toBe(endpoint.status);
     expect(operation).toHaveBeenCalledOnce();
     expect(response.headers.get('cache-control')).toBe('no-store');

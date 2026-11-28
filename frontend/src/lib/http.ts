@@ -93,7 +93,12 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
           await auth.authorize(ctx.actor, guard);
           ctx.accessToken = request.headers.get('authorization')?.slice(7);
         }
-        if (!processOnly && guard !== 'Internal') await deps.rateLimit(`${operationId.startsWith('list') ? 'default' : operationId === 'beforeUserCreated' ? 'hook' : request.nextUrl.pathname.startsWith('/api/v1/auth/') ? 'auth' : 'default'}:${rateIdentity(request, config!)}`, request.nextUrl.pathname.startsWith('/api/v1/auth/') ? 10 : 120, 60);
+        if (!processOnly && guard !== 'Internal') {
+          const signing=operationId==='downloadURL'||operationId==='moderationPreview';
+          const search=operationId==='search'||operationId==='suggestions';
+          const authPath=request.nextUrl.pathname.startsWith('/api/v1/auth/');
+          await deps.rateLimit(`${signing?'download':search?'search':authPath?'auth':'default'}:${signing?ctx.actor!.id:rateIdentity(request,config!)}`,signing||search?60:authPath?10:120,60);
+        }
         const params = parse(schema.params, (await route.params) ?? {}, 400);
         const query: Record<string, string> = Object.create(null);
         for (const [key, value] of request.nextUrl.searchParams) { if (Object.hasOwn(query, key)) throw new AppError(400, 'bad_request'); query[key] = value; }
@@ -104,6 +109,10 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
         if (guard === 'Hook') body = deps.auth.verifyAuthHook(raw, request.headers);
         else if (raw) { try { body = JSON.parse(raw); } catch { throw new AppError(400, 'malformed_json'); } }
         const input = { params, query: parsedQuery, body: parse(schema.body, body, 422) };
+        if(operationId==='submitResource') {
+          const key=request.headers.get('idempotency-key');
+          if(key!==null && key!==(input.body as {idempotency_key:string}).idempotency_key)throw new AppError(409,'idempotency_conflict');
+        }
         signal.throwIfAborted();
         const result = await operation(ctx, input as { params: z.output<S['params']>; query: z.output<S['query']>; body: z.output<S['body']> });
         const endpoint = endpoints.find(e => e.operationId === operationId);

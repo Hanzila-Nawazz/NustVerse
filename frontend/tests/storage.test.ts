@@ -1,11 +1,11 @@
 import { describe,it,expect,vi,beforeEach,afterEach } from 'vitest';
 import { createHash,createHmac } from 'node:crypto';
-import { createUpload,headQuarantine,signCleanGet,deleteObject,probeStorage } from '@/lib/minio';
+import { createUpload,headQuarantine,signCleanGet,deleteObject,probeStorage,pinQuarantine } from '@/lib/minio';
 import { resetConfigForTest } from '@/lib/config';
 import { env,id,otherId,time } from './helpers';
-const mock=vi.hoisted(()=>({construct:vi.fn(),stat:vi.fn(),presign:vi.fn(),remove:vi.fn(),exists:vi.fn()}));
-vi.mock('minio',()=>({Client:class{constructor(options:unknown){mock.construct(options);}statObject=mock.stat;presignedGetObject=mock.presign;removeObject=mock.remove;bucketExists=mock.exists;}}));
-beforeEach(()=>{for(const[k,v]of Object.entries(env))vi.stubEnv(k,v);resetConfigForTest();vi.useFakeTimers();vi.setSystemTime(new Date(time));mock.stat.mockResolvedValue({size:42,lastModified:new Date(time)});mock.presign.mockResolvedValue('http://127.0.0.1:9000/unchanged-signed-url');mock.remove.mockResolvedValue(undefined);mock.exists.mockResolvedValue(true);});
+const mock=vi.hoisted(()=>({construct:vi.fn(),stat:vi.fn(),presign:vi.fn(),remove:vi.fn(),exists:vi.fn(),copy:vi.fn()}));
+vi.mock('minio',()=>({CopyConditions:class{matchETag='';setMatchETag(v:string){this.matchETag=v;}},Client:class{constructor(options:unknown){mock.construct(options);}statObject=mock.stat;presignedGetObject=mock.presign;removeObject=mock.remove;bucketExists=mock.exists;copyObject=mock.copy;}}));
+beforeEach(()=>{for(const[k,v]of Object.entries(env))vi.stubEnv(k,v);resetConfigForTest();vi.useFakeTimers();vi.setSystemTime(new Date(time));mock.stat.mockResolvedValue({size:42,lastModified:new Date(time),etag:'a'.repeat(32)});mock.presign.mockResolvedValue('http://127.0.0.1:9000/unchanged-signed-url');mock.remove.mockResolvedValue(undefined);mock.exists.mockResolvedValue(true);});
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();resetConfigForTest();vi.clearAllMocks();});
 const key=`${id}/${otherId}`;
 describe('private storage boundary',()=>{
@@ -32,7 +32,7 @@ describe('private storage boundary',()=>{
     for(const delta of [0,601000])await expect(createUpload({key,byteSize:42,contentType:'application/pdf',expiresAt:new Date(Date.now()+delta)})).rejects.toMatchObject({status:422});
   });
   it('uses internal HEAD and clean-only downloads with safe filenames',async()=>{
-    expect(await headQuarantine(key)).toEqual({size:42,lastModified:new Date(time)});expect(mock.stat.mock.calls[0][0]).toBe('quarantine');
+    expect(await headQuarantine(key)).toEqual({size:42,lastModified:new Date(time),etag:'a'.repeat(32)});expect(mock.stat.mock.calls[0][0]).toBe('quarantine');
     const url=await signCleanGet({key,originalName:'unsafe"\r\nname.pdf',format:'pdf',disposition:'inline',expiresAt:new Date(Date.now()+300000)});
     expect(url).toBe('http://127.0.0.1:9000/unchanged-signed-url');expect(mock.presign.mock.calls[0][0]).toBe('resources');
     expect(mock.presign.mock.calls[0][3]['response-content-disposition']).not.toContain('\r');
@@ -44,6 +44,15 @@ describe('private storage boundary',()=>{
     await expect(deleteObject('public',key)).rejects.toMatchObject({status:403});
     mock.remove.mockRejectedValue({code:'NoSuchKey'});await expect(deleteObject('quarantine',key)).resolves.toBeUndefined();
     mock.remove.mockRejectedValue(new Error('secret'));await expect(deleteObject('resources',key)).rejects.toMatchObject({status:503});
+  });
+  it('pins a conditional private copy before later PUTs can replace checked bytes',async()=>{
+    const destination=`${id}/${otherId}/${id}`;
+    await pinQuarantine(key,destination,'a'.repeat(32));
+    expect(mock.copy).toHaveBeenCalledWith('quarantine',destination,`/quarantine/${key}`,expect.objectContaining({matchETag:'a'.repeat(32)}));
+    mock.copy.mockRejectedValueOnce({code:'PreconditionFailed'});
+    await expect(pinQuarantine(key,destination,'a'.repeat(32))).rejects.toMatchObject({status:409});
+    mock.copy.mockRejectedValueOnce(new Error('private'));await expect(pinQuarantine(key,destination,'a'.repeat(32))).rejects.toMatchObject({status:503});
+    await expect(pinQuarantine(key,key,'bad')).rejects.toMatchObject({status:422});
   });
   it('checks both private buckets',async()=>{await probeStorage();expect(mock.exists).toHaveBeenCalledTimes(2);mock.exists.mockResolvedValue(false);await expect(probeStorage()).rejects.toThrow('Storage unavailable');});
 });

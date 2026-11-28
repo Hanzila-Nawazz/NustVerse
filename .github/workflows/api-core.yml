@@ -1,7 +1,7 @@
-name: Next API core
+name: Next API backend
 on:
   pull_request:
-    paths: ['frontend/**', 'supabase/migrations/**', 'blueprint/ENDPOINTS.md', 'scripts/test-api-core.sh', '.github/workflows/api-core.yml']
+    paths: ['frontend/**', 'supabase/migrations/**', 'blueprint/ENDPOINTS.md', 'scripts/test-api-core.sh', 'scripts/test-api-storage.sh', '.github/workflows/api-core.yml']
   workflow_dispatch:
     inputs:
       integration:
@@ -31,3 +31,5 @@ jobs:
       - run: node frontend/tests/smoke.mjs
       - if: github.event_name == 'workflow_dispatch' && inputs.integration
         run: scripts/test-api-core.sh
+      - if: github.event_name == 'workflow_dispatch' && inputs.integration
+        run: scripts/test-api-storage.sh

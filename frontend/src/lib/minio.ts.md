@@ -3,7 +3,7 @@
 ## Exports and dependencies
 Import server-only, minio, config and errors. Export createUpload(input:{key:string;byteSize:number;
 contentType:string;expiresAt:Date}):Promise<PresignedPut>, headQuarantine(key):Promise<{size:number;
-lastModified:Date}>, signCleanGet(input:{key:string;originalName:string;format:FileFormat;
+lastModified:Date;etag:string}>, signCleanGet(input:{key:string;originalName:string;format:FileFormat;
 disposition:DownloadDisposition;expiresAt:Date}):Promise<string>, deleteObject(container,key):Promise<void>.
 Private quarantine/clean buckets only. Separate internal and public signing endpoints, never rewrite signed
 host/path after signing. Signed PUT exact Content-Length/Content-Type and expiry <=600s; ensure chosen SDK
@@ -21,4 +21,13 @@ Tests: exact TTL/headers/content length, URL not rewritten, wrong lineage/storag
 replayed pre-expiry PUT cannot replace scanned bytes, expiry boundary, HEAD mismatch and partial deletes.
 
 ## API core phase clarification
-The SDK PUT helper cannot sign the required exact headers, so createUpload uses a narrow SigV4 adapter signing content-length/content-type/host with a fixed public endpoint. Internal SDK HTTP requests have a five-second destruction deadline and retries disabled. Helpers do not mark files complete or check resource ownership; those belong to the deferred resource domain. Unit signing checks are not a claim of live MinIO replay/finalization acceptance.
+The SDK PUT helper cannot sign the required exact headers, so createUpload uses a narrow SigV4 adapter signing content-length/content-type/host with a fixed public endpoint. Internal SDK HTTP requests have a five-second destruction deadline and retries disabled. Helpers do not mark files complete or check resource ownership; those belong to the implemented resource domain. Unit signing checks are not a claim of live MinIO replay/finalization acceptance.
+
+## API features finalization correction
+Expiry cannot prevent an already started PUT from finishing later. Export
+pinQuarantine(source,destination,etag):Promise<void>: validate UUID keys and ETag, conditionally copy
+inside quarantine using CopyConditions.setMatchETag, map precondition failure to 409 and other failures
+to 503. Destination is deterministic and has no client PUT URL. Resource completion updates object_key
+only after this copy succeeds. Keep original upload objects private for retries; resource/file removal
+cleans both key forms. Production lifecycle must collect abandoned and late in-flight upload sources.
+The live disposable MinIO test proves source overwrite after pinning cannot change pinned bytes.

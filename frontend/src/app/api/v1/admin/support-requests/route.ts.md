@@ -3,7 +3,7 @@
 ## Runtime and imports
 Node.js route handlers only. Export runtime = "nodejs", dynamic = "force-dynamic" and revalidate = 0.
 Import NextRequest from next/server, apiRoute from @/lib/http, operations from
-@/lib/domain/support, and its strict schema/DTOs from @/lib/validation and @/lib/contracts.
+@/lib/domain/admin, and its strict schema/DTOs from @/lib/validation and @/lib/contracts.
 Route context is {params:Promise<Record<string,string>>}; await params before validating UUIDs.
 No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-scope network calls.
 
@@ -13,7 +13,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - Export async function GET(request: NextRequest, context: RouteContext): Promise<Response>.
 - apiRoute operationId `adminSupport`, guard `Admin`, schema `adminSupportSchema`.
 - Input: `AdminSupportRequestQuery`. Output: `200 ListResponse<SupportRequestAdminView>`. SRS: PROF5 ADM2.
-- Domain call: `operations.adminSupport(ctx,input)` from `@/lib/domain/support`.
+- Domain call: `operations.adminSupport(ctx,input)` from `@/lib/domain/admin`.
 - Logic: Read public.support_requests with private requester name/email available to admin only.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 

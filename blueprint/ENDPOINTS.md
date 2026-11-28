@@ -44,8 +44,8 @@ Search fixed 20/page, max page 500. Idempotency-Key header, when supplied, equal
 only submission has persisted resource_submissions idempotency, never promise generic replay safety.
 
 Go job column names durable consumers and migration event_outbox topics. No synchronous NATS RPC.
-Status-changing writes publish through the durable outbox (notification-worker relay); Next performs a
-bounded best-effort relay after commit, but broker failure never rolls back accepted durable work.
+Status-changing writes publish through the durable outbox. The notification-worker owns relay and retry;
+HTTP acceptance does not connect to NATS. This avoids broker latency on committed API writes.
 Automatic database search triggers remain authoritative and synchronous, preventing hidden-resource leaks.
 
 ## Endpoint inventory

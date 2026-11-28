@@ -3,7 +3,7 @@
 ## Runtime and imports
 Node.js route handlers only. Export runtime = "nodejs", dynamic = "force-dynamic" and revalidate = 0.
 Import NextRequest from next/server, apiRoute from @/lib/http, operations from
-@/lib/domain/support, and its strict schema/DTOs from @/lib/validation and @/lib/contracts.
+@/lib/domain/admin, and its strict schema/DTOs from @/lib/validation and @/lib/contracts.
 Route context is {params:Promise<Record<string,string>>}; await params before validating UUIDs.
 No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-scope network calls.
 
@@ -13,7 +13,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - Export async function POST(request: NextRequest, context: RouteContext): Promise<Response>.
 - apiRoute operationId `reviewSupport`, guard `Admin`, schema `reviewSupportSchema`.
 - Input: `ReviewSupportRequestInput`. Output: `200 SupportRequest`. SRS: PROF5 ADM2 ADM4.
-- Domain call: `operations.reviewSupport(ctx,input)` from `@/lib/domain/support`.
+- Domain call: `operations.reviewSupport(ctx,input)` from `@/lib/domain/admin`.
 - Logic: app_private.review_support_request(actor,request_uuid,approve,reason); approved batch correction updates profile without consuming self-change; all decisions need reason; already reviewed 409; invalidate affected profile cache.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 

@@ -1,11 +1,8 @@
-# `services/worker-notification/internal/consumer/event_handler.go`
+# `services/notification-worker/internal/consumer/event_handler.go`
 
 ## Purpose
 Consumes `resource.status_changed` workflow events from NATS JetStream (`NOTF1-4`, `NOTF6`, `REL3`, `20261125000600`), resolves affected recipients (uploader, scoped course moderators, and course followers), persists idempotent in-app `public.notifications` inbox rows, and enqueues + immediately attempts SMTP email delivery for uploader `changes_requested` / `rejected` decisions (`NOTF2`) while honoring email opt-out preferences (`NOTF6`) and permanent vs transient SMTP failure classification.
 
-**Architectural & Contradiction Reconciliation**:
-- **Permanent SMTP error alignment (`smtp.go.md`, `digest.go.md`)**: When immediate email rendering/sending returns `mailer.ErrPermanentSMTP` or `mailer.ErrInvalidEmail`, `sendImmediateEmail` calls `h.repo.MarkEmailTerminalFailure` instead of scheduling a fruitless retry via `ScheduleEmailRetry`.
-- **Complete `errgroup` & env alignment (`cmd/worker/main.go.md`)**: Adds `golang.org/x/sync/errgroup` to `Imports` and aligns all six `HandlerConfig` environment variables (`WORKER_CONCURRENCY`, `NOTIFICATION_ACK_WAIT`, `NOTIFICATION_MAX_DELIVER`, `NOTIFICATION_MAX_ACK_PENDING`, `NOTIFICATION_FETCH_BATCH`, `NOTIFICATION_FETCH_MAX_WAIT`).
 
 ## Imports
 - `context`
@@ -17,8 +14,8 @@ Consumes `resource.status_changed` workflow events from NATS JetStream (`NOTF1-4
 - `github.com/google/uuid`
 - `golang.org/x/sync/errgroup`
 - `github.com/nustverse/nustverse/services/pkg/events`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/mailer`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/repository`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/mailer`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/repository`
 
 ## Exports
 ```go
@@ -64,19 +61,19 @@ func emailKindForStatus(toStatus string) (string, bool)
 ```
 
 ## Connections to Other Files
-- Constructed and launched by `services/worker-notification/cmd/worker/main.go`.
-- Consumes NATS JetStream messages via `events.Client.EnsurePullConsumer` and `events.Client.ConsumeLoop` (`services/pkg/events/nats.go`) using durable pull consumer `"worker-notification"` on `h.nats.SubjectForTopic(events.TopicResourceStatusChanged)` (`nustverse.resource.status_changed`, `infra/nats/jetstream.conf`).
-- Reads/writes PostgreSQL via `repository.DeliveryRepository` (`services/worker-notification/internal/repository/delivery_repo.go`).
-- Renders and dispatches immediate notification emails via `mailer.Mailer` (`services/worker-notification/internal/mailer/smtp.go`).
-- Hands off transient immediate-send failures to `services/worker-notification/internal/scheduler/digest.go` (`SweepPendingEmails`) via `public.email_deliveries`.
+- Constructed and launched by `services/notification-worker/cmd/worker/main.go`.
+- Consumes NATS JetStream messages via `events.Client.EnsurePullConsumer` and `events.Client.ConsumeLoop` (`services/pkg/events/nats.go`) using durable pull consumer `"notification-worker"` on `h.nats.SubjectForTopic(events.TopicResourceStatusChanged)` (`nustverse.resource.status_changed`, `infra/nats/nats.conf`).
+- Reads/writes PostgreSQL via `repository.DeliveryRepository` (`services/notification-worker/internal/repository/delivery_repo.go`).
+- Renders and dispatches immediate notification emails via `mailer.Mailer` (`services/notification-worker/internal/mailer/smtp.go`).
+- Hands off transient immediate-send failures to `services/notification-worker/internal/scheduler/digest.go` (`SweepPendingEmails`) via `public.email_deliveries`.
 - Emits notification `kind` strings consumed by `frontend/src/app/notifications/page.tsx` and read via `services/moderation-search/internal/repository/notification_repo.go`.
 
 ## Endpoints / Logic Owned
-*(Background NATS JetStream consumer — exposes no HTTP routes directly.)*
+*(Background NATS JetStream consumer ; exposes no HTTP routes directly.)*
 
 - **Consumer Lifecycle (`Run`, `buildConsumerConfig`, `applyHandlerDefaults`)**:
   - Normalizes defaults: `Concurrency = 4` (clamped `1..32`), `AckWait = 30s`, `MaxDeliver = 5`, `MaxAckPending = Concurrency * 8`, `FetchBatch = 16`, and `FetchMaxWait = 5s`.
-  - Resolves filter subject via `h.nats.SubjectForTopic(events.TopicResourceStatusChanged)` and ensures durable pull consumer `"worker-notification"` via `h.nats.EnsurePullConsumer`.
+  - Resolves filter subject via `h.nats.SubjectForTopic(events.TopicResourceStatusChanged)` and ensures durable pull consumer `"notification-worker"` via `h.nats.EnsurePullConsumer`.
   - Runs `cfg.Concurrency` goroutines inside `errgroup.WithContext(ctx)`, each executing `h.nats.ConsumeLoop(groupCtx, consumer, consumerCfg, h.HandleEvent)` so multiple pods and goroutines share the durable pull consumer safely.
 - **Event Parsing & Poison Isolation (`HandleEvent`)**:
   - Ignores unrecognized `env.Topic` values cleanly with a `slog.Debug` log and `nil` (acks).
@@ -112,9 +109,9 @@ func emailKindForStatus(toStatus string) (string, bool)
          - Always returns `nil` to NATS once `public.email_deliveries` owns retry durability, preventing duplicate inbox work or NATS poison loops.
 
 ## DB Tables & Columns Touched
-Delegates all SQL operations to `repository.DeliveryRepository` (`services/worker-notification/internal/repository/delivery_repo.go`):
-- `public.notifications` (`id`, `user_id`, `event_id`, `kind`, `created_at`, `read_at`) — INSERT idempotent
-- `public.email_deliveries` (`id`, `user_id`, `event_id`, `kind`, `digest_date`, `attempts`, `available_at`, `sent_at`, `last_error`) — INSERT/UPDATE
+Delegates all SQL operations to `repository.DeliveryRepository` (`services/notification-worker/internal/repository/delivery_repo.go`):
+- `public.notifications` (`id`, `user_id`, `event_id`, `kind`, `created_at`, `read_at`) ; INSERT idempotent
+- `public.email_deliveries` (`id`, `user_id`, `event_id`, `kind`, `digest_date`, `attempts`, `available_at`, `sent_at`, `last_error`) ; INSERT/UPDATE
 - `public.notification_preferences` (`user_id`, `email_enabled`)
 - `public.course_follows` (`user_id`, `course_id`)
 - `public.moderator_scopes` (`user_id`, `programme_id`), `public.programme_courses` (`programme_id`, `course_id`), `public.user_roles` (`user_id`, `role_code`)
@@ -128,11 +125,11 @@ Delegates all SQL operations to `repository.DeliveryRepository` (`services/worke
 - Never logs student email addresses or email body text (`SEC7`, `SEC8`).
 
 ## Config / Env Vars
-Receives `HandlerConfig` populated in `services/worker-notification/cmd/worker/main.go` (`infra/.env.example`):
+Receives `HandlerConfig` populated in `services/notification-worker/cmd/worker/main.go` (`infra/.env.example`):
 - `WORKER_CONCURRENCY` (default `4`, `1..32`)
 - `NOTIFICATION_ACK_WAIT` (default `30s`)
 - `NOTIFICATION_MAX_DELIVER` (default `5`)
-- `NOTIFICATION_MAX_ACK_PENDING` (default `Concurrency * 8`)
+- `NOTIFICATION_MAX_ACK_PENDING` (default `32`)
 - `NOTIFICATION_FETCH_BATCH` (default `16`)
 - `NOTIFICATION_FETCH_MAX_WAIT` (default `5s`).
 
@@ -144,3 +141,9 @@ Receives `HandlerConfig` populated in `services/worker-notification/cmd/worker/m
   - Transient SMTP failure schedules `30s` retry via `ScheduleEmailRetry` and returns `nil`; `mailer.ErrPermanentSMTP` calls `MarkEmailTerminalFailure` and returns `nil`.
   - Missing/deleted resource (`LoadResourceContext` returns `found = false`) acks cleanly (`nil`).
   - Malformed JSON payload or `uuid.Nil` IDs return `errors.Is(err, events.ErrPoisonMessage)`.
+
+## Subject prefix contract
+Resolve the filter with events.Client.SubjectForTopic("resource.status_changed") before
+EnsurePullConsumer. The shown nustverse prefix is the default only. A non-default
+NATS_SUBJECT_PREFIX must work for publishing and consuming together; add that unit
+case. Durable names stay tied to the canonical worker directories.

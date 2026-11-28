@@ -1,7 +1,7 @@
 # `services/moderation-search/internal/service/notification_service.go`
 
 ## Purpose
-Implements active-student defense-in-depth, payload and UUID validation, pagination clamping, nil-slice normalization, and actor-scoped orchestration for student notification inboxes, unread counters, email opt-out preferences, and course follow subscriptions (`NOTF1`, `NOTF4`, `NOTF5`, `NOTF6`, `PER4`, `20261125000600`). Sits between `services/moderation-search/internal/handler/notification.go` and `services/moderation-search/internal/repository/notification_repo.go`. Synchronous service only — asynchronous inbox generation and SMTP email delivery are owned by `services/worker-notification`.
+Implements active-student defense-in-depth, payload and UUID validation, pagination clamping, nil-slice normalization, and actor-scoped orchestration for student notification inboxes, unread counters, email opt-out preferences, and course follow subscriptions (`NOTF1`, `NOTF4`, `NOTF5`, `NOTF6`, `PER4`, `20261125000600`). Sits between `services/moderation-search/internal/handler/notification.go` and `services/moderation-search/internal/repository/notification_repo.go`. Synchronous service only ; asynchronous inbox generation and SMTP email delivery are owned by `services/notification-worker`.
 
 ## Imports
 - `context`
@@ -51,17 +51,17 @@ func clampLimitOffset(limit, offset int) (int, int)
 - Shares package-local `clampLimitOffset` with `services/moderation-search/internal/service/search_service.go` (and `moderation_service.go`).
 - Consumed by `services/moderation-search/internal/handler/notification.go` (via `handler.NotificationServicer`).
 - Constructed in `services/moderation-search/cmd/server/main.go`.
-- Reads rows generated asynchronously by `services/worker-notification/internal/consumer/event_handler.go` and `services/worker-notification/internal/repository/delivery_repo.go`.
+- Reads rows generated asynchronously by `services/notification-worker/internal/consumer/event_handler.go` and `services/notification-worker/internal/repository/delivery_repo.go`.
 
 ## Endpoints / Logic Owned
-*(Service layer — exposes no HTTP routes directly; backs the 9 `/api/v1/me/notifications*`, `/api/v1/me/notification-preferences`, `/api/v1/me/course-follows`, and `/api/v1/courses/{id}/follow` endpoints mounted in `services/moderation-search/internal/router/router.go`.)*
+*(Service layer ; exposes no HTTP routes directly; backs the 9 `/api/v1/me/notifications*`, `/api/v1/me/notification-preferences`, `/api/v1/me/course-follows`, and `/api/v1/courses/{id}/follow` endpoints mounted in `services/moderation-search/internal/router/router.go`.)*
 
 - **Active-Student Defense-in-Depth (`requireActiveStudent`)**:
   - Every exported method verifies `actor.IsActiveStudent()` (`EmailVerified && !IsSuspended && HasProfile && ProgrammeID != nil && AdmissionYear != nil`), returning `*db.AppError` (`403 forbidden`, `"Active verified profile required"`) before calling the repository.
 - **Inbox & Read State (`ListNotifications`, `UnreadCount`, `MarkRead`, `MarkAllRead`, `NOTF1`, `NOTF5`)**:
   - `ListNotifications`: calls `clampLimitOffset(limit, offset)` (`limit <= 0` -> `20`, `limit > 100` -> `100`, `offset < 0` -> `0`); calls `s.repo.ListNotifications(ctx, actor.UserID, unreadOnly, limit, offset)`; guarantees a non-nil `[]repository.NotificationItem{}` slice on empty results.
   - `UnreadCount`: delegates `actor.UserID` directly to `s.repo.UnreadCount`.
-  - `MarkRead`: rejects `notificationID == uuid.Nil` (`422 validation_error`), then delegates `(actor.UserID, notificationID)` to `s.repo.MarkRead` so users can only mark their own inbox entries (`404 not_found` on missing or foreign IDs — prevents IDOR).
+  - `MarkRead`: rejects `notificationID == uuid.Nil` (`422 validation_error`), then delegates `(actor.UserID, notificationID)` to `s.repo.MarkRead` so users can only mark their own inbox entries (`404 not_found` on missing or foreign IDs ; prevents IDOR).
   - `MarkAllRead`: delegates `actor.UserID` to `s.repo.MarkAllRead`, returning the number of rows marked read (`0` when all are already read).
 - **Email Opt-Out Preferences (`GetPreferences`, `UpdatePreferences`, `NOTF6`)**:
   - `GetPreferences`: returns current preference (`EmailEnabled: true` default when no `notification_preferences` row exists yet).

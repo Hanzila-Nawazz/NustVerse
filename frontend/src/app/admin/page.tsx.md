@@ -3,10 +3,6 @@
 ## Purpose
 Administrator governance, academic catalogue management, user/role/scope administration, escalated and hidden resource handling, support request triage, immutable audit-log inspection, and platform analytics console at `/admin` (`ADM1-5`, `AUTH1`, `CAT1-6`, `MOD1`, `MOD6`, `MOD7`, `PROF5`, `SRCH9`, `MNT3`). Enforces administrator-only access inside `<AppShell />`, collects and validates an audit reason on every mutating administrative action (`ADM4`), and coordinates all privileged endpoints across `identity-catalogue` and `moderation-search`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical role & account-gate order (`AppShell.tsx`, `client.ts`)**: Evaluates `profile.email_verified`, `profile.is_suspended`, `profile.is_profile_complete`, and `profile.roles.includes("administrator")` in strict precedence so unverified, suspended, or pre-onboarding accounts redirect cleanly before displaying the `403` `"Administrator access required"` panel to non-admin active users.
-- **Two-stage catalogue request boundary (`20261125001100`, `catalogue_repo.go`)**: `app_private.review_catalogue_request` enforces that administrators resolve `"pending_admin"` requests (`decision: "approved" | "rejected"`, requiring `resolved_id` matching `kind` on `"approved"` and non-empty `reason` on `"rejected"`), whereas `"pending_moderator"` items can only be forwarded/declined by a scoped moderator.
-- **Canonical `"support_requests"` schema (`20261125000900`, `20261125001200`)**: Uses `api.admin.listSupportRequests` and `api.admin.reviewSupportRequest(id, { approve, reason })` across `"batch_correction"`, `"account_issue"`, `"feedback"`, and `"other"` categories (`review_reason` preserved separately from requester `reason`).
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -136,7 +132,7 @@ None directly from browser; consumes HTTP endpoints backed by:
 - `public.terms` (`id`, `season`, `year`), `public.course_offerings` (`id`, `course_id`, `term_id`, `instructor_id`)
 - `public.resource_types` (`id`, `name`, `description`, `is_active`), `public.tags` (`id`, `name`, `is_active`), `public.allowed_email_domains` (`id`, `domain`, `school_id`, `is_active`)
 - `public.catalogue_requests` (`id`, `resource_id`, `requester_id`, `programme_id`, `kind`, `proposed_name`, `proposed_code`, `details`, `status`, `resolved_course_id`, `resolved_instructor_id`, `resolved_term_id`, `resolved_resource_type_id`, `reviewed_by`, `reviewed_at`, `review_reason`, `created_at`)
-- `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `suspended_at`, `suspension_reason`), `auth.users` (`id`, `email`, `email_confirmed_at` — admin user directory and support review display only), `public.user_roles` (`user_id`, `role_code`, `granted_by`, `granted_at`), `public.moderator_scopes` (`user_id`, `programme_id`, `admission_year`, `assigned_by`, `assigned_at`)
+- `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `suspended_at`, `suspension_reason`), `auth.users` (`id`, `email`, `email_confirmed_at` ; admin user directory and support review display only), `public.user_roles` (`user_id`, `role_code`, `granted_by`, `granted_at`), `public.moderator_scopes` (`user_id`, `programme_id`, `admission_year`, `assigned_by`, `assigned_at`)
 - `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`)
 - `public.resources` (`id`, `uploader_id`, `offering_id`, `title`, `status`, `pending_since`, `updated_at`), `public.moderation_queue` view, `public.resource_reports`, `public.search_no_results` (`id`, `query`, `created_at`), and `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`).
 

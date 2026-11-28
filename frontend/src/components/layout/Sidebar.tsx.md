@@ -3,17 +3,6 @@
 ## Purpose
 Responsive primary navigation sidebar and mobile slide-over drawer for authenticated NustVerse pages (`AUTH4`, `PROF1`, `MOD1`, `NOTF5`, `ADM1-5`, `SEC7`). Renders active-route highlighted links tailored to the student's verification, completion, suspension, and role state (`student`, `moderator`, `administrator`), displays live unread notification counts, and enforces containment when an account is suspended or incomplete.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `frontend/src/components/layout/AppShell.tsx`**: In the canonical `blueprint/CHECKLIST.md` frontend architecture, `AppShell.tsx` integrates the persistent navigation bar and mobile drawer directly, superseding the earlier `(app)/layout.tsx` (`Navbar` + `Sidebar`) split. If `Sidebar.tsx` is kept as a dedicated navigation panel/drawer component composed by `AppShell.tsx` (or `(app)/layout.tsx`), it MUST consume `MyProfile` / `RoleCode` from `frontend/src/lib/api/types.ts` and enforce the exact canonical routes and guards below.
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Replaces non-existent routes (`/upload`, `/bookmarks`, `/moderator/queue`) with canonical routes**:
-     - `"Contribute"` -> `/contribute` (replacing `/upload`; `"My Contributions"` -> `/contribute#my-contributions` or `/contribute`).
-     - `"Bookmarks"` -> `/dashboard#bookmarks` (bookmarks widget lives on `/dashboard` per `frontend/src/app/dashboard/page.tsx`, or omit separate route until dedicated page exists).
-     - `"Moderation"` -> `/moderator` (replacing `/moderator/queue`, consolidated in `frontend/src/app/moderator/page.tsx` and `(app)/moderator/page.tsx.md`).
-  2. **Adds missing `"Notifications"` & `"Profile"` links (`NOTF5`, `PROF3`)**: Includes `/notifications` with live `unreadCount` badge (capped `"99+"`) and `/profile`.
-  3. **Canonical `"My Courses"` shortcut (`CAT2`, `dashboard/page.tsx`, `(app)/courses/page.tsx`)**: Links `"Courses"` to `/courses` (and optionally a programme shortcut `/search?programme_id=${profile.programme_id}` when `profile?.programme_id` is set).
-  4. **Suspended & incomplete-profile containment (`PROF1`, `ADM2`, `AppShell.tsx`, `middleware.ts`)**: When `profile?.is_suspended` is `true`, hides all resource, search, course, contribute, notification, moderator, and admin links, showing only `/profile` (`"Account & Appeals"`) and Sign Out. When `!profile?.is_profile_complete`, shows only `/onboarding` and Sign Out.
-  5. **Privacy in persistent chrome (`SEC7`)**: Footer summary shows `profile.display_name`, `profile.year_tag`, and role badge — never `profile.email`.
 
 ## Imports
 - `"use client"` directive at top of file.

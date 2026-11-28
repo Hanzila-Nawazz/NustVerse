@@ -3,11 +3,6 @@
 ## Purpose
 Authenticated application navigation shell for NustVerse (`AUTH4`, `PROF1`, `MOD1`, `NOTF5`, `ADM1-5`, `PER2`). Renders the persistent responsive top navigation bar (brand link, embedded `<SearchBar />`, Contribute CTA, notification bell with live unread badge, user menu with sign-out), mobile slide-down navigation drawer, role-gated `/moderator` and `/admin` navigation items, high-contrast suspension warning banner, and client-side account-state redirect guards around protected page content.
 
-**Architectural & Contradiction Reconciliation**:
-- **Moves `NOTIFICATIONS_UPDATED_EVENT` into canonical `Exports`**: Aligns with `frontend/src/app/notifications/page.tsx`, which imports `{ AppShell, NOTIFICATIONS_UPDATED_EVENT } from "@/components/layout/AppShell"`.
-- **Fixes suspended-vs-incomplete redirect precedence (`middleware.ts.md`, `profile/page.tsx.md`)**: Checks `!profile.is_suspended` before redirecting `!profile.is_profile_complete` users to `/onboarding`, so a suspended account always stays on `/profile` to inspect `suspension_reason` and file `"account_issue"` appeals rather than bouncing to `/onboarding`.
-- **Aligns `ApiError` redirects (`client.ts.md`, `middleware.ts.md`)**: Handles `isUnauthorized` (`401` -> `/login?next=...`), `isEmailNotVerified` (`403 email_not_verified` -> `/login?verify=1`), `isAccountSuspended` (`403 account_suspended`), and `isProfileIncomplete` (`403 profile_incomplete` -> `/onboarding`).
-- **Uncontrolled `<SearchBar />` compatibility (`SearchBar.tsx.md`)**: Embeds `<SearchBar />` with zero required props (`SearchBar` manages local query state, `200ms` debounced `api.search.suggest`, and router navigation to `/search`).
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -83,8 +78,8 @@ function isActiveNav(pathname: string, matchPrefix: string): boolean;
     - `Notifications` (`/notifications`)
     - `Profile` (`/profile`)
   - Role-gated links (evaluated via `hasAnyRole(profile, item.roles)`):
-    - `Moderation` (`/moderator`) — visible when `profile.roles` includes `"moderator"` or `"administrator"`.
-    - `Admin` (`/admin`) — visible when `profile.roles` includes `"administrator"`.
+    - `Moderation` (`/moderator`) ; visible when `profile.roles` includes `"moderator"` or `"administrator"`.
+    - `Admin` (`/admin`) ; visible when `profile.roles` includes `"administrator"`.
   - Mobile drawer toggles via `<Menu />` / `<X />` and auto-closes whenever `pathname` changes.
 - **Suspension & Onboarding Redirect Containment (`AUTH4`, `PROF1`)**:
   - If `profile?.is_suspended === true`: renders a persistent high-contrast warning banner showing `profile.suspension_reason` (when present) and a link to `/profile` (support appeal section), hides `<SearchBar />` and the `Contribute` CTA, and limits visible navigation to `Profile` and `Sign out`.

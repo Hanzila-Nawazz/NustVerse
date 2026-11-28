@@ -1,12 +1,8 @@
-# `services/worker-file-check/internal/scanner/clamav.go`
+# `services/file-check-worker/internal/scanner/clamav.go`
 
 ## Purpose
-Implements the ClamAV `clamd` TCP antivirus scanner client for `worker-file-check` (`CHK2`, `CHK5`, `CHK6`, `supabase/migrations/20261125000300_create_resource_uploads.sql`). Streams uploaded quarantine bytes over TCP using the `clamd` `zINSTREAM\0` chunked protocol so malware scanning works across containerized and Kubernetes network boundaries (`readOnlyRootFilesystem: true`) without shared host volume mounts or shelling out to `clamscan`.
+Implements the ClamAV `clamd` TCP antivirus scanner client for `file-check-worker` (`CHK2`, `CHK5`, `CHK6`, `supabase/migrations/20261125000300_create_resource_uploads.sql`). Streams uploaded quarantine bytes over TCP using the `clamd` `zINSTREAM\0` chunked protocol so malware scanning works across containerized and Kubernetes network boundaries (`readOnlyRootFilesystem: true`) without shared host volume mounts or shelling out to `clamscan`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical location (`services/worker-file-check/internal/scanner/clamav.go`, `package scanner`)**: Supersedes the earlier thin-draft path `services/file-check-worker/internal/worker/clamav.go` (`blueprint/CHECKLIST.md`, `infra/docker/service.Dockerfile`, `services/worker-file-check/cmd/worker/main.go`).
-- **TCP streaming (`zINSTREAM\0`) instead of `SCAN <path>`**: Because `clamav` runs in a separate container (`clamav:3310` in Docker Compose; `127.0.0.1:3310` sidecar or `clamav.nustverse.svc.cluster.local:3310` in AKS), local worker `/tmp/nv-chk-*` paths are invisible to `clamd`. Streaming bytes directly over TCP avoids shared mounts and keeps `worker-file-check` stateless.
-- **Deterministic malware vs transient failure classification (`CHK2`, `CHK6`)**: `ErrInfected` (`stream: <sig> FOUND`) is deterministic and MUST NOT be retried (`JobRunner` rejects immediately and deletes quarantine objects), whereas `ErrScannerUnavailable` (connection error, timeout, or `clamd` `ERROR`) triggers up to 3 retries before `check_failed`.
 
 ## Imports
 - `bufio`
@@ -81,14 +77,14 @@ func readNullTerminatedLine(conn net.Conn) (string, error)
 
 ## Connections to Other Files
 - Configured via `config.ClamAVConfig` from `services/pkg/config/config.go` (`CLAMAV_ADDR`, `CLAMAV_DIAL_TIMEOUT`, `CLAMAV_SCAN_TIMEOUT`, `CLAMAV_CHUNK_SIZE`; aligned with `infra/.env.example`).
-- Constructed at startup in `services/worker-file-check/cmd/worker/main.go`.
+- Constructed at startup in `services/file-check-worker/cmd/worker/main.go`.
 - `Ping` is registered as the `"clamav"` readiness dependency check in `telemetry.NewChecker` (`services/pkg/telemetry/health.go`) for `GET /readyz`.
-- `ScanReader` is called by `services/worker-file-check/internal/consumer/job_runner.go` on every uploaded file immediately after `SignatureInspector.Inspect` (`services/worker-file-check/internal/scanner/signature.go`) and before `TextExtractor.Extract` (`services/worker-file-check/internal/extractor/text.go`) or clean promotion.
-- `ScanResult.Status` is persisted by `services/worker-file-check/internal/repository/check_repo.go` into `public.resource_files.antivirus_result`.
+- `ScanReader` is called by `services/file-check-worker/internal/consumer/job_runner.go` on every uploaded file immediately after `SignatureInspector.Inspect` (`services/file-check-worker/internal/scanner/signature.go`) and before `TextExtractor.Extract` (`services/file-check-worker/internal/extractor/text.go`) or clean promotion.
+- `ScanResult.Status` is persisted by `services/file-check-worker/internal/repository/check_repo.go` into `public.resource_files.antivirus_result`.
 - Connects over TCP port `3310` to `clamav` (`clamav/clamav-debian:latest` in `infra/docker-compose.yml` or AKS sidecar/service in `infra/k8s/keda-and-hpa.yml`).
 
 ## Endpoints / Logic Owned
-*(Client library — exposes no HTTP endpoints; implements TCP `clamd` wire protocol.)*
+*(Client library ; exposes no HTTP endpoints; implements TCP `clamd` wire protocol.)*
 
 - **Client Construction (`NewClamAVClient`)**:
   - Defaults `dialTimeout` to `5s`, `scanTimeout` to `90s`, `chunkSize` to `65536` clamped within `[4096, 1048576]`, and `logger` to `slog.Default()` if nil.
@@ -112,7 +108,7 @@ func readNullTerminatedLine(conn net.Conn) (string, error)
     - `"stream: <msg> ERROR"` (e.g., `INSTREAM size limit exceeded`) or unparseable reply -> `ScanResult{Status: AVError, RawReply: reply, Duration: elapsed}, fmt.Errorf("%w: %s", ErrScannerUnavailable, msg)`.
 
 ## DB Tables & Columns Touched
-- None directly; `CheckRepo` (`services/worker-file-check/internal/repository/check_repo.go`) writes `ScanResult.Status` (`"clean"` | `"infected"` | `"error"`) to `public.resource_files.antivirus_result` (`CHECK (antivirus_result IN ('pending','clean','infected','error'))`, `supabase/migrations/20261125000300_create_resource_uploads.sql`).
+- None directly; `CheckRepo` (`services/file-check-worker/internal/repository/check_repo.go`) writes `ScanResult.Status` (`"clean"` | `"infected"` | `"error"`) to `public.resource_files.antivirus_result` (`CHECK (antivirus_result IN ('pending','clean','infected','error'))`, `supabase/migrations/20261125000300_create_resource_uploads.sql`).
 
 ## Error Handling
 - `ErrInfected` is returned alongside populated `ScanResult{Status: AVInfected, Signature: ...}` so `JobRunner` immediately transitions the resource to `rejected`, deletes **all** quarantine files for the revision (`CHK2`), records `audit_log` (`actor_id = NULL`), and acks the NATS message without retrying.
@@ -122,7 +118,7 @@ func readNullTerminatedLine(conn net.Conn) (string, error)
 
 ## Config / Env Vars
 - Consumes `config.ClamAVConfig` (`services/pkg/config/config.go`, `infra/.env.example`):
-  - `CLAMAV_ADDR` (required for `worker-file-check`; e.g., `clamav:3310` in Compose, `127.0.0.1:3310` AKS sidecar; note legacy `CLAMAV_ADDRESS` alias in `services/file-check-worker/internal/config/config.go`)
+  - `CLAMAV_ADDR` (required for `file-check-worker`; e.g., `clamav:3310` in Compose, `127.0.0.1:3310` AKS sidecar)
   - `CLAMAV_DIAL_TIMEOUT` (default `5s`)
   - `CLAMAV_SCAN_TIMEOUT` (default `90s`)
   - `CLAMAV_CHUNK_SIZE` (default `65536`, clamped `4096..1048576`)

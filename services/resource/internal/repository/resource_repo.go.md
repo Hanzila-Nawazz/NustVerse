@@ -3,10 +3,6 @@
 ## Purpose
 Encapsulates all PostgreSQL 17.12 persistence and transactional `app_private.*` helper calls for student resource authoring, drafts, revisions, signed upload sessions, daily upload quota tracking, idempotent submissions, owner metadata edits, and published resource detail/related-item queries (`UPL1-8`, `RES1`, `RES7`, `SEC5`, `SEC6`, `SEC7`, `supabase/migrations/20261125000100`, `20261125000300`, `20261125000800`, `20261125001000`, `20261125001100`). Uses parameterized SQL via `db.Pool` (`nustverse_backend` least-privilege role) and delegates error translation to `db.MapPGError`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical repository (`services/resource/internal/repository/resource_repo.go`)**: Supersedes the earlier thin-stub `services/resource/internal/repository/resource.go` and `file.go` (`blueprint/CHECKLIST.md`, `services/resource/cmd/server/main.go`).
-- **Unified replacement flow (`20261125000800`, `docs/database/application-schema.md`)**: `CreateRevision` on non-draft resources (`published`, `changes_requested`, `rejected`, `check_failed`, `archived`) leaves `resources.current_revision_id` and `resources.status` untouched while files upload; `SubmitResource` calls `app_private.submit_resource(actor_id, resource_uuid, request_key, revision_uuid)` to atomically swap `current_revision_id` and transition `status = 'processing'` (`resources_state_guard` invariant).
-- **Draft-excluding `GetResourceDetail` (`20261125000300`)**: Excludes `status = 'draft'` from `GetResourceDetail` (because draft `offering_id`, `resource_type_id`, `title`, and `current_revision_id` are nullable); draft/owner management always uses `GetContributionForOwner`.
 
 ## Imports
 ```go
@@ -296,11 +292,11 @@ func scanResourceFileView(row pgx.Row) (ResourceFileView, error)
 | `services/resource/internal/service/resource_service.go` | Consumes `ResourceRepository` (`GetResourceDetail`, `ListRelatedResources`) |
 | `services/resource/cmd/server/main.go` | Instantiates `repository.NewResourceRepo(pool)` at service startup |
 | `services/pkg/storage/storage.go` | Supplies `Provider()`, `ContainerName(BucketQuarantine)`, and sanitized `ObjectKey` persisted in `public.resource_files` |
-| `services/worker-file-check/internal/repository/check_repo.go` | Consumes `file_check_jobs`, `resource_revisions`, `resource_files`, and `resource_duplicate_flags` created/updated here |
+| `services/file-check-worker/internal/repository/check_repo.go` | Consumes `file_check_jobs`, `resource_revisions`, `resource_files`, and `resource_duplicate_flags` created/updated here |
 | `frontend/src/lib/api/types.ts` | Mirrors JSON tags on `TagRef`, `ResourceFileView`, `ResourceRevisionView`, `LinkedCatalogueRequest`, `DuplicateFlagView`, `ContributionSummary`, `ContributionDetail`, `ResourceDetail`, `RelatedResource`, `UploadQuotaStatus`, and `UploadSessionRecord` |
 
 ## Endpoints / Logic Owned
-*(Repository layer — owns no HTTP routes directly; backs all `/api/v1/me/{upload-quota,resources}`, `/api/v1/resources/drafts`, `/api/v1/resources/{id}/{manage,draft,metadata,revisions,submit}`, `/api/v1/resources/{id}`, and `/api/v1/resources/{id}/related` endpoints.)*
+*(Repository layer ; owns no HTTP routes directly; backs all `/api/v1/me/{upload-quota,resources}`, `/api/v1/resources/drafts`, `/api/v1/resources/{id}/{manage,draft,metadata,revisions,submit}`, `/api/v1/resources/{id}`, and `/api/v1/resources/{id}/related` endpoints.)*
 
 - **Quota & Contribution Listing (`GetUploadQuota`, `ListContributionsByUploader`, `GetContributionForOwner`, `UPL5`, `UPL6`, `UPL8`)**:
   - `GetUploadQuota`: runs inside `WithReadTx`, reading `public.platform_settings` (`daily_upload_limit`, `upload_timezone`) left-joined with `public.upload_daily_usage` for `(user_id, timezone(cfg.upload_timezone, now())::date)`:

@@ -3,17 +3,6 @@
 ## Purpose
 Core domain enums, entity models, request/input DTOs, and pre-SQL validation helpers for resources, revisions, attached file metadata, upload sessions, tags, duplicate flags, and submissions (`UPL1-8`, `CHK1-7`, `RES1`, `MOD4`, `20261125000300`, `20261125000800`, `20261125001000`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns with `resource_repo.go.md`, `upload_service.go`, `draft.go.md`, `upload.go.md`, and `frontend/src/lib/api/types.ts.md`**:
-  - In the consolidated `blueprint/CHECKLIST.md` layout, projection DTOs (`ContributionSummary`, `ContributionDetail`, `ResourceDetail`, `ResourceRevisionView`, `ResourceFileView`, `UploadQuotaStatus`) live in `services/resource/internal/repository/resource_repo.go`, and service input/output structs (`CreateDraftInput`, `UpdateDraftInput`, `EditMetadataInput`, `CreateRevisionInput`, `CreateUploadSessionInput`, `SubmitInput`, `SubmitResult`) live in `services/resource/internal/service/upload_service.go`. If `services/resource/internal/model/resource.go` is retained as the shared domain model package (`package model`), its enums, field names, JSON tags, and validation rules **must** match the PostgreSQL schema and repository/service contracts below without drifting.
-- **Fixes 7 contradictions from the earlier thin stub**:
-  1. **Canonical lowercase `ResourceStatus` constants (`20261125000300`)**: Earlier stub used Title-Case strings (`"Draft"`, `"Pending Review"`, `"Check failed"`). PostgreSQL `resources.status` `CHECK` constraint and frontend `ResourceStatus` require exact lowercase snake_case values: `"draft"`, `"processing"`, `"pending_review"`, `"published"`, `"changes_requested"`, `"rejected"`, `"hidden"`, `"archived"`, `"check_failed"`.
-  2. **Exact `Resource` columns & nullable draft fields (`20261125000300`, `UPL6`)**: `OfferingID`, `ResourceTypeID`, and `Title` are pointer/nullable fields (`*uuid.UUID`, `*string`) because `status = 'draft'` permits saving incomplete fields before resolving missing catalogue requests; adds `CurrentRevisionID`, `FirstSubmittedAt`, `PendingSince`, `PublishedAt`.
-  3. **Exact `Revision` columns (`public.resource_revisions`)**: Adds `RevisionNumber int32`, `ContentKind string` (`"files" | "link"`), `SharingRightsConfirmedAt *time.Time`, `CheckStatus string` (`"pending" | "running" | "passed" | "failed"`), and removes non-existent `CheckedAt`.
-  4. **Exact `FileRecord` columns (`public.resource_files` — NO `mime_type`, NO `filename`)**: Replaces `Filename`, `MIMEType`, `SizeBytes`, `StorageBucket`, `StorageKey`, `SHA256Hash` with exact SQL columns `Slot` (`int16` 1..5), `OriginalName`, `ByteSize` (`int64` 1..26214400), `StorageProvider`, `StorageContainer`, `ObjectKey`, `StorageState` (`"quarantine" | "clean" | "deleted"`), `UploadCompletedAt`, `DetectedFormat`, `SHA256`, `AntivirusResult`, `CheckStatus`, `ExtractedPages` (`0..50`), `DuplicateOfFileID`, `CreatedAt`.
-  5. **Partial `CreateDraftInput` & `EditMetadataInput` with `tag_ids []uuid.UUID` (`20261125001000`, `draft.go.md`)**: Replaces required `CreateDraftRequest` and string-tagged `EditContributionRequest` with nullable `CreateDraftInput` and `EditMetadataInput{Title string, Description *string, TagIDs []uuid.UUID}` matching `app_private.edit_contribution(..., new_tags uuid[])`.
-  6. **Unified `SubmitInput` & `CreateRevisionInput` (`20261125000800`, `upload.go.md`)**: Replaces `SubmitRequest{RequestKey, LinkURL}` with `CreateRevisionInput{ContentKind, LinkURL, ConfirmSharingRights}` (where `LinkURL` is validated `http(s)://...`) and `SubmitInput{IdempotencyKey uuid.UUID, RevisionID *uuid.UUID}`.
-  7. **Single-slot `CreateUploadSessionInput` (`upload.go.md`, `UPL2`)**: Replaces `UploadURLRequest{Filename, MIMEType}` with `CreateUploadSessionInput{Slot int16, OriginalName string, ByteSize int64, ContentType string}`.
 
 ## Imports
 - `regexp`
@@ -176,11 +165,11 @@ func ValidLinkURL(raw string) bool
 - Mirrors PostgreSQL definitions in `supabase/migrations/20261125000300_create_resource_uploads.sql`, `20261125000800_complete_workflow_helpers.sql`, and `20261125001000_add_contribution_edits.sql`.
 
 ## Endpoints / Logic Owned
-*(Pure domain model and validation helpers — exposes no HTTP routes directly.)*
+*(Pure domain model and validation helpers ; exposes no HTTP routes directly.)*
 - **`ValidResourceStatus` / `ValidContentKind`**:
   - Validates incoming `?status=` filters and `content_kind` values against exact SQL `CHECK` sets (`draft`..`check_failed`; `files` | `link`) before DB execution.
 - **`ValidAllowedExtension`**:
-  - Extracts lowercase extension and accepts `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.jpg`, `.jpeg`, `.png`, `.zip` (`UPL2`), mapping `.jpeg` -> `jpg` for format hints (real magic-byte verification still runs asynchronously in `worker-file-check`).
+  - Extracts lowercase extension and accepts `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.jpg`, `.jpeg`, `.png`, `.zip` (`UPL2`), mapping `.jpeg` -> `jpg` for format hints (real magic-byte verification still runs asynchronously in `file-check-worker`).
 - **`ValidLinkURL`**:
   - Matches `^https?://[^/\s]+\S*$` (`20261125000300` `CHECK` constraint, `UPL3`), enforcing `http` or `https` and rejecting `javascript:`, `file:`, or whitespace-containing URLs.
 - **Database State & Exclusivity Invariants**:

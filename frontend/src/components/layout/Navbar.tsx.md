@@ -1,12 +1,9 @@
 # `frontend/src/components/layout/Navbar.tsx`
 
-**Purpose**: Top navigation bar visible on all authenticated pages.
-
-## Contents
-- **Left**: NustVerse logo/wordmark.
-- **Centre**: Search bar shortcut (clicking focuses the search input or navigates to `/search`).
-- **Right**: Notification bell (unread count badge), user avatar menu (profile link, moderator link if applicable, sign out).
-
-## Notes
-- Unread notification count fetched via `useQuery` on the resource-service endpoint `GET /api/notifications/unread-count`.
-- Role-based items (moderator link, admin link) shown conditionally from the user's roles in auth context.
+Reference-only extraction of the navigation already owned by AppShell.tsx.md.
+Do not generate Navbar.tsx or mount duplicate navigation. AppShell owns the logo,
+SearchBar, contribute link, account controls, sign-out and unread bell.
+Unread count uses api.notifications.unreadCount() at
+GET /api/v1/me/notifications/unread-count and returns {unread_count: number}.
+Profile names/roles come from MyProfile, not session metadata. SearchBar props follow
+its own blueprint. Preserve AppShell account guards and existing navigation test notes.

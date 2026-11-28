@@ -3,9 +3,6 @@
 ## Purpose
 Implements the `storage.Client` interface (`services/pkg/storage/storage.go`) using the MinIO Go S3 SDK (`github.com/minio/minio-go/v7`) for local Docker Compose and single-VPS deployments (`SRS.md`, `UPL2`, `UPL4`, `CHK7`, `RES2`, `RES3`, `SEC5`, `SEC8`, `REL3`, `AGENTS.md`). Separates internal container-to-MinIO networking (`STORAGE_ENDPOINT`, e.g., `minio:9000`) from the browser-reachable endpoint (`STORAGE_PUBLIC_ENDPOINT`, e.g., `http://127.0.0.1:9000`) used for AWS SigV4 presigned URLs so direct browser `PUT` uploads and `GET` downloads/previews validate their `Host` signature without exposing credentials or routing bytes through Go services.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical `config.StorageConfig` (`services/pkg/storage/storage.go.md`, `infra/.env.example.md`)**: Consumes `config.StorageConfig` (`Endpoint`, `PublicEndpoint`, `Region`, `UseSSL`, `AccessKeyID`, `SecretAccessKey`, `QuarantineBucket`, `CleanBucket`, `UploadURLTTL`, `DownloadURLTTL`) rather than the legacy `Base.MinIOEndpoint` stub in `services/pkg/config/config.go.md` or deprecated `services/pkg/minio/client.go.md`.
-- **Parity with `AzureBlobClient` (`services/pkg/storage/azureblob.go.md`)**: Enforces identical pre-flight invariants (`ValidateObjectKey`, `MaxUploadTTL = 10m`, `MaxDownloadTTL = 5m`, `MaxFileBytes = 25 MiB`), `BucketQuarantine` vs `BucketClean` separation, idempotent `PromoteToClean`, and `ErrObjectNotFound` normalization.
 
 ## Imports
 - `context`
@@ -58,11 +55,11 @@ func mapMinIOError(err error) error
   - `services/resource/internal/service/upload_service.go` (`PresignUpload` to `BucketQuarantine`, `StatObject`, `DeleteObject`)
   - `services/resource/internal/service/resource_service.go` (`PresignDownload` from `BucketClean`)
   - `services/moderation-search/internal/service/moderation_service.go` (`DeleteObject` on permanent admin deletion, `ADM3`)
-  - `services/worker-file-check/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`).
+  - `services/file-check-worker/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`).
 - Signed URLs align with `uploadFileToPresignedUrl` in `frontend/src/lib/api/client.ts` and `<PreviewViewer />` in `frontend/src/components/resource/PreviewViewer.tsx`.
 
 ## Endpoints / Logic Owned
-*(Shared storage implementation — exposes no HTTP routes directly.)*
+*(Shared storage implementation ; exposes no HTTP routes directly.)*
 
 - **Client Construction (`NewMinIOClient`)**:
   - Validates `strings.TrimSpace(cfg.Endpoint) != ""`, `cfg.AccessKeyID != ""`, `cfg.SecretAccessKey != ""`, `cfg.QuarantineBucket != ""`, `cfg.CleanBucket != ""`, and `cfg.QuarantineBucket != cfg.CleanBucket` (fails fast if quarantine and clean buckets collide).
@@ -92,12 +89,12 @@ func mapMinIOError(err error) error
 - **Quarantine-to-Clean Promotion (`PromoteToClean`, `CHK7`)**:
   - Validates `objectKey`.
   - Checks `_, err := c.StatObject(ctx, BucketQuarantine, objectKey)`:
-    - If `errors.Is(err, ErrObjectNotFound)`: checks `c.StatObject(ctx, BucketClean, objectKey)` — if already present in `CleanBucket`, returns `nil` (idempotent crash recovery between copy and delete); otherwise returns `ErrObjectNotFound`.
+    - If `errors.Is(err, ErrObjectNotFound)`: checks `c.StatObject(ctx, BucketClean, objectKey)` ; if already present in `CleanBucket`, returns `nil` (idempotent crash recovery between copy and delete); otherwise returns `ErrObjectNotFound`.
   - Copies `QuarantineBucket/objectKey` -> `CleanBucket/objectKey` via `c.internal.CopyObject(ctx, minio.CopyDestOptions{Bucket: c.cfg.CleanBucket, Object: objectKey}, minio.CopySrcOptions{Bucket: c.cfg.QuarantineBucket, Object: objectKey})`.
   - Deletes `QuarantineBucket/objectKey` via `c.internal.RemoveObject(ctx, c.cfg.QuarantineBucket, objectKey, minio.RemoveObjectOptions{})`.
 - **Deletion (`DeleteObject`, `CHK1`, `ADM3`)**:
   - Validates `objectKey` and resolves bucket via `resolveBucket(bucket)`.
-  - Calls `c.internal.RemoveObject(ctx, bucketName, objectKey, minio.RemoveObjectOptions{})` (maps `NoSuchKey`/`NoSuchBucket` to `ErrObjectNotFound` via `mapMinIOError`, allowing `worker-file-check` cleanup to treat missing objects as idempotent).
+  - Calls `c.internal.RemoveObject(ctx, bucketName, objectKey, minio.RemoveObjectOptions{})` (maps `NoSuchKey`/`NoSuchBucket` to `ErrObjectNotFound` via `mapMinIOError`, allowing `file-check-worker` cleanup to treat missing objects as idempotent).
 
 ## DB Tables & Columns Touched
 - None directly; `Provider()` (`"minio"`) and `ContainerName(...)` are persisted by `services/resource/internal/repository/resource_repo.go` into `public.resource_files` (`storage_provider`, `storage_container`, `object_key`, `storage_state`), constrained by `20261125000300` (`byte_size BETWEEN 1 AND 26214400`, `storage_state IN ('quarantine','clean','deleted')`) and `20261125000500`.

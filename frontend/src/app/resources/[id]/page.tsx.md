@@ -3,10 +3,6 @@
 ## Purpose
 Published resource detail, inline file preview/download, interaction, reporting, and related-resource discovery page at `/resources/[id]` (`RES1-7`, `MOD5`, `UPL7`, `NOTF4`, `SEC5`, `SEC7`). Displays complete course/term/instructor/uploader metadata, embeds `<PreviewViewer />` for clean-bucket PDF/image previews and short-lived downloads, provides optimistic bookmark, helpful-vote, and course-follow toggles, handles duplicate-safe resource reporting with auto-hide awareness, and lists same-course related resources inside `<AppShell />`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Prevents unpublished file-download 404s (`PreviewViewer.tsx.md`, `20261125000500`)**: Passes `allowActions={detail.status === "published"}` (rather than `detail.status === "published" || detail.is_owner`) to `<PreviewViewer />`, because `app_private.require_downloadable_file()` strictly requires `resources.status = 'published'` and `PreviewViewer` auto-requests `disposition: "inline"` on mount when `allowActions` is true. Non-published or editing owners manage metadata and replacement revisions via the `"Edit / Replace Resource"` link to `/contribute?draft=${detail.id}` (`UPL7`).
-- **Single authoring entrypoint (`contribute/page.tsx.md` vs `UploadForm.tsx.md`)**: Rather than duplicating `<UploadForm />` drawers inside `/resources/[id]`, owner metadata edits (`"metadata_only"`) and revision replacements (`"replace_revision"`) route to `/contribute?draft=${detail.id}`, keeping the detail route lightweight (`PER2`).
-- **Complete account-state error parity (`AppShell.tsx.md`, `client.ts.md`)**: Handles `401 unauthorized`, `403 email_not_verified`, `403 profile_incomplete`, and `403 account_suspended` consistently via `router.replace(...)`.
 
 ## Imports
 - `"use client"` directive at top of file.

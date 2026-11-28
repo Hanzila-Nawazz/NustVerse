@@ -3,16 +3,6 @@
 ## Purpose
 Legacy/split JWT parsing and claims helper package in `services/pkg/auth`, consolidated into `services/pkg/middleware/auth.go` (`MNT1`, `SEC2`, `SEC3`, `SEC6`, `services/pkg/go.mod.md`). Defines Supabase Auth JWT claim structures, strict algorithm allowlisting (`RS256`/`ES256` JWKS + local `HS256`), `iss`/`aud`/`exp`/`sub` validation, and sentinel `401` errors.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `services/pkg/middleware/auth.go` (`services/pkg/go.mod.md`, `blueprint/CHECKLIST.md`)**:
-  - `services/pkg/go.mod.md` consolidates `pkg/auth/jwt.go` into `services/pkg/middleware/auth.go` (`middleware.Verifier`, `middleware.Authenticate`, `middleware.Actor`), which also handles JWKS caching and PostgreSQL + Redis actor hydration.
-  - **Recommended resolution**: remove `services/pkg/auth/jwt.go` once all callers use `middleware.NewVerifier` directly, OR retain `pkg/auth` strictly as a pure stateless JWT-parsing helper imported by `middleware/auth.go` with the corrected claims, JWKS/HS256 support, and `*db.AppError` compatibility below.
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Supports asymmetric JWKS (`RS256`/`ES256`) alongside local `HS256` (`SEC3`, `cmd/server/main.go.md`)**: Hosted Supabase Auth signs JWTs with asymmetric `ES256`/`RS256` keys published at `SUPABASE_JWKS_URL`, whereas local Supabase CLI may use `HS256` (`SUPABASE_JWT_SECRET`). Restricting strictly to `HS256` would reject production Supabase tokens.
-  2. **Validates `iss` and `aud` and exposes `email_confirmed_at` / `session_id` / `aal` / `user_metadata` (`AUTH3`)**: Earlier `Claims` lacked `Issuer`/`Audience` verification options (`WithIssuer`, `WithAudience`), `SessionID`, and Supabase `email_confirmed_at` metadata.
-  3. **Uses `config.AuthConfig` (NOT `config.Base.JWTSecret`)**: `services/pkg/config/config.go` provides `AuthConfig` (`JWKSURL`, `Issuer`, `Audience`, `JWTSecret`, `JWKSCacheTTL`, `StatusCacheTTL`) instead of the removed `Base.JWTSecret`.
-  4. **Does NOT trust JWT `role` (`"authenticated"`) for application RBAC (`SEC2`)**: Application roles (`'student' | 'moderator' | 'administrator'`) come exclusively from `public.user_roles` hydrated into `middleware.Actor`, never from the Supabase JWT `role` claim.
-  5. **Maps errors to `*db.AppError` (`401 unauthorized`)**: Provides `ToAppError(err error) *db.AppError` compatible with `httputil.WriteAppError` (`services/pkg/httputil/response.go`).
 
 ## Imports
 - `context`
@@ -67,7 +57,7 @@ func ToAppError(err error) *db.AppError
 - Complements Kong edge JWT verification (`infra/kong/plugins/jwt.yml`) as defense-in-depth inside each Go microservice (`SEC2`).
 
 ## Endpoints / Logic Owned
-*(Shared library package — exposes no HTTP routes directly.)*
+*(Shared library package ; exposes no HTTP routes directly.)*
 - **`Parse(tokenString, secret)`**:
   - Convenience wrapper for local/unit HS256 verification calling `ParseWithOptions` with `jwt.WithValidMethods([]string{"HS256"})` and HMAC key lookup against `secret`.
 - **`ParseWithOptions(tokenString, opts)`**:

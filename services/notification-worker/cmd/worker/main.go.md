@@ -1,13 +1,8 @@
-# `services/worker-notification/cmd/worker/main.go`
+# `services/notification-worker/cmd/worker/main.go`
 
 ## Purpose
-Application entrypoint for the `worker-notification` background worker (`NOTF1-6`, `REL1`, `REL3`, `MNT1`, `SEC7`, `SEC8`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), NATS JetStream consumer (`NUSTVERSE_EVENTS`), SMTP email client (`net/smtp` + `crypto/tls`), delivery repository, workflow `EventHandler`, daily moderator `DigestScheduler`, and the `/healthz` + `/readyz` HTTP probe server, then coordinates concurrent execution with readiness draining and graceful shutdown.
+Application entrypoint for the `notification-worker` background worker (`NOTF1-6`, `REL1`, `REL3`, `MNT1`, `SEC7`, `SEC8`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), NATS JetStream consumer (`NUSTVERSE_EVENTS`), SMTP email client (`net/smtp` + `crypto/tls`), delivery repository, workflow `EventHandler`, daily moderator `DigestScheduler`, and the `/healthz` + `/readyz` HTTP probe server, then coordinates concurrent execution with readiness draining and graceful shutdown.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical entrypoint (`services/worker-notification/cmd/worker/main.go`)**: Consolidates the worker blueprint under `services/worker-notification/` matching `blueprint/CHECKLIST.md`, `infra/docker/service.Dockerfile` (`SERVICE=worker-notification`), and `infra/k8s/keda-and-hpa.yml` (`worker-notification-scaler`), superseding the earlier draft path `services/notification-worker/cmd/main.go` (and eliminating `go.uber.org/zap`, `gopkg.in/gomail.v2`, and legacy `NOTIFICATION_EVENTS` push consumers).
-- **Complete `HandlerConfig` & `SchedulerConfig` env wiring (`infra/.env.example.md`)**: Parses all tuning variables required by `event_handler.go` and `digest.go`, including `MAX_EMAIL_ATTEMPTS` (`5`), `SWEEP_BATCH_SIZE` (`50`), `EMAIL_CLAIM_LEASE` (`60s`), `MaxAckPending`, `FetchBatch`, and `FetchMaxWait`.
-- **Graceful probe-drain ordering**: Derives `healthCtx` separately from `workerCtx` so `/readyz` immediately transitions to `503 draining` on `SIGINT`/`SIGTERM` and stays reachable while `EventHandler` and `DigestScheduler` drain in-flight DB transactions and SMTP sends, shutting down the health server only after worker goroutines exit.
-- **No `OutboxRelay` in notification worker**: `public.event_outbox` rows are relayed by state producers (`resource`, `moderation-search`, `worker-file-check`); `worker-notification` consumes `nustverse.resource.status_changed` from JetStream and manages email retries in `public.email_deliveries`.
 
 ## Imports
 - `context`
@@ -26,10 +21,10 @@ Application entrypoint for the `worker-notification` background worker (`NOTF1-6
 - `github.com/nustverse/nustverse/services/pkg/events`
 - `github.com/nustverse/nustverse/services/pkg/middleware`
 - `github.com/nustverse/nustverse/services/pkg/telemetry`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/consumer`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/mailer`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/repository`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/scheduler`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/consumer`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/mailer`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/repository`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/scheduler`
 
 ## Exports
 ```go
@@ -65,30 +60,30 @@ func loadRuntimeConfig() (notificationRuntimeConfig, error)
 ```
 
 ## Connections to Other Files
-- Loads `config.Config` via `services/pkg/config/config.go` (`config.Load("worker-notification")`, enforcing `Database`, `NATS`, and `SMTP.Host`/`SMTP.FromAddress` invariants without requiring `SUPABASE_JWT_SECRET` or `STORAGE_*`).
-- Initializes structured logger via `middleware.NewLogger("worker-notification", cfg.Server.Env, cfg.Server.LogLevel)` (`services/pkg/middleware/logging.go`).
+- Loads `config.Config` via `services/pkg/config/config.go` (`config.Load("notification-worker")`, enforcing `Database`, `NATS`, and `SMTP.Host`/`SMTP.FromAddress` invariants without requiring `SUPABASE_JWT_SECRET` or `STORAGE_*`).
+- Initializes structured logger via `middleware.NewLogger("notification-worker", cfg.Server.Env, cfg.Server.LogLevel)` (`services/pkg/middleware/logging.go`).
 - Connects to PostgreSQL 17.12 via `db.NewPool` (`services/pkg/db/postgres.go`).
-- Initializes `events.NewClient` and calls `EnsureStream` (`services/pkg/events/nats.go`) so durable pull consumer `"worker-notification"` subscribes to `nustverse.resource.status_changed`.
+- Initializes `events.NewClient` and calls `EnsureStream` (`services/pkg/events/nats.go`) so durable pull consumer `"notification-worker"` subscribes to `nustverse.resource.status_changed`.
 - Initializes:
-  - `repository.NewDeliveryRepo(pool)` (`services/worker-notification/internal/repository/delivery_repo.go`)
-  - `mailer.NewSMTPMailer(cfg.SMTP, logger)` (`services/worker-notification/internal/mailer/smtp.go`)
-  - `consumer.NewEventHandler(repo, smtpMailer, natsClient, handlerCfg, logger)` (`services/worker-notification/internal/consumer/event_handler.go`)
-  - `scheduler.NewDigestScheduler(repo, smtpMailer, schedulerCfg, logger)` (`services/worker-notification/internal/scheduler/digest.go`)
-- Registers `postgres` and `nats` readiness checks in `telemetry.NewChecker("worker-notification", version, logger, ...)` and runs `telemetry.ServeHealth` (`services/pkg/telemetry/health.go`).
-- Built as a static binary by `infra/docker/service.Dockerfile` (`SERVICE=worker-notification`, `HEALTH_PORT=8080`) and scaled by KEDA JetStream lag rules in `infra/k8s/keda-and-hpa.yml` (`minReplicaCount: 1`, `maxReplicaCount: 4`).
+  - `repository.NewDeliveryRepo(pool)` (`services/notification-worker/internal/repository/delivery_repo.go`)
+  - `mailer.NewSMTPMailer(cfg.SMTP, logger)` (`services/notification-worker/internal/mailer/smtp.go`)
+  - `consumer.NewEventHandler(repo, smtpMailer, natsClient, handlerCfg, logger)` (`services/notification-worker/internal/consumer/event_handler.go`)
+  - `scheduler.NewDigestScheduler(repo, smtpMailer, schedulerCfg, logger)` (`services/notification-worker/internal/scheduler/digest.go`)
+- Registers `postgres` and `nats` readiness checks in `telemetry.NewChecker("notification-worker", version, logger, ...)` and runs `telemetry.ServeHealth` (`services/pkg/telemetry/health.go`).
+- Built as a static binary by `infra/docker/service.Dockerfile` (`SERVICE=notification-worker`, `HEALTH_PORT=8080`) and scaled by KEDA JetStream lag rules in `infra/k8s/keda-and-hpa.yml` (`minReplicaCount: 1`, `maxReplicaCount: 4`).
 
 ## Endpoints / Logic Owned
 - **Startup Sequence (`run`)**:
-  1. Calls `config.Load("worker-notification")` and `loadRuntimeConfig()`; returns wrapped error to `main()` (`os.Exit(1)`) on invalid values (e.g., missing `DATABASE_URL`/`NATS_URL`/`SMTP_HOST`/`SMTP_FROM_ADDR`, `DIGEST_HOUR_LOCAL` outside `0..23`, invalid `DIGEST_TIMEZONE`, or non-positive durations/batch sizes).
+  1. Calls `config.Load("notification-worker")` and `loadRuntimeConfig()`; returns wrapped error to `main()` (`os.Exit(1)`) on invalid values (e.g., missing `DATABASE_URL`/`NATS_URL`/`SMTP_HOST`/`SMTP_FROM_ADDR`, `DIGEST_HOUR_LOCAL` outside `0..23`, invalid `DIGEST_TIMEZONE`, or non-positive durations/batch sizes).
   2. Initializes `slog.Logger` (`middleware.NewLogger`) and sets `slog.SetDefault(logger)`; logs `cfg.Redacted()` at `debug` level.
   3. Opens a bounded `15 * time.Second` startup context to initialize `db.Pool` and `events.Client` (calling `EnsureStream(startupCtx)`).
-  4. Registers `telemetry.NewChecker("worker-notification", version, logger, telemetry.PingerCheck("postgres", 2*time.Second, pool), telemetry.PingerCheck("nats", 2*time.Second, natsClient))`.
+  4. Registers `telemetry.NewChecker("notification-worker", version, logger, telemetry.PingerCheck("postgres", 2*time.Second, pool), telemetry.PingerCheck("nats", 2*time.Second, natsClient))`.
   5. Instantiates `DeliveryRepo`, `SMTPMailer`, `EventHandler` (passing `HandlerConfig`), and `DigestScheduler` (passing `SchedulerConfig`, validating `time.LoadLocation(runtimeCfg.DigestTimezone)`).
 - **Concurrent Runtime & Graceful Shutdown Lifecycle**:
   - Traps `SIGINT` and `SIGTERM` via `sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)`.
   - Coordinates three goroutines using independent `healthCtx` and `workerCtx` (`context.WithoutCancel(ctx)` for `healthCtx` until workers drain):
     1. `telemetry.ServeHealth(healthCtx, runtimeCfg.HealthAddr, healthChecker, logger)` exposing `/healthz` and `/readyz` on `:8080`.
-    2. `eventHandler.Run(workerCtx)` running `Concurrency` (`4`) pull-consumer workers on durable `"worker-notification"` (`nustverse.resource.status_changed`) to persist `public.notifications` inbox entries (`NOTF1`, `NOTF3`, `NOTF4`) and enqueue/send `public.email_deliveries` (`NOTF2`, `NOTF6`).
+    2. `eventHandler.Run(workerCtx)` running `Concurrency` (`4`) pull-consumer workers on durable `"notification-worker"` (`nustverse.resource.status_changed`) to persist `public.notifications` inbox entries (`NOTF1`, `NOTF3`, `NOTF4`) and enqueue/send `public.email_deliveries` (`NOTF2`, `NOTF6`).
     3. `digestScheduler.Run(workerCtx)` sweeping due `public.email_deliveries` retries (`sent_at IS NULL AND available_at <= now() AND attempts < MaxEmailAttempts`) and triggering daily moderator queue summary digests (`NOTF3`) in `DigestTimezone` (`Asia/Karachi`, default `09:00` local) using `UNIQUE NULLS NOT DISTINCT (user_id, kind, event_id, digest_date)` so multi-replica workers never double-send.
   - On `SIGINT`/`SIGTERM`:
     1. Calls `healthChecker.SetDraining(true)` so `/readyz` immediately returns `503 {"status":"draining"}`.
@@ -107,7 +102,7 @@ func loadRuntimeConfig() (notificationRuntimeConfig, error)
 
 ## Config / Env Vars
 - Consumes `config.Config` (`services/pkg/config/config.go`, `infra/.env.example`):
-  - Core: `APP_ENV`, `LOG_LEVEL`, `SHUTDOWN_TIMEOUT` (default `15s`)
+  - Core: `APP_ENV`, `LOG_LEVEL`, `SHUTDOWN_TIMEOUT` (default `30s`)
   - Database: `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `DB_STATEMENT_TIMEOUT`, `DB_REQUIRE_TLS`
   - NATS: `NATS_URL`, `NATS_STREAM_NAME` (`NUSTVERSE_EVENTS`), `NATS_SUBJECT_PREFIX` (`nustverse`), `NATS_CONNECT_TIMEOUT`
   - SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_ADDR`, `SMTP_FROM_NAME`, `SMTP_USE_TLS`, `APP_BASE_URL`
@@ -116,7 +111,7 @@ func loadRuntimeConfig() (notificationRuntimeConfig, error)
   - `WORKER_CONCURRENCY` (default `4`, clamped `1..32`)
   - `NOTIFICATION_ACK_WAIT` (default `30s`)
   - `NOTIFICATION_MAX_DELIVER` (default `5`)
-  - `NOTIFICATION_MAX_ACK_PENDING` (default `Concurrency * 8`)
+  - `NOTIFICATION_MAX_ACK_PENDING` (default `32`)
   - `NOTIFICATION_FETCH_BATCH` (default `16`)
   - `NOTIFICATION_FETCH_MAX_WAIT` (default `5s`)
   - `EMAIL_SWEEP_INTERVAL` (default `30s`)

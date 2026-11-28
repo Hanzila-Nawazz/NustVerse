@@ -1,12 +1,8 @@
-# `services/worker-file-check/internal/scanner/signature.go`
+# `services/file-check-worker/internal/scanner/signature.go`
 
 ## Purpose
-Implements deterministic magic-byte, container-structure, and extension-consistency inspection for uploaded files (`CHK1`, `UPL2`, `20261125000300`). Executes inside `worker-file-check` prior to ClamAV scanning and text extraction so spoofed extensions, polyglot executables, script smuggling, corrupt headers, zip bombs, archive path-traversal entries, and unsupported formats are rejected immediately without trusting browser-supplied `Content-Type` headers or filenames.
+Implements deterministic magic-byte, container-structure, and extension-consistency inspection for uploaded files (`CHK1`, `UPL2`, `20261125000300`). Executes inside `file-check-worker` prior to ClamAV scanning and text extraction so spoofed extensions, polyglot executables, script smuggling, corrupt headers, zip bombs, archive path-traversal entries, and unsupported formats are rejected immediately without trusting browser-supplied `Content-Type` headers or filenames.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical location (`services/worker-file-check/internal/scanner/signature.go`, `package scanner`)**: Supersedes the earlier thin-draft path `services/file-check-worker/internal/worker/checker.go` (`blueprint/CHECKLIST.md`, `services/worker-file-check/cmd/worker/main.go`, `services/worker-file-check/internal/consumer/job_runner.go`).
-- **Strict offset-0 PDF check**: Requires `%PDF-1.` or `%PDF-2.` at exact byte offset `0` (plus `%%EOF` within the trailing `2048` bytes), rejecting prepended BOM/polyglot payloads deterministically.
-- **Exact DB enum & size alignment (`20261125000300`)**: Restricts `InspectionResult.Format` to the exact 7 values allowed by `public.resource_files.detected_format` (`'pdf'`, `'docx'`, `'pptx'`, `'xlsx'`, `'jpg'`, `'png'`, `'zip'`) and enforces `1 <= size <= 26214400` (`storage.MaxFileBytes`, 25 MiB).
 
 ## Imports
 - `archive/zip`
@@ -80,16 +76,16 @@ func extensionMatchesFormat(ext string, format FileFormat) bool
 ```
 
 ## Connections to Other Files
-- Constructed in `services/worker-file-check/cmd/worker/main.go`.
-- Called by `services/worker-file-check/internal/consumer/job_runner.go` (`r.inspector.Inspect(tmpFile, file.OriginalName)`) immediately after streaming a quarantine object into a bounded temporary file and computing SHA-256.
+- Constructed in `services/file-check-worker/cmd/worker/main.go`.
+- Called by `services/file-check-worker/internal/consumer/job_runner.go` (`r.inspector.Inspect(tmpFile, file.OriginalName)`) immediately after streaming a quarantine object into a bounded temporary file and computing SHA-256.
 - Produces `InspectionResult.Format` matching `public.resource_files.detected_format` (`'pdf'`, `'docx'`, `'pptx'`, `'xlsx'`, `'jpg'`, `'png'`, `'zip'`), consumed downstream by:
-  - `services/worker-file-check/internal/scanner/clamav.go` (after `Inspect` rewinds `r` to offset `0`)
-  - `services/worker-file-check/internal/extractor/text.go` (`extractor.Extractor.Extract`)
-  - `services/worker-file-check/internal/repository/check_repo.go` (`MarkRevisionPassed` / `RejectRevision`).
+  - `services/file-check-worker/internal/scanner/clamav.go` (after `Inspect` rewinds `r` to offset `0`)
+  - `services/file-check-worker/internal/extractor/text.go` (`extractor.Extractor.Extract`)
+  - `services/file-check-worker/internal/repository/check_repo.go` (`MarkRevisionPassed` / `RejectRevision`).
 - Byte cap (`26214400`) matches `storage.MaxFileBytes` in `services/pkg/storage/storage.go` and `MAX_FILE_SIZE_MB=25` in `infra/.env.example`.
 
 ## Endpoints / Logic Owned
-*(Internal worker package — exposes no HTTP routes directly.)*
+*(Internal worker package ; exposes no HTTP routes directly.)*
 
 - **Boundary Validation & Stream Rewind (`Inspect`)**:
   1. Normalizes `ext := normalizeExtension(originalName)` (`strings.ToLower(strings.TrimPrefix(filepath.Ext(originalName), "."))`).
@@ -130,3 +126,14 @@ func extensionMatchesFormat(ext string, format FileFormat) bool
   - Unsupported extensions (`.exe`, `.sh`, `.html`, `.txt`, no extension) return `errors.Is(err, ErrUnsupportedFormat)`.
   - Spoofed contents (ELF/PE binary named `notes.pdf`, PNG named `slides.jpg`, plain ZIP named `report.docx`, `<svg>` payload named `diagram.png`, PDF preceded by leading bytes before `%PDF-`) return `errors.Is(err, ErrSpoofedType)`.
   - Empty file (`0` bytes), oversized stream (`> 25 MiB`), truncated PDF without `%%EOF`, ZIP with `../evil` path entry, and synthetic ZIP declaring `> 256 MiB` uncompressed size or `> 4096` entries return `errors.Is(err, ErrCorruptFile)`.
+
+## Merged streaming hash helpers
+```go
+func HashSHA256Reader(r io.Reader, dst io.Writer, maxBytes int64) (hexDigest string, written int64, err error)
+func HashSHA256(path string) (string, error)
+func DetectMIMEType(path string) (string, error)
+```
+HashSHA256Reader copies and hashes one bounded stream, rejects maxBytes+1 without
+loading the full upload, and emits lowercase hex. Path wrappers open/close locally
+and reuse inspection/hash logic; no weaker filename-only detection. Test exact
+limit, oversized stream, reader/writer failures and known SHA-256 vectors.

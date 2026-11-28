@@ -3,17 +3,11 @@
 ## Purpose
 Multi-stage Dockerfile that builds a static, non-root runtime container image for the NustVerse notification background worker (`NOTF1-6`, `REL1`, `REL3`, `SEC8`).
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes four contradictions in the earlier thin stub:
-  1. **Directory consolidation**: `services/worker-notification/` (`cmd/worker/main.go`) and `infra/docker/service.Dockerfile` (`SERVICE=worker-notification`) are the canonical blueprint targets (replacing the earlier `services/notification-worker/` naming used in `docker-compose.yml.md`).
-  2. **Runtime base image (`alpine:3.21` vs `distroless/static-debian12`)**: Uses `alpine:3.21` with `ca-certificates` (TLS to Supabase PostgreSQL and STARTTLS/465 SMTP) and **`tzdata`** (explicitly required by `digest.go` for `time.LoadLocation("Asia/Karachi")` daily moderator digests) plus `wget` for Docker `HEALTHCHECK`, matching `infra/docker/service.Dockerfile`.
-  3. **Health probe port (`8080` vs "None")**: While it serves no public API behind Kong, `cmd/worker/main.go` runs `telemetry.ServeHealth` on `HEALTH_ADDR=:8080` (`EXPOSE 8080`) for Kubernetes `/healthz` + `/readyz` probes and Docker `HEALTHCHECK`.
-  4. **JetStream stream & KEDA scaling**: Consumes durable consumer `worker-notification` on unified stream **`NUSTVERSE_EVENTS`** (`nustverse.resource.status_changed`, NOT `NOTIFICATION_EVENTS`). Per `infra/k8s/keda-and-hpa.yml`, KEDA scales **`minReplicaCount: 1`** (never `0`) to `4` (`lagThreshold: "20"`) so `DigestScheduler` continues sweeping `public.email_deliveries` retries and firing the daily `09:00 Asia/Karachi` moderator digest.
 
 ## Imports / Base Images & Dependencies
 - **Builder stage**: `golang:1.24-alpine` (matches `go 1.24` in `services/pkg/go.mod` and `infra/docker/service.Dockerfile`).
 - **Runtime stage**: `alpine:3.21` with `ca-certificates` and `tzdata`.
-- **Build context**: `services/` (referencing `pkg/` and `worker-notification/`—or `notification-worker/` if legacy Compose path is retained).
+- **Build context**: `services/` (referencing `pkg/` and `notification-worker/`).
 
 ## Exported Build Arguments, Stages & Runtime Entrypoint
 ```dockerfile
@@ -22,46 +16,46 @@ Multi-stage Dockerfile that builds a static, non-root runtime container image fo
 ARG VERSION=dev
 ARG HEALTH_PORT=8080
 
-# Stage 1: builder — static Go worker compilation
+# Stage 1: builder ; static Go worker compilation
 FROM golang:1.24-alpine AS builder
 ARG VERSION
 WORKDIR /src
 
 # Copy module manifests first for layer caching
 COPY pkg/go.mod pkg/go.sum ./pkg/
-COPY worker-notification/go.mod worker-notification/go.sum ./worker-notification/
-WORKDIR /src/worker-notification
+COPY notification-worker/go.mod notification-worker/go.sum ./notification-worker/
+WORKDIR /src/notification-worker
 RUN GOWORK=off go mod download
 
 # Copy shared pkg and worker sources, then build static binary
 WORKDIR /src
 COPY pkg/ ./pkg/
-COPY worker-notification/ ./worker-notification/
-WORKDIR /src/worker-notification
+COPY notification-worker/ ./notification-worker/
+WORKDIR /src/notification-worker
 RUN CGO_ENABLED=0 GOOS=linux GOWORK=off go build -trimpath \
     -ldflags "-s -w -X main.version=${VERSION}" \
-    -o /out/worker-notification ./cmd/worker
+    -o /out/notification-worker ./cmd/worker
 
-# Stage 2: runtime — minimal non-root Alpine image with tzdata & CA certs
+# Stage 2: runtime ; minimal non-root Alpine image with tzdata & CA certs
 FROM alpine:3.21 AS runtime
 ARG HEALTH_PORT=8080
 RUN apk add --no-cache ca-certificates tzdata \
  && adduser -D -H -u 10001 -s /sbin/nologin nustverse
-COPY --from=builder /out/worker-notification /usr/local/bin/worker-notification
+COPY --from=builder /out/notification-worker /usr/local/bin/notification-worker
 USER 10001:10001
 ENV HEALTH_ADDR=:8080 \
     HEALTH_PORT=${HEALTH_PORT}
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${HEALTH_PORT}/healthz" >/dev/null || exit 1
-ENTRYPOINT ["/usr/local/bin/worker-notification"]
+ENTRYPOINT ["/usr/local/bin/notification-worker"]
 ```
 
 ## Connections to Other Files
-- Compiles `services/worker-notification/cmd/worker/main.go` (or aligns with unified `infra/docker/service.Dockerfile` invoked with `SERVICE=worker-notification`, `HEALTH_PORT=8080`).
-- Runs `services/worker-notification/internal/consumer/event_handler.go`, `services/worker-notification/internal/scheduler/digest.go`, `services/worker-notification/internal/mailer/smtp.go`, and `services/worker-notification/internal/repository/delivery_repo.go`.
+- Compiles `services/notification-worker/cmd/worker/main.go` (or aligns with unified `infra/docker/service.Dockerfile` invoked with `SERVICE=notification-worker`, `HEALTH_PORT=8080`).
+- Runs `services/notification-worker/internal/consumer/event_handler.go`, `services/notification-worker/internal/scheduler/digest.go`, `services/notification-worker/internal/mailer/smtp.go`, and `services/notification-worker/internal/repository/delivery_repo.go`.
 - Exposes `/healthz` and `/readyz` via `telemetry.ServeHealth` in `services/pkg/telemetry/health.go` (readiness checks `postgres` and `nats`).
-- Orchestrated locally by `infra/docker-compose.yml` and scaled in AKS by `infra/k8s/keda-and-hpa.yml` (`worker-notification-scaler`, stream `NUSTVERSE_EVENTS`, consumer `worker-notification`).
+- Orchestrated locally by `infra/docker-compose.yml` and scaled in AKS by `infra/k8s/keda-and-hpa.yml` (`notification-worker-scaler`, stream `NUSTVERSE_EVENTS`, consumer `notification-worker`).
 
 ## Endpoints / Logic Owned
 - **Timezone & TLS Support**:
@@ -92,7 +86,7 @@ ENTRYPOINT ["/usr/local/bin/worker-notification"]
 
 ## Test Notes
 - Build verification (`MNT2`):
-  - `docker build -f services/notification-worker/Dockerfile --build-arg VERSION=ci-test ./services` (or `infra/docker/service.Dockerfile --build-arg SERVICE=worker-notification --build-arg HEALTH_PORT=8080`) exits `0`.
+  - `docker build -f services/notification-worker/Dockerfile --build-arg VERSION=ci-test ./services` (or `infra/docker/service.Dockerfile --build-arg SERVICE=notification-worker --build-arg HEALTH_PORT=8080`) exits `0`.
 - Container inspection & runtime verification:
   - `docker run --rm --entrypoint id <image>` reports `uid=10001(nustverse) gid=10001(nustverse)`.
   - Verify `/usr/share/zoneinfo/Asia/Karachi` and `/etc/ssl/certs/ca-certificates.crt` exist inside the `runtime` stage and `.env` / `go` binaries do not.

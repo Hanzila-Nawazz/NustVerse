@@ -3,17 +3,6 @@
 ## Purpose
 PostgreSQL read/lookup repository within `services/resource` for `public.resource_files`, `public.upload_sessions`, `public.file_check_jobs`, and `public.file_hash_claims` (`UPL2`, `UPL4`, `CHK3`, `CHK6`, `CHK7`, `20261125000300_create_resource_uploads.sql`). Provides check-job status inspection, revision file metadata queries, and read-only duplicate-hash lookups for resource service operations.
 
-**Architectural & Contradiction Reconciliation**:
-- **Service boundary reconciliation (`services/resource` vs `services/worker-file-check`)**:
-  - In the expanded canonical blueprint:
-    1. `services/resource/cmd/server/main.go` consolidates upload sessions, file completion, and resource reads into **`services/resource/internal/repository/resource_repo.go`** (`ResourceRepo`) and **`services/resource/internal/repository/interaction_repo.go`** (`InteractionRepo`).
-    2. All asynchronous worker mutations (`ClaimJob`, `ExtendLease`, `MarkRevisionPassed`, `RejectRevision`, `RequeueJob`, `MarkCheckFailed`) belong strictly to the separate `worker-file-check` module in **`services/worker-file-check/internal/repository/check_repo.go`** (`CheckRepo`).
-  - Accordingly, `services/resource/internal/repository/file.go` MUST **NOT** expose `UpdateCheckJobState` or mutate `file_check_jobs.state` from the HTTP API service. If `file.go` is retained inside `services/resource/internal/repository/` (as wired in legacy `blueprint/services/resource/cmd/main.go.md`), it owns read/inspection queries over `file_check_jobs`, `resource_files`, `upload_sessions`, and `file_hash_claims`.
-- **Fixes 4 contradictions from the earlier thin stub (`20261125000300_create_resource_uploads.sql`)**:
-  1. **Exact `file_check_jobs` schema (`last_error`, NOT `fail_reason`; `state IN ('queued','running','succeeded','failed')`, NOT `"Check failed"`)**: Migration `20261125000300` defines `public.file_check_jobs` with columns `id`, `revision_id`, `state`, `attempts`, `available_at`, `lease_until`, `last_error`, `completed_at`, `created_at`. (`'check_failed'` is a status on `public.resources.status`, while `file_check_jobs.state` uses `'failed'`.)
-  2. **Exact `file_hash_claims` schema (`sha256`, `file_id`, `claimed_at`)**: Replaces non-existent `DuplicateClaim` / `duplicate_claims` references with `HashClaim` joining `public.file_hash_claims` -> `public.resource_files` -> `public.resource_revisions` -> `public.resources` (maintained automatically by `app_private.sync_hash_claim` trigger).
-  3. **Uses `services/pkg/db` (`*db.Pool`, `WithReadTx`, `MapPGError`)**: Replaces bare `*pgxpool.Pool` and `model.*` stubs.
-  4. **Never leaks `object_key` / `storage_container` to HTTP responses (`SEC5`, `CHK7`)**: Marks internal storage locator fields with `json:"-"` on view structs and restricts `GetHashClaim` details to non-sensitive resource references.
 
 ## Imports
 - `context`
@@ -94,10 +83,10 @@ func (r *FileRepo) GetHashClaim(ctx context.Context, sha256Hash string) (*HashCl
 - Uses `db.Pool` (`WithReadTx`, `MapPGError`) from `services/pkg/db/postgres.go`.
 - Coexists in `services/resource/internal/repository/` alongside `resource_repo.go` (which owns write mutations for `resource_files` and `upload_sessions`) and `interaction_repo.go`.
 - Wired in `services/resource/cmd/main.go` when split repository mode is used (`NewFileRepository(pool)`); superseded by `ResourceRepo` in consolidated `services/resource/cmd/server/main.go`.
-- Worker-side `file_check_jobs` and `file_hash_claims` mutations live separately in `services/worker-file-check/internal/repository/check_repo.go` (`CheckRepo`).
+- Worker-side `file_check_jobs` and `file_hash_claims` mutations live separately in `services/file-check-worker/internal/repository/check_repo.go` (`CheckRepo`).
 
 ## Endpoints / Logic Owned
-*(Repository layer — owns no HTTP routes directly; executes read-only PostgreSQL queries.)*
+*(Repository layer ; owns no HTTP routes directly; executes read-only PostgreSQL queries.)*
 
 - **`GetCheckJob` / `GetCheckJobByRevision` (`CHK6`, `UPL5`)**:
   - Executes inside `r.pool.WithReadTx`:
@@ -123,18 +112,18 @@ func (r *FileRepo) GetHashClaim(ctx context.Context, sha256Hash string) (*HashCl
     WHERE c.sha256 = $1
     ```
   - Returns `(nil, nil)` on `pgx.ErrNoRows` (no active clean claim exists); otherwise returns `&HashClaim{...}`.
-  - Note: actual concurrency-safe duplicate arbitration during scanning relies on the PostgreSQL `PRIMARY KEY (sha256)` constraint on `public.file_hash_claims` inside `worker-file-check/internal/repository/check_repo.go`, not on a non-atomic pre-check alone (`20261125000300`: *"The SHA primary key arbitrates concurrent claims without a race-prone lookup first"*).
+  - Note: actual concurrency-safe duplicate arbitration during scanning relies on the PostgreSQL `PRIMARY KEY (sha256)` constraint on `public.file_hash_claims` inside `file-check-worker/internal/repository/check_repo.go`, not on a non-atomic pre-check alone (`20261125000300`: *"The SHA primary key arbitrates concurrent claims without a race-prone lookup first"*).
 
 ## DB Tables & Columns Touched
-- `public.file_check_jobs` (`id`, `revision_id`, `state`, `attempts`, `available_at`, `lease_until`, `last_error`, `completed_at`, `created_at`) — `SELECT` only.
-- `public.resource_files` (`id`, `revision_id`, `slot`, `original_name`, `byte_size`, `storage_provider`, `storage_container`, `object_key`, `storage_state`, `upload_completed_at`, `detected_format`, `sha256`, `antivirus_result`, `check_status`, `extracted_pages`, `duplicate_of_file_id`, `created_at`) — `SELECT` only (`extracted_text` intentionally omitted to keep metadata reads lightweight).
-- `public.file_hash_claims` (`sha256`, `file_id`, `claimed_at`), `public.resource_revisions` (`id`, `resource_id`), and `public.resources` (`id`, `title`, `status`) — `SELECT` only.
+- `public.file_check_jobs` (`id`, `revision_id`, `state`, `attempts`, `available_at`, `lease_until`, `last_error`, `completed_at`, `created_at`) ; `SELECT` only.
+- `public.resource_files` (`id`, `revision_id`, `slot`, `original_name`, `byte_size`, `storage_provider`, `storage_container`, `object_key`, `storage_state`, `upload_completed_at`, `detected_format`, `sha256`, `antivirus_result`, `check_status`, `extracted_pages`, `duplicate_of_file_id`, `created_at`) ; `SELECT` only (`extracted_text` intentionally omitted to keep metadata reads lightweight).
+- `public.file_hash_claims` (`sha256`, `file_id`, `claimed_at`), `public.resource_revisions` (`id`, `resource_id`), and `public.resources` (`id`, `title`, `status`) ; `SELECT` only.
 
 ## Error Handling
 - Invalid SHA-256 format in `GetHashClaim` returns `*db.AppError` (`422 validation_error`) prior to executing SQL.
 - `GetCheckJob`, `GetCheckJobByRevision`, and `GetFileByID` map `pgx.ErrNoRows` via `db.MapPGError(err)` to `404 not_found`.
 - `GetHashClaim` treats `pgx.ErrNoRows` as `(nil, nil)` (not an error) while propagating real SQL/connection errors through `db.MapPGError`.
-- Never writes `public.file_check_jobs` from the HTTP service tier (`UpdateCheckJobState` is strictly prohibited here and owned by `services/worker-file-check/internal/repository/check_repo.go`).
+- Never writes `public.file_check_jobs` from the HTTP service tier (`UpdateCheckJobState` is strictly prohibited here and owned by `services/file-check-worker/internal/repository/check_repo.go`).
 
 ## Config / Env Vars
 - None directly; receives `*db.Pool` configured via `DATABASE_URL` and `DB_STATEMENT_TIMEOUT` in `services/resource/cmd/server/main.go`.

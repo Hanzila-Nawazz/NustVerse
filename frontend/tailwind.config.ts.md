@@ -3,12 +3,6 @@
 ## Purpose
 Tailwind CSS v3 configuration defining the NustVerse design system tokens, Google Font CSS-variable bindings, and content purge scan paths (`MNT1`, `MNT2`, `PER2`). Translates the Assignment 2 design system palette (`#1E3A5F` navy, `#2D7DD2` bright blue, `#F4A261` warm amber, `#F8F9FA` light surface, `#212529` ink), typography (`Inter` and `JetBrains Mono`), and card radius (`12px`) into utility classes consumed across all App Router pages and components without emitting unused CSS bloat.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 4 gaps and contradictions from the earlier thin stub**:
-  1. **CSS Variable Font Bindings (`frontend/src/app/layout.tsx`)**: The earlier stub mapped `heading`/`body`/`mono` solely to static font names (`['Inter', 'sans-serif']`), ignoring the `next/font/google` CSS variables injected on `<html>` by `RootLayout` (`variable: "--font-inter"` and `variable: "--font-jetbrains-mono"`). `fontFamily` now binds `["var(--font-inter)", "Inter", "sans-serif"]` and `["var(--font-jetbrains-mono)", "JetBrains Mono", "monospace"]` so self-hosted build-time fonts apply with zero layout shift (`PER2`) and zero external font CDN calls.
-  2. **Expanded `content` Scan Paths (`src/lib` & `src/hooks`)**: The earlier stub scanned only `src/app/**/*.{ts,tsx}` and `src/components/**/*.{ts,tsx}`. Extending `content` to also scan `./src/hooks/**/*.{ts,tsx}` and `./src/lib/**/*.{ts,tsx}` ensures utility class maps returned from shared helper modules are never tree-shaken away in production standalone builds.
-  3. **Tailwind v3.4 + PostCSS Alignment (`frontend/package.json`)**: Explicitly types `const config: Config` from `"tailwindcss"` (v3.4.x paired with `postcss` and `autoprefixer` in `frontend/package.json`, `globals.css` `@tailwind base/components/utilities`), ensuring deterministic builds inside `infra/docker/frontend.Dockerfile`.
-  4. **Brand & Surface Consistency (`frontend/src/app/layout.tsx`, `frontend/src/app/page.tsx`)**: Locks light-surface defaults (`brand-surface: #F8F9FA`, `brand-text: #212529`, `rounded-card: 12px`) rather than unconfigured dark-mode toggles (`darkMode: "class"` kept opt-in only if ever introduced).
 
 ## Imports
 - `import type { Config } from "tailwindcss"`
@@ -29,11 +23,11 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          primary: "#1E3A5F",   // Deep Navy — headers, primary actions, brand identity
-          secondary: "#2D7DD2", // Bright Blue — interactive links, focus rings, active tabs
-          accent: "#F4A261",    // Warm Amber — highlights, CTAs, attention badges
-          surface: "#F8F9FA",   // Light Gray — default page canvas
-          text: "#212529",      // Near Black — primary body typography
+          primary: "#1E3A5F",   // Deep Navy ; headers, primary actions, brand identity
+          secondary: "#2D7DD2", // Bright Blue ; interactive links, focus rings, active tabs
+          accent: "#F4A261",    // Warm Amber ; highlights, CTAs, attention badges
+          surface: "#F8F9FA",   // Light Gray ; default page canvas
+          text: "#212529",      // Near Black ; primary body typography
         },
       },
       fontFamily: {

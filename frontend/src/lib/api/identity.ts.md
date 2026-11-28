@@ -1,28 +1,18 @@
 # `frontend/src/lib/api/identity.ts`
 
-**Purpose**: Typed API client functions for the identity-catalogue Go service. Used by Server Components (via fetch with auth header) and React Query hooks (via browser fetch through Kong `/api/`).
-
-## Functions
+Optional named adapters over api/client.ts. No independent fetch, token cache or DTOs.
+Import api and RequestOptions from @/lib/api/client and types from @/lib/api/types.
 
 ```ts
-// Profile
-export async function getMyProfile(jwt: string): Promise<Profile>
-export async function createProfile(jwt: string, req: CreateProfileRequest): Promise<Profile>
-export async function updateProfile(jwt: string, req: UpdateProfileRequest): Promise<Profile>
-export async function changeBatch(jwt: string, newYear: number): Promise<void>
-
-// Catalogue
-export async function getCampuses(jwt: string): Promise<Campus[]>
-export async function getSchools(jwt: string, campusId: string): Promise<School[]>
-export async function getProgrammes(jwt: string, schoolId: string): Promise<Programme[]>
-export async function getCourses(jwt: string, programmeId: string): Promise<Course[]>
-export async function getOfferings(jwt: string, courseId: string): Promise<CourseOffering[]>
-export async function getOffering(jwt: string, offeringId: string): Promise<CourseOffering>
-export async function getTerms(jwt: string): Promise<Term[]>
-export async function getInstructors(jwt: string, schoolId: string): Promise<Instructor[]>
-export async function getResourceTypes(jwt: string): Promise<ResourceType[]>
+export const authApi: typeof api.auth;
+export const profileApi: typeof api.profile;
+export const catalogueApi: typeof api.catalogue;
+export const adminApi: typeof api.admin;
 ```
 
-## Notes
-- Each function prepends `/api/` and attaches `Authorization: Bearer {jwt}` header.
-- Returns typed objects matching Go response envelopes; throws `ApiError` on non-2xx responses.
+Bind each export to the matching api group. Profile read/write use
+GET/PUT /api/v1/me/profile; batch self-correction is POST /api/v1/me/batch with
+{admission_year}; support uses /api/v1/me/support-requests. Public domain hints use
+GET /api/v1/auth/allowed-domains. Catalogue requests remain in identity-catalogue.
+The service routers and api/client.ts own exact signatures and route mappings.
+Tests mock api groups and verify identity forwarding and unchanged ApiError propagation.

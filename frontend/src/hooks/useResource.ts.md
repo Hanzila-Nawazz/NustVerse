@@ -3,13 +3,6 @@
 ## Purpose
 Client-side `@tanstack/react-query` hooks for fetching published resource details, related same-course resources, personal contributions, daily upload quota, saved bookmarks, and executing optimistic bookmark toggles, reversible helpful votes, and duplicate-safe resource reports (`RES1-7`, `UPL5`, `UPL8`, `MOD5`, `PER4`). Bridges interactive components and pages (`resources/[id]/page.tsx`, `dashboard/page.tsx`) with `frontend/src/lib/api/client.ts` and `frontend/src/lib/api/types.ts`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Replaces deprecated `frontend/src/lib/api/resource.ts` & legacy `PaginatedResponse<Resource>`**: Consumes `api.resources.*` and `api.upload.*` from `frontend/src/lib/api/client.ts` and canonical DTOs (`ResourceDetail`, `RelatedResource`, `ContributionSummary`, `BookmarkItem`, `UploadQuotaStatus`, `HelpfulVoteResult`, `CreateReportInput`, `ReportResult`, `ListResponse<T>`) from `frontend/src/lib/api/types.ts` (matching `GET /api/v1/me/resources`, `GET /api/v1/me/bookmarks`, `GET /api/v1/me/upload-quota`, `GET /api/v1/resources/{id}`, and `GET /api/v1/resources/{id}/related`).
-  2. **Fixes `useReport` payload & return value (`RES6`, `MOD5`, `interaction.go.md`)**: Replaces `(reason: string, detail?: string) => Promise<void>` with `submit(input: CreateReportInput): Promise<ReportResult>` (`category: ReportCategory`, optional `details <= 500` chars required when `category === "other"`), returning `{ resource_id, reported, auto_hidden }` so callers immediately reflect `status = "hidden"` when the 3rd distinct report triggers auto-hide.
-  3. **Fixes `useBookmark` & `useHelpfulVote` optimistic cache reconciliation (`RES4`, `RES5`)**: Reads/updates the `resourceKeys.detail(resourceId)` React Query cache (with optional initial fallback options when used outside a cached detail view), toggles `PUT`/`DELETE /api/v1/resources/{id}/bookmark` and `/helpful`, reconciles authoritative server `HelpfulVoteResult.helpful_count`, rolls back on error, and invalidates `resourceKeys.bookmarksRoot` cleanly.
-  4. **UUID param gating & `4xx` retry suppression (`layout.tsx.md`, `useSearch.ts.md`)**: Validates `resourceId` with `UUID_REGEX` before enabling queries so malformed route IDs do not fire `400 validation_error` calls, passes React Query's `AbortSignal`, and skips automatic retries on `400`, `401`, `403`, `404`, `409`, `422`, and `429` `ApiError` responses.
-  5. **Adds `useRelatedResources` & `useUploadQuota` and exports `resourceKeys`**: Standardizes query invalidation across `/resources/[id]`, `/dashboard`, and `/contribute`.
 
 ## Imports
 - `"use client"` directive at top of file.

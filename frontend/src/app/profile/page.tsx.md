@@ -3,9 +3,6 @@
 ## Purpose
 Authenticated student profile settings, privacy controls, one-time admission batch self-correction, suspension status view, and general support request center served at `/profile` (`PROF1-6`, `SEC7`, `20261125000200`, `20261125000900`, `20261125001200`). Wrapped in `<AppShell initialProfile={profile}>`, renders read-only academic hierarchy (`campus`, `school`, `programme`, computed `year_tag`), editable `display_name`, `section`, `residence`, and visibility toggles (`show_section`, `show_residence`), enforces the single-use `changeOwnBatch` policy (`batch_self_changes === 0`), and enables both active and suspended students to inspect `suspension_reason` and submit/track `"account_issue"`, `"batch_correction"`, `"feedback"`, and `"other"` support requests.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical batch endpoint path (`router.go.md`, `handler/profile.go.md`)**: Fixes the earlier reference from `POST /api/v1/me/profile/batch` to **`POST /api/v1/me/batch`** (called via `api.profile.changeOwnBatch(admissionYear)`).
-- **`Asia/Karachi` admission year bounds (`profile_service.go.md`, `20261125000200`)**: `validateYearRange` validates `1900 <= year <= currentKarachiYear() + 1` in `Asia/Karachi` (`UTC+5`) to stay synchronized with `profile_service.go` and `onboarding/page.tsx`.
 
 ## Imports
 - `"use client"` directive at top of file.

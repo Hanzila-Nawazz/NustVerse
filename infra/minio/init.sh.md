@@ -3,12 +3,6 @@
 ## Purpose
 Idempotent POSIX shell bootstrap script executed by the one-shot `minio-init` container in local Docker Compose (`UPL4`, `CHK7`, `RES2`, `SEC5`, `REL2`, `PROJECT_CONTEXT.md`). Waits for the local MinIO S3-compatible server (`minio:9000`) to become reachable, configures the `mc` client alias using root credentials from environment variables, ensures separate private quarantine and clean resource buckets exist, strips all anonymous/public read-write bucket policies (`SEC5`), and configures local lifecycle cleanup and CORS notes so direct browser presigned `PUT` uploads and `GET` previews succeed without exposing private storage.
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns bucket names with `services/pkg/storage/storage.go` (`STORAGE_QUARANTINE_BUCKET` & `STORAGE_CLEAN_BUCKET`)**:
-  - The earlier thin stub hardcoded `local/quarantine` and `local/resources`. While `"quarantine"` and `"resources"` remain the canonical local default names (matching `infra/docker-compose.yml` and `services/pkg/minio/client.go`), `init.sh` reads `${STORAGE_QUARANTINE_BUCKET:-quarantine}` and `${STORAGE_CLEAN_BUCKET:-resources}` and verifies the two bucket names are distinct (matching `storage.NewClient` in `services/pkg/storage/storage.go`).
-  - Note: in Go storage code, `storage.BucketQuarantine` (`"quarantine"`) and `storage.BucketClean` (`"clean"`) are logical `BucketKind` keys mapped by `MinIOClient.ContainerName` / `AzureBlobClient.ContainerName` to `STORAGE_QUARANTINE_BUCKET` and `STORAGE_CLEAN_BUCKET`.
-- **Adds readiness retry & strict POSIX `set -eu` error handling**: Avoids transient race failures if `minio-init` starts right as MinIO opens port `9000`.
-- **Enforces storage-provider abstraction (`AGENTS.md`, `PROJECT_CONTEXT.md`)**: In AKS UAE North production, MinIO and `init.sh` are replaced by Azure Blob Storage private containers (`public_access = "none"`, 7-day soft delete per `REL2`), without requiring any relational schema or application code changes.
 
 ## Imports / Base Image & Dependencies
 - **Container image**: `minio/mc:latest` (or pinned `minio/mc` release in `infra/docker-compose.yml`).
@@ -69,7 +63,7 @@ echo "MinIO buckets initialized: ${QUARANTINE_BUCKET} (quarantine), ${CLEAN_BUCK
 - Initialized buckets back `services/pkg/storage/minio.go` (`MinIOClient`), used by:
   - `services/resource/internal/service/upload_service.go` (`PresignUpload` `<= 10m` PUT to `BucketQuarantine`; `StatObject` / `DeleteObject`)
   - `services/resource/internal/service/resource_service.go` (`PresignDownload` `<= 5m` GET from `BucketClean`)
-  - `services/worker-file-check/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean` to `BucketClean`, `DeleteObject` on infected/duplicate/invalid uploads).
+  - `services/file-check-worker/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean` to `BucketClean`, `DeleteObject` on infected/duplicate/invalid uploads).
 - Local MinIO CORS (`MINIO_API_CORS_ALLOW_ORIGIN=http://127.0.0.1:3000,http://localhost:3000`) is configured on the `minio` container in `infra/docker-compose.yml` so direct browser `XMLHttpRequest` `PUT` uploads from `frontend/src/lib/api/client.ts` (`uploadFileToPresignedUrl`) succeed.
 - Production Azure counterpart: `services/pkg/storage/azureblob.go` targets pre-provisioned private Azure Blob Storage containers (`quarantine` and `resources` / `clean`) in AKS UAE North.
 
@@ -80,7 +74,7 @@ echo "MinIO buckets initialized: ${QUARANTINE_BUCKET} (quarantine), ${CLEAN_BUCK
   - Validates `QUARANTINE_BUCKET != CLEAN_BUCKET` before creating buckets.
   - Runs `mc anonymous set none` on both buckets on every run so unauthenticated HTTP `GET`/`PUT` requests to MinIO return `403 AccessDenied`; all browser access requires time-bounded AWS SigV4 presigned URLs (`<= 10m` PUT to quarantine for uploads; `<= 5m` GET from clean for published downloads/previews).
 - **Readiness Gate for Downstream Services**:
-  - Exits `0` only after `mc ls` confirms both buckets exist, allowing `resource`, `moderation-search`, and `worker-file-check` to depend on `minio-init` `service_completed_successfully` in `infra/docker-compose.yml`.
+  - Exits `0` only after `mc ls` confirms both buckets exist, allowing `resource`, `moderation-search`, and `file-check-worker` to depend on `minio-init` `service_completed_successfully` in `infra/docker-compose.yml`.
 
 ## DB Tables & Columns Touched
 - None directly (`init.sh` operates strictly on MinIO object storage).

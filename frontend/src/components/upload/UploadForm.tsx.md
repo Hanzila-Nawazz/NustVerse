@@ -3,9 +3,6 @@
 ## Purpose
 Comprehensive NustVerse contribution authoring, direct quarantine upload, owner metadata edit, revision replacement, and missing-catalogue-option request form (`UPL1-8`, `CAT3`, `CAT5`, `CHK7`, `SEC5`, `SEC6`, `20261125000300`, `20261125000800`, `20261125001000`, `20261125001100`). Handles creating and resuming drafts, resolving `(course, term, instructor)` selections to `course_offering_id` (supporting `"Not sure"` unknown term/instructor), uploading up to 5 files (`<= 25 MiB` each) directly to presigned storage URLs with per-slot progress, submitting idempotently, editing metadata without unpublishing, replacing content via new revisions, and requesting missing courses, instructors, terms, or resource types linked to the draft.
 
-**Architectural & Contradiction Reconciliation**:
-- **Single authoring host (`contribute/page.tsx.md`, `resources/[id]/page.tsx.md`)**: Embedded exclusively by `frontend/src/app/contribute/page.tsx` (`"draft"`, `"metadata_only"`, and `"replace_revision"` modes); `frontend/src/app/resources/[id]/page.tsx` routes editing owners to `/contribute?draft=${detail.id}` rather than duplicating `<UploadForm />` in drawers.
-- **Exact DB & endpoint alignment (`upload.go.md`, `20261125000600`, `20261125001100`)**: Uses `PATCH /api/v1/resources/{id}/draft` (not `PATCH /resources/drafts`), references `public.event_outbox` (not `outbox_events`), restricts draft-linked `POST /api/v1/catalogue/requests` (`app_private.request_contribution_option`) to `draft` and `changes_requested` states, and allows replacement submissions on previously submitted resources even when `quota.remaining_today === 0` (`resources.first_submitted_at IS NOT NULL`).
 
 ## Imports
 - `"use client"` directive at top of file.

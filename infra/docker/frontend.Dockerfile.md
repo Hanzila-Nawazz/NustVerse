@@ -3,10 +3,6 @@
 ## Purpose
 Multi-stage Dockerfile building a minimal, non-root Next.js 15 (`output: "standalone"`) production container image for the NustVerse web frontend (`PROJECT_CONTEXT.md`, `MNT1`, `MNT2`, `PER2`, `SEC8`). Separates deterministic dependency installation (`deps`), production bundle compilation (`builder`), and stripped standalone execution (`runtime`) so images stay lean, omit `devDependencies` and server-only secrets, and satisfy Kubernetes `runAsNonRoot` security policies.
 
-**Architectural & Contradiction Reconciliation**:
-- **Adds missing `NEXT_PUBLIC_STORAGE_ORIGIN` build arg (`next.config.ts.md`, `docker-compose.yml.md`, `.env.example.md`)**: `frontend/next.config.ts` bakes `NEXT_PUBLIC_STORAGE_ORIGIN` into the `Content-Security-Policy` (`frame-src`, `img-src`, `connect-src`) at `npm run build` time so `<PreviewViewer />` (`<iframe>` PDFs / `<img>` previews) and direct browser `PUT` uploads (`UploadForm`) work in MinIO and Azure Blob environments.
-- **Unambiguous build context (`repo root .`)**: `infra/docker/frontend.Dockerfile` uses the repository root `.` as build context (`COPY frontend/package.json ...`, `COPY frontend/ ./`) for CI/AKS builds, whereas `frontend/Dockerfile` mirrors these stages for `infra/docker-compose.yml` (`context: ../frontend`).
-- **Route probe accuracy (`middleware.ts.md`)**: `/` is the public landing page (`200 OK`), so `HEALTHCHECK` against `http://127.0.0.1:3000/` expects `200 OK` without triggering auth redirects.
 
 ## Imports / Base Images & Dependencies
 - **Base image (`deps`, `builder`, `runtime`)**: `node:24-alpine` (aligns with `Node.js 24.15.0` / `npm 11.12.1` in `DATABASE_PROGRESS.md` and `engines.node >= 22.0.0` in `frontend/package.json`).
@@ -25,14 +21,14 @@ ARG NEXT_PUBLIC_STORAGE_ORIGIN=http://127.0.0.1:9000
 ARG NEXT_PUBLIC_APP_ENV=local
 ARG VERSION=dev
 
-# Stage 1: deps — deterministic dependency install
+# Stage 1: deps ; deterministic dependency install
 FROM node:24-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-# Stage 2: builder — compile Next.js standalone bundle
+# Stage 2: builder ; compile Next.js standalone bundle
 FROM node:24-alpine AS builder
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SUPABASE_URL
@@ -52,7 +48,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 3: runtime — minimal non-root standalone server
+# Stage 3: runtime ; minimal non-root standalone server
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \

@@ -1,13 +1,8 @@
 # `services/resource/internal/handler/health.go`
 
 ## Purpose
-Exposes service-specific HTTP liveness (`/healthz`) and readiness (`/readyz`) probe handlers and dependency check wiring for the `resource` microservice (`REL1`, `MNT1`, `SEC8`). Wraps the shared `services/pkg/telemetry` `Checker` with `resource`'s runtime infrastructure dependencies—PostgreSQL, Redis, and NATS JetStream—fixing the earlier stub's path and storage-coupling mismatches.
+Exposes service-specific HTTP liveness (`/healthz`) and readiness (`/readyz`) probe handlers and dependency check wiring for the `resource` microservice (`REL1`, `MNT1`, `SEC8`). Wraps the shared `services/pkg/telemetry` `Checker` with `resource`'s runtime infrastructure dependencies;PostgreSQL, Redis, and NATS JetStream;fixing the earlier stub's path and storage-coupling mismatches.
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes three contradictions from the earlier thin stub:
-  1. **Canonical probe paths (`/healthz` and `/readyz`)**: Matches `services/pkg/telemetry/health.go`, `services/moderation-search/internal/handler/health.go`, `infra/docker/service.Dockerfile`, `infra/docker-compose.yml`, and `infra/k8s/keda-and-hpa.yml` (superseding `/health/live` and `/health/ready`, which the router may optionally mount only as compatibility aliases to `Live` and `Ready`).
-  2. **Provider-agnostic readiness checks (`postgres`, `redis`, `nats` — no `MinIO BucketExists`)**: Matches `services/resource/cmd/server/main.go` (`Registers postgres, redis, and nats checks in telemetry.NewChecker`) and `services/pkg/telemetry/health.go`. Calling `minio.BucketExists` inside `/readyz` violated `AGENTS.md` storage-provider abstraction (`MinIO` vs `Azure Blob SAS`), was unsupported by `storage.Client` (`services/pkg/storage/storage.go`), and would generate avoidable storage API calls on every 10s Kubernetes probe across scaled pods. Storage reachability is validated at startup by `storage.NewClient` and surfaced on presign/stat calls.
-  3. **Includes Redis check**: Adds `telemetry.RedisPingCheck("redis", ...)` because `resource` relies on Redis (`middleware.NewVerifier` actor status cache and `middleware.NewLimiter` download-sign / IP rate limits).
 
 ## Imports
 - `net/http`

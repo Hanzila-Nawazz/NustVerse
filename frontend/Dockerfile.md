@@ -3,12 +3,6 @@
 ## Purpose
 Multi-stage Docker build producing a minimal, non-root Next.js 15 (`output: "standalone"`) production container image for the NustVerse web frontend (`PROJECT_CONTEXT.md`, `PER2`, `RES1`, `UPL4`, `SEC1`, `SEC6`, `SEC8`, `MNT1`, `MNT2`). Separates OS/npm dependency installation, production bundle compilation, and runtime execution so the final image excludes `src/`, `devDependencies`, `.env*`, and build-tool caches, runs as unprivileged UID/GID `10001`, and passes Docker/Kubernetes health probes on port `3000`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns with `infra/docker/frontend.Dockerfile.md`, `frontend/next.config.ts.md`, and `frontend/package.json.md`**:
-  1. **Fixes `root` runtime execution & missing `HOSTNAME`/`HEALTHCHECK` (`SEC8`)**: The earlier thin stub ran as `root` in `runner`, omitted `HOSTNAME=0.0.0.0` (risking loopback-only binding inside containers), omitted `libc6-compat` in `deps` (needed on Alpine musl for Next.js SWC / sharp prebuilds), and omitted a Docker `HEALTHCHECK`. The updated spec matches `infra/docker/frontend.Dockerfile` with `UID/GID 10001:10001` (`nustverse`), `--chown=10001:10001`, `HOSTNAME=0.0.0.0`, `PORT=3000`, and `wget` health probing on `http://127.0.0.1:3000/`.
-  2. **Fixes false claim about `"JWT secret"` runtime env var (`SEC3`, `SEC8`)**: The earlier stub claimed *"Other secrets (backend URLs, JWT secret) are runtime env vars — never baked into the image."* The Next.js frontend **never** holds `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `SUPABASE_AUTH_HOOK_SECRET`, or `SMTP_PASS`. JWT validation is performed by Kong (`infra/kong/plugins/jwt.yml`) and the Go microservices (`services/pkg/middleware/auth.go`). The only optional server-side runtime env var is `INTERNAL_API_URL` (e.g., `http://kong:8000`) plus optional `NEXT_ENABLE_API_REWRITE`.
-  3. **Adds build-time `NEXT_PUBLIC_*` `ARG`/`ENV` declarations (`next.config.ts.md`, `client.ts.md`)**: Declares `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_STORAGE_ORIGIN`, `NEXT_PUBLIC_APP_ENV`, and `VERSION` in `builder` so Next.js 15 compiles the browser bundle and Content-Security-Policy (`connect-src`, `frame-src`, `img-src`) deterministically.
-  4. **Build context distinction (`frontend/` vs repo root `.`)**: `frontend/Dockerfile` expects `./frontend` as its Docker build context (`COPY package.json package-lock.json ./`, matching `infra/docker-compose.yml` `context: ../frontend`), whereas `infra/docker/frontend.Dockerfile` expects repo root `.` (`COPY frontend/package.json ...`). Both produce identical runtime layers and non-root execution semantics.
 
 ## Imports / Base Images & Dependencies
 - **Base image (`deps`, `builder`, `runtime`)**: `node:24-alpine` (aligns with `Node.js 24.15.0` / `npm 11.12.1` verified in `DATABASE_PROGRESS.md` and `engines.node: ">=22.0.0"` in `frontend/package.json`).
@@ -27,14 +21,14 @@ ARG NEXT_PUBLIC_STORAGE_ORIGIN=http://127.0.0.1:9000
 ARG NEXT_PUBLIC_APP_ENV=local
 ARG VERSION=dev
 
-# Stage 1: deps — deterministic npm dependency installation
+# Stage 1: deps ; deterministic npm dependency installation
 FROM node:24-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-# Stage 2: builder — compile Next.js standalone production bundle
+# Stage 2: builder ; compile Next.js standalone production bundle
 FROM node:24-alpine AS builder
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SUPABASE_URL
@@ -54,7 +48,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-# Stage 3: runtime — minimal non-root standalone HTTP server
+# Stage 3: runtime ; minimal non-root standalone HTTP server
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
@@ -98,7 +92,7 @@ CMD ["node", "server.js"]
 ## Error Handling
 - Lockfile drift (`package.json` vs `package-lock.json`) fails `npm ci --no-audit --no-fund` immediately (`exit 1`).
 - TypeScript or Next.js build errors fail `RUN npm run build` (`exit 1`) during CI image builds.
-- Missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `builder` produces malformed client bundles/CSP policies — CI and `docker compose` builds must pass non-empty public Supabase config args.
+- Missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `builder` produces malformed client bundles/CSP policies ; CI and `docker compose` builds must pass non-empty public Supabase config args.
 - If `node server.js` crashes or fails to bind `:3000`, `HEALTHCHECK` fails after 3 retries (`unhealthy`), triggering container restart.
 
 ## Config / Env Vars

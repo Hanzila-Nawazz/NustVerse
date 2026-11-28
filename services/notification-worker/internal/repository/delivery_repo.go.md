@@ -1,11 +1,8 @@
-# `services/worker-notification/internal/repository/delivery_repo.go`
+# `services/notification-worker/internal/repository/delivery_repo.go`
 
 ## Purpose
-Encapsulates all PostgreSQL persistence for `worker-notification` (`NOTF1-6`, `REL3`, `20261125000200`, `20261125000400`, `20261125000600`). Handles recipient resolution (`profiles`, `auth.users`, `moderator_scopes`, `course_follows`, `notification_preferences`), idempotent `public.notifications` inbox fan-out, `public.email_deliveries` claiming with `FOR UPDATE SKIP LOCKED`, daily moderator digest enqueuing (`UNIQUE NULLS NOT DISTINCT`), and live `moderation_queue` aggregation.
+Encapsulates all PostgreSQL persistence for `notification-worker` (`NOTF1-6`, `REL3`, `20261125000200`, `20261125000400`, `20261125000600`). Handles recipient resolution (`profiles`, `auth.users`, `moderator_scopes`, `course_follows`, `notification_preferences`), idempotent `public.notifications` inbox fan-out, `public.email_deliveries` claiming with `FOR UPDATE SKIP LOCKED`, daily moderator digest enqueuing (`UNIQUE NULLS NOT DISTINCT`), and live `moderation_queue` aggregation.
 
-**Architectural & Contradiction Reconciliation**:
-- **Multi-batch moderator deduplication (`20261125000200`, `event_handler.go.md`)**: `ListScopedModeratorIDs` uses `SELECT DISTINCT s.user_id` and mirrors `app_private.has_role` (`p.programme_id IS NOT NULL AND p.admission_year IS NOT NULL`) so moderators with multiple `(programme_id, admission_year)` rows in `public.moderator_scopes` or shared programme courses are never emitted twice.
-- **Nullable `event_outbox` / deleted-resource hydration (`digest.go.md`, `ADM3`)**: `ClaimDueEmailDeliveries` hydrates claimed rows using `LEFT JOIN` across `public.event_outbox`, `public.resources`, `public.course_offerings`, `public.courses`, and `public.audit_log`, preserving `moderator_digest` rows (`event_id IS NULL`) and permanently deleted resource rows (`ResourceID == nil`) so `DigestScheduler` can dispatch digests or call `SuppressEmailDelivery` cleanly.
 
 ## Imports
 - `context`
@@ -76,12 +73,12 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
 
 ## Connections to Other Files
 - Uses `db.Pool` (`WithTx`, `WithReadTx`, `MapPGError`, `*db.AppError`) from `services/pkg/db/postgres.go`.
-- Constructed in `services/worker-notification/cmd/worker/main.go`.
-- Consumed by `services/worker-notification/internal/consumer/event_handler.go` and `services/worker-notification/internal/scheduler/digest.go`.
+- Constructed in `services/notification-worker/cmd/worker/main.go`.
+- Consumed by `services/notification-worker/internal/consumer/event_handler.go` and `services/notification-worker/internal/scheduler/digest.go`.
 - Produces rows in `public.notifications` read by `services/moderation-search/internal/repository/notification_repo.go`.
 
 ## Endpoints / Logic Owned
-*(Repository layer — exposes no HTTP routes directly; implements all 12 `DeliveryRepository` persistence operations.)*
+*(Repository layer ; exposes no HTTP routes directly; implements all 12 `DeliveryRepository` persistence operations.)*
 
 - **Resource & Uploader Context (`LoadResourceContext`)**:
   - Runs in `WithReadTx`:
@@ -221,7 +218,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
 - Never prints or logs `auth.users.email` or email contents (`SEC7`, `SEC8`).
 
 ## Config / Env Vars
-- None directly; receives `*db.Pool` configured by `services/worker-notification/cmd/worker/main.go`.
+- None directly; receives `*db.Pool` configured by `services/notification-worker/cmd/worker/main.go`.
 
 ## Test Notes
 - Integration tests (`delivery_repo_test.go`) against disposable PostgreSQL 17.12 (`supabase/migrations/20261125000100`–`20261125001200`):

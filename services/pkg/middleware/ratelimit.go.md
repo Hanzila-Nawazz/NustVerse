@@ -3,13 +3,6 @@
 ## Purpose
 Provides trusted client IP resolution (`RealIP`, `ClientIP`), Redis-backed distributed defence-in-depth HTTP rate limiting (`Limiter`), and a bounded in-memory fallback (`InMemoryRateLimit`) for local/test runs without Redis (`SEC4`, `PER1`, `RES2`, `REL1`). Complements Kong Gateway's Redis `rate-limiting` plugin (`infra/kong/plugins/rate-limiting.yml`) so Go API services (`identity-catalogue`, `resource`, `moderation-search`) stay protected even if Kong is bypassed locally or fails open during a Kong-to-Redis hiccup.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 5 contradictions from the earlier thin stub and cross-references**:
-  1. **Corrects daily upload quota (`15/day`, `UPL8`, NOT `30/day`) (`infra/kong/plugins/rate-limiting.yml.md`, `20261125000200`, `20261125000300`)**: The earlier stub claimed *"30 upload submissions / day / user"*. Per `public.platform_settings.daily_upload_limit` (`20261125000200`), the quota is **`15`** new upload submissions per day per user in `Asia/Karachi`, enforced transactionally inside PostgreSQL `app_private.submit_resource` (`public.upload_daily_usage`) — not in Redis or Kong.
-  2. **Adds production Redis `*middleware.Limiter` wired by all 3 Go HTTP services (`cmd/server/main.go.md`, `router.go.md`, `redis.conf.md`)**: Replaces the dev-only stub with `NewLimiter(rdb *redis.Client, cfg config.RedisConfig, logger *slog.Logger) *Limiter`, exposing `DefaultIPPolicy()`, `SearchIPPolicy()`, `IPPolicy(name, limit, window)`, `ActorOrIPPolicy(name, limit, window)`, and `Middleware(policy)`. Uses atomic Redis Lua fixed-window increments keyed as `${REDIS_KEY_PREFIX}:rl:<policy>:<key>:<window>` (`infra/redis/redis.conf.md`).
-  3. **Adds `RealIP(trustProxy bool)` & `ClientIP` (`router.go.md`, `SEC4`)**: `services/resource/internal/router/router.go.md` and `services/moderation-search/internal/router/router.go.md` mount `middleware.RealIP(deps.Config.Server.TrustProxy)` globally before `AccessLog` and rate limiting. Reads `X-Real-IP` / `X-Forwarded-For` **only** when `TRUST_PROXY=true` (behind Kong), preventing attackers from spoofing headers when `TRUST_PROXY=false`. *(Note: keeps `ActorOrIPPolicy(name, limit, window)` 3-argument signature matching `router.go.md` line 98 and `rate-limiting.yml.md` line 78 because `RealIP` resolves client IP upstream; `WithTrustProxy(bool)` configures direct fallback behavior.)*
-  4. **Standardized `429 rate_limited` + `Retry-After` response (`httputil/response.go.md`, `client.ts.md`)**: Emits `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` headers plus standardized `httputil.ErrorResponse` (`code: "rate_limited"`) instead of plain-text `429` errors.
-  5. **Fail-open resilience (`REL1`) & health-probe exclusion**: Transient Redis errors log via `slog.Warn` and fail open (or fall back to in-memory limiting when `rdb == nil`), and `/healthz` / `/readyz` routes are never wrapped by `Limiter`.
 
 ## Imports
 - `context`
@@ -104,7 +97,7 @@ func writeRateLimited(w http.ResponseWriter, r *http.Request, limit int, dec rat
 - Mirrors edge policies in `infra/kong/plugins/rate-limiting.yml`.
 
 ## Endpoints / Logic Owned
-*(Middleware package — exposes no HTTP routes directly.)*
+*(Middleware package ; exposes no HTTP routes directly.)*
 - **Trusted Client IP Extraction (`RealIP`, `ClientIP`)**:
   - `ClientIP(r, trustProxy)`:
     1. If `RealIP` middleware already stored a normalized IP in `r.Context()`, returns it directly.

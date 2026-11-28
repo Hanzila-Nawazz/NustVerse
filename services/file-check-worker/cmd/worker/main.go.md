@@ -1,13 +1,8 @@
-# `services/worker-file-check/cmd/worker/main.go`
+# `services/file-check-worker/cmd/worker/main.go`
 
 ## Purpose
-Canonical application entrypoint for the `worker-file-check` background worker (`CHK1-7`, `UPL2`, `UPL6`, `MOD6`, `REL1`, `REL3`, `SEC8`, `MNT1`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), provider-agnostic object storage (`MinIO` or `Azure Blob`), ClamAV `clamd` TCP scanner, magic-byte/archive signature inspector, pure-Go PDF/DOCX/PPTX text extractor, NATS JetStream client + transactional `OutboxRelay`, check repository, `JobRunner`, and the `/healthz` + `/readyz` HTTP probe server, then coordinates concurrent execution with readiness draining and lease-safe graceful shutdown.
+Canonical application entrypoint for the `file-check-worker` background worker (`CHK1-7`, `UPL2`, `UPL6`, `MOD6`, `REL1`, `REL3`, `SEC8`, `MNT1`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), provider-agnostic object storage (`MinIO` or `Azure Blob`), ClamAV `clamd` TCP scanner, magic-byte/archive signature inspector, pure-Go PDF/DOCX/PPTX text extractor, NATS JetStream client + transactional `OutboxRelay`, check repository, `JobRunner`, and the `/healthz` + `/readyz` HTTP probe server, then coordinates concurrent execution with readiness draining and lease-safe graceful shutdown.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical entrypoint (`services/worker-file-check/cmd/worker/main.go`)**: Built as `./cmd/worker` by `infra/docker/service.Dockerfile` (`SERVICE=worker-file-check`, `HEALTH_PORT=8080`) and scaled by `infra/k8s/keda-and-hpa.yml` (`worker-file-check-scaler`), superseding the earlier `services/file-check-worker/cmd/main.go` draft (`blueprint/CHECKLIST.md`).
-- **Complete `consumer.RunnerConfig` wiring (`job_runner.go.md`, `infra/.env.example.md`)**: Parses and validates `MAX_FILE_SIZE_MB` (`25` -> `MaxFileBytes = 26214400`), `MAX_EXTRACT_PAGES` (`50`), and `TITLE_SIMILARITY_MIN` (`0.60`) alongside `WORKER_CONCURRENCY`, `FILE_CHECK_JOB_LEASE`, `FILE_CHECK_SWEEP_INTERVAL`, `FILE_CHECK_ACK_WAIT`, and `FILE_CHECK_MAX_DELIVER`, aligning with PostgreSQL `CHECK` constraints (`20261125000300`).
-- **Graceful probe & outbox drain ordering (`worker-notification/cmd/worker/main.go.md`, `outbox.go.md`)**: Derives `healthCtx` and `relayCtx` from `context.WithoutCancel(ctx)` while cancelling `workerCtx` on `SIGINT`/`SIGTERM`, so `/readyz` immediately flips to `503 draining`, `JobRunner` finishes active file scans cleanly, `OutboxRelay` flushes newly committed `resource.status_changed` events to NATS after `JobRunner` exits, and `/healthz`/`/readyz` shuts down last before closing NATS and DB pools.
-- **Least-privilege DB role (`AGENTS.md`, `docs/database/application-schema.md`)**: Connects via `DATABASE_URL` as `nustverse_backend` (never `SUPABASE_SERVICE_ROLE_KEY`).
 
 ## Imports
 - `context`
@@ -27,10 +22,10 @@ Canonical application entrypoint for the `worker-file-check` background worker (
 - `github.com/nustverse/nustverse/services/pkg/middleware`
 - `github.com/nustverse/nustverse/services/pkg/storage`
 - `github.com/nustverse/nustverse/services/pkg/telemetry`
-- `github.com/nustverse/nustverse/services/worker-file-check/internal/consumer`
-- `github.com/nustverse/nustverse/services/worker-file-check/internal/extractor`
-- `github.com/nustverse/nustverse/services/worker-file-check/internal/repository`
-- `github.com/nustverse/nustverse/services/worker-file-check/internal/scanner`
+- `github.com/nustverse/nustverse/services/file-check-worker/internal/consumer`
+- `github.com/nustverse/nustverse/services/file-check-worker/internal/extractor`
+- `github.com/nustverse/nustverse/services/file-check-worker/internal/repository`
+- `github.com/nustverse/nustverse/services/file-check-worker/internal/scanner`
 
 ## Exports
 ```go
@@ -62,28 +57,28 @@ func (c workerRuntimeConfig) runnerConfig() consumer.RunnerConfig
 ```
 
 ## Connections to Other Files
-- Loads and validates `config.Config` via `services/pkg/config/config.go` (`config.Load("worker-file-check")`, enforcing `Database`, `NATS`, `Storage`, and `ClamAV` invariants without requiring `SUPABASE_JWT_SECRET`, `SUPABASE_AUTH_HOOK_SECRET`, `REDIS_ADDR`, or `SMTP_*`).
-- Initializes structured JSON logger via `middleware.NewLogger("worker-file-check", cfg.Server.Env, cfg.Server.LogLevel)` (`services/pkg/middleware/logging.go`).
+- Loads and validates `config.Config` via `services/pkg/config/config.go` (`config.Load("file-check-worker")`, enforcing `Database`, `NATS`, `Storage`, and `ClamAV` invariants without requiring `SUPABASE_JWT_SECRET`, `SUPABASE_AUTH_HOOK_SECRET`, `REDIS_ADDR`, or `SMTP_*`).
+- Initializes structured JSON logger via `middleware.NewLogger("file-check-worker", cfg.Server.Env, cfg.Server.LogLevel)` (`services/pkg/middleware/logging.go`).
 - Connects to PostgreSQL 17.12 via `db.NewPool(startupCtx, cfg.Database)` (`services/pkg/db/postgres.go`).
 - Initializes `storage.NewClient(startupCtx, cfg.Storage)` (`services/pkg/storage/storage.go`, dispatching to `minio.go` or `azureblob.go`) for reading quarantine uploads, promoting clean files to `BucketClean`, and deleting infected/duplicate quarantine objects.
-- Initializes `events.NewClient(startupCtx, cfg.NATS, logger)`, calls `natsClient.EnsureStream(startupCtx)`, and constructs `events.NewOutboxRelay(pool, natsClient, cfg.NATS, logger)` (`services/pkg/events/nats.go`, `services/pkg/events/outbox.go`) so status changes committed by `worker-file-check` (`processing` -> `pending_review` / `rejected` / `check_failed`) relay immediately to NATS JetStream (`nustverse.resource.status_changed`).
+- Initializes `events.NewClient(startupCtx, cfg.NATS, logger)`, calls `natsClient.EnsureStream(startupCtx)`, and constructs `events.NewOutboxRelay(pool, natsClient, cfg.NATS, logger)` (`services/pkg/events/nats.go`, `services/pkg/events/outbox.go`) so status changes committed by `file-check-worker` (`processing` -> `pending_review` / `rejected` / `check_failed`) relay immediately to NATS JetStream (`nustverse.resource.status_changed`).
 - Instantiates worker pipeline components:
-  - `scanner.NewClamAVClient(cfg.ClamAV, logger)` (`services/worker-file-check/internal/scanner/clamav.go`)
-  - `scanner.NewSignatureInspector()` (`services/worker-file-check/internal/scanner/signature.go`)
-  - `extractor.NewTextExtractor()` (`services/worker-file-check/internal/extractor/text.go`)
-  - `repository.NewCheckRepo(pool)` (`services/worker-file-check/internal/repository/check_repo.go`)
-  - `consumer.NewJobRunner(checkRepo, store, clamavClient, inspector, textExtractor, natsClient, runtimeCfg.runnerConfig(), logger)` (`services/worker-file-check/internal/consumer/job_runner.go`).
-- Registers `"postgres"`, `"nats"`, and `"clamav"` readiness checks in `telemetry.NewChecker("worker-file-check", version, logger, ...)` and runs `telemetry.ServeHealth` (`services/pkg/telemetry/health.go`).
-- Built as a static `CGO_ENABLED=0` binary by `infra/docker/service.Dockerfile` (`SERVICE=worker-file-check`, `HEALTH_PORT=8080`) and scaled by KEDA JetStream lag rules (`NUSTVERSE_EVENTS` / `"worker-file-check"` on `nustverse.resource.check_requested`) in `infra/k8s/keda-and-hpa.yml`.
+  - `scanner.NewClamAVClient(cfg.ClamAV, logger)` (`services/file-check-worker/internal/scanner/clamav.go`)
+  - `scanner.NewSignatureInspector()` (`services/file-check-worker/internal/scanner/signature.go`)
+  - `extractor.NewTextExtractor()` (`services/file-check-worker/internal/extractor/text.go`)
+  - `repository.NewCheckRepo(pool)` (`services/file-check-worker/internal/repository/check_repo.go`)
+  - `consumer.NewJobRunner(checkRepo, store, clamavClient, inspector, textExtractor, natsClient, runtimeCfg.runnerConfig(), logger)` (`services/file-check-worker/internal/consumer/job_runner.go`).
+- Registers `"postgres"`, `"nats"`, and `"clamav"` readiness checks in `telemetry.NewChecker("file-check-worker", version, logger, ...)` and runs `telemetry.ServeHealth` (`services/pkg/telemetry/health.go`).
+- Built as a static `CGO_ENABLED=0` binary by `infra/docker/service.Dockerfile` (`SERVICE=file-check-worker`, `HEALTH_PORT=8080`) and scaled by KEDA JetStream lag rules (`NUSTVERSE_EVENTS` / `"file-check-worker"` on `nustverse.resource.check_requested`) in `infra/k8s/keda-and-hpa.yml`.
 
 ## Endpoints / Logic Owned
-*(Background worker entrypoint — exposes only internal `/healthz` and `/readyz` probes on `HEALTH_ADDR`, default `:8080`, via `telemetry.ServeHealth`.)*
+*(Background worker entrypoint ; exposes only internal `/healthz` and `/readyz` probes on `HEALTH_ADDR`, default `:8080`, via `telemetry.ServeHealth`.)*
 
 - **Probe Endpoints (`telemetry.ServeHealth`)**:
-  - `GET /healthz`: returns `200 OK` `{"status":"ok","service":"worker-file-check","version":"...","timestamp":"..."}` (never probes DB/NATS/ClamAV).
+  - `GET /healthz`: returns `200 OK` `{"status":"ok","service":"file-check-worker","version":"...","timestamp":"..."}` (never probes DB/NATS/ClamAV).
   - `GET /readyz`: returns `200 OK` when `"postgres"`, `"nats"`, and `"clamav"` `2s`-bounded checks pass, `503 {"status":"degraded",...}` if any fails, or `503 {"status":"draining",...}` during shutdown.
 - **Startup Sequence (`run`)**:
-  1. Calls `config.Load("worker-file-check")` and `loadWorkerRuntimeConfig()`; returns a wrapped error to `main()` (`os.Exit(1)`) on invalid values:
+  1. Calls `config.Load("file-check-worker")` and `loadWorkerRuntimeConfig()`; returns a wrapped error to `main()` (`os.Exit(1)`) on invalid values:
      - `WORKER_CONCURRENCY` outside `1..32`
      - `FILE_CHECK_JOB_LEASE <= 0`, `FILE_CHECK_SWEEP_INTERVAL <= 0`, or `FILE_CHECK_ACK_WAIT <= 0`
      - `FILE_CHECK_MAX_DELIVER < 1`
@@ -92,13 +87,13 @@ func (c workerRuntimeConfig) runnerConfig() consumer.RunnerConfig
      - `TITLE_SIMILARITY_MIN` outside `[0.60, 1.00]` (`CHK4` / `resource_duplicate_flags.similarity BETWEEN 0.6 AND 1`).
   2. Initializes `slog.Logger` (`middleware.NewLogger`) and sets `slog.SetDefault(logger)`; logs `cfg.Redacted()` at `debug` level.
   3. Opens bounded `15 * time.Second` `startupCtx` to initialize `db.NewPool`, `storage.NewClient`, `scanner.NewClamAVClient` (verifying `clamavClient.Ping(startupCtx)`), and `events.NewClient` (calling `natsClient.EnsureStream(startupCtx)`).
-  4. Registers `telemetry.NewChecker("worker-file-check", version, logger, telemetry.PingerCheck("postgres", 2*time.Second, pool), telemetry.PingerCheck("nats", 2*time.Second, natsClient), telemetry.PingerCheck("clamav", 2*time.Second, clamavClient))`.
+  4. Registers `telemetry.NewChecker("file-check-worker", version, logger, telemetry.PingerCheck("postgres", 2*time.Second, pool), telemetry.PingerCheck("nats", 2*time.Second, natsClient), telemetry.PingerCheck("clamav", 2*time.Second, clamavClient))`.
   5. Instantiates `CheckRepo`, `SignatureInspector`, `TextExtractor`, `JobRunner`, and `OutboxRelay`.
 - **Concurrent Runtime & Graceful Shutdown Lifecycle**:
   - Traps `SIGINT` and `SIGTERM` via `sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)`.
   - Creates separate `workerCtx, cancelWorker := context.WithCancel(sigCtx)`, `relayCtx, cancelRelay := context.WithCancel(context.WithoutCancel(ctx))`, and `healthCtx, cancelHealth := context.WithCancel(context.WithoutCancel(ctx))` coordinated via `errgroup`:
     1. `telemetry.ServeHealth(healthCtx, runtimeCfg.HealthAddr, healthChecker, logger)` serving `/healthz` and `/readyz` on `:8080`.
-    2. `jobRunner.Run(workerCtx)` running the JetStream pull consumer (`"worker-file-check"` on `nustverse.resource.check_requested`) and the `file_check_jobs` stale-lease/missed-job DB recovery sweeper.
+    2. `jobRunner.Run(workerCtx)` running the JetStream pull consumer (`"file-check-worker"` on `nustverse.resource.check_requested`) and the `file_check_jobs` stale-lease/missed-job DB recovery sweeper.
     3. `outboxRelay.Run(relayCtx)` relaying `public.event_outbox` rows (`FOR UPDATE SKIP LOCKED`) written when `JobRunner` transitions resources out of `processing`.
   - On `SIGINT`/`SIGTERM`:
     1. Calls `healthChecker.SetDraining(true)` so `/readyz` immediately reports `503 draining`.

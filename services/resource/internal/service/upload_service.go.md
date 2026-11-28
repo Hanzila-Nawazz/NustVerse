@@ -3,10 +3,6 @@
 ## Purpose
 Implements business validation, object-storage presigning, direct-upload byte verification, quarantine blob cleanup, owner metadata editing, revision replacement, and idempotent submission orchestration for student resource contributions (`UPL1-8`, `CHK7`, `SEC5`, `SEC6`, `20261125000300`, `20261125000800`, `20261125001000`, `20261125001100`). Implements `handler.UploadServicer` (`services/resource/internal/handler/upload.go`), sitting between `handler/upload.go` and `repository/resource_repo.go` + `storage.Client`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Unified revision & replacement workflow (`20261125000800`, `docs/database/application-schema.md`)**: Creating a replacement revision on a `published`, `changes_requested`, `rejected`, `check_failed`, or `archived` resource leaves `resources.current_revision_id` and `status` untouched until `Submit` executes `app_private.submit_resource(actor_id, resource_uuid, request_key, revision_uuid)`, preventing broken public listings while replacement files upload.
-- **Draft-linked catalogue option gating (`20261125001100`)**: Before invoking `SubmitResource`, `Submit` calls `repo.HasOpenCatalogueRequest(ctx, resourceID)` and returns `422 catalogue_request_pending` if any linked `catalogue_requests` row is still `'pending_moderator'` or `'pending_admin'`.
-- **Provider-agnostic quarantine upload contract (`storage.go.md`, `resource_repo.go.md`)**: Persists `s.store.Provider()` and `s.store.ContainerName(storage.BucketQuarantine)` into `public.resource_files`, clamps presigned `UploadURLTTL <= storage.MaxUploadTTL` (`10m`), and verifies uploaded byte sizes server-side via `s.store.StatObject` rather than relying on browser `Content-Length` headers.
 
 ## Imports
 - `context`
@@ -139,7 +135,7 @@ func (s *UploadService) cleanupQuarantineObjects(ctx context.Context, refs []rep
 - Constructed in `services/resource/cmd/server/main.go`.
 
 ## Endpoints / Logic Owned
-*(Service layer — exposes no HTTP routes directly; backs all 12 contribution/upload endpoints on `UploadHandler`.)*
+*(Service layer ; exposes no HTTP routes directly; backs all 12 contribution/upload endpoints on `UploadHandler`.)*
 
 - **Quota & Contribution Reads (`GetMyQuota`, `ListMyContributions`, `GetMyContribution`)**:
   - Enforces `actor.IsActiveStudent()` (`403 forbidden`).
@@ -164,7 +160,7 @@ func (s *UploadService) cleanupQuarantineObjects(ctx context.Context, refs []rep
 - **Direct Upload Presigning & Verification (`CreateUploadSession`, `CompleteFileUpload`, `RemoveDraftFile`, `UPL2`, `UPL4`, `CHK7`, `SEC5`)**:
   - `CreateUploadSession`:
     - Validates `actor.IsActiveStudent()`, non-nil UUIDs, `1 <= input.Slot <= 5`, `1 <= input.ByteSize <= storage.MaxFileBytes` (`26,214,400` bytes = 25 MiB), and non-empty `OriginalName` (`<= 255` chars).
-    - Calls `allowedExtensionAndMIME(input.OriginalName, input.ContentType)`: accepts `{.pdf, .docx, .pptx, .xlsx, .jpg, .jpeg, .png, .zip}` (`UPL2`; magic-byte verification still runs in `worker-file-check` per `CHK1`) and resolves a safe MIME type.
+    - Calls `allowedExtensionAndMIME(input.OriginalName, input.ContentType)`: accepts `{.pdf, .docx, .pptx, .xlsx, .jpg, .jpeg, .png, .zip}` (`UPL2`; magic-byte verification still runs in `file-check-worker` per `CHK1`) and resolves a safe MIME type.
     - Generates `objectKey := storage.BuildObjectKey(resourceID, revisionID, uuid.New(), input.OriginalName)` and `ttl := s.effectiveUploadTTL()` (clamped `1m..storage.MaxUploadTTL` = `10m`).
     - Calls `repo.CreateUploadSession` with `s.store.Provider()`, `s.store.ContainerName(storage.BucketQuarantine)`, `objectKey`, and `ttl`.
     - Calls `s.store.PresignUpload(ctx, rec.ObjectKey, input.ByteSize, normalizedMIME, ttl)` targeting `BucketQuarantine` exclusively. If presigning fails, best-effort rolls back the DB file row via `repo.RemoveDraftFile` so the slot does not remain blocked.

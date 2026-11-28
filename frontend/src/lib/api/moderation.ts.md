@@ -3,19 +3,6 @@
 ## Purpose
 Typed frontend API module for resource moderation, two-stage catalogue request review, administrator escalated/hidden-resource management, and administrator audit-log queries (`MOD1-7`, `CAT5`, `CHK7`, `ADM3`, `ADM4`, `PER4`, `20261125000400`, `20261125001100`). Standardizes query parameter serialization, client-side validation guards (required reasons on rejections/change requests/deletions and `resolved_id` on approvals), `AbortSignal` support, and `ApiError` propagation on top of `frontend/src/lib/api/client.ts`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `frontend/src/lib/api/client.ts` (`CHECKLIST.md`, `client.ts.md`, `ModerationQueue.tsx.md`, `ReviewPanel.tsx.md`, `moderator/page.tsx.md`)**:
-  - In the consolidated frontend architecture, `frontend/src/lib/api/client.ts` exposes `api.moderation.*`, `api.catalogue.*`, and `api.admin.*` directly. If `frontend/src/lib/api/moderation.ts` is kept as a domain facade module (paralleling `frontend/src/lib/api/search.ts.md`), it MUST delegate through `apiRequest` in `client.ts` and import canonical types from `frontend/src/lib/api/types.ts` rather than duplicating `fetch` logic or stale DTOs.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical DTOs & pagination (`frontend/src/lib/api/types.ts`, NOT `types/api.ts`)**: Replaces deprecated `PaginatedResponse`, `QueueItem`, `CatalogueRequest` (`state`/`request_type`), and `AuditEntry` (`target_type`/`target_id`) with **`ListResponse<ModerationQueueItem>`**, **`ModerationResourceDetail`**, **`ModerationDecision`**, **`ReviewResourceInput`**, **`CatalogueRequest`**, **`ReviewCatalogueRequestInput`**, **`HiddenResourceSummary`**, **`AuditLogEntry`**, and **`AuditLogQuery`**.
-  2. **Automatic Bearer auth & optional `RequestOptions` (no required `jwt: string`)**: Accepts optional `opts?: RequestOptions` (`accessToken`, `signal`, `cache`, `headers`), matching `frontend/src/lib/api/client.ts` and `frontend/src/lib/api/search.ts`.
-  3. **Canonical `/api/v1` endpoints & cross-service routing**:
-     - Moderation queue, detail, review, escalated queue, hidden resources, and permanent delete hit `services/moderation-search` (`GET /api/v1/moderation/queue`, `GET /api/v1/moderation/resources/{id}`, `POST /api/v1/moderation/resources/{id}/review`, `GET /api/v1/admin/moderation/escalated`, `GET /api/v1/admin/resources/hidden`, `DELETE /api/v1/admin/resources/{id}`).
-     - Two-stage catalogue request queue and review hit `services/identity-catalogue` (`GET /api/v1/catalogue/requests/queue`, `POST /api/v1/catalogue/requests/{id}/review`).
-     - Global admin audit log hits `services/identity-catalogue` (`GET /api/v1/admin/audit-logs`, `admin.go.md` / `audit.go.md`), using `actor_id`, `entity_type`, `entity_id`, and `action` (NOT `target_type`/`target_id`).
-  4. **Fixes `reviewCatalogueRequest` contract (`20261125001100`, `catalogue_service.go.md`)**: Replaces `approve: boolean` with `ReviewCatalogueRequestInput` (`decision: "pending_admin" | "approved" | "rejected"`, `reason: string`, optional `resolved_id?: string`) because moderators escalate (`"pending_admin"`) or decline (`"rejected"`), while administrators resolve (`"approved"` + `resolved_id`) or decline (`"rejected"`).
-  5. **Fixes `reviewResource` decision enum (`20261125000400`, `moderation_service.go.md`)**: Types decisions strictly as `ModerationDecision` (`"published" | "changes_requested" | "rejected" | "hidden" | "archived"`).
-  6. **Quarantine safety (`CHK7`)**: Contains zero download URL helpers; moderation file inspection relies strictly on `ModerationResourceDetail.files` metadata and `extracted_preview`.
 
 ## Imports
 - `import { apiRequest, ApiError, type RequestOptions } from "@/lib/api/client"`
@@ -109,7 +96,7 @@ export async function getAuditLog(
 | Function | Method & Path | Upstream Service | Payload / Query | Response |
 |---|---|---|---|---|
 | `getModerationQueue` | `GET /api/v1/moderation/queue` | `moderation-search` | `?course_id=&school_id=&page=&per_page=` | `ListResponse<ModerationQueueItem>` |
-| `getModerationResourceDetail` | `GET /api/v1/moderation/resources/{id}` | `moderation-search` | — | `ModerationResourceDetail` |
+| `getModerationResourceDetail` | `GET /api/v1/moderation/resources/{id}` | `moderation-search` | ; | `ModerationResourceDetail` |
 | `reviewResource` | `POST /api/v1/moderation/resources/{id}/review` | `moderation-search` | `{ decision, reason? }` | `void` (`204 No Content`) |
 | `listEscalatedQueue` | `GET /api/v1/admin/moderation/escalated` | `moderation-search` | `?page=&per_page=` | `ListResponse<ModerationQueueItem>` |
 | `listHiddenResources` | `GET /api/v1/admin/resources/hidden` | `moderation-search` | `?page=&per_page=` | `ListResponse<HiddenResourceSummary>` |

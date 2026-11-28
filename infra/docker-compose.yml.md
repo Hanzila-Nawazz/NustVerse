@@ -1,16 +1,8 @@
 # `infra/docker-compose.yml`
 
 ## Purpose
-Local development orchestration stack for NustVerse (`SRS.md`, `PROJECT_CONTEXT.md`, `DATABASE_PROGRESS.md`, `SEC4`, `SEC5`, `SEC8`, `REL1`, `REL3`). Starts all local infrastructure dependencies (Kong API Gateway, Redis, MinIO + one-shot `minio-init`, NATS JetStream, ClamAV, and optional Mailpit local SMTP inbox) alongside the three Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`), the two Go background workers (`worker-file-check`, `worker-notification`), and the Next.js `frontend` — connecting to either local Supabase CLI (`127.0.0.1:54321-54323` via `host.docker.internal`) or a private hosted Supabase PostgreSQL pooler configured in `infra/.env.local`.
+Local development orchestration stack for NustVerse (`SRS.md`, `PROJECT_CONTEXT.md`, `DATABASE_PROGRESS.md`, `SEC4`, `SEC5`, `SEC8`, `REL1`, `REL3`). Starts all local infrastructure dependencies (Kong API Gateway, Redis, MinIO + one-shot `minio-init`, NATS JetStream, ClamAV, and optional Mailpit local SMTP inbox) alongside the three Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`), the two Go background workers (`file-check-worker`, `notification-worker`), and the Next.js `frontend`, connecting only to local Supabase CLI through `host.docker.internal` for this phase.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Local Supabase CLI compatibility (`PROJECT_CONTEXT.md`, `DATABASE_PROGRESS.md`, `local-development.md`)**: Earlier stub stated *"PostgreSQL-less since we use hosted Supabase"*. Per `PROJECT_CONTEXT.md` and `DATABASE_PROGRESS.md`, local development runs against **local Supabase CLI (`supabase start`: PostgreSQL 17.12 on `54322`, Auth/GoTrue on `54321`, Studio on `54323`)** or a team-owned hosted Supabase project. To let containers reach local Supabase on the host without exposing non-loopback ports, all Go services include `extra_hosts: ["host.docker.internal:host-gateway"]` (e.g. `DATABASE_URL=postgresql://...@host.docker.internal:54322/postgres?sslmode=disable` locally vs hosted pooler `sslmode=require` in staging).
-  2. **Canonical worker names & unified Dockerfiles (`blueprint/CHECKLIST.md`, `infra/docker/service.Dockerfile.md`)**: Aligns worker service names to **`worker-file-check`** and **`worker-notification`** (noting legacy `file-check-worker` / `notification-worker` directory aliases) and builds all 5 Go binaries via `infra/docker/service.Dockerfile` (`SERVICE=<name>`, `HEALTH_PORT=8080..8083`, `alpine:3.21` non-root `10001:10001`).
-  3. **Adds `minio-init` completion gate, MinIO CORS & `STORAGE_*` env vars (`infra/minio/init.sh.md`, `storage.go.md`)**: Configures `MINIO_API_CORS_ALLOW_ORIGIN` on `minio` so direct browser `PUT` uploads succeed, binds `./minio/init.sh:/init.sh:ro` in `minio-init`, and wires `resource`, `moderation-search`, and `worker-file-check` with `depends_on: minio-init: condition: service_completed_successfully` and `STORAGE_PROVIDER=minio`, `STORAGE_ENDPOINT=minio:9000`, `STORAGE_PUBLIC_ENDPOINT=http://127.0.0.1:9000`.
-  4. **Mounts `nats.conf` / `jetstream.conf` & `redis.conf` accurately (`infra/nats/nats.conf.md`, `infra/redis/redis.conf.md`)**: Mounts `./nats/nats.conf:/etc/nats/nats.conf:ro` with `nats-data:/data/jetstream` (not `/data`), `./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro`, and `./kong/kong.yml:/kong/declarative/kong.yml:ro` (`KONG_DATABASE=off`).
-  5. **Adds local `mailpit` SMTP inbox & worker security hardening (`notification-worker/Dockerfile.md`, `service.Dockerfile.md`)**: Provides an optional local `axllent/mailpit` container (or Supabase Inbucket) so notification emails never leave the machine in dev (`AGENTS.md`), and configures `worker-file-check` with `read_only: true` + `tmpfs: ["/tmp:size=256m,mode=1777"]` for bounded `<= 25 MiB` scan temp files.
-  6. **Strict `127.0.0.1` loopback port binding (`DATABASE_PROGRESS.md`, `SEC8`)**: Every published host port explicitly binds `127.0.0.1:<port>:<port>` (including Kong `:8000` and `:8001` admin API, Redis `:6379`, MinIO `:9000`/`:9001`, NATS `:4222`/`:8222`, ClamAV `:3310`, services `:8081-8083`, and frontend `:3000`).
 
 ## Imports / Base Software & Dependencies
 - **Compose specification**: Docker Compose v2 (`name: nustverse-dev`).
@@ -23,7 +15,7 @@ Local development orchestration stack for NustVerse (`SRS.md`, `PROJECT_CONTEXT.
   - `axllent/mailpit:latest` (local SMTP test sink on `:1025` / UI `:8025`)
 - **Application build templates**:
   - `infra/docker/service.Dockerfile` (Go `1.24` -> `alpine:3.21` non-root `10001:10001`)
-  - `infra/docker/frontend.Dockerfile` / `frontend/Dockerfile` (`node:24-alpine` standalone Next.js 15)
+  - `infra/docker/frontend.Dockerfile` (`node:24-alpine` standalone Next.js 15)
 
 ## Exports (Services, Ports, Networks & Volumes)
 ```yaml
@@ -34,6 +26,7 @@ networks:
     driver: bridge
 
 volumes:
+  kong-config:
   minio-data:
   nats-data:
   clamav-data:
@@ -203,11 +196,11 @@ services:
       retries: 3
     networks: [nustverse-dev]
 
-  worker-file-check:
+  file-check-worker:
     build:
       context: ../services
       dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: worker-file-check, HEALTH_PORT: "8080" }
+      args: { SERVICE: file-check-worker, HEALTH_PORT: "8080" }
     env_file: ["./.env.local"]
     environment:
       HEALTH_ADDR: ":8080"
@@ -231,11 +224,11 @@ services:
       retries: 3
     networks: [nustverse-dev]
 
-  worker-notification:
+  notification-worker:
     build:
       context: ../services
       dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: worker-notification, HEALTH_PORT: "8080" }
+      args: { SERVICE: notification-worker, HEALTH_PORT: "8080" }
     env_file: ["./.env.local"]
     environment:
       HEALTH_ADDR: ":8080"
@@ -257,7 +250,7 @@ services:
   frontend:
     build:
       context: ../frontend
-      dockerfile: Dockerfile
+      dockerfile: ../infra/docker/frontend.Dockerfile
       args:
         NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}"
         NEXT_PUBLIC_SUPABASE_URL: "${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}"
@@ -270,6 +263,15 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
     networks: [nustverse-dev]
 
+  kong-config:
+    image: python:3.13-alpine
+    env_file: ["./.env.local"]
+    command: ["python", "/templates/render.py", "/templates/kong.yml", "/rendered/kong.yml"]
+    volumes:
+      - ./kong:/templates:ro
+      - kong-config:/rendered
+    network_mode: none
+
   kong:
     image: kong:3.7-ubuntu
     env_file: ["./.env.local"]
@@ -281,11 +283,12 @@ services:
       KONG_PROXY_ACCESS_LOG: "/dev/stdout"
       KONG_PROXY_ERROR_LOG: "/dev/stderr"
     volumes:
-      - ./kong/kong.yml:/kong/declarative/kong.yml:ro
+      - kong-config:/kong/declarative:ro
     ports:
       - "127.0.0.1:8000:8000"
       - "127.0.0.1:8001:8001"
     depends_on:
+      kong-config: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       identity-catalogue: { condition: service_healthy }
       resource: { condition: service_healthy }
@@ -300,16 +303,17 @@ services:
 ```
 
 ## Connections to Other Files
+- Runs `kong-config` offline to render `infra/kong/kong.yml` via `infra/kong/render.py` into the private `kong-config` volume.
 - Sources environment variables from gitignored `infra/.env.local`, templated by `infra/.env.example`.
 - Mounts configuration/init scripts from:
   - `infra/kong/kong.yml` (`infra/kong/plugins/jwt.yml`, `infra/kong/plugins/rate-limiting.yml`)
   - `infra/redis/redis.conf`
-  - `infra/nats/nats.conf` (and `infra/nats/jetstream.conf`)
+  - `infra/nats/nats.conf`
   - `infra/minio/init.sh`
 - Builds container images using:
   - `infra/docker/service.Dockerfile` (or per-service `services/*/Dockerfile`)
-  - `frontend/Dockerfile` (or `infra/docker/frontend.Dockerfile`).
-- Local Supabase database & Auth (`supabase/config.jsonc`, `supabase/migrations/20261125000100`–`20261125001200`) runs outside Compose via `npm.cmd run supabase:start` (or hosted pooler URL).
+  - `infra/docker/frontend.Dockerfile`.
+- Local Supabase database & Auth (`supabase/config.jsonc`, `supabase/migrations/20261125000100`–`20261125001200`) runs outside Compose via `npm.cmd run db:start` (local only for implementation/testing).
 
 ## Endpoints / Logic Owned
 - **Startup Dependency DAG**:
@@ -325,7 +329,7 @@ services:
 
 ## Error Handling
 - Missing `infra/.env.local` or invalid `kong.yml` / `nats.conf` / `redis.conf` causes Compose startup or `kong config parse` / healthcheck failure before traffic is routed.
-- If `minio-init` fails (`STORAGE_QUARANTINE_BUCKET == STORAGE_CLEAN_BUCKET` or bad credentials), `resource`, `moderation-search`, and `worker-file-check` do not start.
+- If `minio-init` fails (`STORAGE_QUARANTINE_BUCKET == STORAGE_CLEAN_BUCKET` or bad credentials), `resource`, `moderation-search`, and `file-check-worker` do not start.
 - ClamAV uses `start_period: 120s` so initial signature DB load does not falsely mark `clamav` unhealthy on first boot.
 
 ## Config / Env Vars

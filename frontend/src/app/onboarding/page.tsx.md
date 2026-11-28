@@ -1,12 +1,8 @@
 # `frontend/src/app/onboarding/page.tsx`
 
 ## Purpose
-Mandatory first-time academic profile onboarding page served at `/onboarding` (`AUTH4`, `PROF1`, `PROF2`, `PROF3`, `PROF4`, `CAT1`, `PROJECT_CONTEXT.md`). Blocks verified students from browsing resources, searching, or uploading until they provide their display name, cascading academic hierarchy (`Campus -> School -> Programme`), and admission batch (`admission_year`), optionally set `section` / `residence` visibility preferences, and persist their profile via `PUT /api/v1/me/profile` — which inserts into `public.profiles` and triggers automatic `'student'` role assignment in `public.user_roles` (`20261125000200`).
+Mandatory first-time academic profile onboarding page served at `/onboarding` (`AUTH4`, `PROF1`, `PROF2`, `PROF3`, `PROF4`, `CAT1`, `PROJECT_CONTEXT.md`). Blocks verified students from browsing resources, searching, or uploading until they provide their display name, cascading academic hierarchy (`Campus -> School -> Programme`), and admission batch (`admission_year`), optionally set `section` / `residence` visibility preferences, and persist their profile via `PUT /api/v1/me/profile` ; which inserts into `public.profiles` and triggers automatic `'student'` role assignment in `public.user_roles` (`20261125000200`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Catalogue bootstrap route gating (`router.go.md` & `auth.go.md`)**: The earlier `onboarding/page.tsx.md` draft stated `ListCampuses`, `ListSchools`, and `ListProgrammes` were mounted under `RequireVerifiedEmail`, whereas `services/pkg/middleware/auth.go.md` has no `RequireVerifiedEmail` middleware (verification is checked via `Actor.EmailVerified` inside `RequireCompleteProfile`) and `services/identity-catalogue/internal/router/router.go.md` currently mounts all `/api/v1/catalogue/*` routes under `Authenticate + RequireCompleteProfile`. Because onboarding users have `is_profile_complete === false`, `GET /api/v1/catalogue/campuses`, `GET /api/v1/catalogue/schools`, and `GET /api/v1/catalogue/programmes` **must** be mounted behind `Authenticate` + an email-verified guard (without `RequireCompleteProfile`) in `services/identity-catalogue/internal/router/router.go` so `/onboarding` does not receive `403 profile_incomplete`.
-- **September academic rollover in `Asia/Karachi` (`20261125000200`)**: `computePreviewYearTag` aligns with `public.profile_directory` and `public.platform_settings` (`academic_year_start_month = 9`, `upload_timezone = 'Asia/Karachi'`), computing the academic calendar year in `Asia/Karachi` (`UTC+5`) and rendering `"Freshie"` (`<= 1`), `"Sophomore"` (`2`), `"Junior"` (`3`), `"Year 4"` (`4` for 5-year programmes), `"Senior (OG)"` (`study_year === duration_years`), and `"Alumni"` (`> duration_years`).
-- **Optional `section` / `residence` normalization**: Empty inputs normalize to `null` (not `""`) in `UpsertProfileInput` to satisfy `public.profiles` check constraints (`length(section) BETWEEN 1 AND 30` and `residence IN ('hostellite', 'day_scholar')`).
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -105,7 +101,7 @@ None directly from the browser; backend endpoints read/write:
 - `public.schools` (`id`, `campus_id`, `name`, `abbreviation`, `is_active`)
 - `public.programmes` (`id`, `school_id`, `name`, `duration_years`, `is_active`)
 - `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `section`, `residence`, `show_section`, `show_residence`, `batch_self_changes`, `suspended_at`, `suspension_reason`)
-- `public.user_roles` (`user_id`, `role_code` — `'student'` inserted automatically by `app_private.assign_student_role()` trigger on `INSERT` into `public.profiles`)
+- `public.user_roles` (`user_id`, `role_code` ; `'student'` inserted automatically by `app_private.assign_student_role()` trigger on `INSERT` into `public.profiles`)
 - `public.profile_directory` view (`year_tag`, `school_id`, `campus_id`) and `public.platform_settings` (`academic_year_start_month = 9`, `upload_timezone = 'Asia/Karachi'`)
 - `auth.users` (`id`, `email`, `email_confirmed_at`).
 

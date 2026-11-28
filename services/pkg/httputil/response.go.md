@@ -3,13 +3,6 @@
 ## Purpose
 Centralizes HTTP JSON serialization, standardized error responses, strict request body decoding, path/query parameter parsing, and `db.AppError` / PostgreSQL error translation across all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) (`SEC6`, `PER4`, `SRCH7`, `MNT1`). Holds request ID context helpers so `pkg/middleware`, `pkg/telemetry`, and domain handlers share correlation IDs without circular package imports.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical HTTP response package (supersedes `services/pkg/response/response.go`)**: Earlier thin drafts placed an `{ "data": ..., "meta": ... }` wrapper at `services/pkg/response/response.go` using `zap`. Across all reviewed Go handlers and `frontend/src/lib/api/types.ts` / `client.ts`, **`services/pkg/httputil/response.go` (`package httputil`)** is canonical:
-  - Single-resource endpoints serialize DTOs directly (no `{ "data": ... }` wrapper).
-  - Non-paginated lists use `ItemsResponse[T]{ Items: []T }` (`{ "items": [...] }`).
-  - Paginated lists use `ListResponse[T]{ Items: []T, Page: PageMeta }` (`{ "items": [...], "pagination": { "page", "per_page", "total"?, "has_more" } }`).
-  - Errors use `ErrorResponse{ Error: ErrorBody{ Code, Message, RequestID, Details } }` (`{ "error": { "code", "message", "request_id"?, "details"? } }`).
-- **One-way dependency hygiene (`services/pkg/go.mod`)**: `httputil` imports `services/pkg/db` and standard library `log/slog` only (never `services/pkg/middleware`), preventing import cycles when `middleware` calls `httputil.ContextWithRequestID` and `httputil.WriteError`.
 
 ## Imports
 - `bytes`
@@ -96,7 +89,7 @@ func writeJSONBytes(w http.ResponseWriter, status int, body []byte)
 - Wire format matches `ErrorResponse`, `ErrorBody`, `PageMeta`, `ListResponse<T>`, and `ItemsResponse<T>` in `frontend/src/lib/api/types.ts` and `frontend/src/lib/api/client.ts`.
 
 ## Endpoints / Logic Owned
-*(Shared HTTP utility package — exposes no HTTP routes directly.)*
+*(Shared HTTP utility package ; exposes no HTTP routes directly.)*
 
 - **Request ID Context Helpers (`ContextWithRequestID`, `RequestIDFromContext`)**:
   - Stores and retrieves `X-Request-Id` string values safely (returns `""` when absent).

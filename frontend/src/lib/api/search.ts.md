@@ -3,15 +3,6 @@
 ## Purpose
 Typed search and typeahead API domain module wrapping the NustVerse search endpoints fronted by Kong Gateway and implemented in `services/moderation-search` (`SRCH1-9`, `ADM5`, `PER1`, `PER4`). Standardizes query parameter serialization, client-side `< 2`-character suggestion gating, `AbortSignal` cancellation, and structured `ApiError` parsing on top of `frontend/src/lib/api/client.ts`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `frontend/src/lib/api/client.ts`**: In the canonical `blueprint/CHECKLIST.md` frontend layout, `frontend/src/lib/api/client.ts` exposes `api.search.searchResources`, `api.search.suggest`, and `api.admin.listNoResultQueries` directly. If `frontend/src/lib/api/search.ts` is kept as a dedicated domain module (or imported by `useSearch.ts`), it delegates through `apiRequest` in `client.ts` rather than re-implementing `fetch`, auth headers, or error envelopes.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical Kong `/api/v1` paths**: Uses `GET /api/v1/search`, `GET /api/v1/search/suggestions`, and `GET /api/v1/admin/no-result-queries` (`ADM5`) instead of `/api/search`.
-  2. **Canonical DTOs & response envelopes (`frontend/src/lib/api/types.ts`)**: Uses `SearchQueryParams`, `ListResponse<SearchResultItem>` (`{ items, pagination: { page, per_page: 20, has_more } }`, omitting `total` per `SearchHandler.Search` / `PER1`), `ItemsResponse<SearchSuggestion>` (`{ kind: "course" | "instructor", id: string, label: string }`), and `ListResponse<NoResultQuerySummary>` — superseding deprecated `SearchRequest`, `PaginatedResponse<SearchResult>`, and `Suggestion` in `frontend/src/lib/types/api.ts`.
-  3. **Canonical filter parameter (`format`, NOT `file_type`) & optional `q`**: Serializes `format` (`pdf|docx|pptx|xlsx|jpg|png|zip`) and allows empty/omitted `q` for filter-only browsing (`services/moderation-search/internal/handler/search.go`).
-  4. **Automatic Supabase Bearer auth + SSR `RequestOptions`**: Accepts optional `opts?: RequestOptions` (`accessToken`, `signal`, `cache`, `headers`) instead of forcing a required `jwt: string` argument; `apiRequest` attaches `Authorization: Bearer <token>` from `getAccessToken()` automatically in the browser or uses `opts.accessToken` in SSR.
-  5. **Client-side `< 2`-char suggestion guard (`SRCH7`)**: `getSuggestions` trims `query` and short-circuits to `[]` without firing an HTTP call when `trimmed.length < 2` (matching `SearchService.Suggest`), and enforces max `200` chars matching `public.search_no_results`.
-  6. **Supports `AbortSignal` & `ApiError`**: Passes `opts?.signal` through to `fetch` so rapid typing / filter switches abort stale requests cleanly and structured Go `ErrorResponse` payloads throw `ApiError`.
 
 ## Imports
 - `import { apiRequest, type RequestOptions } from "@/lib/api/client"`

@@ -3,13 +3,6 @@
 ## Purpose
 Student sign-in and password-recovery page served at `/login` (`AUTH2`, `AUTH3`, `AUTH4`, `PROF1`, `SEC4`, `SEC7`). Authenticates students via Supabase Auth (`supabase.auth.signInWithPassword`), verifies email confirmation and profile/suspension status against `GET /api/v1/me/profile`, routes users seamlessly to `/verify`, `/onboarding`, `/profile?suspended=1`, or `/dashboard` (or a sanitized `?next=` return path), and offers self-service password reset without exposing account existence or sensitive tokens.
 
-**Architectural & Contradiction Reconciliation**:
-- **Route-group path (`/login`, NOT `/auth/login`)**: `(auth)` is a Next.js App Router route group omitted from URLs, so this page serves `/login` (matching `frontend/src/middleware.ts`, `frontend/src/components/layout/AppShell.tsx`, `frontend/src/app/(auth)/verify/page.tsx`, and `frontend/src/app/onboarding/page.tsx`, superseding `/auth/login` in legacy `frontend/middleware.ts` and `(app)/layout.tsx`).
-- **Fixes 4 contradictions from the earlier thin stub**:
-  1. **Post-login routing checks verification, suspension, and onboarding (`AUTH4`, `PROF1`, `PROJECT_CONTEXT.md`)**: Never blindly executes `router.push('/dashboard')`. Instead verifies `email_confirmed_at` (routing unverified accounts to `/verify` with `sessionStorage` email handoff matching `(auth)/verify/page.tsx.md`), then calls `api.profile.getMe()` to route suspended accounts to `/profile?suspended=1`, incomplete profiles to `/onboarding`, and active students to a sanitized `?next=` path (default `/dashboard`).
-  2. **Uses canonical `@/lib/supabase/client` + `@/lib/api/client` (`SEC3`, `SEC6`)**: Uses `supabase.auth.signInWithPassword` and `api.profile.getMe` directly (aligned with `(auth)/verify/page.tsx.md` and `onboarding/page.tsx.md`), avoiding the stale `hooks/useAuth.ts` stub.
-  3. **Domain hint reflects admin-managed domains (`AUTH1`, `20261125000100`)**: Uses a neutral institutional placeholder (`e.g. name@seecs.edu.pk`) and explains that approved NUST email domains are admin-managed (`allowed_email_domains`), rather than implying only `@seecs.edu.pk` exists.
-  4. **Self-contained `"Forgot password?"` reset & Next.js 15 `<Suspense>` boundary**: Wraps `useSearchParams()` in `<Suspense>` and implements an inline password-reset mode using `supabase.auth.resetPasswordForEmail` with neutral feedback (`SEC7`), avoiding broken links to an unimplemented `/forgot-password` route.
 
 ## Imports
 - `"use client"` directive at top of file.

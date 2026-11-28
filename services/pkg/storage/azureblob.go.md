@@ -3,10 +3,6 @@
 ## Purpose
 Implements the `storage.Client` interface (`services/pkg/storage/storage.go`) using the Azure Storage Blob Go SDK (`github.com/Azure/azure-sdk-for-go/sdk/storage/azblob`) for AKS UAE North cloud deployments (`PROJECT_CONTEXT.md`, `UPL2`, `UPL4`, `CHK7`, `RES2`, `RES3`, `SEC5`, `SEC8`, `REL3`, `AGENTS.md`). Issues short-lived Blob SAS URLs for direct browser `PUT` uploads to private quarantine containers and `GET` downloads/previews from private clean containers, streams quarantine objects for verification, and performs idempotent server-side copy + delete promotion after ClamAV and signature checks pass.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical provider identifier (`"azure_blob"`)**: Matches `storage.NewClient` (`services/pkg/storage/storage.go`), `infra/.env.example`, and `infra/k8s/keda-and-hpa.yml` (superseding `"azureblob"` in early drafts).
-- **Consistent `ObjectNotFound` mapping (`storage.go.md`)**: Normalizes Azure `BlobNotFound` and `ContainerNotFound` errors to `storage.ErrObjectNotFound` across `StatObject`, `OpenObject`, and `DeleteObject`, while making `PromoteToClean` explicitly idempotent if the quarantine blob was already removed after copying to clean storage.
-- **Browser-safe upload headers & internal copy endpoint**: `PresignUpload` returns `x-ms-blob-type: BlockBlob` (plus `Content-Type` when non-empty) without requiring browsers to send restricted `Content-Length` headers, and `PromoteToClean` signs its internal source SAS using `internalBaseURL` (reachable by Azure Storage / Azurite server-side `StartCopyFromURL`) rather than `publicBaseURL`.
 
 ## Imports
 - `context`
@@ -65,11 +61,11 @@ func mapAzureError(err error) error
   - `services/resource/internal/service/upload_service.go` (`PresignUpload` to `BucketQuarantine`, `StatObject`, `DeleteObject`)
   - `services/resource/internal/service/resource_service.go` (`PresignDownload` from `BucketClean`)
   - `services/moderation-search/internal/service/moderation_service.go` (`DeleteObject` for permanent admin deletion, `ADM3`)
-  - `services/worker-file-check/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`).
+  - `services/file-check-worker/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`).
 - Used in AKS UAE North deployments configured by `infra/k8s/keda-and-hpa.yml` and `infra/.env.example`.
 
 ## Endpoints / Logic Owned
-*(Shared storage implementation — exposes no HTTP routes directly.)*
+*(Shared storage implementation ; exposes no HTTP routes directly.)*
 
 - **Client Construction (`NewAzureBlobClient`)**:
   - Validates `cfg.AccessKeyID` (account name), `cfg.SecretAccessKey` (account key), `cfg.QuarantineBucket != ""`, `cfg.CleanBucket != ""`, and `cfg.QuarantineBucket != cfg.CleanBucket`.
@@ -98,7 +94,7 @@ func mapAzureError(err error) error
 - **Quarantine-to-Clean Promotion (`PromoteToClean`, `CHK7`)**:
   - Validates `objectKey`.
   - Checks `StatObject(ctx, BucketQuarantine, objectKey)`:
-    - If `errors.Is(err, ErrObjectNotFound)`, checks `StatObject(ctx, BucketClean, objectKey)` — if present, returns `nil` (idempotent retry after crash between copy and quarantine delete); otherwise returns `ErrObjectNotFound`.
+    - If `errors.Is(err, ErrObjectNotFound)`, checks `StatObject(ctx, BucketClean, objectKey)` ; if present, returns `nil` (idempotent retry after crash between copy and quarantine delete); otherwise returns `ErrObjectNotFound`.
   - Signs a `2 * time.Minute` internal read-only SAS URL (`Read: true`) for `QuarantineBucket/objectKey` using `c.internalBaseURL` and calls `destBlob.StartCopyFromURL(ctx, srcSASURL, nil)`.
   - If `*copyResp.CopyStatus == blob.CopyStatusTypePending`, polls `destBlob.GetProperties` with bounded backoff (`100ms`..`1s`) until `blob.CopyStatusTypeSuccess` (failing on `failed`, `aborted`, or `ctx.Done()`).
   - Deletes `QuarantineBucket/objectKey` via `srcBlob.Delete(ctx, nil)`, ignoring `BlobNotFound` as already deleted.
@@ -119,8 +115,8 @@ func mapAzureError(err error) error
   - `STORAGE_ENDPOINT` (optional when using standard `https://<account>.blob.core.windows.net`; required for Azurite)
   - `STORAGE_PUBLIC_ENDPOINT` (optional browser-facing base URL override)
   - `STORAGE_USE_SSL` (default `true` for Azure Blob, `false` for local Azurite)
-  - `STORAGE_ACCESS_KEY` (Azure storage account name; `config.go` may fall back to `AZURE_STORAGE_ACCOUNT`)
-  - `STORAGE_SECRET_KEY` (Azure storage account key; `config.go` may fall back to `AZURE_STORAGE_KEY`)
+  - `STORAGE_ACCESS_KEY` (Azure storage account name)
+  - `STORAGE_SECRET_KEY` (Azure storage account key)
   - `STORAGE_QUARANTINE_BUCKET` (private quarantine container, e.g., `"quarantine"`)
   - `STORAGE_CLEAN_BUCKET` (private clean container, e.g., `"resources"`).
 

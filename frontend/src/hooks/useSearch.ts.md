@@ -3,14 +3,6 @@
 ## Purpose
 Client-side React hook managing URL-synchronized search state, debounced typeahead course/instructor suggestions, combined academic/format filtering, sorting, abortable paginated resource search via `@tanstack/react-query`, and error handling (`SRCH1-9`, `PER1`, `PER4`). Bridges `frontend/src/app/(app)/search/page.tsx` (and `SearchBar` / `SearchFilters`) with `frontend/src/lib/api/search.ts` and `frontend/src/lib/api/client.ts`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical DTOs (`SearchResultItem`, `SearchSuggestion`, `SearchQueryParams`, `SearchSort`)**: Replaces non-existent `SearchResult`, `Suggestion`, `SearchFilters`, and `SortOption` from deprecated `frontend/src/lib/types/api.ts` with the canonical contracts in `frontend/src/lib/api/types.ts` (`SearchResultItem`, `SearchSuggestion`, `SearchQueryParams`, `SearchSort`, `FileFormat`).
-  2. **Lookahead pagination (`hasMore: boolean`, NOT `total: number`, `PER1`)**: `GET /api/v1/search` (`services/moderation-search/internal/handler/search.go`) intentionally omits `total` to avoid costly `COUNT(*)` scans over GIN/trigram candidates (`PER1`) and returns `pagination: { page, per_page: 20, has_more }`. Exposes `hasMore`, `page`, and `perPage` (`20`) instead of `total: number`, and caps `page <= MAX_SEARCH_PAGE` (`500`).
-  3. **Canonical filter field (`format`, NOT `file_type`) & filter-only browse (`SRCH6`)**: Supports `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, and `format` (`"pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip"`), allowing empty `query` (`""`) for filter-only browsing.
-  4. **Cascading filter clears & pagination reset (`SearchFilters.tsx.md`, `search/page.tsx.md`)**: Updating `school_id` clears dependent `programme_id`, `course_id`, and `instructor_id`; updating `programme_id` clears `course_id`; updating `query`, `filters`, or `sort` resets `page` to `1` and updates URL query parameters via `router.replace(..., { scroll: false })`.
-  5. **URL param validation (`UUID_REGEX`)**: Validates UUID params parsed from `useSearchParams()` before calling `/api/v1/search` so malformed share URLs never trigger `400 validation_error` responses.
-  6. **Suggestion gating (`>= 2` chars, `200ms` debounce) & `AbortSignal` (`SRCH7`)**: Uses `getSuggestions(debouncedQuery, { signal })` and `searchResources(..., { signal })` from `frontend/src/lib/api/search.ts`, gating suggestions to `debouncedQuery.trim().length >= 2` and skipping retries on `4xx` `ApiError` responses.
 
 ## Imports
 - `"use client"` directive at top of file.

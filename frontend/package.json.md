@@ -1,14 +1,8 @@
 # `frontend/package.json`
 
 ## Purpose
-npm package manifest for the NustVerse Next.js 15 TypeScript web application (`MNT1`, `MNT2`, `PER2`, `AUTH1-4`, `UPL4`, `SRCH1-9`). Declares runtime framework/UI/auth/query dependencies, Tailwind CSS v3 + TypeScript + ESLint + Vitest tooling, build/test scripts aligned with Docker multi-stage standalone builds (`frontend/Dockerfile`, `infra/docker/frontend.Dockerfile`), and Node.js engine constraints matching the repository baseline.
+npm package manifest for the NustVerse Next.js 15 TypeScript web application (`MNT1`, `MNT2`, `PER2`, `AUTH1-4`, `UPL4`, `SRCH1-9`). Declares runtime framework/UI/auth/query dependencies, Tailwind CSS v3 + TypeScript + ESLint + Vitest tooling, build/test scripts aligned with Docker multi-stage standalone builds (`infra/docker/frontend.Dockerfile`), and Node.js engine constraints matching the repository baseline.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 4 gaps and contradictions from the earlier thin stub**:
-  1. **Adds missing test & typecheck tooling (`Vitest`, `@testing-library/react`, `typecheck`, `test`)**: Nearly every reviewed blueprint under `frontend/src/**/*.md` (e.g., `layout.tsx.md`, `client.ts.md`, `middleware.ts.md`, `useSearch.ts.md`, `ResourceCard.tsx.md`, `SearchBar.tsx.md`, `UploadForm.tsx.md`, `admin/page.tsx.md`) specifies `typecheck` (`tsc --noEmit`) and Vitest + `@testing-library/react` + `jsdom` unit/component tests, which were absent from the thin stub's `devDependencies` and `scripts`.
-  2. **Removes unused `zod` and `react-hook-form` runtime dependencies (`PER2`)**: Across all reviewed frontend pages and components (`register`, `login`, `onboarding`, `profile`, `contribute`, `UploadForm`, `SearchFilters`, `admin`), validation uses lightweight explicit TypeScript functions and controlled React state (`useState`) to keep client JS bundles lean (`<= 3s` 4G page loads per `PER2`). Neither `zod` nor `react-hook-form` is imported anywhere in `frontend/src/*`.
-  3. **Aligns Node.js, Next.js 15, React 19, and Tailwind v3 versions**: Matches `"node": ">=22.0.0"` (`package.json` root uses `>=22`, `DATABASE_PROGRESS.md` records `Node.js 24.15.0` / `npm 11.12.1`, and `infra/docker/frontend.Dockerfile` uses `node:24-alpine`), Next.js `15.x` (`next.config.ts`, async `cookies()`, `<Suspense>` around `useSearchParams()`), React `19.x` (`React.JSX.Element` annotations across all blueprints), and Tailwind `3.4.x` (`frontend/tailwind.config.ts` `Config` + `postcss` + `autoprefixer`).
-  4. **Standalone runtime compatibility (`infra/docker/frontend.Dockerfile`)**: `npm run build` compiles `.next/standalone/server.js` (per `output: "standalone"` in `frontend/next.config.ts`), so production containers only need `node server.js` without shipping `devDependencies`.
 
 ## Imports / Package Manifest Definition
 ```json
@@ -88,7 +82,7 @@ npm package manifest for the NustVerse Next.js 15 TypeScript web application (`M
 - **CI Quality Gates (`MNT2`)**:
   - `npm run lint` (`next lint`), `npm run typecheck` (`tsc --noEmit`), `npm run test` (`vitest run`), and `npm run build` (`next build`) provide the complete frontend CI verification pipeline before merging PRs.
 - **Heavy Client Library Exclusion (`PER2`)**:
-  - Deliberately omits heavy PDF rendering libraries (`pdfjs-dist` — handled by native browser `<iframe>` in `PreviewViewer.tsx`), unused form/schema abstractions (`zod`, `react-hook-form`), and server-only DB/storage SDKs (`pg`, `@azure/storage-blob`).
+  - Deliberately omits heavy PDF rendering libraries (`pdfjs-dist` ; handled by native browser `<iframe>` in `PreviewViewer.tsx`), unused form/schema abstractions (`zod`, `react-hook-form`), and server-only DB/storage SDKs (`pg`, `@azure/storage-blob`).
 
 ## DB Tables & Columns Touched
 - None directly (npm package manifest only).

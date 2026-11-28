@@ -3,20 +3,6 @@
 ## Purpose
 Typed frontend resource, upload-session, clean-download, and student-interaction API module wrapping the Kong-fronted `services/resource` endpoints on top of `frontend/src/lib/api/client.ts` (`UPL1-8`, `RES1-7`, `MOD5`, `CHK7`, `SEC3`, `SEC5`, `PER4`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `frontend/src/lib/api/client.ts`**:
-  - In `blueprint/CHECKLIST.md`, `frontend/src/lib/api/client.ts.md`, and `frontend/src/hooks/useResource.ts.md`, resource and upload endpoints live directly on `api.upload.*` and `api.resources.*` (plus `uploadFileToPresignedUrl`) in `frontend/src/lib/api/client.ts`, with DTOs in `frontend/src/lib/api/types.ts`.
-  - If `frontend/src/lib/api/resource.ts` is retained as a domain module, it **must** delegate through `apiRequest` / `uploadFileToPresignedUrl` in `client.ts` and expose the exact canonical routes, payloads, and return types below rather than duplicating `fetch` logic.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Automatic Supabase Bearer auth & SSR `RequestOptions` (NOT required `jwt: string`)**: Accepts optional `opts?: RequestOptions` (`accessToken`, `signal`, `idempotencyKey`, `cache`, `headers`) so browser callers inject Supabase JWTs automatically via `getAccessToken()` and Server Components inject `opts.accessToken`.
-  2. **Canonical `/api/v1` paths & HTTP methods (`services/resource/internal/router/router.go.md`, `client.ts.md`)**:
-     - Drafts & authoring: `GET /api/v1/me/upload-quota`, `GET /api/v1/me/resources`, `GET /api/v1/resources/{id}/manage`, `POST /api/v1/resources/drafts`, `PATCH /api/v1/resources/{id}/draft`, `DELETE /api/v1/resources/{id}/draft`, `PATCH /api/v1/resources/{id}/metadata`.
-     - Revisions & uploads: `POST /api/v1/resources/{id}/revisions`, `POST /api/v1/resources/{id}/revisions/{revisionId}/upload-urls`, `POST /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete`, `DELETE /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}`, `POST /api/v1/resources/{id}/submit`.
-     - Published viewing & interactions: `GET /api/v1/resources/{id}`, `GET /api/v1/resources/{id}/related`, `POST /api/v1/resources/{id}/files/{fileId}/download-url`, `GET /api/v1/me/bookmarks`, `PUT`/`DELETE /api/v1/resources/{id}/bookmark`, `PUT`/`DELETE /api/v1/resources/{id}/helpful`, `POST /api/v1/resources/{id}/reports`.
-  3. **Single-slot presign + completion + direct quarantine `PUT` (`UPL2`, `UPL4`, `upload.go.md`)**: Replaces batch `getUploadURLs(..., files: UploadURLRequest[])` with `createRevision`, per-slot `createUploadSession` -> `uploadFileToPresignedUrl` -> `completeFileUpload`, and `removeDraftFile`.
-  4. **`POST .../download-url` returning `DownloadURLResponse` (`RES2`, `RES3`, `download.go.md`)**: Replaces `getDownloadURL` returning a bare `string` with `createDownloadUrl(resourceId, fileId, input?, opts)` returning `{ download_id, file_id, url, expires_at, disposition }` (supporting `"attachment"` and `"inline"` preview for `pdf`/`jpg`/`png`).
-  5. **Idempotent `PUT`/`DELETE` votes & canonical `CreateReportInput` (`interaction.go.md`, `useResource.ts.md`)**: `addBookmark` / `removeBookmark`, `addHelpfulVote` / `removeHelpfulVote` (returning `HelpfulVoteResult`), and `createReport` (`{ category, details? }`, returning `ReportResult { resource_id, reported, auto_hidden }`) match backend DTOs and replace `voteHelpful` / `reportResource(reason, detail)`.
-  6. **Canonical `frontend/src/lib/api/types.ts` DTOs**: Uses `ListResponse<T>`, `ContributionDetail`, `ContributionSummary`, `ResourceDetail`, `RelatedResource`, `BookmarkItem`, `UploadQuotaStatus`, etc., superseding deprecated `PaginatedResponse<Resource>` in `frontend/src/lib/types/api.ts`.
 
 ## Imports
 - `import { apiRequest, uploadFileToPresignedUrl, type RequestOptions } from "@/lib/api/client"`
@@ -127,26 +113,26 @@ export async function createReport(
 ## Endpoints / Logic Owned
 | Function | Method & Path | Request Body / Query | Response Type |
 |---|---|---|---|
-| `getMyQuota` | `GET /api/v1/me/upload-quota` | — | `UploadQuotaStatus` (`200`) |
+| `getMyQuota` | `GET /api/v1/me/upload-quota` | ; | `UploadQuotaStatus` (`200`) |
 | `listMyContributions` | `GET /api/v1/me/resources` | `?page=&per_page=&status=` | `ListResponse<ContributionSummary>` (`200`) |
-| `getMyContribution` | `GET /api/v1/resources/{id}/manage` | — | `ContributionDetail` (`200`) |
+| `getMyContribution` | `GET /api/v1/resources/{id}/manage` | ; | `ContributionDetail` (`200`) |
 | `createDraft` | `POST /api/v1/resources/drafts` | `CreateDraftInput` | `ContributionDetail` (`201`) |
 | `updateDraft` | `PATCH /api/v1/resources/{id}/draft` | `UpdateDraftInput` | `ContributionDetail` (`200`) |
-| `deleteDraft` | `DELETE /api/v1/resources/{id}/draft` | — | `void` (`204`) |
+| `deleteDraft` | `DELETE /api/v1/resources/{id}/draft` | ; | `void` (`204`) |
 | `editMetadata` | `PATCH /api/v1/resources/{id}/metadata` | `EditMetadataInput` | `ContributionDetail` (`200`) |
 | `createRevision` | `POST /api/v1/resources/{id}/revisions` | `CreateRevisionInput` | `ResourceRevisionView` (`201`) |
 | `createUploadSession` | `POST /api/v1/resources/{id}/revisions/{revisionId}/upload-urls` | `CreateUploadSessionInput` | `UploadSessionResponse` (`201`) |
-| `completeFileUpload` | `POST /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete` | — | `ResourceFileView` (`200`) |
-| `removeDraftFile` | `DELETE /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}` | — | `void` (`204`) |
+| `completeFileUpload` | `POST /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete` | ; | `ResourceFileView` (`200`) |
+| `removeDraftFile` | `DELETE /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}` | ; | `void` (`204`) |
 | `submitResource` | `POST /api/v1/resources/{id}/submit` | `SubmitInput` + optional `Idempotency-Key` | `SubmitResult` (`202`) |
-| `getResource` | `GET /api/v1/resources/{id}` | — | `ResourceDetail` (`200`) |
+| `getResource` | `GET /api/v1/resources/{id}` | ; | `ResourceDetail` (`200`) |
 | `listRelatedResources` | `GET /api/v1/resources/{id}/related` | `?limit=` | `ItemsResponse<RelatedResource>` (`200`) |
 | `createDownloadUrl` | `POST /api/v1/resources/{id}/files/{fileId}/download-url` | `DownloadURLInput` | `DownloadURLResponse` (`201`) |
-| `addBookmark` | `PUT /api/v1/resources/{id}/bookmark` | — | `BookmarkStatusResponse` (`200`) |
-| `removeBookmark` | `DELETE /api/v1/resources/{id}/bookmark` | — | `void` (`204`) |
+| `addBookmark` | `PUT /api/v1/resources/{id}/bookmark` | ; | `BookmarkStatusResponse` (`200`) |
+| `removeBookmark` | `DELETE /api/v1/resources/{id}/bookmark` | ; | `void` (`204`) |
 | `listMyBookmarks` | `GET /api/v1/me/bookmarks` | `?page=&per_page=` | `ListResponse<BookmarkItem>` (`200`) |
-| `addHelpfulVote` | `PUT /api/v1/resources/{id}/helpful` | — | `HelpfulVoteResult` (`200`) |
-| `removeHelpfulVote` | `DELETE /api/v1/resources/{id}/helpful` | — | `HelpfulVoteResult` (`200`) |
+| `addHelpfulVote` | `PUT /api/v1/resources/{id}/helpful` | ; | `HelpfulVoteResult` (`200`) |
+| `removeHelpfulVote` | `DELETE /api/v1/resources/{id}/helpful` | ; | `HelpfulVoteResult` (`200`) |
 | `createReport` | `POST /api/v1/resources/{id}/reports` | `CreateReportInput` | `ReportResult` (`201`) |
 
 - **`submitResource`**: passes `idempotencyKey: input.idempotency_key` alongside `body: input` so both header and JSON body carry the idempotency UUID (`app_private.submit_resource`).

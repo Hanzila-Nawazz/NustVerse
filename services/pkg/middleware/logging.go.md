@@ -1,12 +1,8 @@
 # `services/pkg/middleware/logging.go`
 
 ## Purpose
-Provides structured JSON logging (`log/slog`), correlation/request ID propagation, panic recovery, and conditional gzip response compression (`PER4`: gzip JSON `> 1KB`, `SEC7`: never log secrets/tokens/PII) for all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`worker-file-check`, `worker-notification`).
+Provides structured JSON logging (`log/slog`), correlation/request ID propagation, panic recovery, and conditional gzip response compression (`PER4`: gzip JSON `> 1KB`, `SEC7`: never log secrets/tokens/PII) for all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`file-check-worker`, `notification-worker`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Resolves `AccessLog` vs `Authenticate` Go context ordering**: In all three HTTP routers (`services/identity-catalogue/internal/router/router.go`, `services/resource/internal/router/router.go`, `services/moderation-search/internal/router/router.go`), `AccessLog` is mounted globally **before** per-route `Authenticate`. Because `r.WithContext(...)` inside `Authenticate` only updates the downstream `*http.Request`, `AccessLog` allocates a mutable request-scoped `*logAttrs` carrier in `r.Context()` before calling `next.ServeHTTP`, and `SetLogActorID(ctx, actor.UserID)` (invoked by `Authenticate` alongside `ContextWithActor`) records the authenticated `actor_id` so `AccessLog` always emits it on completion (falling back to `ActorFromContext(r.Context())` if `AccessLog` is mounted downstream).
-- **Resolves `Recoverer` vs `Gzip` panic interaction**: `Gzip(1024)` buffers up to `1024` bytes before deciding whether to compress. Flushing buffered bytes in a `defer` would leak partial non-error output when `Recoverer` catches a downstream panic; therefore `Gzip` flushes its buffer **only** upon normal `next.ServeHTTP` return (`Finish()`), leaving `w` untouched on panic so `Recoverer` can cleanly emit `500 internal_error`.
-- **Replaces `go.uber.org/zap` and legacy `config.Base`**: Uses Go standard-library `log/slog` (`services/pkg/go.mod`) initialized from `config.Load(serviceName)` (`APP_ENV`, `LOG_LEVEL`) rather than `zap` or the superseded `config.Base` stub.
 
 ## Imports
 - `bufio`
@@ -85,8 +81,8 @@ func acceptsGzip(r *http.Request) bool
   - `services/identity-catalogue/cmd/server/main.go`
   - `services/resource/cmd/server/main.go`
   - `services/moderation-search/cmd/server/main.go`
-  - `services/worker-file-check/cmd/worker/main.go`
-  - `services/worker-notification/cmd/worker/main.go`
+  - `services/file-check-worker/cmd/worker/main.go`
+  - `services/notification-worker/cmd/worker/main.go`
 - `RequestID`, `AccessLog`, `Recoverer`, and `Gzip(1024)` are mounted globally in:
   - `services/identity-catalogue/internal/router/router.go`
   - `services/resource/internal/router/router.go`
@@ -94,7 +90,7 @@ func acceptsGzip(r *http.Request) bool
 - Reads `ServerConfig.Env` and `ServerConfig.LogLevel` from `services/pkg/config/config.go` (`infra/.env.example`).
 
 ## Endpoints / Logic Owned
-*(Shared middleware package — exposes no HTTP routes directly.)*
+*(Shared middleware package ; exposes no HTTP routes directly.)*
 
 - **Structured Logger Construction (`NewLogger`)**:
   - Parses `level` case-insensitively (`"debug"`, `"info"`, `"warn"`, `"error"`; defaults to `slog.LevelInfo`).
@@ -109,7 +105,7 @@ func acceptsGzip(r *http.Request) bool
   - Attaches a request-scoped `*slog.Logger` (enriched with `"request_id"`) via `ContextWithLogger` and a mutable `*logAttrs` carrier into `r.Context()`.
   - Wraps `http.ResponseWriter` in `statusResponseWriter` (default `status = http.StatusOK`, guards against duplicate `WriteHeader`, implements `Unwrap() http.ResponseWriter` for `http.ResponseController`, and delegates `Flush()` / `Hijack()`).
   - Logs one JSON event after `next.ServeHTTP` returns:
-    - Fields: `method`, `path` (`r.URL.Path` only — never logs raw query strings that may contain search terms or tokens), `status`, `duration_ms`, `bytes`, `request_id`, `remote_ip` (`r.RemoteAddr` normalized upstream by `RealIP`), and optional `actor_id` (UUID string when authenticated).
+    - Fields: `method`, `path` (`r.URL.Path` only ; never logs raw query strings that may contain search terms or tokens), `status`, `duration_ms`, `bytes`, `request_id`, `remote_ip` (`r.RemoteAddr` normalized upstream by `RealIP`), and optional `actor_id` (UUID string when authenticated).
     - Log level: `slog.LevelDebug` for `/healthz`, `/readyz`, `/health/live`, `/health/ready` when `status < 400` (suppresses Kubernetes/Docker probe noise), `slog.LevelWarn` for `400..499`, `slog.LevelError` for `>= 500`, and `slog.LevelInfo` otherwise.
   - Never logs `Authorization`, `Cookie`, `X-Supabase-Hook-Secret`, presigned URLs, email addresses, or request/response bodies (`SEC7`, `AGENTS.md`).
 - **Panic Recovery (`Recoverer`)**:
@@ -138,7 +134,7 @@ func acceptsGzip(r *http.Request) bool
 - Consumes from `services/pkg/config/config.go`:
   - `APP_ENV` (`local` | `staging` | `production`, attached as `env` log attribute)
   - `LOG_LEVEL` (`debug` | `info` | `warn` | `error`, default `info`)
-  - Service identifier passed by caller (`identity-catalogue`, `resource`, `moderation-search`, `worker-file-check`, `worker-notification`).
+  - Service identifier passed by caller (`identity-catalogue`, `resource`, `moderation-search`, `file-check-worker`, `notification-worker`).
 
 ## Test Notes
 - Unit tests (`logging_test.go` using `httptest` and a `bytes.Buffer` `slog` sink):

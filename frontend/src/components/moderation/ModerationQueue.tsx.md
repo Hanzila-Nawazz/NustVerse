@@ -3,12 +3,6 @@
 ## Purpose
 Reusable, accessible moderation queue table component displaying pending academic resource uploads (and escalated queues for administrators) in oldest-first order (`MOD1`, `MOD2`, `MOD4`, `MOD7`, `CHK4`, `CHK7`, `PER4`, `SEC7`). Surfaces course/offering details, uploader academic year tag, duplicate warnings, self-upload indicators, and 72-hour escalation countdowns without ever rendering direct file download links to quarantine storage.
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes four contradictions from the earlier thin stub:
-  1. **Canonical DTO & pagination types (`frontend/src/lib/api/types.ts`, `moderation_repo.go`)**: Replaces deprecated `QueueItem` (`frontend/src/lib/types/api.ts`) with **`ModerationQueueItem`** and replaces total-only `total: number` pagination assumptions with `PageMeta` (`page`, `per_page`, `total?: number`, `has_more`) from `ListResponse<ModerationQueueItem>`, while keeping `total` optional when present.
-  2. **Adds missing domain indicators (`MOD4`, `MOD7`, `CHK4`)**: Renders `is_own_upload` badge (`"Own upload — cannot self-approve"`), `duplicate_count` warning badge (`CHK4` potential duplicate candidates), and `is_escalated` (`> 72h`) state alongside urgent countdown styling (`< 12h` critical red, `< 24h` amber warning).
-  3. **Quarantine safety & privacy (`CHK7`, `SEC7`)**: Displays only safe queue metadata (`content_kind`, `file_count`, `resource_type_name`, `uploader_name`, `uploader_year_tag`) — never file download links or uploader email addresses.
-  4. **Offering `"Not sure"` support (`CAT3`, `20261125000100`)**: Handles optional `term_season`/`term_year` and `instructor_name` gracefully by displaying `"Not sure"` when `undefined`/`null`.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -89,7 +83,7 @@ export function ModerationQueue({
 
 ## Error Handling
 - Handles optional fields (`uploader_year_tag`, `term_season`, `term_year`, `instructor_name`, `pagination.total`) safely without rendering `"undefined"` or `"null"`.
-- Guards against invalid/unparseable `escalation_at` or `pending_since` timestamps (`Number.isNaN(date.getTime())` falls back to `"—"` rather than `"NaNd"`).
+- Guards against invalid/unparseable `escalation_at` or `pending_since` timestamps (`Number.isNaN(date.getTime())` falls back to `";"` rather than `"NaNd"`).
 - Never triggers network calls directly; relies on parent page error handling (`401`, `403`, `5xx`).
 
 ## Config / Env Vars

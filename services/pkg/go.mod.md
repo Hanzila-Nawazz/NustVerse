@@ -1,19 +1,8 @@
 # `services/pkg/go.mod`
 
 ## Purpose
-Go module manifest for the shared NustVerse internal infrastructure library (`services/pkg`) (`MNT1`, `MNT2`, `SEC3`, `SEC4`, `SEC5`, `SEC6`, `SEC8`, `REL1`, `REL3`). Declares the canonical module import path, pins the Go toolchain version to match container builder images, and manages the minimal shared external dependencies required across HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`worker-file-check`, `worker-notification`) without leaking single-service dependencies or HTTP domain handlers into `pkg`.
+Go module manifest for the shared NustVerse internal infrastructure library (`services/pkg`) (`MNT1`, `MNT2`, `SEC3`, `SEC4`, `SEC5`, `SEC6`, `SEC8`, `REL1`, `REL3`). Declares the canonical module import path, pins the Go toolchain version to match container builder images, and manages the minimal shared external dependencies required across HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`file-check-worker`, `notification-worker`) without leaking single-service dependencies or HTTP domain handlers into `pkg`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical module path (`github.com/nustverse/nustverse/services/pkg`)**: Replaces `github.com/nustverse/pkg`, matching every internal import across all 5 Go binaries (`services/identity-catalogue/go.mod.md`, `services/resource/go.mod.md`, `services/moderation-search/go.mod.md`, `services/notification-worker/go.mod.md`) and `replace github.com/nustverse/nustverse/services/pkg => ../pkg`.
-  2. **Go toolchain version (`go 1.24`)**: Aligns with `golang:1.24-alpine` in `infra/docker/service.Dockerfile`, `services/resource/Dockerfile.md`, and `services/notification-worker/Dockerfile.md` (superseding the `go 1.25` placeholder in `services/go.work.md`).
-  3. **Removes `go.uber.org/zap`**: All NustVerse Go packages and binaries use standard-library `log/slog` structured JSON logging (`services/pkg/middleware/logging.go`, `services/pkg/httputil/response.go`, `services/pkg/telemetry/health.go`).
-  4. **Adds missing direct dependencies actually imported by `services/pkg/*`**:
-     - `github.com/go-chi/chi/v5` (used by `httputil/response.go` for `chi.URLParam` and `telemetry/health.go` for `chi.Router`)
-     - `github.com/redis/go-redis/v9` (used by `middleware/auth.go`, `middleware/ratelimit.go`, and `telemetry/health.go`)
-     - `github.com/Azure/azure-sdk-for-go/sdk/azcore` and `github.com/Azure/azure-sdk-for-go/sdk/storage/azblob` (used by `storage/azureblob.go` alongside `minio-go/v7` in `storage/minio.go` per `AGENTS.md` storage-provider abstraction).
-  5. **Consolidates deprecated subpackages**: Replaces earlier thin-draft packages (`pkg/auth/jwt.go`, `pkg/db/pool.go`, `pkg/errors/errors.go`, `pkg/minio/client.go`, `pkg/nats/client.go`, `pkg/response/response.go`) with the canonical consolidated packages in `blueprint/CHECKLIST.md`: `pkg/config`, `pkg/db/postgres.go`, `pkg/middleware/{auth,ratelimit,logging}.go`, `pkg/httputil/response.go`, `pkg/storage/{storage,minio,azureblob}.go`, `pkg/events/{nats,outbox}.go`, and `pkg/telemetry/health.go`.
-  6. **Strict boundary hygiene**: Keeps service-only dependencies (`github.com/go-chi/cors`, `golang.org/x/sync`, `github.com/dutchcoders/go-clamd`, `github.com/ledongthuc/pdf`) out of `services/pkg/go.mod`.
 
 ## Module Definition & Exports
 ```go
@@ -33,7 +22,7 @@ require (
 	github.com/redis/go-redis/v9 v9.7.3
 )
 ```
-*(Exact patch versions and cryptographic checksums are locked in `services/pkg/go.sum` during `go mod tidy`.)*
+Checksums will be committed in go.sum during implementation.
 
 ## Imports / Direct Dependencies Map
 | Package | Direct Consumers Inside `services/pkg` | Purpose |
@@ -55,8 +44,8 @@ require (
   - `services/identity-catalogue/go.mod` (`identity-catalogue` HTTP service)
   - `services/resource/go.mod` (`resource` HTTP service)
   - `services/moderation-search/go.mod` (`moderation-search` HTTP service)
-  - `services/worker-file-check/go.mod` (and `services/file-check-worker/go.mod`)
-  - `services/worker-notification/go.mod` (and `services/notification-worker/go.mod`)
+  - `services/file-check-worker/go.mod`
+  - `services/notification-worker/go.mod`
 - Copied first (`COPY pkg/go.mod pkg/go.sum ./pkg/`) by `infra/docker/service.Dockerfile`, `services/resource/Dockerfile`, and `services/notification-worker/Dockerfile` for deterministic `GOWORK=off` Docker dependency caching.
 - Governs compilation of all shared packages:
   - `services/pkg/config/config.go`
@@ -72,7 +61,7 @@ require (
   - Exposes zero HTTP endpoints or `main()` entrypoints directly (only reusable infrastructure packages and probe handlers mounted by services).
   - Enforces one-way internal package dependency graph inside `pkg` (`config` & `db` -> `httputil` -> `middleware` / `telemetry`; `config` -> `storage` & `events`) so there are zero import cycles.
 - **Storage-Provider Independence (`AGENTS.md`)**:
-  - Both `minio-go/v7` and `azblob` live behind the `storage.Client` interface in `services/pkg/storage/`, so business modules (`services/resource`, `services/moderation-search`, `services/worker-file-check`) never depend on provider SDKs directly.
+  - Both `minio-go/v7` and `azblob` live behind the `storage.Client` interface in `services/pkg/storage/`, so business modules (`services/resource`, `services/moderation-search`, `services/file-check-worker`) never depend on provider SDKs directly.
 - **Standalone Build Support (`GOWORK=off`)**:
   - Must maintain an up-to-date `services/pkg/go.sum` so each downstream service container can run `GOWORK=off go mod download` and `CGO_ENABLED=0 GOOS=linux go build` independently inside `infra/docker/service.Dockerfile`.
 

@@ -3,11 +3,6 @@
 ## Purpose
 Authenticated student home dashboard at `/dashboard` (`SRCH6`, `SRCH7`, `RES4`, `UPL5`, `UPL8`, `NOTF4`, `NOTF5`, `PER2`). Aggregates a personalized quick-search hero, programme-scoped recent published resources, daily upload quota status (`Asia/Karachi`), followed courses, saved bookmarks, recent personal contributions with workflow status badges, and unread notification previews inside `<AppShell />`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Removes invalid `size` prop on `<SearchBar />` (`SearchBar.tsx.md`)**: `SearchBarProps` accepts `className` and `placeholder` (no `size` prop); hero sizing is applied via `className` so `tsc --noEmit` succeeds.
-- **Exact DB table alignment (`20261125000300`)**: Daily upload quota reads `public.upload_daily_usage` and `public.platform_settings` (not non-existent `public.upload_quotas`).
-- **Complete 9-state `contributionHref` & TypeScript profile guards (`contribute/page.tsx.md`, `types.ts.md`)**: Guards `profile.is_suspended` and `!profile.is_profile_complete || !profile.programme_id` before passing `programme_id` to `searchResources`, and routes `"published"` contributions to `/resources/${item.id}` while routing all non-published statuses (`draft`, `processing`, `pending_review`, `changes_requested`, `rejected`, `hidden`, `archived`, `check_failed`) to `/contribute?draft=${item.id}`.
-- **Synchronizes `ResourceCard` callbacks (`ResourceCard.tsx.md`)**: Handles `onBookmarkChange(resourceId, bookmarked, bookmarkCount)` and `onHelpfulChange(resourceId, hasVoted, helpfulCount)` consistently across `programmeFeed` and `bookmarks`.
 
 ## Imports
 - `"use client"` directive at top of file.

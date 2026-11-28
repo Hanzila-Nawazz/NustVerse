@@ -42,7 +42,7 @@ function formatRelativeTimestamp(iso: string): string;
   - `api.notifications.listCourseFollows({ page: followsPage, per_page: 20 }, { signal })`
   - `api.notifications.unfollowCourse(courseId)`
 - Consumes `NotificationItem`, `NotificationPreferences`, `CourseFollowItem`, and `PageMeta` from `frontend/src/lib/api/types.ts`.
-- Aligns with notification kinds emitted by `services/worker-notification/internal/consumer/event_handler.go`:
+- Aligns with notification kinds emitted by `services/notification-worker/internal/consumer/event_handler.go`:
   - `"resource_pending_review"`, `"resource_published"`, `"resource_changes_requested"`, `"resource_rejected"`, `"resource_hidden"`, `"resource_archived"`, `"resource_check_failed"`, `"moderator_queue_item"`, `"followed_course_published"`.
 - Deep-links to:
   - `/resources/[id]` (`frontend/src/app/resources/[id]/page.tsx`)

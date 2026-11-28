@@ -3,16 +3,6 @@
 ## Purpose
 Legacy/compatibility domain error package in `services/pkg/errors`, superseded by the canonical `db.AppError` and `db.MapPGError` types in `services/pkg/db/postgres.go` and serialized via `httputil.WriteAppError` in `services/pkg/httputil/response.go` (`SEC6`, `MNT1`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical package consolidation (`services/pkg/go.mod.md`, `services/pkg/db/postgres.go.md`, `services/pkg/httputil/response.go.md`)**:
-  - `services/pkg/go.mod.md` explicitly consolidates deprecated `pkg/errors/errors.go` and `pkg/response/response.go` into **`services/pkg/db/postgres.go`** (`db.AppError`, `db.MapPGError`) and **`services/pkg/httputil/response.go`** (`httputil.WriteAppError`, `httputil.WriteError`, `httputil.WriteValidationError`).
-  - **Recommended resolution**: remove `services/pkg/errors/errors.go` once all callers import `services/pkg/db` directly, OR retain it strictly as a compatibility alias `type AppError = db.AppError` whose constructors return `*db.AppError` with the canonical HTTP statuses and error codes below (never declaring a separate, incompatible `AppError` struct).
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Canonical `AppError` struct (`db.AppError`)**: Uses `HTTPStatus int`, `Code string`, `Message string`, `Retryable bool`, and `Cause error` (NOT `Status int` without `Retryable`). Using Go type alias `type AppError = db.AppError` ensures `errors.As(err, &appErr)` in `httputil.WriteAppError` matches seamlessly.
-  2. **Canonical lowercase snake_case error codes (`httputil/response.go.md`, `middleware/auth.go.md`, `frontend/src/lib/api/client.ts.md`)**: Uses `"not_found"`, `"unauthorized"`, `"email_not_verified"`, `"account_suspended"`, `"profile_incomplete"`, `"forbidden"`, `"conflict"`, `"validation_error"`, `"invalid_json"`, `"rate_limited"`, `"quota_exceeded"`, `"service_unavailable"`, and `"internal_error"` — replacing uppercase `"RESOURCE_NOT_FOUND"` / `"UNAUTHORIZED"` / `"BAD_REQUEST"` codes that would break frontend `ApiError` flags (`isUnauthorized`, `isProfileIncomplete`, `isRateLimited`).
-  3. **Canonical `httputil.WriteAppError` & `log/slog` (NOT `pkg/response.Error` & `zap`)**: `httputil.WriteAppError(w, r, err)` writes `{"error": {"code", "message", "request_id", "details"}}` and logs `5xx` `Cause` values via `slog.Default()` without exposing SQL details (`SEC6`).
-  4. **Adds `RateLimited`, `QuotaExceeded`, and `ServiceUnavailable`**: Supports `429 rate_limited`, `429 quota_exceeded` (daily 15-upload limit `UPL8`), and retryable `503 service_unavailable` (`40001`/`40P01` SQLSTATE).
-  5. **`BadRequest` vs `UnprocessableEntity` status alignment**: Maps JSON/UUID/query parse syntax errors to `400 invalid_json` / `validation_error` and semantic field validation failures to `422 validation_error`.
 
 ## Imports
 - `net/http`
@@ -58,7 +48,7 @@ type AppError struct {
 - **Can be imported by**: service/repository layers across `services/identity-catalogue`, `services/resource`, and `services/moderation-search` (though new code should construct `&db.AppError{...}` directly).
 
 ## Endpoints / Logic Owned
-*(Shared error library — exposes no HTTP routes directly.)*
+*(Shared error library ; exposes no HTTP routes directly.)*
 - **Canonical Error Constructor Mapping**:
 
 | Constructor | `HTTPStatus` | `Code` | `Retryable` | Notes |

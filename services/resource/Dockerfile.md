@@ -3,12 +3,6 @@
 ## Purpose
 Multi-stage Dockerfile that builds a minimal, static, non-root runtime container image for the `resource` HTTP microservice (`UPL1-8`, `RES1-7`, `MOD5`, `CHK7`, `REL1`, `REL3`, `SEC5`, `SEC8`). Ensures reproducible `go 1.24` builds without CGO, embeds CA certificates and `Asia/Karachi` timezone data, enforces non-root execution, and exposes HTTP + Kubernetes/Docker `/healthz` probes on port `8082`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns with canonical `infra/docker/service.Dockerfile` (`SERVICE=resource`, `HEALTH_PORT=8082`) and `services/moderation-search/Dockerfile`**:
-  1. **Go toolchain & runtime base image (`golang:1.24-alpine` -> `alpine:3.21`)**: Supersedes the earlier `golang:1.25` + `distroless/static-debian12` mismatch. Matches `go 1.24` in `services/pkg/go.mod` and `infra/docker/service.Dockerfile`, and provides `ca-certificates`, `tzdata` (needed alongside `Asia/Karachi` daily upload quota rules), and `wget` for Docker `HEALTHCHECK` (`http://127.0.0.1:8082/healthz`).
-  2. **Canonical build target (`./cmd/server`) & `GOWORK=off` caching**: Compiles `./cmd/server` (`services/resource/cmd/server/main.go`, NOT `./cmd/main.go`), copying `pkg/go.mod`, `pkg/go.sum`, `resource/go.mod`, and `resource/go.sum` first and building with `GOWORK=off` (using `replace github.com/nustverse/nustverse/services/pkg => ../pkg` in `services/resource/go.mod`) rather than depending on `go.work` inside the container.
-  3. **Provider-agnostic object storage (`STORAGE_*` vs hardcoded `MINIO_*`, `AGENTS.md`, `PROJECT_CONTEXT.md`)**: Fixes the earlier `MINIO_*` coupling. At runtime `resource` consumes `STORAGE_PROVIDER` (`minio` in local Compose vs `azure_blob` in AKS UAE North) and `STORAGE_*` env variables via `services/pkg/storage/storage.go`.
-  4. **Complete runtime dependencies & secret injection (`SEC8`)**: In addition to PostgreSQL, object storage, and NATS JetStream (`OutboxRelay`), `resource` requires runtime network connectivity and TLS CA certs for **Redis** (`middleware.NewVerifier` actor status cache + download/IP rate limits) and **Supabase JWKS**. Runtime secrets are injected by Compose or Kubernetes Secrets at launch — NEVER baked into `ENTRYPOINT` or `ENV` in the image.
 
 ## Imports / Base Images & Dependencies
 - **Builder stage**: `golang:1.24-alpine` (Go `1.24` static cross/native compilation with `CGO_ENABLED=0`).
@@ -22,7 +16,7 @@ Multi-stage Dockerfile that builds a minimal, static, non-root runtime container
 ARG VERSION=dev
 ARG HEALTH_PORT=8082
 
-# Stage 1: builder — static Go binary compilation
+# Stage 1: builder ; static Go binary compilation
 FROM golang:1.24-alpine AS builder
 ARG VERSION
 WORKDIR /src
@@ -42,7 +36,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOWORK=off go build -trimpath \
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/resource ./cmd/server
 
-# Stage 2: runtime — minimal non-root Alpine image
+# Stage 2: runtime ; minimal non-root Alpine image
 FROM alpine:3.21 AS runtime
 ARG HEALTH_PORT=8082
 RUN apk add --no-cache ca-certificates tzdata \
@@ -87,7 +81,7 @@ None at container build time; stateless HTTP service container (writes no local 
 - **Build-time `ARG`s**:
   - `VERSION` (default `dev`; injected into `main.version`)
   - `HEALTH_PORT` (default `8082`)
-- **Runtime `ENV` (injected via Compose `.env.local` or Kubernetes Secrets/ConfigMaps — never baked into image)**:
+- **Runtime `ENV` (injected via Compose `.env.local` or Kubernetes Secrets/ConfigMaps ; never baked into image)**:
   - Server: `APP_ENV`, `HOST`, `PORT` (`8082`), `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `TRUST_PROXY`, `READ_TIMEOUT`, `WRITE_TIMEOUT`, `SHUTDOWN_TIMEOUT`
   - Database: `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `DB_STATEMENT_TIMEOUT`, `DB_REQUIRE_TLS`
   - Auth: `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_SECRET` (local only), `JWKS_CACHE_TTL`, `STATUS_CACHE_TTL`

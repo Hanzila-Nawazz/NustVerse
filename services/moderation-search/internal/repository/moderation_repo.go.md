@@ -4,12 +4,6 @@
 
 Encapsulates all PostgreSQL 17.12 reads, scoped queue queries, transactional moderation decisions, and permanent administrator resource deletions for the `moderation-search` microservice (`MOD1`–`MOD7`, `CHK7`, `ADM3`, `ADM4`, `PER4`, `supabase/migrations/20261125000400_create_moderation.sql`, `20261125000500_create_student_interactions.sql`, `20261125000600_create_notifications.sql`, `20261125000700_create_search.sql`). Enforces programme-course moderation scoping, 72-hour escalation guards, non-self-approval, required change/rejection/deletion reasons, quarantine-safe file metadata projection, and immutable `public.audit_log` recording.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical repository (`services/moderation-search/internal/repository/moderation_repo.go`)**: Matches `blueprint/CHECKLIST.md`, `services/moderation-search/internal/service/moderation_service.go`, and `services/moderation-search/internal/handler/moderation.go`, superseding the earlier `moderation.go` draft (`pkg/errors`, cursor pagination).
-- **Catalogue requests live in `identity-catalogue`**: `catalogue_requests` queue/review queries are owned by `services/identity-catalogue/internal/repository/catalogue_repo.go`, not `ModerationRepo`.
-- **Closed-table trust boundary (`docs/database/application-schema.md`)**: Connects via `db.Pool` (`nustverse_backend` least-privilege role executing parameterized SQL and `app_private.*` helpers), never `SUPABASE_SERVICE_ROLE_KEY`.
-
----
 
 ## Imports
 
@@ -206,7 +200,7 @@ func (r *ModerationRepo) PermanentlyDeleteResource(ctx context.Context, actorID,
 
 ## Endpoints / Logic Owned
 
-*(Repository layer — owns no HTTP routes directly; backs `/api/v1/moderation/*` and `/api/v1/admin/{moderation/escalated,resources/hidden,resources/{id}}`.)*
+*(Repository layer ; owns no HTTP routes directly; backs `/api/v1/moderation/*` and `/api/v1/admin/{moderation/escalated,resources/hidden,resources/{id}}`.)*
 
 - **`ListQueue` (`MOD1`, `MOD2`, `MOD7`, `PER4`)**:
   - Executes inside `r.pool.WithReadTx`, querying `public.moderation_queue q` joined to `public.resources r`, `public.profile_directory pd`, `public.course_offerings o`, `public.courses c`, `public.schools s`, `LEFT JOIN public.terms t`, `LEFT JOIN public.instructors i`, `public.resource_types rt`, and `public.resource_revisions rv`, plus lateral counts over `public.resource_files` and `public.resource_duplicate_flags`.

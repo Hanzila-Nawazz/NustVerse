@@ -3,10 +3,6 @@
 ## Purpose
 Application entrypoint for the `resource` HTTP microservice (`UPL1-8`, `RES1-7`, `CHK7`, `MOD5`, `NOTF6`, `PER4`, `SEC3-8`, `REL1`, `REL3`, `MNT1`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), Redis rate-limiting/actor-cache client, Supabase JWT verifier, provider-agnostic object storage client (`MinIO` or `Azure Blob`), NATS JetStream publisher and transactional `OutboxRelay`, repositories, domain services, HTTP handlers, and Chi router, then coordinates concurrent HTTP serving and outbox relaying with Kubernetes-compatible readiness draining and graceful shutdown.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical entrypoint (`services/resource/cmd/server/main.go`)**: Supersedes the earlier thin-draft `services/resource/cmd/main.go` (`infra/docker/service.Dockerfile`, `blueprint/CHECKLIST.md`, `services/resource/go.mod.md`). Replaces `go.uber.org/zap`, `pkg/db.Connect`, `pkg/minio`, `pkg/nats`, and service-local `internal/config` with `log/slog`, `services/pkg/config.Load("resource")`, `services/pkg/db.NewPool`, `services/pkg/storage.NewClient`, and `services/pkg/events` (`Client` + `OutboxRelay`).
-- **Graceful drain ordering (`OutboxRelay` outlives `http.Server` drain)**: Derives `relayCtx` from `context.WithoutCancel(ctx)` rather than the `SIGINT`/`SIGTERM`-cancelled `errgroup` context so `OutboxRelay` keeps flushing newly committed `public.event_outbox` rows while `srv.Shutdown(shutdownCtx)` drains in-flight submission/report HTTP requests, stopping only after `srv.Shutdown` finishes.
-- **Least-privilege DB role (`AGENTS.md`, `docs/database/application-schema.md`)**: Connects via `DATABASE_URL` as a dedicated backend role (`nustverse_backend`), never bypassing user authorization with `SUPABASE_SERVICE_ROLE_KEY`. (Note: submitted SRS/AGENTS proposed a NestJS modular monolith; this blueprint implements Go 1.24 microservices against the same Supabase PostgreSQL 17.12 schema.)
 
 ## Imports
 - `context`

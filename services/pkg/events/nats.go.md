@@ -1,12 +1,8 @@
 # `services/pkg/events/nats.go`
 
 ## Purpose
-Provides the shared NATS JetStream client, durable stream and pull-consumer provisioning, typed workflow event envelopes, deduplicated publishing, and resilient pull-consumer loop for NustVerse asynchronous pipelines (`CHK1`, `NOTF1-6`, `REL3`, `PROJECT_CONTEXT.md`). Decouples HTTP services and state producers (`resource`, `moderation-search`, `worker-file-check`) from asynchronous workers (`worker-file-check`, `worker-notification`) with at-least-once delivery, broker-level `MsgID` deduplication, and poison-message isolation.
+Provides the shared NATS JetStream client, durable stream and pull-consumer provisioning, typed workflow event envelopes, deduplicated publishing, and resilient pull-consumer loop for NustVerse asynchronous pipelines (`CHK1`, `NOTF1-6`, `REL3`, `PROJECT_CONTEXT.md`). Decouples HTTP services and state producers (`resource`, `moderation-search`, `file-check-worker`) from asynchronous workers (`file-check-worker`, `notification-worker`) with at-least-once delivery, broker-level `MsgID` deduplication, and poison-message isolation.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical event package (`services/pkg/events/*`)**: Supersedes the deprecated `services/pkg/nats/client.go` stub (`services/pkg/go.mod.md`, `blueprint/CHECKLIST.md`) and legacy `UPLOAD_EVENTS` / `NOTIFICATION_EVENTS` push streams (`infra/nats/jetstream.conf.md`).
-- **Single unified stream (`NUSTVERSE_EVENTS`, `LimitsPolicy`)**: Uses `Subjects: ["nustverse.>"]` with `LimitsPolicy` and durable pull consumers (`"worker-file-check"` on `nustverse.resource.check_requested`; `"worker-notification"` on `nustverse.resource.status_changed`) so replicas share work safely and KEDA JetStream scalers (`infra/k8s/keda-and-hpa.yml`) observe accurate `num_pending` lag per worker group.
-- **Exact `event_outbox` trigger alignment (`supabase/migrations/20261125000600_create_notifications.sql`)**: Payload structs (`ResourceStatusChangedPayload`, `ResourceCheckRequestedPayload`) mirror `app_private.enqueue_workflow_event()` JSON keys (`from`, `to`, `uploader_id`, `offering_id`, `revision_id` for `resource.status_changed`; `revision_id` for `resource.check_requested`).
 
 ## Imports
 - `context`
@@ -105,21 +101,21 @@ func nakDelayForDelivery(numDelivered uint64) time.Duration
 
 ## Connections to Other Files
 - Configured via `config.NATSConfig` from `services/pkg/config/config.go` (`NATS_URL`, `NATS_STREAM_NAME`, `NATS_SUBJECT_PREFIX`, `NATS_CONNECT_TIMEOUT`).
-- Implements `Publisher` consumed by `services/pkg/events/outbox.go` (`OutboxRelay`) in `services/resource/cmd/server/main.go`, `services/moderation-search/cmd/server/main.go`, and `services/worker-file-check/cmd/worker/main.go`.
-- `Ping` implements `telemetry.Pinger` for `/readyz` in `services/pkg/telemetry/health.go` (used by `resource`, `moderation-search`, `worker-file-check`, and `worker-notification`).
+- Implements `Publisher` consumed by `services/pkg/events/outbox.go` (`OutboxRelay`) in `services/resource/cmd/server/main.go`, `services/moderation-search/cmd/server/main.go`, and `services/file-check-worker/cmd/worker/main.go`.
+- `Ping` implements `telemetry.Pinger` for `/readyz` in `services/pkg/telemetry/health.go` (used by `resource`, `moderation-search`, `file-check-worker`, and `notification-worker`).
 - Pull consumer used by:
-  - `services/worker-file-check/internal/consumer/job_runner.go` (`DurableName: "worker-file-check"`, `FilterSubject: "nustverse.resource.check_requested"`)
-  - `services/worker-notification/internal/consumer/event_handler.go` (`DurableName: "worker-notification"`, `FilterSubject: "nustverse.resource.status_changed"`).
-- Stream/consumer names and retention align with `infra/nats/jetstream.conf` (`infra/nats/nats.conf`) and KEDA scalers in `infra/k8s/keda-and-hpa.yml`.
+  - `services/file-check-worker/internal/consumer/job_runner.go` (`DurableName: "file-check-worker"`, `FilterSubject: "nustverse.resource.check_requested"`)
+  - `services/notification-worker/internal/consumer/event_handler.go` (`DurableName: "notification-worker"`, `FilterSubject: "nustverse.resource.status_changed"`).
+- Stream/consumer names and retention align with `infra/nats/nats.conf` and KEDA scalers in `infra/k8s/keda-and-hpa.yml`.
 
 ## Endpoints / Logic Owned
-*(Shared NATS JetStream library — exposes no HTTP routes directly.)*
+*(Shared NATS JetStream library ; exposes no HTTP routes directly.)*
 
 - **Connection & Stream Setup (`NewClient`, `EnsureStream`, `Close`, `Ping`)**:
   - Validates `cfg.URL != ""`; normalizes `StreamName` (default `"NUSTVERSE_EVENTS"`), `SubjectPrefix` (default `"nustverse"`, trimmed of trailing `.`), and `ConnectTimeout` (default `5s`).
   - Connects via `nats.Connect` with `nats.Name("nustverse")`, `nats.MaxReconnects(-1)`, `nats.ReconnectWait(time.Second)`, `nats.Timeout(cfg.ConnectTimeout)`, and structured `slog` disconnect/reconnect handlers (never logging credentials or token URLs per `SEC8`).
   - Initializes `jetstream.New(conn)`.
-  - `EnsureStream`: calls `c.js.CreateOrUpdateStream` for `Name: cfg.StreamName`, `Subjects: []string{prefix + ".>"}` (`nustverse.>`), `Retention: jetstream.LimitsPolicy`, `Storage: jetstream.FileStorage`, `Discard: jetstream.DiscardOld`, `MaxAge: 7 * 24 * time.Hour`, and `Duplicates: 2 * time.Minute` (`MsgID` deduplication window matching `infra/nats/jetstream.conf`).
+  - `EnsureStream`: calls `c.js.CreateOrUpdateStream` for `Name: cfg.StreamName`, `Subjects: []string{prefix + ".>"}` (`nustverse.>`), `Retention: jetstream.LimitsPolicy`, `Storage: jetstream.FileStorage`, `Discard: jetstream.DiscardOld`, `MaxAge: 7 * 24 * time.Hour`, and `Duplicates: 2 * time.Minute` (`MsgID` deduplication window matching `infra/nats/nats.conf`).
   - `Ping`: verifies `c.conn.Status() == nats.CONNECTED` and calls `c.js.Stream(pingCtx, c.cfg.StreamName)` with bounded timeout (`2s` if caller `ctx` has no shorter deadline) to confirm JetStream availability.
   - `Close`: drains/closes `c.conn` safely (`if c != nil && c.conn != nil { c.conn.Close() }`).
 - **Topic & Subject Validation (`SubjectForTopic`)**:

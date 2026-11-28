@@ -1,7 +1,7 @@
 # `services/pkg/telemetry/health.go`
 
 ## Purpose
-Provides Kubernetes-compatible liveness (`/healthz`), readiness (`/readyz`), graceful drain signaling, and lightweight worker health HTTP serving across all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`worker-file-check`, `worker-notification`) (`REL1`, `MNT1`, `SEC8`). Ensures pod traffic and load-balancer endpoints drain cleanly (`503 draining`) on `SIGINT`/`SIGTERM` before closing PostgreSQL, Redis, and NATS connections.
+Provides Kubernetes-compatible liveness (`/healthz`), readiness (`/readyz`), graceful drain signaling, and lightweight worker health HTTP serving across all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`file-check-worker`, `notification-worker`) (`REL1`, `MNT1`, `SEC8`). Ensures pod traffic and load-balancer endpoints drain cleanly (`503 draining`) on `SIGINT`/`SIGTERM` before closing PostgreSQL, Redis, and NATS connections.
 
 ## Imports
 - `context`
@@ -88,8 +88,8 @@ func runSingleCheck(ctx context.Context, chk DependencyCheck) (CheckStatus, erro
   - `resource` (`:8082`): `postgres` (`*db.Pool`), `redis` (`*redis.Client`), `nats` (`*events.Client`)
   - `moderation-search` (`:8083`): `postgres` (`*db.Pool`), `redis` (`*redis.Client`), `nats` (`*events.Client`)
 - Executed via `ServeHealth` inside `errgroup` on `:8080` (`HEALTH_ADDR`) in background workers:
-  - `services/worker-file-check/cmd/worker/main.go`: `postgres`, `nats`, `clamav` (`scanner.ClamAVClient.Ping`)
-  - `services/worker-notification/cmd/worker/main.go`: `postgres`, `nats`
+  - `services/file-check-worker/cmd/worker/main.go`: `postgres`, `nats`, `clamav` (`scanner.ClamAVClient.Ping`)
+  - `services/notification-worker/cmd/worker/main.go`: `postgres`, `nats`
 - Probe paths (`/healthz`, `/readyz`) and ports (`8080`–`8083`) match `infra/docker/service.Dockerfile`, `infra/docker-compose.yml`, and `infra/k8s/keda-and-hpa.yml`.
 
 ## Endpoints / Logic Owned
@@ -148,7 +148,7 @@ func runSingleCheck(ctx context.Context, chk DependencyCheck) (CheckStatus, erro
 - `ServeHealth` treats `http.ErrServerClosed` during graceful shutdown as `nil`.
 
 ## Config / Env Vars
-- `ServiceName` (`identity-catalogue`, `resource`, `moderation-search`, `worker-file-check`, `worker-notification`) and build-time `version` (`-ldflags "-X main.version=..."` from `infra/docker/service.Dockerfile`).
+- `ServiceName` (`identity-catalogue`, `resource`, `moderation-search`, `file-check-worker`, `notification-worker`) and build-time `version` (`-ldflags "-X main.version=..."` from `infra/docker/service.Dockerfile`).
 - Workers pass `HEALTH_ADDR` (default `":8080"`). HTTP services mount directly on `PORT` (`8081`, `8082`, `8083`).
 
 ## Test Notes

@@ -3,9 +3,6 @@
 ## Purpose
 Canonical TypeScript contract definitions for every NustVerse HTTP request payload, query parameter object, response DTO, domain enum, and standardized error envelope shared across `frontend/src/lib/api/client.ts`, UI components, and App Router pages (`MNT1`, `MNT2`). Mirrors Go JSON struct tags (`json:"..."`) across `services/pkg/httputil`, `services/pkg/storage`, and all three Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`), as well as PostgreSQL `CHECK` constraints in `supabase/migrations/20261125000100`–`20261125001200`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Exact migration enum parity (`20261125000300`)**: Adds `"running"` to `CheckStatus` (`"pending" | "running" | "passed" | "failed"`) matching `public.resource_revisions.check_status`, `public.resource_files.check_status`, and `CheckRepo.ClaimJob`, and defines `CheckJobState` (`"queued" | "running" | "succeeded" | "failed"`) matching `public.file_check_jobs.state`.
-- **Canonical client path (`blueprint/CHECKLIST.md`)**: Supersedes the earlier draft path `frontend/src/lib/types/api.ts` (`frontend/src/lib/api/identity.ts.md`).
 
 ## Imports
 - None (pure TypeScript type and constant declarations; zero runtime external dependencies).
@@ -1095,7 +1092,7 @@ export const MAX_FILE_SIZE_BYTES = 26_214_400; // 25 MiB
 | `services/moderation-search/internal/repository/{moderation,search,notification}_repo.go`, `services/moderation-search/internal/service/{moderation,search,notification}_service.go`, `services/moderation-search/internal/handler/{moderation,search,notification}.go` | Define matching Go JSON tags for search, suggestions, moderation queue/detail/review, hidden/escalated resources, notifications, preferences, and course follows |
 
 ## Endpoints / Logic Owned
-*(Type-definition module — owns no HTTP routes directly; provides static wire-protocol contracts for every `/api/v1/*` endpoint in `frontend/src/lib/api/client.ts`.)*
+*(Type-definition module ; owns no HTTP routes directly; provides static wire-protocol contracts for every `/api/v1/*` endpoint in `frontend/src/lib/api/client.ts`.)*
 
 - **Wire-Protocol Contract Alignment**:
   - Uses snake_case JSON property names matching Go `json:"..."` struct tags 1:1 (`school_abbreviation`, `has_voted_helpful`, `is_profile_complete`, `reassigned_resources`, `pending_catalogue_moderator`, etc.).

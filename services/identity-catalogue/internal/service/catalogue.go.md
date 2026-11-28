@@ -3,17 +3,6 @@
 ## Purpose
 Business validation, actor-scope enforcement, and orchestration for academic catalogue browsing, allowed registration domain verification (`AUTH1`), and the two-stage student -> moderator -> administrator catalogue request workflow (`CAT1-6`, `SRCH1-2`, `UPL1`, `UPL6`, `MOD1-2`, `ADM1`, `ADM4`, `20261125000100`, `20261125000400`, `20261125000800`, `20261125001100`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `catalogue_service.go` and `admin_service.go` (`blueprint/CHECKLIST.md`, `cmd/server/main.go.md`)**:
-  - In the canonical `services/identity-catalogue` layout, student catalogue reads, allowed-domain checks, and two-stage catalogue requests live in `services/identity-catalogue/internal/service/catalogue_service.go` (`*CatalogueService`), while administrator catalogue CRUD, link/alias mutations, offering merges, domain/tag management, and atomic `audit_log` writes live in `services/identity-catalogue/internal/service/admin_service.go` (`*AdminService`).
-  - If `services/identity-catalogue/internal/service/catalogue.go` is retained as the interface/wrapper module in `package service`, it **must** match the exact `CatalogueServicer` contract, `middleware.Actor`, `repository.*` DTOs, and canonical `"administrator"` / `"moderator"` role codes below without colliding with `catalogue_service.go`.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical role code (`"administrator"`, NOT `"Admin"`)**: Earlier stub checked `profileRepo.HasRole(actorID, "Admin")`. PostgreSQL `public.roles.code` (`20261125000200`) defines `'student'`, `'moderator'`, and `'administrator'`. Services enforce `actor.IsActiveStudent() && actor.HasRole("administrator")` (via `middleware.Actor` loaded once by `Authenticate`) rather than querying `profileRepo.HasRole` on every call.
-  2. **Adds pre-auth `AUTH1` methods (`IsAllowedRegistrationEmail`, `ListAllowedDomains`)**: Registration domain checks (`POST /internal/auth/hooks/before-user-created`) and `/register` UX hints (`GET /api/v1/auth/allowed-domains`) execute **before** a student has a profile and must **not** call `IsProfileComplete`.
-  3. **Adds full `CAT5` / `20261125001100` catalogue request workflow**: Earlier stub omitted `CreateRequest`, `ListMyRequests`, `ListRequestQueue`, and `ReviewRequest` covering `'course'`, `'instructor'`, `'term'`, and `'resource_type'` requests (including draft `resource_id` links, moderator `pending_moderator -> pending_admin | rejected`, admin `pending_admin -> approved | rejected` with `resolved_id`, and required rejection `reason`).
-  4. **Fixes `ListOfferings`, `ListCourses`, `ListInstructors`, and `ListTags` filters & active-only rules**: Uses filter structs (`repository.CourseFilter`, `InstructorFilter`, `OfferingFilter`), enforces `includeInactive = false` for non-administrators (`academic-catalogue.md`), and preserves `NULL` `term_id`/`instructor_id` for `"Not sure"` offerings (`CAT3`).
-  5. **Fixes incomplete `Admin*` catalogue surface (`academic-catalogue.md`, `ADM4`)**: Earlier stub omitted instructors (`AdminCreateInstructor`), programme-course and instructor-school links, course aliases, tag/domain management, and **unknown-offering merge** (`AdminMergeOfferings` — when correcting a `"Not sure"` offering collides with an existing `(course_id, term_id, instructor_id)` row, affected `resources` must be reassigned transactionally rather than creating a duplicate). All admin catalogue writes belong in `admin_service.go` and require a `reason` written atomically to `public.audit_log`.
-  6. **Standardizes DTOs & errors**: Replaces `model.*` stubs and `Forbidden` string errors with `repository.*` DTOs and `*db.AppError` (`services/pkg/db/postgres.go`).
 
 ## Imports
 - `context`
@@ -65,7 +54,7 @@ type CatalogueServicer interface {
 - Constructed in `services/identity-catalogue/cmd/server/main.go`.
 
 ## Endpoints / Logic Owned
-*(Service layer — owns no HTTP routes directly; backs `/api/v1/auth/allowed-domains`, `/internal/auth/hooks/before-user-created`, `/api/v1/catalogue/*`, `/api/v1/me/catalogue-requests`, and `/api/v1/admin/catalogue*` via `AdminService`.)*
+*(Service layer ; owns no HTTP routes directly; backs `/api/v1/auth/allowed-domains`, `/internal/auth/hooks/before-user-created`, `/api/v1/catalogue/*`, `/api/v1/me/catalogue-requests`, and `/api/v1/admin/catalogue*` via `AdminService`.)*
 - **Pre-Auth Domain Verification (`AUTH1`)**:
   - `IsAllowedRegistrationEmail`: normalizes email (trim + lowercase), checks basic `local@domain` structure, and invokes `app_private.is_allowed_registration_email($1)`.
   - `ListAllowedDomains`: returns active domain hostnames only (`school_id` omitted).

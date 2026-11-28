@@ -3,16 +3,6 @@
 ## Purpose
 Dedicated pending-resources moderation queue sub-route at `/moderator/queue` (`MOD1-7`, `CHK4`, `CHK7`, `PER4`, `SEC7`, `20261125000400`). Displays oldest-first pending resource uploads scoped to the moderator's assigned programmes (`MOD1`, `MOD2`), provides quarantine-safe inspection of file metadata, extracted text previews, duplicate flags, user reports, and per-resource audit history (`CHK7`), and submits `published` / `changes_requested` / `rejected` / `hidden` / `archived` decisions with non-self-approval (`MOD4`) and 72-hour escalation (`MOD7`) enforcement.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `/moderator` (`frontend/src/app/moderator/page.tsx` & `frontend/src/app/(app)/moderator/page.tsx.md`)**:
-  - Per `frontend/src/app/(app)/moderator/page.tsx.md`, `frontend/src/components/layout/Sidebar.tsx.md`, and `frontend/src/components/moderation/ModerationQueue.tsx.md`, the primary moderation workspace at `/moderator` consolidates the pending resource queue, inspection split-pane, and catalogue request triage (`?tab=resources|catalogue`).
-  - If the frontend ships only the unified `/moderator` workspace, this file should either **not exist** or immediately `redirect("/moderator?tab=resources")` (forwarding optional `?resource=` query params) rather than maintaining duplicated queue code. If `/moderator/queue` is kept as a dedicated sub-route for deep links, it MUST implement the exact reconciled composition below using shared `<AppShell>`, `<ModerationQueue>`, and `<ReviewPanel>` components.
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **CRITICAL SECURITY FIX (`CHK7` — Never serve quarantine files)**: Removes `"File list with download links"`. Pending and rejected uploads sit in private quarantine storage (`storage_state = 'quarantine'`) and MUST NEVER expose signed download URLs or direct storage links. Moderators inspect safe metadata (`original_name`, `byte_size`, `detected_format`, `antivirus_result`, `check_status`, `sha256`, `duplicate_of_file_id`, `extracted_pages`, and `extracted_preview` truncated to 2,000 chars) via `<ReviewPanel />`.
-  2. **Canonical API client & DTOs (`client.ts`, `types.ts`, `moderation_repo.go`)**: Replaces deprecated `moderation.reviewResource` (`frontend/src/lib/api/moderation.ts`) with `api.profile.getMe()`, `api.catalogue.listSchools()`, `api.catalogue.listCourses()`, `api.moderation.listQueue()`, `api.moderation.getDetail()`, and `api.moderation.reviewResource()` using `ModerationQueueItem`, `ModerationResourceDetail`, `ModerationDecision` (`"published" | "changes_requested" | "rejected" | "hidden" | "archived"`), and `PageMeta`.
-  3. **Non-self-approval & 72h escalation (`MOD4`, `MOD7`, `app_private.review_resource`)**: Disables `"Approve & Publish"` whenever `detail.is_own_upload === true`, and locks pending reviews for non-admin moderators when `detail.is_escalated === true` (linking administrators to `/admin?tab=moderation`).
-  4. **Role & scope alignment (`MOD1`, `PROJECT_CONTEXT.md`)**: Accessible to both `"moderator"` and `"administrator"` roles; displays `profile.moderator_scopes` chips and clarifies that queue filtering follows linked `programme_courses`, while `admission_year` batch is recorded without filtering uploaded papers.
-  5. **Wrapper alignment (`AppShell` vs `(app)/layout.tsx`)**: Wraps content in `<AppShell initialProfile={profile}>` (`Suspense`-wrapped for Next.js 15 `useSearchParams()`), or omits `<AppShell>` if nested inside an active `(app)/layout.tsx`.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -54,8 +44,8 @@ function hasModeratorAccess(profile: MyProfile | null): boolean;
   - `api.catalogue.listSchools()`, `api.catalogue.listCourses(...)` -> `services/identity-catalogue/internal/handler/catalogue.go`
   - `api.moderation.listQueue(params)`, `api.moderation.getDetail(resourceId)`, `api.moderation.reviewResource(resourceId, input)` -> `services/moderation-search/internal/handler/moderation.go`.
 - Links to:
-  - `/moderator` (`frontend/src/app/moderator/page.tsx` — unified moderation & catalogue requests hub)
-  - `/admin?tab=moderation` (`frontend/src/app/admin/page.tsx` — escalated `>72h` items for administrators)
+  - `/moderator` (`frontend/src/app/moderator/page.tsx` ; unified moderation & catalogue requests hub)
+  - `/admin?tab=moderation` (`frontend/src/app/admin/page.tsx` ; escalated `>72h` items for administrators)
   - `/dashboard` (`frontend/src/app/dashboard/page.tsx`).
 
 ## Endpoints / Logic Owned

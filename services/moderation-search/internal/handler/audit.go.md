@@ -3,16 +3,6 @@
 ## Purpose
 Exposes HTTP JSON endpoints for querying immutable `public.audit_log` entries and per-resource moderation/lifecycle history (`ADM4`, `MOD6`, `PER4`, `20261125000400`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical ownership of `/api/v1/admin/audit-logs` (`identity-catalogue` vs `moderation-search`)**:
-  - In the expanded canonical blueprint, global administrator audit log querying (`GET /api/v1/admin/audit-logs`) is owned by **`services/identity-catalogue/internal/handler/admin.go`** (`AdminHandler.ListAuditLogs` -> `admin_service.go` -> `admin_repo.go`) and called by `frontend/src/lib/api/client.ts` (`api.admin.listAuditLogs`) and `frontend/src/app/admin/page.tsx`.
-  - Per-resource audit history is already embedded in `GET /api/v1/moderation/resources/{id}` (`ModerationResourceDetail.AuditHistory` in `services/moderation-search/internal/repository/moderation_repo.go`).
-  - Consequently, `services/moderation-search/cmd/server/main.go` instantiates only `ModerationHandler`, `SearchHandler`, and `NotificationHandler`. **Recommended resolution**: do not duplicate `/api/v1/admin/audit-logs` in `moderation-search` (update `infra/kong/kong.yml` to route `/api/v1/admin/audit-logs` to `identity-catalogue:8081`), OR retain `audit.go` strictly for standalone resource audit history (`GET /api/v1/moderation/resources/{id}/history` / alias `GET /api/v1/resources/{id}/history`). The specification below defines the exact reconciled contract if `audit.go` is compiled and mounted.
-- **Fixes 4 contradictions from the earlier thin stub**:
-  1. **Schema column alignment (`20261125000400_create_moderation.sql`)**: `public.audit_log` columns are `id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at` — NOT `target_type`/`target_id`. Query params are `actor_id`, `entity_type`, `entity_id`, and `action` (NOT `?target_type=&target_id=`). There is no separate `resource_state_history` table; resource history comes from `public.audit_log WHERE entity_type = 'resource' AND entity_id = $1`.
-  2. **Canonical route prefix & envelopes**: Uses `/api/v1/...` and `httputil.ListResponse` / `httputil.WriteAppError` (`services/pkg/httputil/response.go`) instead of unprefixed paths and deprecated `pkg/response`.
-  3. **Scoped moderator authorization & `ADM3` deletion edge case**: `GET /api/v1/resources/{id}/history` must enforce `actor.IsActiveStudent()`, require `moderator` or `administrator` role, and for non-admin moderators verify `app_private.can_moderate_course(actor.UserID, courseID)` (`MOD1`). If a resource was permanently deleted (`ADM3`) so its `public.resources` row no longer exists, non-admin moderators receive `404 not_found` (or `403`) rather than bypassing scope checks; administrators still inspect deleted-resource logs via `GET /api/v1/admin/audit-logs?entity_type=resource&entity_id={id}`.
-  4. **Admin role isolation**: `GET /api/v1/admin/audit-logs` must strictly enforce `actor.HasRole("administrator")` (`403` for students and non-admin moderators).
 
 ## Imports
 - `context`
@@ -74,16 +64,16 @@ Internal helpers:
 ```
 
 ## Connections to Other Files
-- Mounted optionally in `services/moderation-search/internal/router/router.go` (when not superseded by `services/identity-catalogue/internal/handler/admin.go` + `services/moderation-search/internal/handler/moderation.go`):
-  - `GET /api/v1/admin/audit-logs` under `Authenticate` + `RequireCompleteProfile` + `RequireRole("administrator")` (canonical owner is `identity-catalogue/internal/handler/admin.go`).
-  - `GET /api/v1/moderation/resources/{id}/history` (and optional compatibility alias `GET /api/v1/resources/{id}/history`) under `Authenticate` + `RequireCompleteProfile` + `RequireAnyRole("moderator", "administrator")`.
+- Optional adapter for resource history in `services/moderation-search/internal/router/router.go`:
+  - Do not register the global administrator audit route here. Identity-catalogue exclusively owns it. ListAuditLogs is an unmounted adapter with the equivalent response contract below.
+  - `GET /api/v1/moderation/resources/{id}/history`  under `Authenticate` + `RequireCompleteProfile` + `RequireAnyRole("moderator", "administrator")`.
 - Backed by `services/moderation-search/internal/repository/audit.go` (or `services/moderation-search/internal/repository/moderation_repo.go`).
 - Uses `actorOrUnauthorized` (package-local helper in `moderation.go`) and `middleware.Actor` (`services/pkg/middleware/auth.go`).
 - Uses `httputil` (`ParseUUIDParam`, `ParseOptionalUUIDQuery`, `ParsePagination`, `WriteJSON`, `WriteAppError`, `ListResponse`, `PageMeta`) from `services/pkg/httputil/response.go`.
 - DTO `AuditLogEntry` matches `repository.AuditLogEntry` in `services/identity-catalogue/internal/repository/admin_repo.go` and `AuditLogEntry` in `frontend/src/lib/api/types.ts`.
 
 ## Endpoints / Logic Owned
-- **`GET /api/v1/admin/audit-logs` (`ListAuditLogs`, `ADM4`, `PER4`)** *(compatibility/delegation note: canonical in `identity-catalogue`)*:
+- **Unmounted `ListAuditLogs` adapter (`ADM4`, `PER4`)**:
   - Extracts `Actor` via `actorOrUnauthorized` (`401` if missing).
   - Enforces `actor.IsActiveStudent() && actor.HasRole("administrator")` in service layer (`403` otherwise).
   - Parses optional query parameters:
@@ -122,7 +112,7 @@ Internal helpers:
 
 ## Data / DB Tables & Functions Touched
 - None directly in handler; underlying service/repository reads:
-  - `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) — read-only (`audit_append_only` trigger blocks `UPDATE`/`DELETE`/`TRUNCATE`).
+  - `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) ; read-only (`audit_append_only` trigger blocks `UPDATE`/`DELETE`/`TRUNCATE`).
   - `public.profiles` (`id`, `display_name`) for `actor_name` join (`LEFT JOIN` so system actions with `actor_id IS NULL` such as 3-report auto-hide still render).
   - `public.resources` (`id`, `offering_id`) + `public.course_offerings` (`id`, `course_id`) + `app_private.can_moderate_course(uuid, uuid)` for moderator scope enforcement.
 

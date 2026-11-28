@@ -3,9 +3,6 @@
 ## Purpose
 Scoped moderation workspace and two-stage catalogue request review console at `/moderator` (`MOD1-7`, `CHK7`, `CAT5`, `UPL6`, `PER4`, `20261125000400`, `20261125001100`). Allows assigned moderators and administrators to inspect pending resource uploads (oldest-first), review safe check metadata, extracted text previews, duplicate flags, and reports without ever serving quarantine files, issue approve/request-changes/reject/hide/archive decisions with self-approval and 72-hour escalation enforcement, and triage student missing-catalogue requests.
 
-**Architectural & Contradiction Reconciliation**:
-- **Exact `ReviewCatalogueRequestInput` contract (`types.ts.md`, `catalogue_service.go.md`, `20261125001100`)**: Sends `reason: trimmedNote` as a `string` (never `undefined`) on `api.catalogue.reviewRequest`, requiring non-empty trimmed `reason` (`1..1000` chars) for `"rejected"` and a valid `resolved_id` UUID when an administrator selects `"approved"`.
-- **Complete catalogue request kinds & account-gate parity (`20261125001100`, `AppShell.tsx.md`)**: Supports all four `CatalogueRequestKind` values (`"course" | "instructor" | "term" | "resource_type"`) and handles `403 email_not_verified` alongside `401`, `403 profile_incomplete`, and `403 account_suspended`.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -51,7 +48,7 @@ function safeExternalHref(raw?: string): string | null;
 - Navigated to from:
   - `frontend/src/components/layout/AppShell.tsx` (`"Moderation"` nav link, visible to `"moderator"` and `"administrator"` roles)
   - `frontend/src/app/notifications/page.tsx` (`"moderator_queue_item"` -> `/moderator`)
-  - `services/worker-notification/internal/mailer/smtp.go` daily moderator digest email (`/moderator`).
+  - `services/notification-worker/internal/mailer/smtp.go` daily moderator digest email (`/moderator`).
 - Links to `/users/[id]` (`frontend/src/app/users/[id]/page.tsx`), `/resources/[id]` (`frontend/src/app/resources/[id]/page.tsx` for published duplicate candidates), `/admin` (`frontend/src/app/admin/page.tsx` for escalated items or creating new catalogue entries), and `/dashboard`.
 
 ## Endpoints / Logic Owned

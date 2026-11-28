@@ -3,17 +3,6 @@
 ## Purpose
 Defines Go domain structs, role/residence/support-request enum constants, HTTP payload types, and validation helpers for student profiles, privacy-masked public directory views, role and moderator-scope assignments, support requests, and platform settings (`PROF1-6`, `AUTH4-5`, `MOD1`, `ADM2`, `SEC7`, `20261125000200`, `20261125000900`, `20261125001200`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns with `repository/profile_repo.go.md`, `service/profile_service.go.md`, `handler/profile.go.md`, `handler/support.go.md`, and `supabase/migrations/`**:
-  - In the consolidated `blueprint/CHECKLIST.md` layout, read/write DTOs (`MyProfile`, `PublicProfile`, `ModeratorScope`, `SupportRequest`) live in `services/identity-catalogue/internal/repository/profile_repo.go` and input DTOs (`UpsertProfileInput`, `CreateSupportRequestInput`) live in `services/identity-catalogue/internal/service/profile_service.go`. If `internal/model/profile.go` is retained as the shared domain model package (`package model`), its field names, types, JSON tags, and validation rules MUST match PostgreSQL and the canonical repository/service contracts below.
-- **Fixes 7 contradictions from the earlier thin stub**:
-  1. **Exact `public.profiles` column names (`id`, `show_section`, `show_residence`, `batch_self_changes`, `suspended_at`, `suspension_reason`)**: Replaces `UserID`, `SectionPublic`, and `ResidencePublic` with `ID`, `ShowSection`, and `ShowResidence`, and adds `BatchSelfChanges`, `SuspendedAt`, and `SuspensionReason` (nullable `ProgrammeID` and `AdmissionYear` prior to onboarding completion).
-  2. **Removes phantom `UploadCount` column on `public.profiles`**: `public.profiles` has no `upload_count` column. Published contribution totals (`PublishedResourceCount`) and helpful vote totals (`HelpfulVoteTotal`) are aggregated dynamically from `public.resources` (`status = 'published'`) and `public.helpful_votes` in `PublicProfile` (`PROF6`).
-  3. **Fixes `display_name`, `admission_year`, and `residence` validation bounds**: `public.profiles` enforces `length(btrim(display_name)) BETWEEN 1 AND 120` (not `2..80`), `admission_year BETWEEN 1900 AND 9999` (service bounds `1900..currentYear+1`, not `2000..2100`), `section` `1..30` chars, and `residence IN ('hostellite', 'day_scholar')`.
-  4. **Replaces `CreateProfileRequest`/`UpdateProfileRequest` with canonical `UpsertProfileInput` & `ChangeOwnBatchRequest`**: Matches `PUT /api/v1/me/profile` (`UpsertMe`) and `POST /api/v1/me/batch` (`ChangeOwnBatch`) in `handler/profile.go.md`.
-  5. **Canonical role codes (`'student' | 'moderator' | 'administrator'`)**: Matches `public.roles.code` (`20261125000200`) rather than capitalized `'Student'` or `'Admin'`.
-  6. **Adds `SupportRequest` (`20261125000900`, `20261125001200`) replacing legacy `batch_change_requests`**: Models `category IN ('batch_correction', 'account_issue', 'feedback', 'other')`, `requested_year` parity (`(category = 'batch_correction') = (requested_year IS NOT NULL)`), `reason` (student text), `review_reason` (admin decision text), `ModeratorScope`, and `PlatformSettings`.
-  7. **Nullable `YearTag` (`*string`)**: `public.profile_directory.year_tag` evaluates to `NULL` until both `programme_id` and `admission_year` are set; values are `'Freshie'`, `'Sophomore'`, `'Junior'`, `'Year 4'`, `'Senior (OG)'`, or `'Alumni'`.
 
 ## Imports
 - `strings`
@@ -201,7 +190,7 @@ func (p PublicProfile) MaskPrivateEmailCheck() bool // compile-time / design gua
 - Mirrors `supabase/migrations/20261125000200_create_users_and_roles.sql`, `20261125000900_generalize_support_requests.sql`, and `20261125001200_fix_support_review_reason.sql`.
 
 ## Endpoints / Logic Owned
-*(Pure domain model package — owns no HTTP routes directly.)*
+*(Pure domain model package ; owns no HTTP routes directly.)*
 - **Privacy & Computed Field Invariants**:
   - `PublicProfile` intentionally omits `Email`, `SuspendedAt`, `SuspensionReason`, `BatchSelfChanges`, `ShowSection`, and `ShowResidence`, guaranteeing private fields never serialize onto `/api/v1/users/{id}` (`SEC7`, `PROF3`).
   - `YearTag` is computed strictly in PostgreSQL (`public.profile_directory` using `platform_settings.academic_year_start_month = 9`, `upload_timezone = 'Asia/Karachi'`, `'Year 4'` before `'Senior (OG)'` on 5-year programmes); Go never recomputes it locally.
@@ -217,7 +206,7 @@ Maps 1-to-1 to the following tables, views, and exact columns:
 - `public.moderator_scopes`: `user_id`, `role_code`, `programme_id`, `admission_year`, `assigned_by`, `assigned_at`
 - `public.support_requests`: `id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`
 - `public.platform_settings`: `singleton`, `academic_year_start_month`, `upload_timezone`, `daily_upload_limit`, `report_hide_threshold`, `moderation_escalation_hours`, `updated_at`
-- `auth.users` (`id`, `email`, `email_confirmed_at` — mapped into `MyProfile.Email` / `MyProfile.EmailVerified` only; never placed on `PublicProfile`).
+- `auth.users` (`id`, `email`, `email_confirmed_at` ; mapped into `MyProfile.Email` / `MyProfile.EmailVerified` only; never placed on `PublicProfile`).
 
 ## Error Handling
 - Pure structs and predicate functions return no errors; callers convert `false` enum checks into `*db.AppError` (`422 validation_error`).

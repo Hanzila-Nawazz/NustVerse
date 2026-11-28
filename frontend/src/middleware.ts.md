@@ -3,10 +3,6 @@
 ## Purpose
 Canonical Next.js 15 App Router request middleware enforcing Supabase session cookie refresh, guest access restriction, email verification, mandatory academic onboarding, suspension containment, and role-based route gating before protected pages render (`AUTH3`, `AUTH4`, `PROF1`, `MOD1`, `ADM2`, `PROJECT_CONTEXT.md`). Acts as a UX/navigation guard synchronized with `@supabase/ssr` cookies and `GET /api/v1/me/profile`; authoritative authorization remains enforced server-side by Kong (`infra/kong/kong.yml`) and the Go microservices (`services/pkg/middleware/auth.go`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical location (`frontend/src/middleware.ts`)**: Placed inside `src/` alongside `src/app/` and `src/lib/` per `blueprint/CHECKLIST.md` (`frontend/package.json.md`), superseding the earlier root-level `frontend/middleware.ts` draft and legacy `/(app)/` route-group paths.
-- **Fixes `/verify` & `/auth/callback` redirect loop (`(auth)/verify/page.tsx.md`, `(auth)/register/page.tsx.md`, `(auth)/login/page.tsx.md`)**: Next.js App Router omits `(auth)` from URLs, so `src/app/(auth)/verify/page.tsx` resolves to `/verify`. `isPublicAuthPath` MUST include `"/verify"` and `"/auth/callback"` (in addition to `"/login"` and `"/register"`), and the unverified-email branch (`!user.email_confirmed_at`) MUST allow `"/verify"`, `"/login"`, `"/register"`, and `"/auth/callback"` so newly registered unconfirmed users (`session === null`) and authenticated unverified users (`email_confirmed_at == null`) are never trapped in a `307` redirect loop.
-- **Explicit `/api/*` passthrough**: Passes `/api/*` requests straight through without issuing HTML `307` login redirects so proxy/API handlers enforce JSON `401`/`403` contracts cleanly.
 
 ## Imports
 - `import { createServerClient } from "@supabase/ssr"`
@@ -54,7 +50,7 @@ async function fetchProfileSafely(accessToken: string): Promise<{
   - Privileged: `/moderator`, `/admin`
 
 ## Endpoints / Logic Owned
-*(Next.js middleware — exposes no HTTP API routes; intercepts matched page requests and returns `NextResponse.next()` or `307` redirects.)*
+*(Next.js middleware ; exposes no HTTP API routes; intercepts matched page requests and returns `NextResponse.next()` or `307` redirects.)*
 
 - **Supabase Session Cookie Refresh (`@supabase/ssr`)**:
   - Creates a `NextResponse.next({ request })` carrier and wires `cookies.getAll` / `cookies.setAll` on `createServerClient(NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)`.
@@ -68,7 +64,7 @@ async function fetchProfileSafely(accessToken: string): Promise<{
   2. **Authenticated but Unverified Email (`!user.email_confirmed_at`)**:
      - If `isPublicAuthPath(pathname)` (`"/login"`, `"/register"`, `"/verify"`, `"/auth/callback"`): allow through (`supabaseResponse`) so the user can view verification status or trigger `supabase.auth.resend` on `/verify`.
      - Otherwise: redirect `307` to `/login?verify=1`.
-  3. **Authenticated & Email Verified — Live Profile Check (`GET /api/v1/me/profile`)**:
+  3. **Authenticated & Email Verified ; Live Profile Check (`GET /api/v1/me/profile`)**:
      - Calls `fetchProfileSafely(session.access_token)` bounded by `AbortSignal.timeout(3000)`.
      - If `unauthorized === true` (`401`): redirect `307` to `/login?next=...` (revoked/invalid token).
      - **If `profile?.is_suspended === true`**:
@@ -97,8 +93,8 @@ async function fetchProfileSafely(accessToken: string): Promise<{
   - On non-privileged routes, pass through `supabaseResponse` so the page/API boundary (`AppShell` + Kong + Go `RequireCompleteProfile`) enforces `403 profile_incomplete` / `403 account_suspended` without creating an infinite redirect loop.
 
 ## Config / Env Vars
-- `NEXT_PUBLIC_SUPABASE_URL` (required — Supabase REST URL)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (required — Edge-safe public anon key)
+- `NEXT_PUBLIC_SUPABASE_URL` (required ; Supabase REST URL)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (required ; Edge-safe public anon key)
 - `INTERNAL_API_URL` (preferred server-side Docker/K8s Kong base URL, e.g. `http://kong:8000`)
 - `NEXT_PUBLIC_API_URL` (fallback API base URL via `resolveApiBaseUrl()` in `frontend/src/lib/api/client.ts`)
 

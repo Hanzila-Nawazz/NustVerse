@@ -1,12 +1,8 @@
 # `services/pkg/db/postgres.go`
 
 ## Purpose
-Manages the PostgreSQL 17.12 connection pool (`pgxpool.Pool`), read/write/actor-scoped transaction helpers, and SQLSTATE-to-`AppError` mapping for all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`worker-file-check`, `worker-notification`) (`SEC6`, `PER1`, `REL1`, `AGENTS.md`). Enforces the repository's closed-table database security boundary (`docs/database/application-schema.md`): all `public.*` tables/views and `app_private.*` functions revoke access from `anon`, `authenticated`, and `service_role`; backend services connect via a dedicated least-privilege PostgreSQL role (`nustverse_backend` or worker role) executing parameterized SQL exclusively.
+Manages the PostgreSQL 17.12 connection pool (`pgxpool.Pool`), read/write/actor-scoped transaction helpers, and SQLSTATE-to-`AppError` mapping for all NustVerse Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`) and background workers (`file-check-worker`, `notification-worker`) (`SEC6`, `PER1`, `REL1`, `AGENTS.md`). Enforces the repository's closed-table database security boundary (`docs/database/application-schema.md`): all `public.*` tables/views and `app_private.*` functions revoke access from `anon`, `authenticated`, and `service_role`; backend services connect via a dedicated least-privilege PostgreSQL role (`nustverse_backend` or worker role) executing parameterized SQL exclusively.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical DB package (`services/pkg/db/postgres.go`)**: Supersedes the earlier thin-stub `services/pkg/db/pool.go` (`services/pkg/go.mod.md`, `blueprint/CHECKLIST.md`).
-- **Exact migration constraint & exception parity (`20261125000100`–`20261125001200`)**: Maps every actual SQLSTATE, `PRIMARY KEY` / `UNIQUE` index name (e.g., `file_hash_claims_pkey`, `support_requests_pending_batch_key`, `catalogue_requests_open_choice_key`, `resource_submissions_idempotency_key_key`), and `app_private.*` `RAISE EXCEPTION` message (`42501`, `23514`, `P0001`, `P0002`) cleanly to HTTP statuses and safe client error codes.
-- **PgBouncer / Supabase Pooler compatibility**: Uses `pgx.QueryExecModeCacheDescribe` by default so unnamed/cached-describe execution works across both Supabase Session Pooler and Transaction Pooler without prepared-statement collisions.
 
 ## Imports
 - `context`
@@ -75,13 +71,13 @@ func mapRaisedException(pgErr *pgconn.PgError) *AppError
   - `services/identity-catalogue/cmd/server/main.go`
   - `services/resource/cmd/server/main.go`
   - `services/moderation-search/cmd/server/main.go`
-  - `services/worker-file-check/cmd/worker/main.go`
-  - `services/worker-notification/cmd/worker/main.go`
+  - `services/file-check-worker/cmd/worker/main.go`
+  - `services/notification-worker/cmd/worker/main.go`
 - Injected into `services/pkg/middleware/auth.go` (`Verifier` actor lookup), `services/pkg/events/outbox.go` (`OutboxRelay` `SKIP LOCKED` polling), `services/pkg/telemetry/health.go` (`PingerCheck("postgres", ...)`), and every `internal/repository/*.go` module.
 - `AppError` is serialized safely into HTTP JSON envelopes by `services/pkg/httputil/response.go` (`WriteAppError`).
 
 ## Endpoints / Logic Owned
-*(Shared database package — exposes no HTTP routes directly.)*
+*(Shared database package ; exposes no HTTP routes directly.)*
 - **Pool Initialization (`NewPool`)**:
   - Rejects empty `cfg.URL`; parses DSN via `pgxpool.ParseConfig(cfg.URL)` (redacting credentials on error).
   - Applies `MaxConns` (default `20`), `MinConns` (default `2`), `MaxConnLifetime` (`30m`), `MaxConnIdleTime` (`5m`), and `HealthCheckPeriod` (`1m`).

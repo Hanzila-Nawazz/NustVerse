@@ -1,7 +1,7 @@
 # `services/moderation-search/internal/repository/notification_repo.go`
 
 ## Purpose
-Encapsulates PostgreSQL persistence for student notification inboxes, unread counters, read-state updates, email opt-out preferences, and course follow subscriptions (`NOTF1`, `NOTF4`, `NOTF5`, `NOTF6`, `PER4`, `supabase/migrations/20261125000600_create_notifications.sql`). Reads notification records written asynchronously by `services/worker-notification` and joins `public.event_outbox`, `public.resources`, `public.course_offerings`, and `public.courses` to present actionable context without duplicating mutable titles or course codes in `public.notifications`.
+Encapsulates PostgreSQL persistence for student notification inboxes, unread counters, read-state updates, email opt-out preferences, and course follow subscriptions (`NOTF1`, `NOTF4`, `NOTF5`, `NOTF6`, `PER4`, `supabase/migrations/20261125000600_create_notifications.sql`). Reads notification records written asynchronously by `services/notification-worker` and joins `public.event_outbox`, `public.resources`, `public.course_offerings`, and `public.courses` to present actionable context without duplicating mutable titles or course codes in `public.notifications`.
 
 ## Imports
 - `context`
@@ -71,11 +71,11 @@ func NewNotificationRepo(pool *db.Pool) *NotificationRepo
 - Uses `db.Pool` (`WithTx`, `WithReadTx`, `MapPGError`) and `*db.AppError` from `services/pkg/db/postgres.go`.
 - Consumed by `services/moderation-search/internal/service/notification_service.go` (`NotificationService`) and surfaced through `services/moderation-search/internal/handler/notification.go`.
 - Constructed in `services/moderation-search/cmd/server/main.go`.
-- Reads `public.notifications` rows inserted asynchronously by `services/worker-notification/internal/repository/delivery_repo.go` (`CreateInboxNotifications`).
+- Reads `public.notifications` rows inserted asynchronously by `services/notification-worker/internal/repository/delivery_repo.go` (`CreateInboxNotifications`).
 - JSON field tags match `NotificationItem`, `NotificationPreferences`, and `CourseFollowItem` in `frontend/src/lib/api/types.ts`.
 
 ## Endpoints / Logic Owned
-*(Repository layer — exposes no HTTP routes directly; implements all 9 `NotificationRepository` persistence operations.)*
+*(Repository layer ; exposes no HTTP routes directly; implements all 9 `NotificationRepository` persistence operations.)*
 
 - **Inbox Listing & Unread Badge (`ListNotifications`, `UnreadCount`, `NOTF1`, `NOTF5`, `PER4`)**:
   - `ListNotifications`: runs inside `r.pool.WithReadTx` (single read-only snapshot so items and total count agree even when `offset >= total`):
@@ -159,14 +159,14 @@ func NewNotificationRepo(pool *db.Pool) *NotificationRepo
   - `UnfollowCourse`: runs inside `r.pool.WithTx`, executing `DELETE FROM public.course_follows WHERE user_id = $1 AND course_id = $2` (idempotent; returns `nil` even if not followed).
 
 ## DB Tables & Columns Touched
-- `public.notifications` (`id`, `user_id`, `event_id`, `kind`, `created_at`, `read_at`) — SELECT, UPDATE (`read_at`).
-- `public.notification_preferences` (`user_id`, `email_enabled`) — SELECT, INSERT/UPDATE (`ON CONFLICT DO UPDATE`).
-- `public.course_follows` (`user_id`, `course_id`, `created_at`) — SELECT, INSERT (`ON CONFLICT DO NOTHING`), DELETE.
-- `public.event_outbox` (`id`, `topic`, `entity_id`, `payload`) — SELECT (join).
-- `public.resources` (`id`, `offering_id`, `title`) — SELECT (left join).
-- `public.course_offerings` (`id`, `course_id`) — SELECT (left join).
-- `public.courses` (`id`, `school_id`, `code`, `title`, `is_active`) — SELECT.
-- `public.schools` (`id`, `abbreviation`) — SELECT (join).
+- `public.notifications` (`id`, `user_id`, `event_id`, `kind`, `created_at`, `read_at`) ; SELECT, UPDATE (`read_at`).
+- `public.notification_preferences` (`user_id`, `email_enabled`) ; SELECT, INSERT/UPDATE (`ON CONFLICT DO UPDATE`).
+- `public.course_follows` (`user_id`, `course_id`, `created_at`) ; SELECT, INSERT (`ON CONFLICT DO NOTHING`), DELETE.
+- `public.event_outbox` (`id`, `topic`, `entity_id`, `payload`) ; SELECT (join).
+- `public.resources` (`id`, `offering_id`, `title`) ; SELECT (left join).
+- `public.course_offerings` (`id`, `course_id`) ; SELECT (left join).
+- `public.courses` (`id`, `school_id`, `code`, `title`, `is_active`) ; SELECT.
+- `public.schools` (`id`, `abbreviation`) ; SELECT (join).
 
 ## Error Handling
 - Maps PostgreSQL errors via `db.MapPGError(err)`:

@@ -93,11 +93,11 @@ func hasControlChars(s string) bool
   - `services/resource/internal/service/upload_service.go` (`PresignUpload` to `BucketQuarantine`, `StatObject`, `DeleteObject`)
   - `services/resource/internal/service/resource_service.go` (`PresignDownload` from `BucketClean` only)
   - `services/moderation-search/internal/service/moderation_service.go` (`DeleteObject` on permanent admin resource deletion, `ADM3`)
-  - `services/worker-file-check/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`)
+  - `services/file-check-worker/internal/consumer/job_runner.go` (`OpenObject` from `BucketQuarantine`, `PromoteToClean`, `DeleteObject`)
 - Direct `PresignedPut` contract aligns with `uploadFileToPresignedUrl` in `frontend/src/lib/api/client.ts` and `frontend/src/lib/api/types.ts`.
 
 ## Endpoints / Logic Owned
-*(Shared storage abstraction package — exposes no HTTP routes directly.)*
+*(Shared storage abstraction package ; exposes no HTTP routes directly.)*
 
 - **Provider Factory (`NewClient`)**:
   - Verifies `cfg.QuarantineBucket != ""`, `cfg.CleanBucket != ""`, and `cfg.QuarantineBucket != cfg.CleanBucket` (fails fast if quarantine and clean share a container).

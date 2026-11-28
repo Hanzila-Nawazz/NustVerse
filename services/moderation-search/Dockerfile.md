@@ -3,9 +3,6 @@
 ## Purpose
 Multi-stage Dockerfile that builds a static, non-root, minimal runtime container image for the `moderation-search` HTTP microservice (`MOD1-7`, `SRCH1-9`, `NOTF1-6`, `ADM3`, `ADM5`, `REL1`, `SEC8`).
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes the earlier stub claim that `moderation-search` has *"No MinIO or NATS dependency—only DB pool needed at runtime"*. Per `services/moderation-search/cmd/server/main.go`, `moderation_service.go`, and `pkg/events/outbox.go`, `moderation-search` requires runtime network connectivity and TLS CA certificates for **PostgreSQL**, **Redis** (rate limiting & actor cache), **NATS JetStream** (`OutboxRelay` publishing `resource.status_changed`), **Supabase JWKS**, and **MinIO / Azure Blob Storage** (`ADM3` permanent admin deletion cleanup).
-- Aligns with the canonical parameterized build in `infra/docker/service.Dockerfile` (`SERVICE=moderation-search`, `HEALTH_PORT=8083`, `golang:1.24-alpine` -> `alpine:3.21`), superseding the earlier draft's `golang:1.25` / `distroless` mismatch so `ca-certificates`, `tzdata`, and `wget`-based Docker `HEALTHCHECK` work uniformly across all Go services.
 
 ## Imports / Base Images & Dependencies
 - **Builder stage**: `golang:1.24-alpine` (matches `go 1.24` in `services/pkg/go.mod` and `infra/docker/service.Dockerfile`; provides Go toolchain without CGO).
@@ -19,7 +16,7 @@ Multi-stage Dockerfile that builds a static, non-root, minimal runtime container
 ARG VERSION=dev
 ARG HEALTH_PORT=8083
 
-# Stage 1: builder — static Go binary compilation
+# Stage 1: builder ; static Go binary compilation
 FROM golang:1.24-alpine AS builder
 ARG VERSION
 WORKDIR /src
@@ -39,7 +36,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOWORK=off go build -trimpath \
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/moderation-search ./cmd/server
 
-# Stage 2: runtime — minimal non-root Alpine image
+# Stage 2: runtime ; minimal non-root Alpine image
 FROM alpine:3.21 AS runtime
 ARG HEALTH_PORT=8083
 RUN apk add --no-cache ca-certificates tzdata \
@@ -84,7 +81,7 @@ ENTRYPOINT ["/usr/local/bin/moderation-search"]
 - **Build-time `ARG`s**:
   - `VERSION` (default `dev`; injected into `main.version` via `-ldflags`).
   - `HEALTH_PORT` (default `8083`).
-- **Runtime `ENV` (injected via Compose `.env.local` or Kubernetes Secrets/ConfigMaps—never baked into image)**:
+- **Runtime `ENV` (injected via Compose `.env.local` or Kubernetes Secrets/ConfigMaps;never baked into image)**:
   - Server: `APP_ENV`, `HOST`, `PORT` (`8083`), `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `TRUST_PROXY`, `READ_TIMEOUT`, `WRITE_TIMEOUT`, `SHUTDOWN_TIMEOUT`
   - Database: `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `DB_STATEMENT_TIMEOUT`, `DB_REQUIRE_TLS`
   - Auth: `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_SECRET` (local only), `JWKS_CACHE_TTL`, `STATUS_CACHE_TTL`

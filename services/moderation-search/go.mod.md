@@ -3,12 +3,6 @@
 ## Purpose
 Go module manifest for the `moderation-search` HTTP microservice (`MOD1-7`, `SRCH1-9`, `NOTF1-6`, `ADM3`, `ADM5`, `MNT1`). Declares the canonical module import path, pins the Go toolchain version to match container builds, declares direct external dependencies, and wires the local `replace` directive to `services/pkg` so standalone `GOWORK=off` Docker builds resolve shared packages deterministically without depending on `go.work`.
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes four inconsistencies from the earlier thin draft:
-  1. **Canonical module path**: Uses `module github.com/nustverse/nustverse/services/moderation-search` (replacing `github.com/nustverse/moderation-search`), matching all internal package imports in `services/moderation-search/cmd/server/main.go` and `services/moderation-search/internal/{handler,service,repository,router}/*.go`.
-  2. **Go toolchain version (`go 1.24`)**: Aligns with `golang:1.24-alpine` in `services/moderation-search/Dockerfile` and `infra/docker/service.Dockerfile` (superseding the `go 1.25` placeholder in `services/go.work`).
-  3. **Removes `go.uber.org/zap`**: All NustVerse Go services and `services/pkg/middleware/logging.go` use standard-library `log/slog` JSON logging.
-  4. **Adds `services/pkg` `replace` and full direct dependencies**: `services/moderation-search/Dockerfile` builds with `GOWORK=off`, which requires `require github.com/nustverse/nustverse/services/pkg v0.0.0` plus `replace github.com/nustverse/nustverse/services/pkg => ../pkg`, along with direct imports `google/uuid`, `jackc/pgx/v5`, `redis/go-redis/v9`, and `golang.org/x/sync`.
 
 ## Module Definition & Exports
 ```go
@@ -18,6 +12,7 @@ go 1.24
 
 require (
 	github.com/go-chi/chi/v5 v5.2.1
+	github.com/go-chi/cors v1.2.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nustverse/nustverse/services/pkg v0.0.0
@@ -27,7 +22,7 @@ require (
 
 replace github.com/nustverse/nustverse/services/pkg => ../pkg
 ```
-*(Exact patch versions are locked in `services/moderation-search/go.sum` during `go mod tidy`.)*
+Checksums will be committed in go.sum during implementation.
 
 ## Imports / Direct & Transitive Dependencies
 | Package | Direct / Indirect | Purpose in `moderation-search` |
@@ -49,7 +44,7 @@ replace github.com/nustverse/nustverse/services/pkg => ../pkg
 ## Endpoints / Logic Owned
 - **Module Boundary & Dependency Hygiene**:
   - Isolates `moderation-search` HTTP/domain code from `identity-catalogue`, `resource`, and background workers while sharing infrastructure adapters through `services/pkg`.
-  - Ensures `moderation-search` does **not** import file-scanning/extraction libraries (`pdf`, OOXML, ClamAV) or SMTP libraries (`worker-file-check` / `worker-notification` only).
+  - Ensures `moderation-search` does **not** import file-scanning/extraction libraries (`pdf`, OOXML, ClamAV) or SMTP libraries (`file-check-worker` / `notification-worker` only).
 - **Standalone Container Build Contract**:
   - `replace github.com/nustverse/nustverse/services/pkg => ../pkg` enables `CGO_ENABLED=0 GOOS=linux GOWORK=off go build -trimpath -o /out/moderation-search ./cmd/server` when `services/` is passed as the Docker build context.
 - **Listening Port**:

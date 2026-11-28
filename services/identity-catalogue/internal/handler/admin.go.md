@@ -4,12 +4,6 @@
 
 HTTP JSON handler layer for all privileged administrator operations in the `identity-catalogue` microservice (`ADM1`–`ADM5`, `AUTH1`, `CAT1`–`CAT6`, `MOD1`, `PROF5`, `PER4`, `SEC6`, `SEC7`): academic catalogue CRUD and unknown-offering merges, official email domain management, tag management, user directory listing, role and moderator scope assignment, account suspensions, support request review, audit log inspection, and platform statistics. Decodes strict JSON payloads and URL/query parameters via `httputil`, verifies authenticated `middleware.Actor` context, delegates validation and Redis cache invalidation to `service.AdminService`, and emits standardized JSON responses.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical admin route ownership (`services/identity-catalogue/internal/router/router.go`)**: Owns all `/api/v1/admin/*` endpoints for catalogue, domains, tags, users/roles/moderator-scopes/suspensions, support requests, audit logs, and stats. (Resource-focused admin routes `/api/v1/admin/moderation/escalated`, `/api/v1/admin/resources/hidden`, `DELETE /api/v1/admin/resources/{id}`, and `/api/v1/admin/no-result-queries` live in `services/moderation-search`.)
-- **Unified support routing (`handler/support.go`, `router/router.go`)**: `AdminHandler` owns `GET /api/v1/admin/support-requests` and `POST /api/v1/admin/support-requests/{id}/review` when `deps.Support == nil` in `cmd/server/main.go`.
-- **Self-contained query helpers**: Declares `optionalTrimmedQuery`, `parseOptionalBoolQuery`, and `parseReasonFromDelete` locally in `admin.go` so compilation never depends on unexported helpers from `catalogue.go`.
-
----
 
 ## Imports
 

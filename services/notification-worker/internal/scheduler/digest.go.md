@@ -1,7 +1,7 @@
-# `services/worker-notification/internal/scheduler/digest.go`
+# `services/notification-worker/internal/scheduler/digest.go`
 
 ## Purpose
-Runs the periodic background scheduling and retry loops for `worker-notification` (`NOTF2`, `NOTF3`, `NOTF6`, `REL1`, `REL3`, `SEC7`): (1) sweeping due `public.email_deliveries` rows (`FOR UPDATE SKIP LOCKED`) and retrying transient SMTP failures with bounded exponential backoff, and (2) enqueuing and dispatching daily moderator queue summary digests (`NOTF3`) at or after `DigestHourLocal` (`09:00 Asia/Karachi` by default) with PostgreSQL-enforced multi-replica deduplication.
+Runs the periodic background scheduling and retry loops for `notification-worker` (`NOTF2`, `NOTF3`, `NOTF6`, `REL1`, `REL3`, `SEC7`): (1) sweeping due `public.email_deliveries` rows (`FOR UPDATE SKIP LOCKED`) and retrying transient SMTP failures with bounded exponential backoff, and (2) enqueuing and dispatching daily moderator queue summary digests (`NOTF3`) at or after `DigestHourLocal` (`09:00 Asia/Karachi` by default) with PostgreSQL-enforced multi-replica deduplication.
 
 ## Imports
 - `context`
@@ -10,8 +10,8 @@ Runs the periodic background scheduling and retry loops for `worker-notification
 - `log/slog`
 - `time`
 - `github.com/google/uuid`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/mailer`
-- `github.com/nustverse/nustverse/services/worker-notification/internal/repository`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/mailer`
+- `github.com/nustverse/nustverse/services/notification-worker/internal/repository`
 
 ## Exports
 ```go
@@ -63,8 +63,8 @@ func emailRetryBackoff(attempts int) time.Duration
 ```
 
 ## Connections to Other Files
-- Constructed and started in `services/worker-notification/cmd/worker/main.go`.
-- Calls `repository.DeliveryRepository` (`services/worker-notification/internal/repository/delivery_repo.go`):
+- Constructed and started in `services/notification-worker/cmd/worker/main.go`.
+- Calls `repository.DeliveryRepository` (`services/notification-worker/internal/repository/delivery_repo.go`):
   - `ClaimDueEmailDeliveries`
   - `MarkEmailSent`
   - `ScheduleEmailRetry`
@@ -72,11 +72,11 @@ func emailRetryBackoff(attempts int) time.Duration
   - `MarkEmailTerminalFailure`
   - `EnqueueDailyModeratorDigests`
   - `LoadModeratorDigestCounts`
-- Calls `mailer.Mailer` (`services/worker-notification/internal/mailer/smtp.go`) for `RenderChangesRequested`, `RenderRejected`, `RenderModeratorDigest`, and `Send`.
-- Complements `services/worker-notification/internal/consumer/event_handler.go`, which hands off transient immediate-send failures to `public.email_deliveries` for retry by `SweepPendingEmails`.
+- Calls `mailer.Mailer` (`services/notification-worker/internal/mailer/smtp.go`) for `RenderChangesRequested`, `RenderRejected`, `RenderModeratorDigest`, and `Send`.
+- Complements `services/notification-worker/internal/consumer/event_handler.go`, which hands off transient immediate-send failures to `public.email_deliveries` for retry by `SweepPendingEmails`.
 
 ## Endpoints / Logic Owned
-*(Background scheduler — exposes no HTTP routes directly.)*
+*(Background scheduler ; exposes no HTTP routes directly.)*
 
 - **Construction & Defaults (`NewDigestScheduler`, `applySchedulerDefaults`)**:
   - Validates non-nil `repo` and `mail` (defaults `logger` to `slog.Default()` if `nil`).
@@ -118,7 +118,7 @@ func emailRetryBackoff(attempts int) time.Duration
     3. Breaks out of the sweep loop when `len(jobs) < s.cfg.SweepBatchSize`.
 
 ## DB Tables & Columns Touched
-Delegates all SQL operations to `repository.DeliveryRepository` (`services/worker-notification/internal/repository/delivery_repo.go`):
+Delegates all SQL operations to `repository.DeliveryRepository` (`services/notification-worker/internal/repository/delivery_repo.go`):
 - `public.email_deliveries` (`id`, `user_id`, `event_id`, `kind`, `digest_date`, `attempts`, `available_at`, `sent_at`, `last_error`)
 - `public.moderation_queue` (`resource_id`, `course_id`, `pending_since`, `escalation_at`)
 - `public.moderator_scopes` (`user_id`, `programme_id`), `public.programme_courses` (`programme_id`, `course_id`), `public.user_roles` (`user_id`, `role_code`)
@@ -134,7 +134,7 @@ Delegates all SQL operations to `repository.DeliveryRepository` (`services/worke
 - `Run` returns `nil` on `context.Canceled`; logs only `delivery_id`, `user_id`, `kind`, `attempts`, and sanitized error text (never `job.Email` or email body contents per `SEC7`, `SEC8`).
 
 ## Config / Env Vars
-Receives `SchedulerConfig` populated in `services/worker-notification/cmd/worker/main.go` (`infra/.env.example`):
+Receives `SchedulerConfig` populated in `services/notification-worker/cmd/worker/main.go` (`infra/.env.example`):
 - `EMAIL_SWEEP_INTERVAL` (default `30s`)
 - `DIGEST_CHECK_INTERVAL` (default `1m`)
 - `DIGEST_HOUR_LOCAL` (default `9`, valid `0..23`)

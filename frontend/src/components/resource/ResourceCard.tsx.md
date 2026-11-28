@@ -3,13 +3,6 @@
 ## Purpose
 Reusable interactive resource summary card rendered across published browse/search feeds (`/search`, `/dashboard`, `/courses/[courseId]`) (`RES1`, `RES4`, `RES5`, `CAT3`, `PROF6`, `SEC7`). Displays academic course/offering context, resource type badge, file formats and size summary, tags, uploader attribution with computed `year_tag`, engagement counts, and optimistic Bookmark and Helpful-vote toggles, while exporting shared term formatting helpers used by resource detail views.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 5 contradictions from the earlier thin stub and legacy `types/api.ts`**:
-  1. **Canonical DTO (`SearchResultItem` in `frontend/src/lib/api/types.ts`, NOT legacy `Resource`)**: `GET /api/v1/search` returns flat `SearchResultItem` objects (`course_code`, `course_title`, `school_abbreviation`, `term_season`, `term_year`, `instructor_name`, `resource_type_name`, `content_kind`, `file_formats`, `file_count`, `total_bytes`, `tags`, `uploader_id`, `uploader_name`, `uploader_year_tag`, `helpful_count`, `bookmark_count`, `download_count`, `is_bookmarked`, `has_voted_helpful`, `published_at`). Supports optional `status?: ResourceStatus` when `showState={true}` is passed.
-  2. **Reconciles caller props (`dashboard/page.tsx`, `(app)/courses/[courseId]/page.tsx`)**: Adds `compact?: boolean` (used by `frontend/src/app/dashboard/page.tsx`), `onBookmarkChange?: (resourceId: string, bookmarked: boolean, bookmarkCount: number) => void` (used by `dashboard/page.tsx` and `courses/[courseId]/page.tsx` to keep bookmark widgets synchronized), and `onHelpfulChange?: (resourceId: string, hasVoted: boolean, helpfulCount: number) => void`.
-  3. **Exports `formatTermLabel` (`frontend/src/app/resources/[id]/page.tsx`)**: `resources/[id]/page.tsx` directly imports `{ formatTermLabel } from "@/components/resource/ResourceCard"` to render `"Fall 2026"` or `"Not sure"` (`CAT3`).
-  4. **Canonical API client (`frontend/src/lib/api/client.ts`)**: Bookmark and helpful-vote toggles call `api.resources.addBookmark` / `removeBookmark` and `api.resources.addHelpfulVote` / `removeHelpfulVote` (not deprecated `frontend/src/lib/api/resource.ts`).
-  5. **Privacy & `"Not sure"` compliance (`CAT3`, `SEC7`)**: Displays `"Not sure"` whenever `term_season`/`term_year` or `instructor_name` is missing (`NULL` in `public.course_offerings`), links uploader name + `uploader_year_tag` to `/users/${resource.uploader_id}`, and never exposes uploader email.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -93,7 +86,7 @@ function formatSummaryLabel(resource: SearchResultItem): string;
 - **Card Rendering (`RES1`, `CAT3`, `PROF6`)**:
   - Header row: clickable `<Link href={`/resources/${resource.id}`}>` title (`text-brand-primary hover:text-brand-secondary`), `resource_type_name` pill, content format/size pill (`FileText` or `Globe`), and optional status badge when `showState && resource.status`.
   - Course & offering row:
-    - When `showCourse`: `<Link href={`/search?course_id=${resource.course_id}`}>` displaying `${resource.course_code} — ${resource.course_title}` + `(${resource.school_abbreviation})`.
+    - When `showCourse`: `<Link href={`/search?course_id=${resource.course_id}`}>` displaying `${resource.course_code} ; ${resource.course_title}` + `(${resource.school_abbreviation})`.
     - Displays `formatTermLabel(resource.term_season, resource.term_year)` and `resource.instructor_name ?? "Not sure"`.
   - Description & tags (condensed in `compact` mode: hides description snippet and caps visible tag pills to 3 with `+N` overflow badge; non-compact shows 2-line clamped description and up to 5 tag pills linking to `/search?q=<tag>`).
   - Footer row:

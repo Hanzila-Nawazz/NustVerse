@@ -3,15 +3,6 @@
 ## Purpose
 PostgreSQL data-access repository for `public.support_requests` (`PROF4`, `PROF5`, `ADM2`, `ADM4`, `SEC6`, `SEC7`, `20261125000200`, `20261125000900`, `20261125001200`). Handles intake and history for student batch-correction appeals, suspended-account appeals, feedback, and general queries, plus administrator queue filtering and atomic review execution via `app_private.review_support_request`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `profile_repo.go` and `admin_repo.go` (`blueprint/CHECKLIST.md`)**: In the canonical consolidated layout (`services/identity-catalogue/cmd/server/main.go.md`), student support methods (`CreateSupportRequest`, `ListSupportRequestsByUser`) live on `ProfileRepo` (`services/identity-catalogue/internal/repository/profile_repo.go`) and administrator queue/review methods (`ListSupportRequests`, `ReviewSupportRequest`) live on `AdminRepo` (`services/identity-catalogue/internal/repository/admin_repo.go`), alongside DTOs `SupportRequest`, `CreateSupportRequestParams`, `SupportRequestAdminView`, and `SupportRequestFilter`. If `repository/support.go` is retained as a dedicated repository implementing `SupportRepository` for `service/support.go`, it MUST reuse those shared structs in `package repository` without redeclaring duplicate types.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical `SupportRepository` interface & DTOs (`service/support.go.md`, `profile_repo.go.md`, `admin_repo.go.md`)**: Replaces `Create(ctx, requesterID, category, reason) (*model.SupportRequest, error)`, `GetByID`, `ListForRequester`, `ListPending`, and `Review` with `CreateSupportRequest`, `ListSupportRequestsByUser`, `ListSupportRequests`, `ReviewSupportRequest`, and `GetSupportRequestTarget` (returning `user_id` & `category` for Redis actor-cache invalidation on approved `batch_correction`).
-  2. **Includes `requested_year` & `support_requests_year_check` parity (`20261125000900`)**: Earlier stub omitted `requested_year` completely from `Create`. `INSERT INTO public.support_requests` accepts `(user_id, category, requested_year, reason)` enforcing `(category = 'batch_correction') = (requested_year IS NOT NULL)`.
-  3. **Admin queue filters & `SupportRequestAdminView` (`admin_repo.go.md`, `SEC7`)**: `ListSupportRequests` accepts `SupportRequestFilter{Status, Category, Limit, Offset}` (not pending-only) and joins `public.profiles` + `auth.users` (`requester_name`, `requester_email`) for administrator resolution only, ordered oldest-pending first.
-  4. **Exact `app_private.review_support_request` behavior (`20261125001200`)**: Requires non-null `approve` AND non-blank `reason` on both approvals and rejections, updates `public.profiles.admission_year` on approved `batch_correction` without altering `batch_self_changes`, sets `reviewed_by`, `reviewed_at`, `review_reason = btrim(reason)`, and appends to `public.audit_log` (`entity_type = 'support_request'`) atomically.
-  5. **Uses `*db.Pool` (`services/pkg/db/postgres.go`)**: Executes inside `WithTx` / `WithReadTx` and maps SQLSTATE errors (`23505`, `23503`, `23514`, `42501`, `P0001`, `P0002`) via `db.MapPGError`.
-  6. **Accurate `batch_self_changes` interaction (`20261125000200`, `20261125000900`)**: Batch correction requests remain admin-reviewed after or instead of the student's single self-change, and admin approval does not consume `batch_self_changes`.
 
 ## Imports
 - `context`
@@ -55,7 +46,7 @@ func (r *SupportRepo) GetSupportRequestTarget(ctx context.Context, requestID uui
 - Calls PostgreSQL schema and functions from `supabase/migrations/20261125000200_create_users_and_roles.sql`, `20261125000900_generalize_support_requests.sql`, and `20261125001200_fix_support_review_reason.sql`.
 
 ## Endpoints / Logic Owned
-*(Repository layer — owns no HTTP routes directly; executes parameterized PostgreSQL queries.)*
+*(Repository layer ; owns no HTTP routes directly; executes parameterized PostgreSQL queries.)*
 - **`CreateSupportRequest` (`PROF4`, `PROF5`, `20261125000900`)**:
   - Inside `r.pool.WithTx`:
     ```sql
@@ -88,10 +79,10 @@ func (r *SupportRepo) GetSupportRequestTarget(ctx context.Context, requestID uui
   - Inside `r.pool.WithReadTx`, queries `SELECT user_id, category FROM public.support_requests WHERE id = $1` so `SupportService` can invalidate Redis `auth:actor:{userID}` immediately when a `batch_correction` is approved.
 
 ## DB Tables & Columns Touched
-- `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`) — renamed from `batch_change_requests` in `20261125000900`.
-- `public.profiles` (`id`, `display_name`, `admission_year`, `batch_self_changes`) — `admission_year` updated by `app_private.review_support_request` on approved `batch_correction`.
-- `auth.users` (`id`, `email`) — read only in admin-scoped `ListSupportRequests`.
-- `public.audit_log` (`actor_id`, `entity_type`, `entity_id`, `action`, `reason`) — written atomically by `app_private.review_support_request`.
+- `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`) ; renamed from `batch_change_requests` in `20261125000900`.
+- `public.profiles` (`id`, `display_name`, `admission_year`, `batch_self_changes`) ; `admission_year` updated by `app_private.review_support_request` on approved `batch_correction`.
+- `auth.users` (`id`, `email`) ; read only in admin-scoped `ListSupportRequests`.
+- `public.audit_log` (`actor_id`, `entity_type`, `entity_id`, `action`, `reason`) ; written atomically by `app_private.review_support_request`.
 - Functions invoked: `app_private.review_support_request(uuid, uuid, boolean, text)` (`20261125001200`) and `app_private.has_role(uuid, text)` (`20261125000200`).
 
 ## Error Handling

@@ -3,20 +3,6 @@
 ## Purpose
 Exposes HTTP JSON handlers for resource contribution draft authoring, contribution listing, daily upload quota lookup, draft deletion, and owner metadata edits (`UPL1`, `UPL5`, `UPL6`, `UPL7`, `UPL8`, `20261125000300`, `20261125001000`, `20261125001100`). Extracts the authenticated `middleware.Actor`, validates path/query/JSON inputs with strict `httputil` decoding, and delegates persistence, quarantine cleanup, and SQL enforcement to `service.UploadService`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `services/resource/internal/handler/upload.go` (`UploadHandler`)**: In the canonical `services/resource/cmd/server/main.go` and `blueprint/CHECKLIST.md`, `UploadHandler` (`handler.NewUploadHandler`) owns the full contribution authoring surface backed by `*service.UploadService`. If `draft.go` is kept as a separate handler file within `package handler` (e.g., splitting draft/metadata routes from `upload-urls`/`submit`), its routes MUST NOT collide with `upload.go` in `services/resource/internal/router/router.go`.
-- **Fixes 4 contradictions from the earlier thin stub**:
-  1. **Canonical `/api/v1` paths & chi `{id}` parameters**: Replaces `/resources/drafts/:id` and `/resources/:id/contribution` with the canonical routes consumed by `frontend/src/lib/api/client.ts`, `frontend/src/components/upload/UploadForm.tsx`, and `frontend/src/app/contribute/page.tsx`:
-     - `GET /api/v1/me/upload-quota` (`GetMyQuota`)
-     - `GET /api/v1/me/resources` (`ListMyContributions`)
-     - `GET /api/v1/resources/{id}/manage` (`GetMyContribution`, serving `draft` as well as `changes_requested`, `rejected`, `check_failed`, and `published` contributions for the owner)
-     - `POST /api/v1/resources/drafts` (`CreateDraft`)
-     - `PATCH /api/v1/resources/{id}/draft` (`UpdateDraft`)
-     - `DELETE /api/v1/resources/{id}/draft` (`DeleteDraft`)
-     - `PATCH /api/v1/resources/{id}/metadata` (`EditMetadata` — calling `app_private.edit_contribution` per `20261125001000`). *(If legacy alias `/resources/{id}/contribution` is needed temporarily, mount it only as an explicit router alias to `EditMetadata`.)*
-  2. **Canonical service & DTO types (`upload_service.go`, `resource_repo.go`)**: Uses `service.CreateDraftInput`, `service.UpdateDraftInput`, `service.EditMetadataInput`, `repository.ContributionDetail`, `repository.ContributionSummary`, and `repository.UploadQuotaStatus` instead of the deprecated `model.CreateDraftRequest` / `model.EditContributionRequest` (which incorrectly required `offering_id`, `type_id`, and `title` on draft creation and used tag names instead of `tag_ids` UUIDs).
-  3. **Drafts allow incomplete catalogue selections (`UPL6`, `20261125000300`, `20261125001100`)**: `resources` permits `offering_id`, `resource_type_id`, and `title` to be `NULL` while `status = 'draft'` so a student requesting a missing course/instructor/term/type via `POST /api/v1/catalogue/requests` can save a draft first. Title `5..120` chars and non-null offering/type are enforced at submission (`Submit`) and published metadata editing (`EditMetadata`).
-  4. **Standardized middleware & envelopes**: Uses `actorOrUnauthorized` (package-local in `services/resource/internal/handler/resource.go`), `middleware.RequireCompleteProfile` in `router.go`, and `httputil.DecodeJSON` / `httputil.WriteJSON` / `httputil.WriteAppError` (`services/pkg/httputil/response.go`) instead of `pkg/response`.
 
 ## Imports
 - `context`
@@ -108,7 +94,7 @@ func actorOrUnauthorized(w http.ResponseWriter, r *http.Request) (middleware.Act
 - **`DeleteDraft` (`DELETE /api/v1/resources/{id}/draft`, `UPL5`)**:
   - Extracts `actor`, parses `{id}`, calls `h.svc.DeleteDraft(r.Context(), actor, resourceID)` (which deletes the `draft` row and best-effort purges quarantine blobs), and writes `204 No Content` via `httputil.WriteNoContent(w)`.
 - **`EditMetadata` (`PATCH /api/v1/resources/{id}/metadata`, `UPL7`, `20261125001000`)**:
-  - Extracts `actor`, parses `{id}`, and decodes `service.EditMetadataInput` (`title`, `description`, `tag_ids` — non-nil slice allowed empty `[]` to clear tags) via `httputil.DecodeJSON(w, r, &input, 32<<10)`.
+  - Extracts `actor`, parses `{id}`, and decodes `service.EditMetadataInput` (`title`, `description`, `tag_ids` ; non-nil slice allowed empty `[]` to clear tags) via `httputil.DecodeJSON(w, r, &input, 32<<10)`.
   - Calls `h.svc.EditPublishedMetadata(r.Context(), actor, resourceID, input)` (executing `app_private.edit_contribution`, preserving `current_revision_id` and `published` state while refreshing `public.resource_search_documents`), and writes `200 OK` with updated `repository.ContributionDetail`.
 
 ## DB Tables & Columns Touched

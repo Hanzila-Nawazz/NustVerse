@@ -3,12 +3,6 @@
 ## Purpose
 Accessible, debounced academic search bar with live typeahead course/instructor suggestions (`SRCH1`, `SRCH2`, `SRCH7`, `PER1`). Supports both standalone global navigation mode (embedded inside `AppShell.tsx`, navigating to `/search?q=...` or `/search?course_id=...` / `/search?instructor_id=...`) and controlled search-page mode (embedded inside `frontend/src/app/search/page.tsx`).
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes four contradictions from the earlier thin stub:
-  1. **Canonical DTO (`SearchSuggestion`, NOT `Suggestion`)**: Replaces deprecated `Suggestion { text: string }` (`frontend/src/lib/types/api.ts`) with **`SearchSuggestion`** from `frontend/src/lib/api/types.ts` (`{ kind: "course" | "instructor"; id: string; label: string }`), matching `GET /api/v1/search/suggestions` (`services/moderation-search/internal/handler/search.go`).
-  2. **Works in both `AppShell` (`<SearchBar />`) and `search/page.tsx` controlled mode**: Earlier stub required `value`, `onChange`, `suggestions`, `onSuggestionSelect`, and `isLoading`, which broke `AppShell.tsx` embedding `<SearchBar />` with zero required props. Props are now cleanly optional: when omitted, `SearchBar` manages local input state, debounced `api.search.suggest` fetching with `AbortController`, and Next.js router navigation; when supplied (`onQuerySubmit`, `onSuggestionSelect`, `value`), parent controls submission and selection.
-  3. **Query length & debounce alignment (`SRCH7`, `20261125000700`, `20261125000800`)**: Enforces `MIN_SUGGESTION_QUERY_LENGTH = 2`, `MAX_SEARCH_QUERY_LENGTH = 200` (matching `public.search_no_results` and `app_private.search_suggestions`), and `200ms` debounce with `AbortSignal` cancellation.
-  4. **Replaces stale `useSearch` / `Suggestion` contract**: Integrates directly with `api.search.suggest` (`frontend/src/lib/api/client.ts`) or optional parent-provided `suggestions`.
 
 ## Imports
 - `"use client"` directive at top of file.

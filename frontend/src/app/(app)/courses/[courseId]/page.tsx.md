@@ -3,14 +3,6 @@
 ## Purpose
 Individual academic course workspace served at `/courses/[courseId]` (`CAT2`, `CAT3`, `CAT4`, `SRCH1-8`, `RES1`, `NOTF4`, `PER2`, `PER4`). Displays authoritative course metadata (`code`, `normalized_code`, `title`, `school_abbreviation`, `aliases`, linked `programmes`), groups all registered `course_offerings` by term and instructor (including `"Not sure"` unknown term/instructor combinations per `CAT3`), lets verified students browse published resources for the whole course or filter down to a specific term, instructor, resource type, or sort order, and provides a one-click Follow/Unfollow toggle (`NOTF4`) and `"Contribute Resource"` shortcut.
 
-**Architectural & Contradiction Reconciliation**:
-- **Route-group & Shell Alignment (`AppShell` vs `(app)/layout.tsx`)**: `(app)` is a Next.js App Router route group omitted from URLs, so this file resolves to **`/courses/[courseId]`** (linked from `frontend/src/app/(app)/courses/page.tsx`). Consistent with `courses/page.tsx`, wraps content in `<AppShell>` (`frontend/src/components/layout/AppShell.tsx`) rather than relying solely on the deprecated `(app)/layout.tsx` (`Navbar`/`Sidebar`) split; if the `(app)/layout.tsx` group layout is adopted instead, remove the outer `<AppShell>` wrapper from individual `(app)` pages to avoid double chrome.
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Removes non-existent `courses.description` column (`20261125000100_create_academic_catalogue.sql`)**: `public.courses` contains `id`, `school_id`, `code`, `normalized_code`, `title`, `is_active`, and `created_at` — there is **no** `description` column on `courses`. Renders `code`, `title`, `school_abbreviation`, `aliases`, and linked `programmes` from `CourseDetail` instead.
-  2. **Replaces legacy `identity.ts` / `resource.ts` (`resource.listByOffering`) with canonical `client.ts` & `types.ts`**: Uses `api.catalogue.getCourse(courseId)`, `api.catalogue.listOfferings({ course_id: courseId, page: 1, per_page: 100 })`, `api.catalogue.listResourceTypes(false)`, `api.search.searchResources({ course_id: courseId, term_id, instructor_id, type_id, sort, page })`, and `api.notifications.{listCourseFollows, followCourse, unfollowCourse}` from `frontend/src/lib/api/client.ts`.
-  3. **Supports `"Not sure"` offerings without dropping NULL rows (`CAT3`, `20261125000100`)**: `CourseOffering` allows `term_id`/`term_season`/`term_year` and `instructor_id`/`instructor_name` to be `undefined` (`NULL` in SQL). Groups unknown offerings under `"Term: Not sure"` and `"Instructor: Not sure"`, and passes `term_id` / `instructor_id` filters to `api.search.searchResources` only when defined.
-  4. **Preserves `CAT2` free-browsing refinement (`PROJECT_CONTEXT.md`, `academic-catalogue.md`)**: Shared `programme_courses` links are rendered as plain programme badges without semester numbers or taught-batch labels on offerings.
-  5. **Guest & onboarding boundary (`PROJECT_CONTEXT.md`, `AUTH4`, `PROF1`)**: Protected at the edge by `frontend/src/middleware.ts` and client-side via `401`/`403` `ApiError` handling; guests never fetch or view course resources.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -72,7 +64,7 @@ function formatOfferingChipLabel(offering: CourseOffering): string;
     4. `api.notifications.listCourseFollows({ page: 1, per_page: 100 })` (determines `isFollowing`)
   - Note: if `course.is_active === false`, displays an `"Inactive / Archived Course"` notice banner while still rendering historical offerings and published resources.
 - **Course Header & Follow Toggle (`CAT1`, `CAT2`, `CAT4`, `NOTF4`)**:
-  - Displays `course.code`, `course.title`, `course.school_abbreviation`, `aliases` badges (`course.aliases.map(a => a.alias)`), and shared `programmes` badges (`course.programmes.map(p => p.name)` — no semester grouping).
+  - Displays `course.code`, `course.title`, `course.school_abbreviation`, `aliases` badges (`course.aliases.map(a => a.alias)`), and shared `programmes` badges (`course.programmes.map(p => p.name)` ; no semester grouping).
   - `"Follow Course"` / `"Following"` button optimistically toggles `isFollowing`, guarded by `pendingFollow`, calling `api.notifications.followCourse(courseId)` or `unfollowCourse(courseId)`, and rolling back on `ApiError`.
   - `"Contribute Resource"` CTA links to `/contribute?course_id=${course.id}`.
 - **Term & Instructor Offerings Grouping (`CAT3`)**:

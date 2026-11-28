@@ -4,15 +4,6 @@
 
 Typed HTTP API client for all NustVerse Kong-fronted Go microservice endpoints (`/api/v1/*`) plus direct browser `PUT` uploads to presigned MinIO / Azure Blob quarantine URLs (`UPL4`, `PER2`, `SEC3`, `SEC6`). Attaches Supabase Auth Bearer tokens, parses standardized `ErrorResponse` JSON envelopes (`services/pkg/httputil/response.go`) into structured `ApiError` exceptions, handles `204 No Content`, supports SSR token injection via `INTERNAL_API_URL`, and exposes domain-grouped methods consumed by Next.js App Router pages, hooks, and UI components.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical frontend API client (`blueprint/CHECKLIST.md`)**: Uses `/api/v1/*` routes, `apiRequest`, `ApiError` (`status`, `code`, `requestId`, `details`, `retryAfterSeconds`), `uploadFileToPresignedUrl`, and `@/lib/api/types` (`frontend/src/lib/api/types.ts`), superseding earlier split drafts (`frontend/src/lib/api/{identity,search,moderation,resource}.ts` and `@/lib/types/api`).
-- **Exact Go router & handler parity**:
-  - `api.profile.changeOwnBatch(admissionYear)` calls `POST /api/v1/me/batch` with `{ admission_year: admissionYear }` (matching `ChangeOwnBatchRequest` in `services/identity-catalogue/internal/handler/profile.go`).
-  - `api.auth.getAllowedDomains()` defaults `accessToken` to `null` so unauthenticated `/register` calls omit `Authorization` cleanly.
-  - `api.upload.submit()` forwards `input.idempotency_key` in both the JSON body and the `Idempotency-Key` header.
-  - `DELETE` mutations requiring an audit `reason` (`unlinkCourseProgramme`, `deleteCourseAlias`, `unlinkInstructorSchool`, `revokeUserRole`, `permanentlyDeleteResource`) send both JSON `{ reason }` and `?reason=` query parameter so proxy layers that strip `DELETE` bodies work alongside `parseReasonFromDelete` in Go handlers.
-
----
 
 ## Imports
 

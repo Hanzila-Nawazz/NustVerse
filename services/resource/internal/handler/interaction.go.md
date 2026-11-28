@@ -3,17 +3,6 @@
 ## Purpose
 Exposes HTTP JSON handlers for student interactions on published academic resources (`RES4`, `RES5`, `RES6`, `MOD5`, `PER4`, `SEC6`, `20261125000500`): idempotent resource bookmarking and paginated bookmark listing, reversible helpful voting, and duplicate-safe resource reporting (which triggers automatic hiding and search-index removal once the distinct report threshold is reached). Extracts the authenticated `middleware.Actor`, validates Chi UUID path parameters, pagination, and JSON payloads via `httputil`, and delegates persistence and domain checks to `service.ResourceService`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Canonical `/api/v1` paths & Chi `{id}` syntax (`router.go.md`, `client.ts.md`)**:
-     - Replaces `/resources/:id/bookmark`, `/resources/bookmarks`, `/resources/:id/helpful`, and `/resources/:id/report` with `/api/v1/resources/{id}/bookmark`, `/api/v1/me/bookmarks` (avoiding path ambiguity with `/resources/{id}`), `/api/v1/resources/{id}/helpful`, and plural `/api/v1/resources/{id}/reports`.
-  2. **Idempotent `PUT` semantics & exact response shapes (`router.go.md`, `resource_service.go.md`, `client.ts.md`)**:
-     - Uses `PUT` (not `POST`) for `/bookmark` (`AddBookmark` -> `200 OK` `{ "resource_id", "bookmarked": true }`) and `/helpful` (`AddHelpfulVote` -> `200 OK` `HelpfulVoteResult{ resource_id, helpful_count, has_voted_helpful: true }`).
-     - `RemoveHelpfulVote` (`DELETE /api/v1/resources/{id}/helpful`) returns `200 OK` with updated `HelpfulVoteResult{ resource_id, helpful_count, has_voted_helpful: false }` (not `204`), so the UI can reconcile the live vote counter immediately.
-     - `CreateReport` (`POST /api/v1/resources/{id}/reports`) returns `201 Created` with `repository.ReportResult{ resource_id, reported: true, auto_hidden }`.
-  3. **Canonical report payload (`service.CreateReportInput`)**: Expects `{ "category": "...", "details": "..." }` (`category` in `"wrong_course" | "duplicate" | "broken_file_or_link" | "copyright" | "inappropriate" | "other"`, with required `details` `<= 500` chars when `category == "other"`), replacing the stub's `reason`/`detail` field mismatch.
-  4. **Duplicate vote vs duplicate report handling (`interaction_repo.go.md`, `20261125000500`)**: `AddBookmark` and `AddHelpfulVote` are idempotent (`ON CONFLICT DO NOTHING`, returning `200 OK`), whereas `CreateReport` enforces strict uniqueness per `(user_id, resource_id)` and returns `409 conflict` on repeat report attempts.
-  5. **Standardized helpers & envelopes**: Uses `actorOrUnauthorized` (package-local in `services/resource/internal/handler/resource.go`), `httputil.ParseUUIDParam`, `httputil.ParsePagination`, `httputil.DecodeJSON`, `httputil.WriteJSON`, `httputil.WriteNoContent`, `httputil.WriteAppError`, and `httputil.ListResponse[repository.BookmarkItem]` (`[]BookmarkItem{}` when empty, never `null`).
 
 ## Imports
 - `context`
@@ -98,12 +87,12 @@ func actorOrUnauthorized(w http.ResponseWriter, r *http.Request) (middleware.Act
 
 ## DB Tables & Columns Touched
 None directly in handler; delegates through `ResourceService` -> `InteractionRepo` to:
-- `public.bookmarks` (`user_id`, `resource_id`, `created_at`) — `BEFORE INSERT` trigger `bookmarks_visible` (`app_private.require_visible_interaction()`)
-- `public.helpful_votes` (`user_id`, `resource_id`, `created_at`) — `BEFORE INSERT` trigger `helpful_votes_visible`
-- `public.resource_reports` (`user_id`, `resource_id`, `reason`, `created_at`) — `BEFORE INSERT` trigger `resource_reports_visible` and `AFTER INSERT` trigger `resource_reports_auto_hide` (`app_private.hide_after_reports()`)
+- `public.bookmarks` (`user_id`, `resource_id`, `created_at`) ; `BEFORE INSERT` trigger `bookmarks_visible` (`app_private.require_visible_interaction()`)
+- `public.helpful_votes` (`user_id`, `resource_id`, `created_at`) ; `BEFORE INSERT` trigger `helpful_votes_visible`
+- `public.resource_reports` (`user_id`, `resource_id`, `reason`, `created_at`) ; `BEFORE INSERT` trigger `resource_reports_visible` and `AFTER INSERT` trigger `resource_reports_auto_hide` (`app_private.hide_after_reports()`)
 - `public.platform_settings` (`report_hide_threshold`, default `3`)
-- `public.resources` (`id`, `status`, `title`, `offering_id`, `resource_type_id`, `current_revision_id`, `published_at` — auto-transitioned to `'hidden'` on threshold)
-- `public.audit_log` (`entity_type`, `entity_id`, `action`, `reason` — `'hidden'` system audit entry on 3rd distinct report)
+- `public.resources` (`id`, `status`, `title`, `offering_id`, `resource_type_id`, `current_revision_id`, `published_at` ; auto-transitioned to `'hidden'` on threshold)
+- `public.audit_log` (`entity_type`, `entity_id`, `action`, `reason` ; `'hidden'` system audit entry on 3rd distinct report)
 - `public.event_outbox` & `public.resource_search_documents` (updated atomically via `resources_outbox` and `resources_search` triggers when auto-hidden)
 - Read joins in `ListMyBookmarks`: `public.course_offerings`, `public.courses`, `public.resource_types`, `public.resource_revisions`.
 

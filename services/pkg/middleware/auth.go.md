@@ -3,15 +3,6 @@
 ## Purpose
 Provides defense-in-depth Supabase JWT verification (`JWKS` `RS256`/`ES256` + local `HS256` fallback), PostgreSQL + Redis-cached `Actor` hydration (`auth.users`, `public.profiles`, `public.user_roles`), tiered Chi/HTTP authorization middlewares (`Authenticate`, `RequireCompleteProfile`, `RequireRole`, `RequireAnyRole`, `RequireAuthHookSecret`), and Redis actor-cache invalidation (`InvalidateActorCache`) for all NustVerse Go HTTP microservices (`AUTH1-5`, `PROF1`, `MOD1`, `ADM2`, `SEC2`, `SEC3`, `SEC6`, `20261125000200`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidates `services/pkg/auth/jwt.go` into `services/pkg/middleware/auth.go`** (`services/pkg/go.mod.md`, `blueprint/CHECKLIST.md`).
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical `Verifier` + `Actor` model (NOT bare `Authenticate(jwtSecret string)` & `UserIDFromContext`)**: Replaces `Authenticate(jwtSecret)` / `UserIDFromContext` / `ClaimsFromContext` with `NewVerifier(ctx, cfg.Auth, pool, rdb, logger)`, `Authenticate(v *Verifier)`, `ActorFromContext(ctx)`, `ContextWithActor(ctx, actor)`, and `Actor` struct (`UserID`, `Email`, `EmailVerified`, `HasProfile`, `IsSuspended`, `ProgrammeID`, `AdmissionYear`, `Roles`, plus `IsActiveStudent()`, `HasRole(role)`, `HasAnyRole(roles...)`).
-  2. **Supports Supabase JWKS (`RS256`/`ES256`) AND local `HS256` (`SUPABASE_JWT_SECRET`)**: Production hosted Supabase Auth issues asymmetric JWTs verified via cached JWKS (`SUPABASE_JWKS_URL`, `JWKS_CACHE_TTL`), while local Supabase dev may use `HS256` (`SUPABASE_JWT_SECRET`); validates `iss` (`SUPABASE_JWT_ISSUER`), `aud` (`SUPABASE_JWT_AUDIENCE`), `exp`, and `sub` UUID.
-  3. **Authoritative DB + short-TTL Redis actor status (`auth:actor:{userID}`)**: Because `public.profiles`, `public.user_roles`, and `auth.users.email_confirmed_at` are closed to application roles and change independently of JWT expiry (onboarding, suspensions, role grants/revocations), `Verifier` loads authoritative state from PostgreSQL (cached briefly in Redis for `STATUS_CACHE_TTL`, e.g. `15s`, and explicitly invalidated via `InvalidateActorCache`).
-  4. **Explicit `RequireCompleteProfile` middleware (`AUTH4`, `PROF1`, `PROJECT_CONTEXT.md`)**: Separates `Authenticate` (which allows pre-onboarding `/api/v1/me/profile` and suspended-account `/api/v1/me/support-requests` appeals) from `RequireCompleteProfile` (which emits `403 email_not_verified`, `403 account_suspended`, or `403 profile_incomplete` matching `frontend/src/lib/api/client.ts` `ApiError` flags).
-  5. **Router RBAC helpers & internal auth-hook secret guard**: Adds `RequireRole(role)`, `RequireAnyRole(roles...)` (using canonical lowercase role codes `'student' | 'moderator' | 'administrator'` from `public.roles`), and `RequireAuthHookSecret(secret)` (constant-time `subtle.ConstantTimeCompare` check for `POST /internal/auth/hooks/before-user-created`).
-  6. **Standardized JSON errors & `log/slog` (`httputil/response.go.md`, `logging.go.md`)**: Uses `httputil.WriteError` / `httputil.WriteAppError` (`code: "unauthorized" | "email_not_verified" | "account_suspended" | "profile_incomplete" | "forbidden"`) instead of deprecated `pkg/response` or `zap`.
 
 ## Imports
 - `context`
@@ -104,14 +95,14 @@ func (v *Verifier) loadActorFromDB(ctx context.Context, userID uuid.UUID) (Actor
 - Error codes (`"unauthorized"`, `"email_not_verified"`, `"account_suspended"`, `"profile_incomplete"`, `"forbidden"`) match `frontend/src/lib/api/client.ts` (`ApiError` getters).
 
 ## Endpoints / Logic Owned
-*(Shared middleware package — exposes no HTTP routes directly.)*
+*(Shared middleware package ; exposes no HTTP routes directly.)*
 - **`NewVerifier`**:
   - Validates that at least `cfg.JWKSURL != ""` or `cfg.JWTSecret != ""` is configured.
   - When `cfg.JWKSURL != ""`, performs an initial `refreshJWKS(ctx)` at startup so malformed/unreachable JWKS endpoints fail fast (`cmd/server/main.go`).
 - **`Authenticate(v *Verifier)`**:
   1. Extracts `Bearer <token>` from `Authorization` header; missing/malformed -> `401 unauthorized`.
-  2. Verifies JWT signature (`RS256` / `ES256` via cached JWKS with single retry on unknown `kid`, or `HS256` with `cfg.JWTSecret` when allowed), `exp`, optional `iss` (`cfg.Issuer`), and `aud` (`cfg.Audience`), and parses `sub` as `uuid.UUID`.
-  3. Checks Redis key `auth:actor:<userID>` (skipping cache on Redis error — fail-safe to DB).
+  2. Verifies JWT signature (`RS256` / `ES256` via cached JWKS with single retry on unknown `kid`, or `HS256` with `cfg.JWTSecret` when allowed), `exp`, required `iss` (`cfg.Issuer`), and `aud` (`cfg.Audience`), and parses `sub` as `uuid.UUID`.
+  3. Checks Redis key `auth:actor:<userID>` (skipping cache on Redis error ; fail-safe to DB).
   4. On cache miss, executes a `WithReadTx` query joining `auth.users u` (`email`, `email_confirmed_at IS NOT NULL`), `LEFT JOIN public.profiles p`, and `ARRAY` of `public.user_roles.role_code` (`WHERE u.id = $1`). If `u.id` is not found in `auth.users`, returns `401 unauthorized`.
   5. Writes marshaled `Actor` to Redis with TTL `cfg.StatusCacheTTL` (default `15s`), stores `Actor` in `r.Context()`, and calls `next`.
 - **`RequireCompleteProfile`**:

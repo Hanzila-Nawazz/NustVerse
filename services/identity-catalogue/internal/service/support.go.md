@@ -3,15 +3,6 @@
 ## Purpose
 Business validation, authorization enforcement, and orchestration for student support request intake/history and administrator support request queue/review (`PROF4`, `PROF5`, `ADM2`, `ADM4`, `SEC6`, `SEC7`, `20261125000900`, `20261125001200`). Handles batch-correction appeals (after a student exhausts their single self-service batch change), suspended-account appeals, feedback, and general queries backed by `public.support_requests` and `app_private.review_support_request`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation with `profile_service.go` and `admin_service.go`**: In the canonical `blueprint/CHECKLIST.md` and `services/identity-catalogue/cmd/server/main.go` layout, student support operations (`CreateSupportRequest`, `ListMySupportRequests`) live in `services/identity-catalogue/internal/service/profile_service.go` (`ProfileService`) and administrator queue/review operations (`ListSupportRequests`, `ReviewSupportRequest`) live in `services/identity-catalogue/internal/service/admin_service.go` (`AdminService`). If `service/support.go` is retained as a dedicated service file implementing `handler.SupportServicer` (`services/identity-catalogue/internal/handler/support.go`), it **must** expose the exact canonical methods, inputs, role checks, and schema semantics below without duplicating package-level DTO declarations already owned by `profile_service.go` (`CreateSupportRequestInput`) and `admin_service.go` (`ReviewSupportRequestInput`).
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical `handler.SupportServicer` contract (`handler/support.go.md`, `profile_repo.go.md`, `admin_repo.go.md`)**: Replaces `SubmitRequest` / `GetMyRequests` / `AdminListPending` / `AdminReview` returning obsolete `*model.SupportRequest` with `CreateSupportRequest(ctx, middleware.Actor, CreateSupportRequestInput) (repository.SupportRequest, error)`, `ListMySupportRequests(ctx, middleware.Actor, limit, offset) ([]repository.SupportRequest, int64, error)`, `ListSupportRequests(ctx, middleware.Actor, repository.SupportRequestFilter) ([]repository.SupportRequestAdminView, int64, error)`, and `ReviewSupportRequest(ctx, middleware.Actor, uuid.UUID, ReviewSupportRequestInput) error`.
-  2. **Canonical role code (`"administrator"`, NOT `"Admin"`)**: Enforces `actor.IsActiveStudent() && actor.HasRole("administrator")` matching `public.roles.code` (`'student' | 'moderator' | 'administrator'`) and `app_private.has_role` (`20261125000200`).
-  3. **Admin review requires a non-empty `reason` on BOTH approve and reject (`20261125001200`)**: Earlier stub required a reason only when `approve == false`, contradicting `app_private.review_support_request(actor, request_uuid, approve, reason)` (`IF approve IS NULL OR nullif(btrim(reason), '') IS NULL THEN RAISE EXCEPTION 'Decision and reason required'; END IF;`) and `ADM4` audit requirements (`PROJECT_CONTEXT.md`, `application-schema.md`).
-  4. **Suspended-account appeal access (`PROF5`, `handler/support.go.md`)**: Student endpoints require `actor.EmailVerified && actor.HasProfile` (since `public.support_requests.user_id` references `public.profiles(id)`), and **must NOT reject `actor.IsSuspended == true`** so suspended students can inspect their history and file `"account_issue"` appeals.
-  5. **Full `support_requests` schema & `requested_year` invariant (`20261125000900`)**: Validates `category IN ('batch_correction', 'account_issue', 'feedback', 'other')` and enforces `(category = 'batch_correction') = (requested_year IS NOT NULL)` matching `support_requests_year_check`.
-  6. **Actor cache invalidation & standard error types (`services/pkg/db`, `services/pkg/middleware`)**: Returns `*db.AppError` validation/authorization errors and invalidates Redis `auth:actor:{userID}` (or documents short TTL expiry) when an approved `batch_correction` updates `public.profiles.admission_year`.
 
 ## Imports
 - `context`
@@ -66,7 +57,7 @@ func (s *SupportService) invalidateActorCache(ctx context.Context, userID uuid.U
 - Constructed in `services/identity-catalogue/cmd/server/main.go` (when standalone `SupportService` is wired rather than unified `ProfileService` + `AdminService`).
 
 ## Endpoints / Logic Owned
-*(Service layer — owns no HTTP routes directly; invoked by `SupportHandler` for `/api/v1/me/support-requests` and `/api/v1/admin/support-requests*`.)*
+*(Service layer ; owns no HTTP routes directly; invoked by `SupportHandler` for `/api/v1/me/support-requests` and `/api/v1/admin/support-requests*`.)*
 
 - **`CreateSupportRequest` (`PROF4`, `PROF5`, `20261125000900`)**:
   - Verifies `actor.UserID != uuid.Nil` and `actor.EmailVerified` (`403 email_not_verified` if false).
@@ -95,10 +86,10 @@ func (s *SupportService) invalidateActorCache(ctx context.Context, userID uuid.U
 
 ## DB Tables & Columns Touched
 Delegates all PostgreSQL reads/writes through `repository.SupportRepository`:
-- `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`) — renamed from `batch_change_requests` in `20261125000900`.
-- `public.profiles` (`id`, `display_name`, `admission_year`, `batch_self_changes`, `suspended_at`) — `admission_year` updated by `app_private.review_support_request` on approved `batch_correction` without altering `batch_self_changes`.
-- `auth.users` (`id`, `email`) — joined only for `SupportRequestAdminView` (`ListSupportRequests`); never returned on student/public endpoints (`SEC7`).
-- `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) — inserted atomically by `app_private.review_support_request`.
+- `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`) ; renamed from `batch_change_requests` in `20261125000900`.
+- `public.profiles` (`id`, `display_name`, `admission_year`, `batch_self_changes`, `suspended_at`) ; `admission_year` updated by `app_private.review_support_request` on approved `batch_correction` without altering `batch_self_changes`.
+- `auth.users` (`id`, `email`) ; joined only for `SupportRequestAdminView` (`ListSupportRequests`); never returned on student/public endpoints (`SEC7`).
+- `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) ; inserted atomically by `app_private.review_support_request`.
 - Calls `app_private.review_support_request(actor uuid, request_uuid uuid, approve boolean, reason text)` (`20261125001200`) and `app_private.has_role(uuid, 'administrator')` (`20261125000200`).
 
 ## Error Handling

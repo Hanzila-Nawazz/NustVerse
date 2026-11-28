@@ -3,16 +3,6 @@
 ## Purpose
 Defines Go domain structs, enum constants, filter/request types, and normalization/validation helpers for the academic catalogue, allowed registration email domains, dynamic resource types, tags, and the two-stage catalogue request workflow (`AUTH1`, `CAT1-6`, `SRCH1-2`, `UPL1`, `UPL6`, `ADM1`, `20261125000100`, `20261125000300`, `20261125000400`, `20261125001100`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Aligns with `repository/catalogue_repo.go.md`, `service/catalogue_service.go.md`, and `supabase/migrations/`**:
-  - In the consolidated `blueprint/CHECKLIST.md` layout, repository/service DTOs (`repository.Campus`, `repository.CourseDetail`, `repository.CatalogueRequest`, etc.) live in `services/identity-catalogue/internal/repository/catalogue_repo.go` and `services/identity-catalogue/internal/service/catalogue_service.go`. If `internal/model/catalogue.go` is retained as the shared domain model package (`package model`), its field names, types, JSON tags, and enum constants MUST match the PostgreSQL schema and repository/service contracts below without drifting.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Exact SQL column parity (`is_active`, `created_at`, `int16`)**: Adds `IsActive bool` and `CreatedAt time.Time` to `Campus`, `School`, `Programme`, `Course`, `Instructor`, and `ResourceType` (and `CreatedAt` to `Term` and `CourseOffering`), and changes `Programme.DurationYears` and `Term.Year` from `int` to `int16` matching PostgreSQL `smallint`.
-  2. **Separates `CourseAlias` from `Course` (`public.course_aliases`)**: Earlier stub placed `Aliases []string` directly on `Course`, hiding `course_aliases(id, course_id, alias, created_at)` and `CourseDetail{Course, Aliases []CourseAlias, Programmes []Programme}`.
-  3. **Includes `'Winter'` in `TermSeason` (`20261125000100`)**: PostgreSQL `CHECK (season IN ('Spring', 'Summer', 'Fall', 'Winter'))` includes all four seasons; the earlier stub comment omitted `'Winter'`.
-  4. **Adds missing link & governance entities**: Adds `ProgrammeCourse` (explicitly **without** `recommended_semester`, per the `CAT2` refinement approved in `PROJECT_CONTEXT.md`), `InstructorSchool`, `AllowedEmailDomain`, `Tag`, and `CatalogueRequest` (supporting all four `20261125001100` kinds: `'course' | 'instructor' | 'term' | 'resource_type'`, draft `resource_id`, and `reviewed_by` / `reviewed_at` / `review_reason`).
-  5. **Enforces `"Not sure"` nullable offering semantics (`CAT3`, `academic-catalogue.md`)**: `CourseOffering.TermID` and `InstructorID` are `*uuid.UUID` (preserving `NULL` under `UNIQUE NULLS NOT DISTINCT (course_id, term_id, instructor_id)` rather than creating placeholder records).
-  6. **Course code normalization helper (`SRCH1`, `CAT6`)**: `NormalizeCourseCode` mirrors PostgreSQL's generated column `upper(regexp_replace(code, '[[:space:]-]+', '', 'g'))` purely for query-side search matching and pre-validation UX; the database remains authoritative for uniqueness (`UNIQUE (school_id, normalized_code)`).
 
 ## Imports
 - `regexp`
@@ -209,7 +199,7 @@ func ValidCatalogueRequestStatus(status string) bool
 - Mirrors schema constraints in `supabase/migrations/20261125000100_create_academic_catalogue.sql`, `20261125000300_create_resource_uploads.sql`, `20261125000400_create_moderation.sql`, and `20261125001100_link_draft_catalogue_requests.sql`.
 
 ## Endpoints / Logic Owned
-*(Pure domain model & helper package — owns no HTTP routes directly.)*
+*(Pure domain model & helper package ; owns no HTTP routes directly.)*
 - **`NormalizeCourseCode(code string) string`**:
   - Strips ASCII/Unicode whitespace and hyphens (`[[:space:]-]+`) and converts to uppercase (`"CS 330"` / `"cs-330"` -> `"CS330"`), matching PostgreSQL's generated `courses.normalized_code` expression for client-side filter queries (`ListCourses`). Never persisted back to DB (`normalized_code` is `GENERATED ALWAYS AS ... STORED`).
 - **`ValidTermSeason` / `ValidCatalogueRequestKind` / `ValidCatalogueRequestStatus`**:

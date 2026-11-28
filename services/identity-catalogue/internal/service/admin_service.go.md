@@ -4,12 +4,6 @@
 
 Implements administrator authorization defense-in-depth, input normalization and constraint validation, self-lockout prevention, Redis actor-cache invalidation, and orchestration for all privileged administrative operations in `identity-catalogue` (`ADM1`–`ADM5`, `AUTH1`, `CAT1`–`CAT6`, `MOD1`, `PROF5`, `SEC6`, `SEC7`, `supabase/migrations/20261125000100`–`20261125001200`). Sits between `services/identity-catalogue/internal/handler/admin.go` and `services/identity-catalogue/internal/repository/admin_repo.go`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical admin governance owner (`blueprint/CHECKLIST.md`, `services/identity-catalogue/internal/service/catalogue.go`)**: Owns all administrator catalogue CRUD, link/alias mutations, unknown-offering merges, allowed-domain/tag management, role & moderator-scope governance, suspensions, support-request review, audit log reads, and platform stats.
-- **Immediate Redis actor-cache invalidation (`services/pkg/middleware/auth.go`)**: Invalidates `auth:actor:{targetUserID}` not only on `GrantUserRole`, `RevokeUserRole`, `ReplaceModeratorScopes`, `SuspendUser`, and `UnsuspendUser`, but also on `ReviewSupportRequest` when approving a `batch_correction` (looking up `(userID, category)` via `s.repo.GetSupportRequestTarget`) so updated `Actor.AdmissionYear` takes effect immediately.
-- **Exact migration constraint parity**: Enforces `tags.name` `1..60` runes (`20261125000300`), `campuses.code` / `schools.abbreviation` regex (`20261125000100`), `courses.code` regex (`20261125000100`), `allowed_email_domains.domain` format & `<= 253` chars (`20261125000100`), `terms.season` & `year` (`20261125000100`), and mandatory `reason` on every mutating admin action (`ADM4`, `PROJECT_CONTEXT.md`).
-
----
 
 ## Imports
 
@@ -247,7 +241,7 @@ func (s *AdminService) invalidateActor(ctx context.Context, userID uuid.UUID)
 
 ## Endpoints / Logic Owned
 
-*(Service layer — owns no HTTP routes directly; backs all `/api/v1/admin/*` endpoints mounted in `services/identity-catalogue/internal/router/router.go`.)*
+*(Service layer ; owns no HTTP routes directly; backs all `/api/v1/admin/*` endpoints mounted in `services/identity-catalogue/internal/router/router.go`.)*
 
 - **Defense-in-Depth Admin Check (`requireAdmin`)**:
   - Every exported method verifies `actor.IsActiveStudent() && actor.HasRole("administrator")`, returning `*db.AppError{HTTPStatus: 403, Code: "forbidden"}` before opening any repository call.

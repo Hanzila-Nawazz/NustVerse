@@ -3,16 +3,6 @@
 ## Purpose
 Read-only PostgreSQL repository for querying the immutable, append-only `public.audit_log` table (`ADM4`, `MOD1`, `MOD6`, `PER4`, `20261125000400`). Supports filtered, paginated audit log queries and per-resource moderation/lifecycle history while enforcing moderator course-scoping (`app_private.can_moderate_course`) and never issuing `INSERT`, `UPDATE`, `DELETE`, or `TRUNCATE` statements.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical ownership alongside `services/identity-catalogue/internal/repository/admin_repo.go` and `services/moderation-search/internal/repository/moderation_repo.go`**:
-  - In the expanded canonical blueprint, administrator-wide audit log listing (`GET /api/v1/admin/audit-logs`) is owned by `services/identity-catalogue/internal/repository/admin_repo.go` (`AdminRepo.ListAuditLogs`), and per-resource audit history is embedded inside `ModerationResourceDetail.AuditHistory` in `services/moderation-search/internal/repository/moderation_repo.go`.
-  - This repository backs `services/moderation-search/internal/handler/audit.go` (`AuditHandler` -> `AuditServicer`) when standalone `GET /api/v1/moderation/resources/{id}/history` or compatibility `audit_log` reads are wired inside `moderation-search`.
-- **Fixes 5 contradictions from the earlier thin stub (`20261125000400_create_moderation.sql`)**:
-  1. **Exact SQL column names (`entity_type`, `entity_id`, `details`)**: Replaces non-existent `target_type` / `target_id` with `public.audit_log` columns **`id`**, **`actor_id`**, **`entity_type`**, **`entity_id`**, **`action`**, **`reason`**, **`details`**, **`created_at`**.
-  2. **Canonical DTOs matching `handler/audit.go` & `admin_repo.go`**: Replaces `[]*model.AuditEntry, int, error` (which omitted `details` and `actor_name`) with `[]AuditLogEntry, int64, error` using `AuditLogFilter` (`ActorID`, `EntityType`, `EntityID`, `Action`, `Limit`, `Offset`) and `AuditLogEntry` (`ID`, `ActorID`, `ActorName`, `EntityType`, `EntityID`, `Action`, `Reason`, `Details`, `CreatedAt`).
-  3. **Uses `services/pkg/db` (`*db.Pool`, `WithReadTx`, `MapPGError`)**: Replaces bare `*pgxpool.Pool` and deprecated `pkg/errors`.
-  4. **`LEFT JOIN public.profiles` for system actions (`20261125000500`)**: `actor_id` is `NULL` for system-generated entries (such as 3-distinct-report automatic hiding via `app_private.hide_after_reports()` and file-check worker rejections). Using `LEFT JOIN` guarantees system audit rows are never dropped.
-  5. **Scoped moderator lookup for `ListResourceHistory` (`MOD1`, `ADM3`)**: Exposes `LookupResourceCourse(ctx, resourceID)` (or enforces `can_moderate_course` cleanly) so non-admin moderators cannot read audit logs for courses outside their `moderator_scopes` or bypass scope on deleted resources.
 
 ## Imports
 - `context`
@@ -77,10 +67,10 @@ func scanAuditLogRows(rows pgx.Rows, withTotal bool) ([]AuditLogEntry, int64, er
 - Uses `db.Pool` (`WithReadTx`, `MapPGError`) from `services/pkg/db/postgres.go`.
 - Consumed by `services/moderation-search/internal/handler/audit.go` (via an `AuditServicer` implementation in `services/moderation-search/internal/service/`).
 - Complements `services/moderation-search/internal/repository/moderation_repo.go` (which embeds resource audit history inside `GetModerationDetail`) and mirrors `AuditLogEntry` / `AuditLogFilter` in `services/identity-catalogue/internal/repository/admin_repo.go`.
-- Reads rows written atomically by `app_private.review_resource`, `app_private.review_catalogue_request`, `app_private.hide_after_reports`, `app_private.review_support_request`, `worker-file-check` (`check_repo.go`), `ModerationRepo.PermanentlyDeleteResource`, and `AdminRepo.*`.
+- Reads rows written atomically by `app_private.review_resource`, `app_private.review_catalogue_request`, `app_private.hide_after_reports`, `app_private.review_support_request`, `file-check-worker` (`check_repo.go`), `ModerationRepo.PermanentlyDeleteResource`, and `AdminRepo.*`.
 
 ## Endpoints / Logic Owned
-*(Repository layer — owns no HTTP routes directly; executes read-only PostgreSQL queries.)*
+*(Repository layer ; owns no HTTP routes directly; executes read-only PostgreSQL queries.)*
 
 - **`ListAuditLogs` (`ADM4`, `PER4`)**:
   - Clamps `Limit` (`default 20`, `max 100`) and `Offset` (`>= 0`).
@@ -123,9 +113,9 @@ func scanAuditLogRows(rows pgx.Rows, withTotal bool) ([]AuditLogEntry, int64, er
   - Returns `(allowed, nil)` otherwise (`false` causes service layer to return `403 forbidden`).
 
 ## DB Tables & Columns Touched
-- `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) — `SELECT` only (`audit_append_only` trigger forbids `UPDATE`/`DELETE`/`TRUNCATE`).
-- `public.profiles` (`id`, `display_name`) — `LEFT JOIN` for `actor_name` (never selects private email or suspension fields).
-- `public.resources` (`id`, `offering_id`) and `public.course_offerings` (`id`, `course_id`) — `SELECT` only for moderator scope check.
+- `public.audit_log` (`id`, `actor_id`, `entity_type`, `entity_id`, `action`, `reason`, `details`, `created_at`) ; `SELECT` only (`audit_append_only` trigger forbids `UPDATE`/`DELETE`/`TRUNCATE`).
+- `public.profiles` (`id`, `display_name`) ; `LEFT JOIN` for `actor_name` (never selects private email or suspension fields).
+- `public.resources` (`id`, `offering_id`) and `public.course_offerings` (`id`, `course_id`) ; `SELECT` only for moderator scope check.
 - Calls `app_private.can_moderate_course(uuid, uuid)` (`20261125000400`).
 
 ## Error Handling

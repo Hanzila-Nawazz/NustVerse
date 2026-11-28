@@ -3,14 +3,6 @@
 ## Purpose
 Redis 7 runtime configuration for NustVerse's shared ephemeral coordination tier in local Docker Compose (`SEC4`, `REL1`, `PROJECT_CONTEXT.md`). Backs Kong Gateway's distributed rate-limiting plugin (`infra/kong/plugins/rate-limiting.yml`) and the Go API services' `middleware.Limiter` / `middleware.Verifier` short-TTL actor-status cache (`services/pkg/middleware/ratelimit.go`, `services/pkg/middleware/auth.go`), without storing primary application records, passwords, or long-lived user sessions.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 3 contradictions from the earlier thin stub**:
-  1. **Shared Gateway + Go Service Usage (not Kong-only)**: The earlier stub stated *"Redis is NOT used for sessions, caching application data, or the DB connection pool—only Kong's rate-limiting plugin reads/writes it."* Per the expanded canonical blueprint (`services/identity-catalogue/internal/config/config.go`, `services/resource/cmd/server/main.go`, `services/moderation-search/cmd/server/main.go`, `services/pkg/telemetry/health.go`), Redis is shared across **both**:
-     - **Kong Gateway** (`rate-limiting` plugin `policy: redis`) for IP rate limits across replicas (`SEC4`).
-     - **Go HTTP microservices** (`identity-catalogue`, `resource`, `moderation-search`) via `github.com/redis/go-redis/v9` (`REDIS_ADDR`, `REDIS_DB`, `REDIS_KEY_PREFIX`) for defence-in-depth rate limiting (`DefaultIPPolicy`, `ActorOrIPPolicy`), short-TTL (`15s`–`30s` `STATUS_CACHE_TTL`) verified-student/role/suspension state caching (`InvalidateActorCache` on profile/role/suspension mutations), and `/readyz` `RedisPingCheck`.
-     - Redis still **never** stores PostgreSQL primary records, user passwords (`Supabase Auth` owns credentials per `AUTH5`/`AGENTS.md`), or session cookies.
-  2. **Local Loopback Security Discipline (`AGENTS.md`, `local-development.md`)**: `bind 0.0.0.0` + `protected-mode no` inside `redis.conf` is permitted **only** inside the private `nustverse-dev` Docker bridge network where `infra/docker-compose.yml` publishes `127.0.0.1:6379:6379` (never `0.0.0.0:6379`). Production AKS (`infra/k8s/keda-and-hpa.yml`) uses Azure Cache for Redis over TLS (`6380`, `REDIS_TLS=true`, strong password injected from secrets, never this unauthenticated dev file).
-  3. **Env Alignment (`infra/.env.example`)**: Aligns `redis:6379` with `REDIS_ADDR=redis:6379`, `REDIS_DB=0`, `REDIS_TLS=false`, `REDIS_KEY_PREFIX=nustverse` expected by `services/*/cmd/server/main.go` (flagging that `infra/.env.example` should document `REDIS_*` alongside `DATABASE_URL` and `NATS_URL`).
 
 ## Imports / Base Software & Dependencies
 - **Container image**: `redis:7-alpine` (matches `infra/docker-compose.yml`).
@@ -19,7 +11,7 @@ Redis 7 runtime configuration for NustVerse's shared ephemeral coordination tier
 
 ## Exports / Configuration Directives
 ```conf
-# infra/redis/redis.conf — Local Docker Compose configuration (Redis 7.x)
+# infra/redis/redis.conf ; Local Docker Compose configuration (Redis 7.x)
 
 # Network & container isolation (Docker Compose publishes 127.0.0.1:6379:6379 ONLY)
 bind 0.0.0.0
@@ -55,9 +47,9 @@ logfile ""
   - Healthcheck: `["CMD", "redis-cli", "ping"]` -> `PONG`
 - Read/written by Kong's rate-limiting plugin defined in `infra/kong/plugins/rate-limiting.yml` and `infra/kong/kong.yml` (`redis_host: redis`, `redis_port: 6379`).
 - Connected to at startup (`newRedisClient`) by:
-  - `services/identity-catalogue/cmd/server/main.go` (`:8081`) — rate limiting + actor cache + `InvalidateActorCache`
-  - `services/resource/cmd/server/main.go` (`:8082`) — rate limiting (`download_sign`) + actor cache read
-  - `services/moderation-search/cmd/server/main.go` (`:8083`) — rate limiting (`search` 60/min) + actor cache read
+  - `services/identity-catalogue/cmd/server/main.go` (`:8081`) ; rate limiting + actor cache + `InvalidateActorCache`
+  - `services/resource/cmd/server/main.go` (`:8082`) ; rate limiting (`download_sign`) + actor cache read
+  - `services/moderation-search/cmd/server/main.go` (`:8083`) ; rate limiting (`search` 60/min) + actor cache read
 - Probed on `GET /readyz` via `telemetry.RedisPingCheck("redis", 2*time.Second, rdb)` (`services/pkg/telemetry/health.go`).
 - Production AKS replaces this local container with managed **Azure Cache for Redis** (`REDIS_TLS=true`, port `6380`, secret-injected `REDIS_PASSWORD`) referenced by `infra/k8s/keda-and-hpa.yml`.
 
@@ -76,7 +68,7 @@ logfile ""
 
 ## DB Tables & Volumes Touched
 - **PostgreSQL tables**: None (Redis is strictly separate from PostgreSQL 17.12).
-- **Docker volumes**: None in local development (`save ""`, `appendonly no` — ephemeral rate-limit counters and `15s`–`30s` actor caches rebuild automatically on container restart). In production AKS (`Azure Cache for Redis`), persistence/HA is managed by the Azure Basic/Standard tier SLA.
+- **Docker volumes**: None in local development (`save ""`, `appendonly no` ; ephemeral rate-limit counters and `15s`–`30s` actor caches rebuild automatically on container restart). In production AKS (`Azure Cache for Redis`), persistence/HA is managed by the Azure Basic/Standard tier SLA.
 
 ## Error Handling
 - Syntax or invalid directive errors cause `redis-server` to exit non-zero at startup before passing Docker `healthcheck`.

@@ -1,7 +1,7 @@
-# `services/worker-file-check/internal/repository/check_repo.go`
+# `services/file-check-worker/internal/repository/check_repo.go`
 
 ## Purpose
-Encapsulates all PostgreSQL persistence, lease-based job claiming, stale-lease exhaustion recovery, hash-duplicate arbitration, same-course title-similarity flagging, and atomic state transitions for `worker-file-check` (`CHK1-7`, `MOD6`, `REL3`, `20261125000300`, `20261125000400`, `20261125000600`, `20261125000700`). Coordinates with `app_private.resource_state_guard`, `app_private.sync_hash_claim`, and `app_private.enqueue_workflow_event` triggers while respecting every `public.resources`, `public.resource_revisions`, `public.resource_files`, `public.file_check_jobs`, `public.file_hash_claims`, and `public.resource_duplicate_flags` constraint.
+Encapsulates all PostgreSQL persistence, lease-based job claiming, stale-lease exhaustion recovery, hash-duplicate arbitration, same-course title-similarity flagging, and atomic state transitions for `file-check-worker` (`CHK1-7`, `MOD6`, `REL3`, `20261125000300`, `20261125000400`, `20261125000600`, `20261125000700`). Coordinates with `app_private.resource_state_guard`, `app_private.sync_hash_claim`, and `app_private.enqueue_workflow_event` triggers while respecting every `public.resources`, `public.resource_revisions`, `public.resource_files`, `public.file_check_jobs`, `public.file_hash_claims`, and `public.resource_duplicate_flags` constraint.
 
 ## Imports
 - `context`
@@ -120,11 +120,11 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
 
 ## Connections to Other Files
 - Uses `db.Pool` (`WithTx`, `WithReadTx`, `IsUniqueViolation`, `MapPGError`) from `services/pkg/db/postgres.go`.
-- Constructed in `services/worker-file-check/cmd/worker/main.go`.
-- Consumed by `services/worker-file-check/internal/consumer/job_runner.go`.
+- Constructed in `services/file-check-worker/cmd/worker/main.go`.
+- Consumed by `services/file-check-worker/internal/consumer/job_runner.go`.
 
 ## Endpoints / Logic Owned
-*(Repository layer — exposes no HTTP routes directly.)*
+*(Repository layer ; exposes no HTTP routes directly.)*
 
 - **Sweeper Discovery (`ListDueJobIDs`)**:
   - Executes inside `WithReadTx` using partial index `file_check_jobs_queue_idx` (`WHERE state IN ('queued','running')`):
@@ -220,7 +220,7 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
 - Transient DB errors (`40001`, `40P01`, connection drops) map through `db.MapPGError` / propagate wrapped so `JobRunner` and NATS retry cleanly.
 
 ## Config / Env Vars
-- None directly; receives `*db.Pool` configured by `services/worker-file-check/cmd/worker/main.go`.
+- None directly; receives `*db.Pool` configured by `services/file-check-worker/cmd/worker/main.go`.
 
 ## Test Notes
 - Integration tests (`check_repo_test.go`) against disposable PostgreSQL 17.12 (`supabase/migrations/20261125000100`–`20261125001200`):

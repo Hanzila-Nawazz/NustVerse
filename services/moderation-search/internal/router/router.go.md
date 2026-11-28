@@ -3,16 +3,6 @@
 ## Purpose
 Constructs the Chi HTTP router (`http.Handler`) for the `moderation-search` microservice (`SRCH1-9`, `MOD1-7`, `NOTF1-6`, `ADM3-5`, `PER4`, `SEC3`, `SEC4`, `SEC6`). Applies the global middleware pipeline (correlation ID, trusted real-IP resolution, structured JSON access logging, panic recovery, CORS, and >1 KB gzip compression), exposes unauthenticated `/healthz` and `/readyz` probes outside auth/rate limits, mounts all `/api/v1` search, notification, course-follow, moderation, and admin endpoints behind Supabase JWT verification, active/complete profile enforcement, IP rate limiting, and RBAC guards, and returns standardized `httputil` JSON errors for `404`/`405`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical probe paths (`/healthz` & `/readyz`)**: Replaces `/health/live` and `/health/ready` with `deps.Health.Mount(r)` (`/healthz` and `/readyz` per `services/pkg/telemetry/health.go` and `services/moderation-search/internal/handler/health.go`), optionally keeping `/health/live` and `/health/ready` only as compatibility aliases outside auth.
-  2. **Canonical `/api/v1` prefixes & Chi `{id}` syntax**: Replaces unprefixed routes and `:resourceID`/`:id` syntax with Chi v5 `/api/v1/...` routes using `{id}` (matching `httputil.ParseUUIDParam(r, "id")`, `infra/kong/kong.yml`, and `frontend/src/lib/api/client.ts`).
-  3. **Includes Notification & Course-Follow routes (`notification.go`, `NOTF1-6`)**: Mounts all 9 `/api/v1/me/notifications*`, `/api/v1/me/notification-preferences`, `/api/v1/me/course-follows`, and `/api/v1/courses/{id}/follow` endpoints owned by `NotificationHandler`.
-  4. **Adds missing Search/Moderation Admin routes (`ADM3`, `ADM5`, `MOD7`, `SRCH9`)**: Mounts `GET /api/v1/admin/moderation/escalated`, `GET /api/v1/admin/resources/hidden`, `DELETE /api/v1/admin/resources/{id}`, and `GET /api/v1/admin/no-result-queries`.
-  5. **Reconciles `catalogue-requests` and `audit-log` ownership (`catalogue.go`, `admin.go`, `audit.go`, `cmd/server/main.go`)**:
-     - `GET /api/v1/catalogue/requests/queue` and `POST /api/v1/catalogue/requests/{id}/review` are owned by `services/identity-catalogue/internal/handler/catalogue.go` (`CatalogueHandler`) so `moderation-search` does not duplicate catalogue mutations.
-     - Global `GET /api/v1/admin/audit-logs` is canonically owned by `services/identity-catalogue/internal/handler/admin.go` (`AdminHandler.ListAuditLogs`), while per-resource audit history is embedded in `GET /api/v1/moderation/resources/{id}` (`ModerationHandler.GetDetail`). If `deps.Audit` (`*handler.AuditHandler`) is optionally provided for standalone per-resource history, mount `GET /api/v1/moderation/resources/{id}/history` under `RequireAnyRole("moderator", "administrator")` without shadowing `identity-catalogue`'s `/api/v1/admin/audit-logs`.
-  6. **Enforces complete-profile and RBAC middleware (`AUTH4`, `PROF1`, `MOD1`, `ADM2`)**: Applies `middleware.RequireCompleteProfile` on `/api/v1/*` and `middleware.RequireAnyRole("moderator", "administrator")` / `middleware.RequireRole("administrator")` at the router layer alongside service-layer defense-in-depth.
 
 ## Imports
 - `log/slog`
@@ -69,12 +59,12 @@ func methodNotAllowedHandler(w http.ResponseWriter, r *http.Request)
 ## Endpoints / Logic Owned
 
 ### Global Middleware Stack (Order-Sensitive)
-1. `middleware.RequestID()` — reads/generates `X-Request-Id` and binds it to request context and response headers.
-2. `middleware.RealIP(deps.Config.Server.TrustProxy)` — extracts client IP from `X-Real-IP` / `X-Forwarded-For` only when `TRUST_PROXY=true` (Kong upstream).
-3. `middleware.AccessLog(deps.Logger)` — emits structured JSON access logs (suppresses `<400` probe noise on `/healthz`/`/readyz`, never logs `Authorization` or query bodies).
-4. `middleware.Recoverer(deps.Logger)` — recovers panics into sanitized `500 internal_error` JSON envelopes.
-5. `cors.Handler(...)` — configures `AllowedOrigins` from `deps.Config.Server.CORSAllowedOrigins`, methods `GET/POST/PUT/PATCH/DELETE/OPTIONS`, headers `Accept/Authorization/Content-Type/X-Request-Id`, `MaxAge: 300`.
-6. `middleware.Gzip(1024)` — compresses compressible JSON responses `> 1 KiB` (`PER4`).
+1. `middleware.RequestID()` ; reads/generates `X-Request-Id` and binds it to request context and response headers.
+2. `middleware.RealIP(deps.Config.Server.TrustProxy)` ; extracts client IP from `X-Real-IP` / `X-Forwarded-For` only when `TRUST_PROXY=true` (Kong upstream).
+3. `middleware.AccessLog(deps.Logger)` ; emits structured JSON access logs (suppresses `<400` probe noise on `/healthz`/`/readyz`, never logs `Authorization` or query bodies).
+4. `middleware.Recoverer(deps.Logger)` ; recovers panics into sanitized `500 internal_error` JSON envelopes.
+5. `cors.Handler(...)` ; configures `AllowedOrigins` from `deps.Config.Server.CORSAllowedOrigins`, methods `GET/POST/PUT/PATCH/DELETE/OPTIONS`, headers `Accept/Authorization/Content-Type/X-Request-Id`, `MaxAge: 300`.
+6. `middleware.Gzip(1024)` ; compresses compressible JSON responses `> 1 KiB` (`PER4`).
 
 ### Route Table
 

@@ -1,11 +1,8 @@
-# `services/worker-notification/internal/mailer/smtp.go`
+# `services/notification-worker/internal/mailer/smtp.go`
 
 ## Purpose
-Implements the SMTP email transport and MIME message/template rendering for `worker-notification` (`NOTF2`, `NOTF3`, `NOTF6`, `SEC7`, `SEC8`). Renders plain-text and auto-escaped HTML multipart notifications for uploader `changes_requested` / `rejected` decisions and daily moderator queue digests, enforces RFC 5322 header injection sanitization, supports implicit TLS (`465`), STARTTLS (`587`), and local unauthenticated SMTP (Compose Mailpit / Supabase Inbucket), and classifies permanent `5xx` SMTP rejections versus transient delivery failures.
+Implements the SMTP email transport and MIME message/template rendering for `notification-worker` (`NOTF2`, `NOTF3`, `NOTF6`, `SEC7`, `SEC8`). Renders plain-text and auto-escaped HTML multipart notifications for uploader `changes_requested` / `rejected` decisions and daily moderator queue digests, enforces RFC 5322 header injection sanitization, supports implicit TLS (`465`), STARTTLS (`587`), and local unauthenticated SMTP (Compose Mailpit / Supabase Inbucket), and classifies permanent `5xx` SMTP rejections versus transient delivery failures.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical location & zero `gomail.v2` (`services/worker-notification/internal/mailer/smtp.go`, `package mailer`)**: Supersedes the earlier thin-draft path `services/notification-worker/internal/worker/mailer.go` and eliminates `gopkg.in/gomail.v2` (`services/notification-worker/go.mod.md`, `blueprint/CHECKLIST.md`) using Go standard-library `net/smtp`, `crypto/tls`, `net/mail`, `text/template`, and `html/template`.
-- **Canonical frontend deep links (`contribute/page.tsx.md`, `notifications/page.tsx.md`)**: Both `RenderChangesRequested` and `RenderRejected` link to `<AppBaseURL>/contribute?draft=<ResourceID>` (NOT `/contribute?resource=...` or `/resources/<ResourceID>`, since rejected resources return `404` on `/resources/[id]` whereas `/contribute?draft=<id>` displays `last_review_reason` and allows replacement revisions).
 
 ## Imports
 - `bytes`
@@ -96,28 +93,28 @@ func isPermanentSMTPError(err error) bool
 
 ## Connections to Other Files
 - Configured via `config.SMTPConfig` (`Host`, `Port`, `Username`, `Password`, `FromAddress`, `FromName`, `UseTLS`, `AppBaseURL`) from `services/pkg/config/config.go` (`infra/.env.example`).
-- Constructed in `services/worker-notification/cmd/worker/main.go`.
+- Constructed in `services/notification-worker/cmd/worker/main.go`.
 - Invoked by:
-  - `services/worker-notification/internal/consumer/event_handler.go` (immediate `changes_requested` / `rejected` email dispatch)
-  - `services/worker-notification/internal/scheduler/digest.go` (exponential-backoff retries and daily `moderator_digest` dispatch).
-- Consumes `ResourceContext` / `EmailJob` fields hydrated by `services/worker-notification/internal/repository/delivery_repo.go`.
+  - `services/notification-worker/internal/consumer/event_handler.go` (immediate `changes_requested` / `rejected` email dispatch)
+  - `services/notification-worker/internal/scheduler/digest.go` (exponential-backoff retries and daily `moderator_digest` dispatch).
+- Consumes `ResourceContext` / `EmailJob` fields hydrated by `services/notification-worker/internal/repository/delivery_repo.go`.
 - Deep links in rendered emails point to canonical Next.js routes:
   - `frontend/src/app/contribute/page.tsx` (`/contribute?draft=<ResourceID>`)
   - `frontend/src/app/moderator/page.tsx` (`/moderator`)
   - `frontend/src/app/notifications/page.tsx` (`/notifications`).
 
 ## Endpoints / Logic Owned
-*(Internal worker transport & template renderer — exposes no HTTP routes directly.)*
+*(Internal worker transport & template renderer ; exposes no HTTP routes directly.)*
 
 - **Template Rendering (`RenderChangesRequested`, `RenderRejected`, `RenderModeratorDigest`)**:
   - Validates `RecipientEmail` via `net/mail.ParseAddress` (`ErrInvalidEmail` if empty/malformed).
   - Executes both `html/template` (context-aware HTML auto-escaping on `RecipientName`, `ResourceTitle`, `CourseCode`, `Reason`, and URLs) and `text/template` (`text/plain` alternative body).
   - Normalizes `base := strings.TrimRight(m.cfg.AppBaseURL, "/")`.
   - `RenderChangesRequested` (`NOTF2`):
-    - Subject: `fmt.Sprintf("[NustVerse] Changes requested: %s — %s", sanitizeHeaderValue(data.CourseCode), sanitizeHeaderValue(data.ResourceTitle))`
+    - Subject: `fmt.Sprintf("[NustVerse] Changes requested: %s ; %s", sanitizeHeaderValue(data.CourseCode), sanitizeHeaderValue(data.ResourceTitle))`
     - Body includes reviewer `Reason`, action link `<base>/contribute?draft=<ResourceID>`, and notification settings link `<base>/notifications` (`NOTF6`).
   - `RenderRejected` (`NOTF2`):
-    - Subject: `fmt.Sprintf("[NustVerse] Submission rejected: %s — %s", sanitizeHeaderValue(data.CourseCode), sanitizeHeaderValue(data.ResourceTitle))`
+    - Subject: `fmt.Sprintf("[NustVerse] Submission rejected: %s ; %s", sanitizeHeaderValue(data.CourseCode), sanitizeHeaderValue(data.ResourceTitle))`
     - Body includes rejection `Reason`, contribution review/replace link `<base>/contribute?draft=<ResourceID>`, and opt-out link `<base>/notifications`.
   - `RenderModeratorDigest` (`NOTF3`):
     - Subject: `fmt.Sprintf("[NustVerse] Daily moderation queue summary (%s)", data.DigestDate.Format("2006-01-02"))`
@@ -136,7 +133,7 @@ func isPermanentSMTPError(err error) bool
   - Issues `client.Mail(fromAddr)`, `client.Rcpt(rcptAddr)`, `client.Data()` (writes `raw` and closes writer), and `client.Quit()` (falling back to `client.Close()` on error/cancellation).
 
 ## DB Tables & Functions Touched
-- None directly (stateless MIME renderer and SMTP transport); outcomes update `public.email_deliveries` via `services/worker-notification/internal/repository/delivery_repo.go`.
+- None directly (stateless MIME renderer and SMTP transport); outcomes update `public.email_deliveries` via `services/notification-worker/internal/repository/delivery_repo.go`.
 
 ## Error Handling
 - Classifies `*textproto.Error` with `500 <= Code && Code < 600` and `ErrInvalidEmail` as `ErrPermanentSMTP` (`errors.Is(err, ErrPermanentSMTP)`) so `DigestScheduler` marks terminal failure instead of retrying permanently undeliverable addresses.
@@ -145,7 +142,7 @@ func isPermanentSMTPError(err error) bool
 
 ## Config / Env Vars
 - Consumes `config.SMTPConfig` (`services/pkg/config/config.go`, `infra/.env.example`):
-  - `SMTP_HOST` (required for `worker-notification`; e.g., `"mailpit"` locally)
+  - `SMTP_HOST` (required for `notification-worker`; e.g., `"mailpit"` locally)
   - `SMTP_PORT` (default `587` in config, `1025` for local Compose Mailpit)
   - `SMTP_USER` (optional for unauthenticated local Mailpit)
   - `SMTP_PASS` (optional for unauthenticated local Mailpit)

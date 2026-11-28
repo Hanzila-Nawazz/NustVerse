@@ -1,12 +1,8 @@
-# `services/worker-file-check/internal/extractor/text.go`
+# `services/file-check-worker/internal/extractor/text.go`
 
 ## Purpose
 Extracts plain UTF-8 text from the first 50 pages of clean `pdf`, `docx`, and `pptx` uploads without OCR (`CHK5`, `SRCH3`, `supabase/migrations/20261125000300_create_resource_uploads.sql`, `20261125000700_create_search.sql`). Populates `public.resource_files.extracted_text` and `extracted_pages` so PostgreSQL triggers (`resource_files_search`) index document body text at weight `'D'` while cleanly returning empty results (`"", 0, nil`) for `xlsx`, `jpg`, `png`, and `zip` files.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical path (`services/worker-file-check/internal/extractor/text.go`, `package extractor`)**: Supersedes the earlier thin-draft path `services/file-check-worker/internal/worker/extractor.go` (`blueprint/CHECKLIST.md`, `services/worker-file-check/internal/consumer/job_runner.go.md`).
-- **Pure-Go, zero-CGO execution**: Uses `github.com/ledongthuc/pdf` and stdlib `archive/zip` + `encoding/xml` with zero native OS binaries (matching `CGO_ENABLED=0` in `infra/docker/service.Dockerfile` and `readOnlyRootFilesystem: true` in `infra/k8s/keda-and-hpa.yml`).
-- **Clear distinction between non-text formats (`"", 0, nil`) and unknown formats (`ErrUnsupportedExtractFormat`)**: Known non-document formats (`xlsx`, `jpg`, `png`, `zip`) return `"", 0, nil` (satisfying `CHECK (extracted_pages = 0 OR detected_format IN ('pdf','docx','pptx'))`), while unrecognized format strings return `ErrUnsupportedExtractFormat`.
 
 ## Imports
 - `archive/zip`
@@ -62,13 +58,13 @@ func sanitizeExtractedText(raw string, maxBytes int) string
 ```
 
 ## Connections to Other Files
-- Constructed in `services/worker-file-check/cmd/worker/main.go`.
-- Called by `services/worker-file-check/internal/consumer/job_runner.go` (`r.extractor.Extract(tmpFile, string(inspectRes.Format), r.cfg.MaxExtractPages)`) only **after** `SignatureInspector.Inspect` (`scanner/signature.go`) and `ClamAVClient.ScanReader` (`scanner/clamav.go`) confirm the file is valid and clean (`CHK1`, `CHK2`, `CHK5`).
-- `github.com/ledongthuc/pdf` lives exclusively in `services/worker-file-check/go.mod` (explicitly kept out of `services/pkg/go.mod` per `services/pkg/go.mod.md`).
-- Returned `(extractedText, extractedPages)` is persisted by `services/worker-file-check/internal/repository/check_repo.go` (`MarkRevisionPassed`), triggering `app_private.refresh_affected_search()` (`20261125000700_create_search.sql`) upon publication.
+- Constructed in `services/file-check-worker/cmd/worker/main.go`.
+- Called by `services/file-check-worker/internal/consumer/job_runner.go` (`r.extractor.Extract(tmpFile, string(inspectRes.Format), r.cfg.MaxExtractPages)`) only **after** `SignatureInspector.Inspect` (`scanner/signature.go`) and `ClamAVClient.ScanReader` (`scanner/clamav.go`) confirm the file is valid and clean (`CHK1`, `CHK2`, `CHK5`).
+- `github.com/ledongthuc/pdf` lives exclusively in `services/file-check-worker/go.mod` (explicitly kept out of `services/pkg/go.mod` per `services/pkg/go.mod.md`).
+- Returned `(extractedText, extractedPages)` is persisted by `services/file-check-worker/internal/repository/check_repo.go` (`MarkRevisionPassed`), triggering `app_private.refresh_affected_search()` (`20261125000700_create_search.sql`) upon publication.
 
 ## Endpoints / Logic Owned
-*(Internal worker package — exposes no HTTP routes directly.)*
+*(Internal worker package ; exposes no HTTP routes directly.)*
 - **Format Dispatch & Bounds (`Extract`)**:
   - Normalizes `format = strings.ToLower(strings.TrimSpace(format))`.
   - If `format` is `"xlsx"`, `"jpg"`, `"png"`, or `"zip"`: immediately returns `"", 0, nil` (enforcing `CHECK (extracted_pages = 0 OR detected_format IN ('pdf','docx','pptx'))`).
@@ -102,7 +98,7 @@ func sanitizeExtractedText(raw string, maxBytes int) string
 - Unknown format strings return `ErrUnsupportedExtractFormat`.
 
 ## Config / Env Vars
-- Receives `maxPages` (`50`) from `RunnerConfig.MaxExtractPages` (`MAX_EXTRACT_PAGES`, default `50` in `services/worker-file-check/cmd/worker/main.go` and `infra/.env.example`).
+- Receives `maxPages` (`50`) from `RunnerConfig.MaxExtractPages` (`MAX_EXTRACT_PAGES`, default `50` in `services/file-check-worker/cmd/worker/main.go` and `infra/.env.example`).
 
 ## Test Notes
 - **Unit tests (`text_test.go`)**:
@@ -112,3 +108,10 @@ func sanitizeExtractedText(raw string, maxBytes int) string
   - Synthetic DOCX with `<w:t>`, `<w:p>`, and `<w:br w:type="page"/>` extracts separated text and respects `maxPages`.
   - Synthetic PPTX with `slide1.xml..slide60.xml` extracts slides `1..50` in numeric order (`slide2` before `slide10`).
   - `sanitizeExtractedText` removes `\x00` bytes, cleans invalid UTF-8, and truncates on valid UTF-8 rune boundaries at `maxOutputBytes`.
+
+## Merged extraction compatibility
+Optional ExtractText(ctx, path, formatOrMIME, maxPages) opens/closes a local file
+and delegates to Extract after canonical format/MIME normalization. It must retain
+the same 50-page, XML-entry and output byte limits, no OCR and scratch cleanup; do
+not introduce LibreOffice or a second parser. Tests include cancellation before
+work, malformed OOXML, oversized XML parts, page boundaries and empty documents.

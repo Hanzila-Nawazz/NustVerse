@@ -3,10 +3,6 @@
 ## Purpose
 Implements business validation, access-state enforcement, privacy rules, and Redis actor-cache invalidation for student profile onboarding, self-service updates, one-time admission batch self-correction, privacy-masked public profile lookup, and student support requests (`PROF1-6`, `SEC6`, `SEC7`, `20261125000200`, `20261125000900`). Sits between `services/identity-catalogue/internal/handler/profile.go` and `services/identity-catalogue/internal/repository/profile_repo.go`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Structured field-level validation (`db.AppError` vs `httputil.WriteValidationError`)**: `services/pkg/db/postgres.go` defines `db.AppError` with `HTTPStatus`, `Code`, `Message`, `Retryable`, and `Cause` (no `Details` map), while `frontend/src/app/onboarding/page.tsx` and `frontend/src/app/profile/page.tsx` map `err.details` (`display_name`, `programme_id`, `admission_year`, `section`, `residence`, `category`, `requested_year`, `reason`) onto inline field errors. Exporting `ValidationError` (wrapping `*db.AppError{HTTPStatus: 422, Code: "validation_error"}` with `Fields map[string]string`) allows `handler/profile.go` to emit field-level `details` via `httputil.WriteValidationError` while preserving `*db.AppError` `errors.As` compatibility.
-- **Suspended-account appeal access (`PROF5`, `20261125000900`)**: `CreateSupportRequest` and `ListMySupportRequests` explicitly require `actor.EmailVerified && actor.HasProfile` while **permitting** `actor.IsSuspended == true`, so suspended students can inspect their `suspension_reason` and submit/track `"account_issue"` appeals.
-- **Partial-profile & immutable-programme checks (`UpsertMe`)**: Checks `actor.ProgrammeID == nil` and `actor.AdmissionYear == nil` (not solely `!actor.HasProfile`) when requiring initial `ProgrammeID` / `AdmissionYear`, and rejects attempts to change an already-set `ProgrammeID` or `AdmissionYear` with `409 conflict`.
 
 ## Imports
 - `context`
@@ -65,7 +61,7 @@ func (s *ProfileService) CreateSupportRequest(ctx context.Context, actor middlew
 func (s *ProfileService) ListMySupportRequests(ctx context.Context, actor middleware.Actor, limit, offset int) ([]repository.SupportRequest, int64, error)
 ```
 
-*(Note on `GetPublicProfile` signature alignment: `services/identity-catalogue/internal/handler/profile.go.md` currently lists `GetPublicProfile(ctx, targetUserID)` without `actor`; keep or pass `actor` consistently between `handler/profile.go` and `profile_service.go` — if `router.go` enforces `Authenticate + RequireCompleteProfile`, passing `actor` provides defense-in-depth `actor.IsActiveStudent()` enforcement inside the service layer, matching `AdminService` and `CatalogueService`.)*
+*(Note on `GetPublicProfile` signature alignment: `services/identity-catalogue/internal/handler/profile.go.md` currently lists `GetPublicProfile(ctx, targetUserID)` without `actor`; keep or pass `actor` consistently between `handler/profile.go` and `profile_service.go` ; if `router.go` enforces `Authenticate + RequireCompleteProfile`, passing `actor` provides defense-in-depth `actor.IsActiveStudent()` enforcement inside the service layer, matching `AdminService` and `CatalogueService`.)*
 
 Internal helpers:
 ```go
@@ -126,7 +122,7 @@ func (s *ProfileService) invalidateActor(ctx context.Context, userID uuid.UUID)
 
 ## DB Tables & Columns Touched
 Delegates all SQL to `repository.ProfileRepository` (`services/identity-catalogue/internal/repository/profile_repo.go`):
-- `auth.users` (`id`, `email`, `email_confirmed_at` — `GetMyProfile` only)
+- `auth.users` (`id`, `email`, `email_confirmed_at` ; `GetMyProfile` only)
 - `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `section`, `residence`, `show_section`, `show_residence`, `batch_self_changes`, `suspended_at`, `suspension_reason`, `created_at`, `updated_at`)
 - `public.profile_directory` (`id`, `display_name`, `programme_id`, `school_id`, `campus_id`, `admission_year`, `section`, `residence`, `year_tag`)
 - `public.programmes`, `public.schools`, `public.campuses`, `public.user_roles`, `public.moderator_scopes`

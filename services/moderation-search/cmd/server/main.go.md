@@ -3,12 +3,6 @@
 ## Purpose
 Canonical application entrypoint for the `moderation-search` HTTP microservice (`MOD1-7`, `SRCH1-9`, `NOTF1-6`, `ADM3`, `ADM5`, `PER1`, `PER4`, `REL1`, `REL3`, `SEC3-8`, `MNT1`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling (`nustverse_backend` least-privilege role), Redis rate-limiting/actor-cache client, Supabase JWT verifier (`JWKS` + local `HS256` fallback), provider-agnostic object storage client (`MinIO` or `Azure Blob` for permanent admin deletion cleanup), NATS JetStream publisher and transactional `OutboxRelay`, repositories (`ModerationRepo`, `SearchRepo`, `NotificationRepo`), domain services, HTTP handlers, readiness health checker, and Chi router, then coordinates concurrent HTTP serving and outbox relaying with Kubernetes-compatible readiness draining and graceful shutdown.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical entrypoint (`services/moderation-search/cmd/server/main.go`)**: Built as `./cmd/server` by `infra/docker/service.Dockerfile` (`SERVICE=moderation-search`, `HEALTH_PORT=8083`) and `infra/docker-compose.yml` (`:8083`), superseding the earlier `services/moderation-search/cmd/main.go` draft (`blueprint/CHECKLIST.md`).
-- **Health checker & TLS/host wiring**: Uses `handler.NewHealthChecker(version, pool, rdb, natsClient, logger)` (`services/moderation-search/internal/handler/health.go`) instead of raw `telemetry.NewChecker`, enables TLS (`MinVersion: tls.VersionTLS12`) in `newRedisClient` when `REDIS_TLS=true`, binds `net.JoinHostPort(cfg.Server.Host, cfg.Server.Port)` (default `0.0.0.0:8083`, `PORT` with `MS_PORT` fallback), and passes `middleware.WithTrustProxy(cfg.Server.TrustProxy)` to `middleware.NewLimiter`.
-- **Graceful drain ordering (`OutboxRelay` outlives `http.Server` drain)**: Derives `relayCtx` from `context.WithoutCancel(ctx)` rather than the `SIGINT`/`SIGTERM`-cancelled `errgroup` context so `OutboxRelay` continues flushing `public.event_outbox` rows committed by in-flight moderation reviews while `srv.Shutdown(shutdownCtx)` drains active HTTP connections, cancelling `relayCtx` only after `srv.Shutdown` completes.
-- **Consolidated audit & catalogue-request ownership**: Passes `Audit: nil` to `router.New` (`services/moderation-search/internal/router/router.go`) because global `GET /api/v1/admin/audit-logs` and `/api/v1/catalogue/requests/*` are owned by `services/identity-catalogue`, while per-resource audit history is embedded in `ModerationHandler.GetDetail` (`GET /api/v1/moderation/resources/{id}`).
-- **Least-privilege DB role & Go microservices baseline (`AGENTS.md`, `docs/database/application-schema.md`)**: Connects via `DATABASE_URL` as `nustverse_backend` (never `SUPABASE_SERVICE_ROLE_KEY` bypass). *(Note: submitted SRS/AGENTS proposed a NestJS modular monolith; this blueprint implements Go 1.24 microservices against the same Supabase PostgreSQL 17.12 schema.)*
 
 ## Imports
 - `context`
@@ -69,7 +63,7 @@ func parseSearchLogNoResults() (bool, error)
 - Built as a static `CGO_ENABLED=0` binary by `infra/docker/service.Dockerfile` (`SERVICE=moderation-search`, `HEALTH_PORT=8083`) and `services/moderation-search/Dockerfile`; routed behind Kong (`infra/kong/kong.yml` -> `http://moderation-search:8083`); orchestrated by `infra/docker-compose.yml` and `infra/k8s/keda-and-hpa.yml`.
 
 ## Endpoints / Logic Owned
-*(Process entrypoint — mounts all routes via `services/moderation-search/internal/router/router.go` and listens on `net.JoinHostPort(cfg.Server.Host, cfg.Server.Port)`, default `0.0.0.0:8083`:)*
+*(Process entrypoint ; mounts all routes via `services/moderation-search/internal/router/router.go` and listens on `net.JoinHostPort(cfg.Server.Host, cfg.Server.Port)`, default `0.0.0.0:8083`:)*
 - **Mounted Surface Summary**:
   - **Probes (no user JWT, no rate limit)**: `GET /healthz`, `GET /readyz`.
   - **Search (`Authenticate + RequireCompleteProfile + SearchIPPolicy(60/min)`)**: `GET /api/v1/search`, `GET /api/v1/search/suggestions` (`DefaultIPPolicy`).
@@ -93,7 +87,7 @@ func parseSearchLogNoResults() (bool, error)
   - Traps `SIGINT` and `SIGTERM` via `sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)`.
   - Creates independent `relayCtx, cancelRelay := context.WithCancel(context.WithoutCancel(ctx))` and runs `http.Server` + `OutboxRelay` under an `errgroup`:
     1. Goroutine 1 runs `srv.ListenAndServe()` (treating `http.ErrServerClosed` as `nil`).
-    2. Goroutine 2 runs `outboxRelay.Run(relayCtx)` (claims `public.event_outbox` rows via `FOR UPDATE SKIP LOCKED`, safely co-running alongside `resource` and `worker-file-check`).
+    2. Goroutine 2 runs `outboxRelay.Run(relayCtx)` (claims `public.event_outbox` rows via `FOR UPDATE SKIP LOCKED`, safely co-running alongside `resource` and `file-check-worker`).
     3. Shutdown watcher waits on `<-sigCtx.Done()` (or unexpected goroutine failure):
        - Calls `healthChecker.SetDraining(true)` so `GET /readyz` immediately returns `503 {"status":"draining",...}`.
        - Calls `srv.Shutdown(shutdownCtx)` bounded by `cfg.Server.ShutdownTimeout` (default `15 * time.Second`) so active search, notification, and moderation requests drain.

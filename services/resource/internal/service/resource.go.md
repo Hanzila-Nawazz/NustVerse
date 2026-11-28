@@ -3,19 +3,6 @@
 ## Purpose
 Business logic and service-contract specification for the full NustVerse resource lifecycle: draft authoring, quarantine direct-upload presigning and byte-size verification, idempotent submission and revision replacement, owner metadata edits, published resource viewing, same-course related discovery, clean-bucket signed downloads/previews, and student interactions (`UPL1-8`, `CHK1`, `CHK7`, `RES1-7`, `MOD5`, `SEC5`, `20261125000300`, `20261125000500`, `20261125000600`, `20261125000800`, `20261125001000`, `20261125001100`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Consolidation into `upload_service.go` and `resource_service.go` (`blueprint/CHECKLIST.md`, `services/resource/cmd/server/main.go.md`)**:
-  - In the canonical `services/resource` architecture, this combined interface is split cleanly into two cohesive services:
-    - `services/resource/internal/service/upload_service.go` (`UploadService`: quota, drafts, owner metadata edits, revisions, quarantine upload sessions, file completion, draft file removal, and submission/replacement).
-    - `services/resource/internal/service/resource_service.go` (`ResourceService`: published resource detail, related resources, clean-bucket download/preview presigning, bookmarks, helpful votes, and reports).
-  - If `services/resource/internal/service/resource.go` is retained during refactoring (e.g., as a unified facade or package-level interface), it **must** expose the exact reconciled methods, `middleware.Actor`, `repository.*` DTOs, and `storage.Client` contracts below rather than duplicating or contradicting `upload_service.go` and `resource_service.go`.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Transactional outbox instead of direct NATS `upload.submitted` publishing (`20261125000600`, `20261125000800`, `REL3`)**: Earlier stub claimed *"After `Submit`, publishes `upload.submitted` event to NATS JetStream."* **False!** `app_private.submit_resource` inserts into `public.file_check_jobs`, whose `AFTER INSERT` trigger `file_check_jobs_outbox` (`app_private.enqueue_workflow_event()`) atomically inserts **`topic = 'resource.check_requested'`** into `public.event_outbox` in the same DB transaction; `events.OutboxRelay` (`services/pkg/events/outbox.go`) then publishes `nustverse.resource.check_requested` to JetStream stream `NUSTVERSE_EVENTS`. This service has **zero** direct NATS publisher calls on `Submit`.
-  2. **Unified revision + submit flow replaces separate `SubmitReplacement` (`20261125000800`, `upload.go.md`)**: Replacing files or a link on a `published`, `changes_requested`, `rejected`, `check_failed`, or `archived` resource calls `CreateRevision` (keeping `resources.current_revision_id` on the published version while uploads proceed) and then `Submit` with `revision_id`, invoking `app_private.submit_resource(actor_id, resource_uuid, request_key, revision_uuid)`. Only upon `Submit` does the listing transition to `'processing'` and disappear from search until re-approved (`application-schema.md`).
-  3. **Drafts allow incomplete fields & open catalogue requests block submission (`UPL6`, `20261125001100`)**: `CreateDraft` and `UpdateDraft` accept partial payloads (`offering_id`, `resource_type_id`, `title` may be `NULL` in `'draft'`). `Submit` verifies `HasOpenCatalogueRequest(resourceID) == false` (`422 catalogue_request_pending`), complete offering/type/title (`5..120` chars), active `resource_types.is_active`, sharing confirmation (`sharing_rights_confirmed_at`), and completed uploads.
-  4. **Link URLs allow `http://` and `https://` (`20261125000300`)**: Earlier stub restricted to HTTPS only; PostgreSQL `resource_revisions` `CHECK` constraint enforces `link_url ~* '^https?://[^/[:space:]]+[^[:space:]]*$'` (`http` or `https`, matching `UPL3` / `upload_service.go`).
-  5. **Canonical clean download signature (`RES2`, `RES3`, `CHK7`)**: Replaces `GetDownloadURL(ctx, actorID, fileID) (string, error)` with `CreateDownloadURL(ctx, actor, resourceID, fileID, DownloadURLInput) (DownloadURLResponse, error)` which inserts `public.resource_downloads`, verifies `fileRef.ResourceID == resourceID`, coerces `"inline"` preview to `false` for non-`pdf`/`jpg`/`png` formats, and presigns strictly against `storage.BucketClean` (`<= 5m`).
-  6. **Canonical `middleware.Actor`, `storage.Client`, and `repository.*` DTOs**: Replaces raw `actorID uuid.UUID` and `model.*` stubs with `middleware.Actor`, `storage.Client` (`MinIO` or `Azure Blob`), and `repository.*` / `service.*` structs.
 
 ## Imports
 - `context`
@@ -84,7 +71,7 @@ func NewCompositeFacade(upload *UploadService, resource *ResourceService) *Compo
 - Outbox events triggered by `Submit` are relayed asynchronously by `events.OutboxRelay` in `services/resource/cmd/server/main.go`.
 
 ## Endpoints / Logic Owned
-*(Service layer — owns no HTTP routes directly; enforces business invariants across `/api/v1/me/*` and `/api/v1/resources/*`.)*
+*(Service layer ; owns no HTTP routes directly; enforces business invariants across `/api/v1/me/*` and `/api/v1/resources/*`.)*
 - **Profile & Ownership Gates (`AUTH4`, `PROF1`, `UPL7`)**:
   - Every authoring, viewing, download, and interaction method requires `actor.IsActiveStudent()` (email verified, profile complete, not suspended).
   - Owners can view/edit their own drafts/contributions; moderators and administrators may inspect unpublished resources via `GetResource` (`includeUnpublishedForPrivileged = true`), while regular students receive `404` on non-`published` items.

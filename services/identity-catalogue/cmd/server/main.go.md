@@ -3,9 +3,6 @@
 ## Purpose
 Canonical application entrypoint for the `identity-catalogue` HTTP microservice (`AUTH1-5`, `PROF1-6`, `CAT1-6`, `ADM1-5`, `MOD1`, `REL1`, `SEC3`, `SEC4`, `SEC8`, `MNT1`). Wires environment configuration, structured JSON logging (`log/slog`), PostgreSQL 17.12 connection pooling, Redis rate-limiting/actor-cache client, Supabase JWT verifier, readiness health checker, repositories (`ProfileRepo`, `CatalogueRepo`, `AdminRepo`), domain services, HTTP handlers (`AuthHookHandler`, `ProfileHandler`, `CatalogueHandler`, `AdminHandler`), and Chi router, then serves HTTP traffic with Kubernetes-compatible readiness draining and graceful shutdown.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical entrypoint vs legacy `cmd/main.go`**: Built as `./cmd/server` by `infra/docker/service.Dockerfile` (`SERVICE=identity-catalogue`, `HEALTH_PORT=8081`) and `infra/docker-compose.yml` (`blueprint/CHECKLIST.md`). Supersedes the legacy `services/identity-catalogue/cmd/main.go` draft.
-- **Reconciles `NewLimiter`, `ProfileService`/`AdminService`, and `router.Dependencies` wiring**: Passes `middleware.WithTrustProxy(cfg.Server.TrustProxy)` to `middleware.NewLimiter`, injects `*redis.Client` into `NewProfileService` and `NewAdminService` (for `InvalidateActorCache`) while `NewCatalogueService` takes `(catalogueRepo, logger)`, binds `cfg.Server.Addr()` (`PORT` with `IC_PORT` fallback, default `8081`), and validates `cfg.Auth.AuthHookSecret != ""` at startup because `identity-catalogue` owns `POST /internal/auth/hooks/before-user-created` (`AUTH1`).
 
 ## Imports
 - `context`
@@ -58,7 +55,7 @@ func newRedisClient(ctx context.Context, cfg config.RedisConfig) (*redis.Client,
 - Built as a static `CGO_ENABLED=0` binary by `infra/docker/service.Dockerfile` (`SERVICE=identity-catalogue`, `HEALTH_PORT=8081`) and orchestrated by `infra/docker-compose.yml` (`:8081`) and `infra/k8s/keda-and-hpa.yml` (HPA + PDB).
 
 ## Endpoints / Logic Owned
-*(Process entrypoint — registers all routes via `services/identity-catalogue/internal/router/router.go` and listens on `cfg.Server.Addr()`, default `0.0.0.0:8081`:)*
+*(Process entrypoint ; registers all routes via `services/identity-catalogue/internal/router/router.go` and listens on `cfg.Server.Addr()`, default `0.0.0.0:8081`:)*
 - **Mounted Surface Summary**:
   - **Probes & Auth Hook (no user JWT)**: `GET /healthz`, `GET /readyz`, `GET /api/v1/auth/allowed-domains`, `POST /internal/auth/hooks/before-user-created` (`RequireAuthHookSecret`).
   - **Authenticated Onboarding & Support Appeals (`Authenticate`)**: `GET/PUT /api/v1/me/profile`, `POST/GET /api/v1/me/support-requests`.

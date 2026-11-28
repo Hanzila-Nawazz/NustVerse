@@ -3,17 +3,6 @@
 ## Purpose
 Defines canonical Go domain models, filter/sort/format enumerations, JSON wire DTOs, and pure validation helpers for academic resource search, filter-only browsing, prefix typeahead suggestions, and zero-result search analytics (`SRCH1-9`, `ADM5`, `PER1`, `PER4`, `20261125000700`, `20261125000800`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical DTO placement (`services/moderation-search/internal/repository/search_repo.go`, `services/moderation-search/internal/service/search_service.go`, `services/moderation-search/internal/handler/search.go`)**:
-  - In `services/moderation-search/cmd/server/main.go.md` and `blueprint/CHECKLIST.md`, these structs live directly in `repository` (`SearchParams`, `SearchResultItem`, `SearchResultPage`, `SearchSuggestion`, `NoResultQuerySummary`) and `service` (`SearchInput`).
-  - If `services/moderation-search/internal/model/search.go` is retained as a shared `package model` file (imported by handlers/services/repositories or type-aliased cleanly), its structs, JSON tags, and constants **must** match the exact PostgreSQL schema and canonical HTTP contracts below rather than the earlier thin stub.
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Optional `Query` (`q`) for filter-only browsing (`handler/search.go.md`, `search_service.go.md`)**: Removes `validate:"required,min=1"` on `Query`. Empty `q` is valid when browsing by `course_id`, `school_id`, `programme_id`, `instructor_id`, `type_id`, `term_id`, or `format` (with default `"relevance"` normalizing to `"newest"`).
-  2. **Canonical `Format` field (`format`, NOT `file_type`) & valid format enum (`20261125000300`, `20261125000700`)**: Replaces `FileType` (which erroneously listed `"link"`) with `Format *string` (`json:"format,omitempty"`) matching `public.resource_files.detected_format` (`"pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip"`). `"link"` is a `content_kind` on `public.resource_revisions`, not a `detected_format`.
-  3. **Canonical `SearchResultItem` & `SearchResultPage` (`search_repo.go.md`, `frontend/src/lib/api/types.ts.md`, `PER1`)**: Replaces thin `SearchResult` (`Rank`, `CourseName`, `Snippet`, `FileTypes`) with exact hydrated fields (`ID`, `CourseID`, `CourseCode`, `CourseTitle`, `SchoolID`, `SchoolAbbr`, `TermID`, `TermSeason`, `TermYear`, `InstructorID`, `InstructorName`, `ResourceTypeID`, `ResourceTypeName`, `ContentKind`, `FileFormats`, `FileCount`, `TotalBytes`, `Tags`, `UploaderID`, `UploaderName`, `UploaderYearTag`, `HelpfulCount`, `BookmarkCount`, `DownloadCount`, `IsBookmarked`, `HasVotedHelpful`, `Score`, `PublishedAt`) and lookahead `SearchResultPage` (`Items`, `Page`, `PerPage: 20`, `HasMore`, omitting `total` to avoid expensive GIN/trigram `COUNT(*)` queries). Note: `app_private.search_resources` returns `(resource_id, score, helpful, published_at)` with no `Snippet` column.
-  4. **Canonical `SearchSuggestion` (`20261125000800`)**: Replaces `Suggestion { Text, Score }` with `SearchSuggestion { Kind, ID, Label }` matching `app_private.search_suggestions(query_text, actor)` (`TABLE(kind text, id uuid, label text)` where `kind` is `"course" | "instructor"`).
-  5. **Adds `NoResultQuerySummary` (`ADM5`, `SRCH9`, `20261125000700`)**: Models aggregated `public.search_no_results` (`id`, `query`, `created_at` — no `actor_id` column) rows for `GET /api/v1/admin/no-result-queries`.
-  6. **Preserves SQL course-code normalization (`20261125000700`)**: Go only trims whitespace and validates rune length `<= 200`; `app_private.search_resources` normalizes embedded course codes (`CS 330` / `CS-330` -> `CS330`) inside `websearch_to_tsquery('simple', ...)` while preserving raw trigram text.
 
 ## Imports
 - `strings`
@@ -129,7 +118,7 @@ func NormalizeSearchQuery(raw string) (string, bool)
 - Follows the same `package model` pattern as `services/moderation-search/internal/model/moderation.go`.
 
 ## Endpoints / Logic Owned
-*(Pure model/value-object file — owns no HTTP routes or SQL queries directly.)*
+*(Pure model/value-object file ; owns no HTTP routes or SQL queries directly.)*
 - **`IsValidSearchSort(raw string)`**:
   - Trims and lowercases `raw`; empty defaults to `SortRelevance`, otherwise checks membership in `{"relevance", "newest", "helpful"}`.
 - **`IsValidFileFormat(raw string)`**:

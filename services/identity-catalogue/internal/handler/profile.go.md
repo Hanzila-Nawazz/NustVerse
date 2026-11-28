@@ -3,20 +3,6 @@
 ## Purpose
 Exposes HTTP JSON handlers for student profile onboarding/lookup/updates, one-time admission batch self-correction, privacy-masked public user profiles, and student support request intake/history (`PROF1-6`, `SEC6`, `SEC7`, `20261125000200`, `20261125000900`). Extracts the authenticated `middleware.Actor`, decodes strict JSON payloads via `httputil`, delegates validation and Redis cache invalidation to `service.ProfileService`, and provides the package-local `actorOrUnauthorized` helper shared across `services/identity-catalogue/internal/handler/`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical `/api/v1` paths & Chi `{id}` syntax (`cmd/server/main.go.md`, `cmd/main.go.md`, `frontend/src/lib/api/client.ts.md`)**: Replaces `/profiles/me`, `POST /profiles`, `PATCH /profiles/me`, `/profiles/me/batch`, and `/profiles/:userID` with:
-     - `GET /api/v1/me/profile` (`GetMe`)
-     - `PUT /api/v1/me/profile` (`UpsertMe` — idempotent onboarding + self-service update)
-     - `POST /api/v1/me/batch` (`ChangeOwnBatch`)
-     - `GET /api/v1/users/{id}` (`GetPublicProfile`)
-     - `POST /api/v1/me/support-requests` (`CreateSupportRequest`)
-     - `GET /api/v1/me/support-requests` (`ListMySupportRequests`)
-  2. **Canonical `ProfileServicer` & DTOs (`service/profile_service.go.md`, `repository/profile_repo.go.md`)**: Replaces `ProfileService` / `model.Profile` with `ProfileServicer` consuming `service.UpsertProfileInput` and `service.CreateSupportRequestInput` and returning `repository.MyProfile`, `repository.PublicProfile`, and `repository.SupportRequest`.
-  3. **Uses `middleware.ActorFromContext` via `actorOrUnauthorized` (NOT `UserIDFromContext`)**: Allows `GetMe`, `UpsertMe`, `CreateSupportRequest`, and `ListMySupportRequests` to serve authenticated users before profile completion (onboarding) and while suspended (`account_issue` appeals), whereas `ChangeOwnBatch` and `GetPublicProfile` are protected by `RequireCompleteProfile`.
-  4. **`ChangeOwnBatch` returns `200 OK` with updated `repository.MyProfile`**: Matches `api.profile.changeOwnBatch` in `frontend/src/lib/api/client.ts.md` and `ProfileService.ChangeOwnBatch` in `profile_service.go.md`.
-  5. **Owns student support endpoints (`PROF5`, `support.go.md`)**: In `cmd/server/main.go.md`, `ProfileHandler` serves `POST/GET /api/v1/me/support-requests` directly (while `AdminHandler` serves `/api/v1/admin/support-requests*`); if `handler/support.go` is mounted separately in `router.go`, do not double-register the same paths.
-  6. **Standardized `httputil` envelopes & error handling**: Replaces deprecated `pkg/response` and `pkg/errors` with `httputil.DecodeJSON`, `httputil.ParseUUIDParam`, `httputil.ParsePagination`, `httputil.WriteJSON`, and `httputil.WriteAppError`.
 
 ## Imports
 - `context`
@@ -112,7 +98,7 @@ None directly in handler; delegates through `ProfileService` -> `ProfileRepo` to
 - `public.programmes`, `public.schools`, `public.campuses`, `public.user_roles`, `public.moderator_scopes`
 - `public.support_requests` (`id`, `user_id`, `category`, `requested_year`, `reason`, `status`, `reviewed_by`, `review_reason`, `reviewed_at`, `created_at`)
 - `public.resources`, `public.helpful_votes` (for `PROF6` public counts)
-- `auth.users` (`id`, `email`, `email_confirmed_at` — `GetMe` only; never returned on `GetPublicProfile`)
+- `auth.users` (`id`, `email`, `email_confirmed_at` ; `GetMe` only; never returned on `GetPublicProfile`)
 - SQL function `app_private.change_own_batch(uuid, smallint)`.
 
 ## Error Handling

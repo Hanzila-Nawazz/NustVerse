@@ -3,13 +3,6 @@
 ## Purpose
 Authenticated academic course directory and cascading browser served at `/courses` (`CAT1`, `CAT2`, `CAT6`, `SRCH1`, `SRCH2`, `NOTF4`, `PER2`, `PER4`). Lets verified students browse NUST courses across the Campus -> School -> Programme hierarchy, filter by normalized course code (`CS 330` / `CS-330` / `cs330`), title, or alias, follow/unfollow courses for new-resource notifications, and jump straight into course offerings or published resources.
 
-**Architectural & Contradiction Reconciliation**:
-- **Route-group & Shell Alignment (`AppShell` vs legacy `(app)/layout.tsx`)**: `(app)` is a Next.js App Router route group omitted from URLs, so this file serves **`/courses`**. Per `frontend/src/app/(app)/moderator/page.tsx.md` and `frontend/src/components/layout/AppShell.tsx`, pages wrap content in `<AppShell initialProfile={profile}>` rather than relying on the deprecated `(app)/layout.tsx` (`Navbar`/`Sidebar`), and must not collide with any duplicate `frontend/src/app/courses/page.tsx`.
-- **Fixes 4 contradictions from the earlier thin stub**:
-  1. **Canonical API client & DTOs (`client.ts`, `types.ts`, `catalogue_repo.go`)**: Replaces `frontend/src/lib/api/identity.ts` and unbacked `offering_count`/`resource_count` card fields with canonical `api` methods (`api.profile.getMe`, `api.catalogue.listCampuses`, `listSchools`, `listProgrammes`, `listCourses`, `api.notifications.listCourseFollows`, `followCourse`, `unfollowCourse`) and canonical `Course` DTO fields (`id`, `school_id`, `school_abbreviation`, `code`, `normalized_code`, `title`, `is_active`). *(Note: `public.courses` and `repository.Course` do not currently return pre-aggregated offering or resource counts; if needed later, extend `CatalogueRepo.ListCourses` explicitly rather than assuming unbacked fields.)*
-  2. **No semester grouping (`CAT2` approved refinement, `PROJECT_CONTEXT.md`, `academic-catalogue.md`)**: Shared courses (`public.programme_courses`) render freely under every linked programme without any semester grouping or curriculum history.
-  3. **Defaults to student's programme but allows unrestricted cross-school browsing (`CAT2`, `academic-catalogue.md`)**: Pre-selects `profile.campus_id`, `profile.school_id`, and `profile.programme_id` on initial hydration while letting the student clear any level to browse all campuses, schools, and programmes across NUST.
-  4. **Explicit `20`/page pagination & normalized search (`PER4`, `SRCH1`, `SRCH2`)**: Paginates `api.catalogue.listCourses` (`per_page: 20`) with `pagination.has_more` and supports debounced `q` filtering matched against `normalized_code`, `title`, and `course_aliases`.
 
 ## Imports
 - `"use client"` directive at top of file.

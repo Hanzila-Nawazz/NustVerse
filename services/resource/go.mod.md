@@ -3,13 +3,6 @@
 ## Purpose
 Go module manifest for the `resource` HTTP microservice (`UPL1-8`, `RES1-7`, `MOD5`, `CHK7`, `REL3`, `SEC5`, `MNT1`). Declares the canonical module import path, pins the Go toolchain version to match container builds, declares direct external dependencies, and wires the local `replace` directive to `services/pkg` so standalone `GOWORK=off` Docker builds resolve shared infrastructure packages deterministically without relying on `go.work`.
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes five inconsistencies from the earlier thin draft:
-  1. **Canonical module path**: Uses `module github.com/nustverse/nustverse/services/resource` (replacing `github.com/nustverse/resource`), matching all internal package imports across `services/resource/cmd/server/main.go` and `services/resource/internal/{handler,service,repository,router}/*.go`.
-  2. **Go toolchain version (`go 1.24`)**: Aligns with `golang:1.24-alpine` in `services/resource/Dockerfile` and `infra/docker/service.Dockerfile` (superseding `go 1.25` in `services/go.work`).
-  3. **Removes `go.uber.org/zap`**: All NustVerse Go services use standard-library `log/slog` JSON logging via `services/pkg/middleware/logging.go`.
-  4. **Storage & NATS abstraction (`minio-go/v7` and `nats.go` are indirect via `services/pkg`, `AGENTS.md`)**: `services/resource` imports `services/pkg/storage` (`storage.Client` supporting both MinIO and Azure Blob SAS) and `services/pkg/events` (`events.OutboxRelay`), rather than coupling directly to `github.com/minio/minio-go/v7` or `github.com/nats-io/nats.go`.
-  5. **Adds `services/pkg` `replace` and full direct dependencies**: `services/resource/Dockerfile` builds with `GOWORK=off`, requiring `require github.com/nustverse/nustverse/services/pkg v0.0.0` plus `replace github.com/nustverse/nustverse/services/pkg => ../pkg`, along with direct imports `google/uuid`, `jackc/pgx/v5`, `redis/go-redis/v9`, and `golang.org/x/sync`, and listens on `PORT` (default `8082`, fallback `RS_PORT`).
 
 ## Module Definition & Exports
 ```go
@@ -19,6 +12,7 @@ go 1.24
 
 require (
 	github.com/go-chi/chi/v5 v5.2.1
+	github.com/go-chi/cors v1.2.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nustverse/nustverse/services/pkg v0.0.0
@@ -28,7 +22,7 @@ require (
 
 replace github.com/nustverse/nustverse/services/pkg => ../pkg
 ```
-*(Exact patch versions and cryptographic checksums are locked in `services/resource/go.sum` during `go mod tidy`.)*
+Checksums will be committed in go.sum during implementation.
 
 ## Imports / Direct & Transitive Dependencies
 | Package | Direct / Indirect | Purpose in `resource` |
@@ -50,7 +44,7 @@ replace github.com/nustverse/nustverse/services/pkg => ../pkg
 
 ## Endpoints / Logic Owned
 - **Module Boundary & Dependency Hygiene**:
-  - Keeps `resource` isolated from `identity-catalogue` (catalogue/admin CRUD), `moderation-search` (FTS/moderation), ClamAV/PDF/OOXML scanning (`worker-file-check`), and SMTP email libraries (`worker-notification`).
+  - Keeps `resource` isolated from `identity-catalogue` (catalogue/admin CRUD), `moderation-search` (FTS/moderation), ClamAV/PDF/OOXML scanning (`file-check-worker`), and SMTP email libraries (`notification-worker`).
   - Enforces storage-provider independence (`AGENTS.md`): switching between MinIO (`STORAGE_PROVIDER=minio`) and Azure Blob (`STORAGE_PROVIDER=azure_blob`) requires zero changes to `services/resource/go.mod` or `services/resource/internal/*`.
 - **Standalone Container Build Contract**:
   - `replace github.com/nustverse/nustverse/services/pkg => ../pkg` enables deterministic `CGO_ENABLED=0 GOOS=linux GOWORK=off go build -trimpath -o /out/resource ./cmd/server` when `services/` is supplied as the Docker build context.

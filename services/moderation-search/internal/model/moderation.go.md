@@ -3,16 +3,6 @@
 ## Purpose
 Defines canonical Go domain models, decision/status enumerations, JSON payloads, and pure validation helpers for resource moderation queues, quarantine-safe resource inspection, hidden-resource administration, immutable `public.audit_log` inspection, and read-only compatibility representations of two-stage catalogue requests (`MOD1-7`, `CHK7`, `ADM3`, `ADM4`, `CAT5`, `20261125000400`, `20261125000500`, `20261125001100`).
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical DTO placement & service boundary**:
-  - In `services/moderation-search/cmd/server/main.go.md`, `moderation_repo.go.md`, `moderation_service.go.md`, and `handler/moderation.go.md`, these structs live directly inside `repository` (`moderation_repo.go`, `audit.go`) and `service` (`moderation_service.go`), while `catalogue_requests` CRUD/review belongs to `services/identity-catalogue` (`catalogue_repo.go` / `handler/catalogue.go`) and global `/api/v1/admin/audit-logs` querying belongs to `services/identity-catalogue/internal/handler/admin.go`.
-  - When `services/moderation-search/internal/model/moderation.go` is retained as a shared `package model` file (imported by handlers/services/repos or type-aliased from `repository`/`service`), its structs and enums **must** match the exact PostgreSQL migrations and canonical API contracts below rather than the earlier thin stub.
-- **Fixes 5 contradictions from the earlier thin stub**:
-  1. **Removes non-existent `ModerationReview` (`"approve" | "request_changes" | "reject"`)**: There is no `moderation_reviews` table. Pending queue timing comes from `public.moderation_queue` (`resource_id`, `course_id`, `pending_since`, `escalation_at` = `pending_since + 72h`), legal decisions in `app_private.review_resource` (`20261125000400`) are **`"published" | "changes_requested" | "rejected" | "hidden" | "archived"`**, and every decision is recorded in `public.audit_log`.
-  2. **Fixes `AuditEntry` / `AuditLogEntry` SQL columns (`20261125000400`)**: Replaces non-existent `TargetType` / `TargetID` with exact `public.audit_log` columns **`EntityType` (`entity_type`)** and **`EntityID` (`entity_id`)**, adds **`ActorName`** (`LEFT JOIN public.profiles`, preserving system actions where `actor_id IS NULL`) and **`Details json.RawMessage`** (`details jsonb NOT NULL DEFAULT '{}'`), and adds `AuditLogFilter`.
-  3. **Fixes `CatalogueRequest` schema & status enum (`20261125000400`, `20261125001100`)**: Replaces `DraftID`, `RequestType`, `RequestedText`, and `"declined"` with exact `public.catalogue_requests` fields: `ResourceID` (`resource_id`), `ProgrammeID` (`programme_id`), `Kind` (`"course" | "instructor" | "term" | "resource_type"`), `ProposedName` (`proposed_name`), `ProposedCode` (`proposed_code`), `Details` (`details`), `Status` (`"pending_moderator" | "pending_admin" | "approved" | "rejected"` — **NOT** `"declined"`), `ResolvedCourseID`, `ResolvedInstructorID`, `ResolvedTermID`, `ResolvedResourceTypeID`, `ReviewedBy`, `ReviewedAt`, and `ReviewReason`.
-  4. **Enforces quarantine-safe inspection (`CHK7`)**: `ModerationFileDetail` marks internal storage locators (`StorageProvider`, `StorageContainer`, `ObjectKey`) with `json:"-"` so presigned quarantine download URLs or internal object paths are never serialized to clients.
-  5. **Adds JSON struct tags & complete queue/detail models**: Adds `ModerationQueueItem`, `ModerationQueueFilter`, `ModerationDuplicateFlag`, `ModerationReportItem`, `ModerationAuditItem`, `ModerationResourceDetail`, `HiddenResourceSummary`, `ReviewResourceInput`, and `StorageObjectRef` aligned with `frontend/src/lib/api/types.ts`.
 
 ## Imports
 - `encoding/json`
@@ -243,7 +233,7 @@ func DecisionRequiresReason(d ModerationDecision) bool
 - `AuditLogEntry` and `AuditLogFilter` mirror `services/identity-catalogue/internal/repository/admin_repo.go`.
 
 ## Endpoints / Logic Owned
-*(Pure model/value-object package — owns no HTTP routes or SQL queries directly.)*
+*(Pure model/value-object package ; owns no HTTP routes or SQL queries directly.)*
 - **`IsValidModerationDecision(d string)`**:
   - Normalizes `strings.ToLower(strings.TrimSpace(d))` and checks membership in `{"published", "changes_requested", "rejected", "hidden", "archived"}`.
 - **`DecisionRequiresReason(d ModerationDecision)`**:

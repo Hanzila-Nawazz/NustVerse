@@ -3,10 +3,6 @@
 ## Purpose
 Next.js App Router root layout wrapping every public, authentication, onboarding, student, moderator, and administrator route in NustVerse (`MNT1`, `PER2`, `SEC7`, `SEC8`). Configures the `<html lang="en">` root, loads `Inter` and `JetBrains_Mono` via `next/font/google`, imports global Tailwind CSS tokens matching the NustVerse design system (`frontend/tailwind.config.ts`), defines canonical SEO/viewport `metadata`, and wraps page trees in a client-boundary `<Providers>` shell (`QueryClientProvider` without leaking per-request React Query caches or server-only secrets).
 
-**Architectural & Contradiction Reconciliation**:
-- **Removes deprecated `AuthProvider` / `useAuth` stub**: Canonical frontend blueprints (`frontend/src/middleware.ts`, `frontend/src/components/layout/AppShell.tsx`, `frontend/src/app/(auth)/login/page.tsx`, `frontend/src/app/(auth)/verify/page.tsx`) do **not** wrap the entire application in a global `useAuth` context provider. Session state is enforced at the edge by `frontend/src/middleware.ts` via `@supabase/ssr` cookies, client tokens come from `frontend/src/lib/supabase/client.ts` (`getAccessToken`, `subscribeAuthState`), and authenticated pages fetch `api.profile.getMe()` inside `<AppShell>`. Removing `AuthProvider` from `RootLayout` ensures public routes (`/`, `/login`, `/register`, `/verify`) never trigger unauthenticated profile requests or block static/SSR rendering.
-- **Preserves Server Component boundary for `metadata` & `viewport`**: In Next.js 15 App Router, `export const metadata` cannot coexist with `"use client"`. `RootLayout` stays a pure Server Component and delegates `QueryClientProvider` instantiation (`useState(() => new QueryClient(...))`) to a lightweight client boundary (`Providers` / `QueryProvider`) so React Query hooks (`useSearch`, `useResource`) work cleanly alongside `AppShell` without sharing one global `QueryClient` across SSR requests.
-- **Aligns fonts & palette with `frontend/tailwind.config.ts`**: Exposes CSS variables `--font-inter` (bound to `heading`/`body`) and `--font-jetbrains-mono` (bound to `mono`) and applies the light surface palette (`bg-[#F8F9FA] text-[#212529]`).
 
 ## Imports
 - `import type { Metadata, Viewport } from "next"`
@@ -22,7 +18,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: {
-    default: "NustVerse — Academic Resource Platform",
+    default: "NustVerse ; Academic Resource Platform",
     template: "%s | NustVerse",
   },
   description:

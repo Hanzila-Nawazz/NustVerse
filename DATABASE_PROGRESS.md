@@ -79,3 +79,14 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Tests run and results (or not run):
 - Open issues / blockers:
 - Next action:
+
+## Blueprint consistency checkpoint - 28 November 2026
+- Task/branch: Markdown-only reconciliation on `docs/reconcile-blueprints`; explicitly authorized commit, no push.
+- Consolidated workers into `services/file-check-worker` and `services/notification-worker`, where the module blueprints already lived. Merged detailed consumers, scanners/extraction, repositories, SMTP and digest contracts; removed duplicate worker trees and fixed references, workspace, build and scaler names.
+- Aligned six Go module paths/Go 1.24, API ports 8081/8082/8083, worker probes 8080, typed shared config and env examples. Added missing CORS dependency declarations and callback/health route blueprints. No executable files or dependencies were installed.
+- Resolved stale gateway paths and overlapping route ownership, documented safe offline Kong configuration rendering, and retained obsolete/misplaced Markdown as explicit references instead of competing code targets. Removed duplicate frontend routes and conflicting package declarations.
+- Preserved migration-defined tables, columns, helpers, outbox topics and event payloads. All 12 migration files remain unchanged; no migration or database operation was needed.
+- Verification passed: 3,780 local static assertions over 148 active blueprint targets, 97 API route/method contracts, 19 unique Next.js URLs, and 42 tables plus two views. Checks covered YAML, schema identifiers, module/workspace paths, duplicate exports/routes, gateway routing/JWT scope, ports, env coverage, local Markdown links and Markdown-only scope. `git diff --check` passed. All 12 unique pinned external Go dependency versions were verified through the permitted package registry without downloads/installations beyond small manifest metadata.
+- Go build/vet/test and frontend npm build were not run: this phase has no executable Go modules, frontend package manifest or generated application code. No Docker jobs, remote database connections or remote service calls occurred; registry metadata was the only permitted external access.
+- Open gates: project/SRS baseline describes a NestJS modular monolith while the supplied implementation blueprints describe Go services. Team confirmation is required before implementation. Restricted backend/worker grants and hosted asymmetric JWT verification at Kong remain separate release decisions; no approval was inferred here.
+- Next action: review `blueprint/CONSISTENCY.md` and the refreshed checklist, confirm the architecture gate, then implement a bounded approved phase with its required build/test commands. SQL/Auth/storage/worker integration remains unverified by this documentation phase.

@@ -3,12 +3,6 @@
 ## Purpose
 Exposes HTTP JSON handlers for full-text/trigram academic resource search, filter-only browsing, prefix typeahead suggestions, and administrator no-result search query analytics (`SRCH1-9`, `ADM5`, `PER1`, `PER4`). Extracts the authenticated `Actor`, parses and validates query parameters, delegates business logic to `service.SearchService`, and returns standardized `httputil` JSON envelopes.
 
-**Architectural & Contradiction Reconciliation**:
-- Updates the earlier thin stub to match `services/moderation-search/internal/service/search_service.go`, `services/moderation-search/internal/repository/search_repo.go`, `frontend/src/lib/api/client.ts`, and `frontend/src/app/search/page.tsx`:
-  - Canonical paths use the `/api/v1` prefix: `GET /api/v1/search`, `GET /api/v1/search/suggestions`, and `GET /api/v1/admin/no-result-queries` (`ADM5`).
-  - Query param is `format` (`pdf|docx|pptx|xlsx|jpg|png|zip`), NOT `file_type`.
-  - Keyword `q` is **optional** on `GET /api/v1/search` to support filter-only browsing (e.g., browsing all published notes for a `course_id`), overriding the earlier `validate:"required,min=1"` draft on `model/search.go`.
-  - Pagination uses fixed `20` items per page (`SRCH7`, `SRCH8`) with lookahead `pagination.has_more` (`total` omitted on search to avoid costly GIN/trigram count queries per `PER1`).
 
 ## Imports
 - `context`

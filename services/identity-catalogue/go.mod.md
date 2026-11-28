@@ -3,13 +3,6 @@
 ## Purpose
 Go module manifest for the `identity-catalogue` HTTP microservice (`AUTH1-5`, `PROF1-6`, `CAT1-6`, `ADM1-5`, `MOD1`, `MNT1`, `SEC3`, `SEC4`, `SEC8`). Declares the canonical module import path, pins the Go toolchain version to match container builds, declares direct external dependencies (including `go-redis/v9` for actor cache invalidation and rate limiting), and wires the local `replace` directive to `services/pkg` so standalone `GOWORK=off` Docker builds resolve shared packages deterministically without relying on `go.work`.
 
-**Architectural & Contradiction Reconciliation**:
-- Fixes five contradictions from the earlier thin stub:
-  1. **Canonical module path**: Uses `module github.com/nustverse/nustverse/services/identity-catalogue` (replacing `github.com/nustverse/identity-catalogue`), matching all imports in `services/identity-catalogue/cmd/server/main.go` and `services/identity-catalogue/internal/{handler,service,repository,router}/*.go`.
-  2. **Go toolchain version (`go 1.24`)**: Aligns with `golang:1.24-alpine` in `infra/docker/service.Dockerfile` and `services/moderation-search/go.mod.md` (superseding `go 1.25` in `services/go.work` and `services/identity-catalogue/Dockerfile`).
-  3. **Removes `go.uber.org/zap`**: All NustVerse Go services use standard-library `log/slog` JSON logging via `services/pkg/middleware/logging.go`.
-  4. **Adds `github.com/redis/go-redis/v9` & `services/pkg` `replace`**: `services/identity-catalogue/cmd/server/main.go`, `internal/service/profile_service.go`, and `internal/service/admin_service.go` directly import `github.com/redis/go-redis/v9` for IP rate limiting and `auth:actor:{userID}` cache invalidation, and `infra/docker/service.Dockerfile` builds with `GOWORK=off` requiring `require github.com/nustverse/nustverse/services/pkg v0.0.0` + `replace github.com/nustverse/nustverse/services/pkg => ../pkg`.
-  5. **Canonical entrypoint & port**: Entrypoint is `./cmd/server` (`services/identity-catalogue/cmd/server/main.go`), listening on `PORT` (with legacy `IC_PORT` fallback, default `8081`).
 
 ## Exports / Module Definition
 ```go
@@ -19,6 +12,7 @@ go 1.24
 
 require (
 	github.com/go-chi/chi/v5 v5.2.1
+	github.com/go-chi/cors v1.2.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nustverse/nustverse/services/pkg v0.0.0
@@ -27,7 +21,7 @@ require (
 
 replace github.com/nustverse/nustverse/services/pkg => ../pkg
 ```
-*(Exact patch versions and checksums are locked in `services/identity-catalogue/go.sum` during `go mod tidy`.)*
+Checksums will be committed in go.sum during implementation.
 
 ## Imports / Direct & Transitive Dependencies
 | Package | Direct / Indirect | Purpose in `identity-catalogue` |

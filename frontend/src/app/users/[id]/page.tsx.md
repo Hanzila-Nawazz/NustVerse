@@ -3,9 +3,6 @@
 ## Purpose
 Privacy-aware public student contributor profile page at `/users/[id]` (`PROF3`, `PROF6`, `SEC7`, `supabase/migrations/20261125000200_create_users_and_roles.sql`). Displays a verified student's public academic identity (`display_name`, computed `year_tag`, `campus_code`, `school_abbreviation`, `programme_name`, `admission_year`), conditionally visible optional fields (`section`, `residence` only when opted in and returned by `public.profile_directory`), and contribution impact counters (`published_resource_count`, `helpful_vote_total`) inside `<AppShell>`, without ever exposing private email addresses, account status, or unpublished contributions.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical API & Shell integration**: Uses `api.profile.getPublicProfile(id)` and `api.profile.getMe()` from `frontend/src/lib/api/client.ts` (NOT deprecated `frontend/src/lib/api/identity.ts`), consumes `PublicProfile` / `MyProfile` from `frontend/src/lib/api/types.ts`, and wraps content in `<AppShell initialProfile={me}>` (`frontend/src/components/layout/AppShell.tsx`).
-- **Permissive 8-4-4-4-12 UUID guard**: Validates route param `id` against standard hexadecimal UUID syntax (`/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i`, matching Go `uuid.Parse` in `httputil.ParseUUIDParam`) so valid synthetic seed UUIDs and RFC 4122 UUIDs both resolve cleanly while malformed IDs short-circuit without hitting the API.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -44,7 +41,7 @@ function formatResidenceLabel(residence?: string): string | null;
 - Links to `/profile` (`"Edit Privacy & Profile"`), `/contribute` (`"Manage Contributions"`), and `/search` (`"Back to Search"` / browse published resources).
 
 ## Endpoints / Logic Owned
-*(Next.js App Router client page at `/users/[id]` — owns no backend API routes.)*
+*(Next.js App Router client page at `/users/[id]` ; owns no backend API routes.)*
 
 - **UUID Guard & Concurrent Fetch (`loadProfile`)**:
   - Reads `id` from `useParams<{ id: string }>()`.

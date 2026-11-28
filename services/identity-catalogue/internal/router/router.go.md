@@ -3,14 +3,6 @@
 ## Purpose
 Constructs the Chi HTTP router (`http.Handler`) for the `identity-catalogue` microservice (`AUTH1-5`, `PROF1-6`, `CAT1-6`, `MOD1`, `ADM1-5`, `PER4`, `SEC3-6`). Applies the global middleware pipeline (correlation ID, trusted real-IP resolution, structured JSON access logging, panic recovery, CORS, and >1 KB gzip compression), exposes unauthenticated `/healthz` and `/readyz` probes and public `GET /api/v1/auth/allowed-domains`, protects the internal Supabase Before User Created webhook with `RequireAuthHookSecret`, enforces tiered authentication (`Authenticate` alone for onboarding/suspended-account support appeals vs `Authenticate + RequireCompleteProfile` for catalogue browsing and public profiles vs `RequireAnyRole` / `RequireRole` for moderator/administrator endpoints), and returns standardized `httputil` JSON errors on `404`/`405`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 6 contradictions from the earlier thin stub**:
-  1. **Canonical probe paths (`/healthz` & `/readyz`)**: Replaces `/health/live` and `/health/ready` with `deps.Health.Mount(r)` (`/healthz` and `/readyz` per `services/pkg/telemetry/health.go` and `cmd/server/main.go.md`), optionally keeping `/health/live` and `/health/ready` only as unauthenticated compatibility aliases if legacy Compose checks still reference them.
-  2. **Canonical `/api/v1` prefixes & Chi `{id}` syntax (`cmd/server/main.go.md`, `profile.go.md`, `admin.go.md`, `client.ts.md`)**: Replaces `/profiles/me`, `/profiles/:userID`, `/catalogue/**`, `/support`, `/admin/catalogue/**`, and `/admin/support/:id/review` with the full canonical `/api/v1/*` surface (including `GET /api/v1/auth/allowed-domains`, `POST /internal/auth/hooks/before-user-created`, `/api/v1/me/*`, `/api/v1/users/{id}`, `/api/v1/catalogue/*`, and `/api/v1/admin/*`).
-  3. **Tiered auth gates for onboarding & suspended appeals (`PROF5`, `profile.go.md`, `support.go.md`)**: `GET/PUT /api/v1/me/profile` and `POST/GET /api/v1/me/support-requests` require `Authenticate(deps.Verifier)` **without** `RequireCompleteProfile` so newly registered users can complete onboarding (`/onboarding`) and suspended students can inspect their status and submit `"account_issue"` appeals. `POST /api/v1/me/batch`, `GET /api/v1/users/{id}`, and all `/api/v1/catalogue/*` routes enforce `RequireCompleteProfile`.
-  4. **Standardized `pkg/middleware` + `go-chi/cors` (`logging.go.md`, `ratelimit.go.md`, `auth.go.md`)**: Replaces `zap` and `chi/middleware.RealIP` with `middleware.RequestID()`, `middleware.RealIP(deps.Config.Server.TrustProxy)`, `middleware.AccessLog(deps.Logger)`, `middleware.Recoverer(deps.Logger)`, `cors.Handler(...)`, and `middleware.Gzip(1024)`.
-  5. **Admin RBAC via `middleware.RequireRole("administrator")` (NOT `profileRepo.HasRole`)**: Uses `middleware.RequireRole("administrator")` and `middleware.RequireAnyRole("moderator", "administrator")` backed by `Actor` loaded once by `Authenticate` (plus defense-in-depth checks inside `AdminService` and `CatalogueService`).
-  6. **Reconciles `ProfileHandler` / `AdminHandler` vs optional `SupportHandler`**: `Dependencies` wires `AuthHook`, `Profile`, `Catalogue`, and `Admin` (`cmd/server/main.go.md`), with optional `Support *handler.SupportHandler` (`nil` by default) mounted without double-registering `/api/v1/me/support-requests` or `/api/v1/admin/support-requests*`.
 
 ## Imports
 - `log/slog`
@@ -68,12 +60,12 @@ func methodNotAllowedHandler(w http.ResponseWriter, r *http.Request)
 ## Endpoints / Logic Owned
 
 ### Global Middleware Stack (Order-Sensitive)
-1. `middleware.RequestID()` — propagates/generates `X-Request-Id`.
-2. `middleware.RealIP(deps.Config.Server.TrustProxy)` — reads `X-Real-IP`/`X-Forwarded-For` only when `TRUST_PROXY=true`.
-3. `middleware.AccessLog(deps.Logger)` — structured JSON request logs (`method`, `path`, `status`, `duration_ms`, `actor_id`), suppressing `<400` probe noise and never logging tokens or emails (`SEC7`).
-4. `middleware.Recoverer(deps.Logger)` — catches panics into sanitized `500 internal_error` JSON responses.
-5. `cors.Handler(...)` — restricts `AllowedOrigins` from `deps.Config.Server.CORSAllowedOrigins`, methods `GET/POST/PUT/PATCH/DELETE/OPTIONS`, headers `Accept/Authorization/Content-Type/X-Request-Id`, `MaxAge: 300`.
-6. `middleware.Gzip(1024)` — compresses compressible JSON responses `> 1 KiB` (`PER4`).
+1. `middleware.RequestID()` ; propagates/generates `X-Request-Id`.
+2. `middleware.RealIP(deps.Config.Server.TrustProxy)` ; reads `X-Real-IP`/`X-Forwarded-For` only when `TRUST_PROXY=true`.
+3. `middleware.AccessLog(deps.Logger)` ; structured JSON request logs (`method`, `path`, `status`, `duration_ms`, `actor_id`), suppressing `<400` probe noise and never logging tokens or emails (`SEC7`).
+4. `middleware.Recoverer(deps.Logger)` ; catches panics into sanitized `500 internal_error` JSON responses.
+5. `cors.Handler(...)` ; restricts `AllowedOrigins` from `deps.Config.Server.CORSAllowedOrigins`, methods `GET/POST/PUT/PATCH/DELETE/OPTIONS`, headers `Accept/Authorization/Content-Type/X-Request-Id`, `MaxAge: 300`.
+6. `middleware.Gzip(1024)` ; compresses compressible JSON responses `> 1 KiB` (`PER4`).
 
 ### Route Table
 
@@ -93,7 +85,7 @@ func methodNotAllowedHandler(w http.ResponseWriter, r *http.Request)
 | `POST` | `/api/v1/me/support-requests` | `deps.Profile.CreateSupportRequest` (or `deps.Support.CreateRequest`) | Submit batch correction / account appeal / feedback |
 | `GET` | `/api/v1/me/support-requests` | `deps.Profile.ListMySupportRequests` (or `deps.Support.ListMyRequests`) | List caller's own support requests |
 
-#### Active Complete-Profile Student & Catalogue Routes (`Authenticate + RequireCompleteProfile + DefaultIPPolicy`)
+#### Student & Catalogue Routes (`Authenticate + RequireCompleteProfile + DefaultIPPolicy`)
 | Method | Path | Role Guard | Handler |
 |---|---|---|---|
 | `POST` | `/api/v1/me/batch` | Active student | `deps.Profile.ChangeOwnBatch` |
@@ -143,3 +135,10 @@ func methodNotAllowedHandler(w http.ResponseWriter, r *http.Request)
   - Incomplete or suspended actor can reach `GET /api/v1/me/profile` and `POST /api/v1/me/support-requests`, but receives `403 profile_incomplete` / `403 account_suspended` on `GET /api/v1/catalogue/campuses` and `GET /api/v1/users/{id}`.
   - Non-admin actor receives `403 forbidden` on `/api/v1/admin/*`, and non-moderator student receives `403 forbidden` on `GET /api/v1/catalogue/requests/queue`.
   - Unknown routes return `404`, wrong HTTP methods return `405`, and `> 1 KiB` JSON responses gzip cleanly (`PER4`).
+
+## Onboarding exception
+GET /api/v1/catalogue/campuses, /api/v1/catalogue/schools and
+/api/v1/catalogue/programmes use Authenticate plus verified-email and non-suspended
+account guards, without RequireCompleteProfile. Otherwise a new student cannot
+choose the required programme. All other catalogue routes retain the complete
+profile guard. Both service and gateway preserve these exact paths.

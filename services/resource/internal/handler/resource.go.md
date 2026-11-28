@@ -3,9 +3,6 @@
 ## Purpose
 Exposes canonical HTTP JSON handlers for viewing published resource details, discovering related same-course resources, and generating short-lived (`<= 5 min`) clean-bucket presigned download or inline preview URLs (`RES1-3`, `RES7`, `CHK7`, `SEC5`, `SEC6`, `20261125000300`, `20261125000500`). Parses Chi UUID path and query parameters, enforces authenticated active-student context, normalizes JSON arrays, and delegates business logic and presigning to `service.ResourceService`. Also defines package-local `actorOrUnauthorized` and `parseOptionalLimitQuery` helpers shared across `services/resource/internal/handler/`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Canonical handler vs legacy `download.go` (`router.go.md`, `cmd/server/main.go.md`, `download.go.md`)**: `ResourceHandler` is the canonical owner of `POST /api/v1/resources/{id}/files/{fileId}/download-url` alongside `GET /api/v1/resources/{id}` and `GET /api/v1/resources/{id}/related`. If `services/resource/internal/handler/download.go` is also kept in `package handler`, `services/resource/internal/router/router.go` avoids double-registering the download-url route.
-- **Quarantine & clean-bucket invariant (`CHK7`, `SEC5`, `20261125000500`)**: `ResourceDetail.Files` strips internal `storage_provider`, `storage_container`, and `object_key` (`json:"-"`), hides unpublished/quarantined files from ordinary students (`404 not_found`), and `CreateDownloadURL` strictly requires `r.status = 'published'`, `f.revision_id = r.current_revision_id`, `f.storage_state = 'clean'`, and `f.check_status = 'passed'` via `app_private.require_downloadable_file()`.
 
 ## Imports
 - `context`

@@ -3,9 +3,6 @@
 ## Purpose
 Student resource authoring, draft management, published metadata editing, revision replacement, and upload-quota tracking workspace at `/contribute` (`UPL1-8`, `CAT5`, `CHK6`, `MOD3`, `SEC6`, `20261125000300`, `20261125000800`, `20261125001000`, `20261125001100`). Embeds `<UploadForm />` inside `<AppShell>`, loads optional `?draft=<uuid>` contributions for resuming or editing, provides a status-filterable `"My Contributions"` list with draft deletion, surfaces reviewer reasons (`changes_requested`, `rejected`, `check_failed`) and linked catalogue request statuses, and enforces Next.js 15 `<Suspense>` boundaries around `useSearchParams()`.
 
-**Architectural & Contradiction Reconciliation**:
-- **Archived-resource replacement alignment (`20261125000300`, `20261125000800`, `20261125001000`, `resource_repo.go.md`)**: Aligns `canEditOrReplace(status)` with PostgreSQL state-machine rules: `processing`, `pending_review`, and `hidden` are strictly read-only (`false`), `published` exposes dual-mode `"metadata_only"` / `"replace_revision"` tabs, `archived` permits `"replace_revision"` only (because `app_private.edit_contribution` excludes `'archived'` while `CreateRevision` and `app_private.submit_resource` permit `'archived' -> 'processing'`), and `draft` / `changes_requested` / `rejected` / `check_failed` render `"draft"` authoring/resubmission mode.
-- **Filter query & account-gate parity (`client.ts.md`, `AppShell.tsx.md`)**: Maps `statusFilter === "all"` to `undefined` when calling `api.upload.listMyContributions`, and handles `403 email_not_verified` alongside `401`, `403 profile_incomplete`, and `403 account_suspended`.
 
 ## Imports
 - `"use client"` directive at top of file.
@@ -54,7 +51,7 @@ function canEditOrReplace(status: ResourceStatus): boolean;
   - `frontend/src/app/dashboard/page.tsx` (`contributionHref` -> `/contribute?draft=<id>`)
   - `frontend/src/app/resources/[id]/page.tsx` (`"Edit / Replace Resource"` -> `/contribute?draft=<id>`)
   - `frontend/src/app/search/page.tsx` empty state (`/contribute`)
-  - `services/worker-notification/internal/mailer/smtp.go` email deep links (`/contribute?draft=<id>`).
+  - `services/notification-worker/internal/mailer/smtp.go` email deep links (`/contribute?draft=<id>`).
 - Navigates to `/resources/[id]` (`frontend/src/app/resources/[id]/page.tsx`) for published items or updates `?draft=<id>` via `router.replace`.
 
 ## Endpoints / Logic Owned

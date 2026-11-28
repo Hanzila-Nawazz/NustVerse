@@ -3,19 +3,13 @@
 ## Purpose
 Public landing page served at `/` (`AUTH4`, `PER2`, `SEC7`, `PROJECT_CONTEXT.md`). Introduces NustVerse's verified NUST academic resource sharing model, guides new visitors into registration (`/register`) or sign-in (`/login`), explains the moderation/antivirus quality pipeline (`CHK1–7`, `MOD1–7`) and course-offering organization (`CAT1–6`, `SRCH1–9`), and renders statically with zero unauthenticated API calls or student/resource data exposure.
 
-**Architectural & Contradiction Reconciliation**:
-- **Fixes 4 contradictions from the earlier thin stub**:
-  1. **Canonical auth links (`/login` and `/register`, NOT `/auth/login` or `/auth/register`)**: Aligns with Next.js App Router `(auth)` route-group resolution (`frontend/src/app/(auth)/login/page.tsx`, `frontend/src/app/(auth)/register/page.tsx`, `frontend/src/middleware.ts`).
-  2. **Zero fake or unauthenticated DB statistics (`PROJECT_CONTEXT.md`, `SEC3`)**: Guests cannot browse resources or query `/api/v1/*` endpoints. Replaces the stub's live-count `"Statistics — placeholder"` with static platform-architecture highlights and the SEECS pilot baseline (`"SEECS Pilot"`, `"20+ Core Courses"`, `"ClamAV & SHA-256 Checked"`, `"5-Min Signed Links"`) without making backend HTTP requests or displaying fabricated live counters.
-  3. **Coordinates cleanly with `frontend/src/middleware.ts` & `layout.tsx`**: `middleware.ts` permits unauthenticated visitors on `/` (`isLandingPath`), routes unverified sessions to `/login?verify=1`, incomplete profiles to `/onboarding`, and suspended accounts to `/profile?suspended=1`; if `middleware.ts` allows an active complete user onto `/` (or redirects them to `/dashboard`), keeping `page.tsx` a pure static Server Component guarantees sub-second TTFB (`PER2`) and clean `<main id="main-content">` skip-link compatibility with `frontend/src/app/layout.tsx`.
-  4. **Applies NustVerse design tokens (`frontend/tailwind.config.ts`)**: Uses `brand-primary` (`#1E3A5F`), `brand-secondary` (`#2D7DD2`), `brand-accent` (`#F4A261`), `brand-surface` (`#F8F9FA`), `brand-text` (`#212529`), `rounded-card` (`12px`), `font-heading` (`Inter`), and `font-mono` (`JetBrains Mono`).
 
 ## Imports
 - `import type { Metadata } from "next"`
 - `import Link from "next/link"`
 - `import { BookOpen, CheckCircle2, FileCheck2, Lock, Search, ShieldCheck, Upload } from "lucide-react"`
 
-*(Server Component — **no** `"use client"` directive, **no** `createClient()` / `api.*` calls.)*
+*(Server Component ; **no** `"use client"` directive, **no** `createClient()` / `api.*` calls.)*
 
 ## Exports
 ```tsx
@@ -24,7 +18,7 @@ import type { Metadata } from "next";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "NustVerse — Academic Resource Platform for NUST Students",
+  title: "NustVerse ; Academic Resource Platform for NUST Students",
   description:
     "Discover and share course-organized past papers, notes, and study materials verified for NUST students.",
 };
@@ -50,8 +44,8 @@ const PILOT_HIGHLIGHTS: ReadonlyArray<{ label: string; value: string }>;
 - Styled with Tailwind theme tokens defined in `frontend/tailwind.config.ts`.
 - Edge session handling coordinated by `frontend/src/middleware.ts` (allows unauthenticated `/` traffic; gates `/dashboard`, `/courses`, `/search`, `/contribute`, `/resources/*`, `/profile`, `/moderator`, `/admin`).
 - Navigates visitors via `<Link>` to:
-  - `/register` (`frontend/src/app/(auth)/register/page.tsx`) — `"Get Started"` / `"Create NUST Account"` primary CTA
-  - `/login` (`frontend/src/app/(auth)/login/page.tsx`) — `"Sign In"` secondary CTA
+  - `/register` (`frontend/src/app/(auth)/register/page.tsx`) ; `"Get Started"` / `"Create NUST Account"` primary CTA
+  - `/login` (`frontend/src/app/(auth)/login/page.tsx`) ; `"Sign In"` secondary CTA
   - *(Does **not** link guests directly to `/search` or `/resources/*`, respecting `PROJECT_CONTEXT.md` guest restriction).*
 
 ## Endpoints / Logic Owned

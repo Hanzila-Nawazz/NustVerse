@@ -32,4 +32,12 @@ Follow the [local setup guide](docs/database/local-development.md) for prerequis
 
 Work on a feature branch and open a pull request for a teammate to review before merging into `main`. Keep each change focused and describe its purpose and verification. Never commit secrets or real student data.
 
-Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. Add frontend, backend, and worker directories as their code is introduced.
+Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory is the API-only Next.js backend blueprint; services/ contains NATS Go worker blueprints. Application code is not yet implemented.
+
+## Approved API architecture
+Backend only: Kong -> Next.js route handlers in frontend/src/app/api/v1 -> Supabase PostgreSQL/Auth,
+with Redis, private MinIO and NATS-fed Go file-check/notification workers. No UI. Older NestJS/Go HTTP
+blueprints are superseded by the owner decision of 28 November 2026.
+See [endpoint inventory](blueprint/ENDPOINTS.md), [implementation checklist](blueprint/CHECKLIST.md)
+and [architecture reconciliation](blueprint/CONSISTENCY.md). Markdown sibling files define future code;
+checked blueprint targets are design coverage, not passing runtime implementation.

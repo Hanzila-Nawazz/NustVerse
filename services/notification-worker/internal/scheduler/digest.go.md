@@ -150,3 +150,8 @@ Receives `SchedulerConfig` populated in `services/notification-worker/cmd/worker
   - `SweepPendingEmails` marks successful deliveries via `MarkEmailSent`, schedules bounded backoff (`1m`, `5m`, `15m`, `45m`) on transient SMTP errors, and invokes `MarkEmailTerminalFailure` on `mailer.ErrPermanentSMTP`, `mailer.ErrInvalidEmail`, or `job.Attempts >= 5`.
   - Opted-out users (`EmailEnabled == false`), deleted-resource jobs (`ResourceID == nil`), and moderator digests with `LoadModeratorDigestCounts` returning `pending == 0` all call `SuppressEmailDelivery` without calling `mailer.Send` (`NOTF6`).
   - `Run` exits with `nil` promptly when `ctx` is cancelled.
+
+## Backend-only delivery contract
+Set EmailMessage.DeliveryID=job.ID before Send. Templates include resource IDs/reasons and queue counts,
+with no links to removed UI pages. SMTP success followed by DB failure may resend; do not claim transport
+exactly once. Notification preference changes are checked immediately before send, not cached indefinitely.

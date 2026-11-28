@@ -1,6 +1,6 @@
 # Application database
 
-The local database holds the academic catalogue and the records that support the NustVerse application. The frontend, NestJS handlers, and background workers will use this schema as they are integrated.
+The local database holds the academic catalogue and the records that support the NustVerse application. The API-only Next.js route handlers in frontend/src/app/api/v1 and NATS-fed Go workers will use this schema as they are integrated. Owner decision dated 28 November 2026 supersedes NestJS and Go public HTTP handlers; this phase builds no UI.
 
 | Migration | Purpose |
 | --- | --- |
@@ -31,16 +31,26 @@ Students can follow courses and set email preferences. Workers will relay the sa
 
 Batch corrections use `support_requests` alongside account issues, feedback and other queries. The migration renamed the original table in place so request IDs, previous reviews and historical audit references survive. `reason` holds the student's request text and `review_reason` holds the administrator's decision. Future intake must check the verified requester and apply the existing self-correction policy.
 
-NestJS can call `app_private.edit_contribution` with the verified actor and the complete desired title, description and tag ID list. A metadata edit preserves the current revision and publication state. Changing a file or link starts a new revision and temporarily removes the public listing until reapproval.
+The Next API can call `app_private.edit_contribution` with the verified actor and the complete desired title, description and tag ID list. A metadata edit preserves the current revision and publication state. Changing a file or link starts a new revision and temporarily removes the public listing until reapproval.
 
-For missing course, instructor, term or resource type options, `app_private.request_contribution_option` records the typed text against the student's draft. Moderators see it in the catalogue request queue. Administrators resolve escalated requests to a catalogue entry. The form should keep a draft with a pending required option in draft and offer the resolved choice when the student resumes. NestJS and the form still need to wire this behavior, including showing the requester their review reason and validating the selected offering on submission.
+For missing course, instructor, term or resource type options, `app_private.request_contribution_option` records the typed text against the student's draft. Moderators see it in the catalogue request queue. Administrators resolve escalated requests to a catalogue entry. The Next API must keep pending required options in draft, return resolved choices/review reasons to its consumer, and validate the selected offering on submission. A future frontend consumes this API; no form is implemented in this phase.
 
 Support and catalogue review helpers write decisions and their audit entries together. A declined catalogue request or a resource rejection or change request requires a reason. Existing moderation and automatic hiding flows also write to the audit log. Future administrative role, suspension and catalogue write endpoints must record their actions in the same transaction. Keep routine draft edits, searches and bookmarks out of the audit log.
 
-- All application tables remain closed to the browser API and the ordinary Supabase application roles. NestJS must verify JWTs and bind each operation to the verified actor. Decide the backend connection role and narrow privileges before exposing endpoints. Database-owner test calls are useful for local SQL verification.
+- All application tables remain closed to the browser API and the ordinary Supabase application roles. The Next API must verify JWTs and bind each operation to the verified actor. Decide the backend connection role and narrow privileges before exposing endpoints. Database-owner test calls are useful for local SQL verification.
 - Allowed domains are checked by a database helper. Supabase Auth signup integration, including activating domain and email verification rules, remains pending. Passwords stay in Supabase Auth.
-- The backend and workers still need handlers for file checks, equivalent-file resolution, signed URLs, request intake, admin removal and audit, event relay, notification delivery, and API authorization. The download records count issued download URLs. Already issued URLs remain subject to their short expiry.
+- The Next API and workers still need implementations for file checks, equivalent-file resolution, signed URLs, request intake, admin removal and audit, event relay, notification delivery, and API authorization. The download records count issued download URLs. Already issued URLs remain subject to their short expiry.
 - Defaults are September academic rollover, Year 4 before Senior in five-year programmes, and a 15-new-resource daily quota in Pakistan time. Drafts and replacement revisions do not consume quota. Moderator authority follows linked programme courses. Batch is stored on appointments and does not limit which uploaded papers a moderator can see. Confirm this interpretation and the defaults before backend rollout.
 - Search ranking boosts use initial weights in SQL. Local concurrency checks passed for submission retries, duplicate hash claims, and reports. Representative search load testing remains pending. No-result logging can be enabled by the backend after deciding which queries to retain.
 
 Open [local Studio](http://127.0.0.1:54323/project/default/editor) and select the `public` schema to inspect these tables. Synthetic fixtures in `supabase/tests/resource_workflow.sql` verify the main link submission and review path and roll back at the end.
+
+## Final architecture boundary (28 November 2026)
+Next owns Auth/JWT/RBAC, catalogue/profile/support/admin/resource/search/moderation/notification HTTP,
+validated parameterized pg transactions, MinIO presigning, Redis limits and OpenAPI/Swagger.
+Go file-check-worker consumes resource.check_requested; notification-worker consumes resource.status_changed
+and runs the durable event_outbox relay plus background delivery/digest timers. Jobs use existing fields and
+helpers; no new job tables or event topics. SQL search triggers remain authoritative for visibility/indexing.
+Application tables/views/helpers remain closed until approved restricted Next and worker grants are added
+through a forward migration. No database-owner fallback; no browser direct table access or password columns.
+The re-plan changes no schema, migration or remote state. Exact HTTP contracts are in blueprint/ENDPOINTS.md.

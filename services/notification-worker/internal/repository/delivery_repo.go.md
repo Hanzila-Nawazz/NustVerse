@@ -75,7 +75,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
 - Uses `db.Pool` (`WithTx`, `WithReadTx`, `MapPGError`, `*db.AppError`) from `services/pkg/db/postgres.go`.
 - Constructed in `services/notification-worker/cmd/worker/main.go`.
 - Consumed by `services/notification-worker/internal/consumer/event_handler.go` and `services/notification-worker/internal/scheduler/digest.go`.
-- Produces rows in `public.notifications` read by `services/moderation-search/internal/repository/notification_repo.go`.
+- Produces rows in `public.notifications` read by `frontend/src/lib/domain/notifications.ts`.
 
 ## Endpoints / Logic Owned
 *(Repository layer ; exposes no HTTP routes directly; implements all 12 `DeliveryRepository` persistence operations.)*

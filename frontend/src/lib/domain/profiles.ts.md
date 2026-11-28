@@ -1,0 +1,29 @@
+# `frontend/src/lib/domain/profiles.ts`
+
+## Purpose and exports
+Server-only `profiles` module. Export `operations` with the following asynchronous methods, each
+`(ctx: RequestContext, input: validated operation input): Promise<documented response DTO or void>`.
+RequestContext contains requestId, verified Actor (unless public), abort signal and injected dependencies;
+raw request/cookies are never stored globally. Import shared DTOs/validation, db transaction helpers,
+Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serialization.
+
+- `getMyProfile` (GET /api/v1/me/profile): Read own auth.users email/confirmation and public.profiles, user_roles, moderator_scopes; absence of profile returns onboarding state, never creates a row on GET. Return 200 MyProfile. Jobs: none.
+- `upsertMyProfile` (PUT /api/v1/me/profile): Upsert own public.profiles after hierarchy/active programme validation. Programme and admission_year required at initial completion. Do not accept roles, suspensions or batch_self_changes. Existing admission_year changes use change_own_batch, never overwrite through upsert. Return 200 MyProfile. Jobs: none.
+- `changeOwnBatch` (POST /api/v1/me/batch): Call app_private.change_own_batch(actor_id,new_year); one self-change, repeat same value is idempotent, further corrections use support. Return 200 MyProfile. Jobs: none.
+- `getPublicProfile` (GET /api/v1/users/{id}): Select public.profile_directory with published upload/helpful aggregates; section/residence follow visibility; never expose email. Published uploads are listed by GET /api/v1/users/{id}/resources. Return 200 PublicProfile. Jobs: none.
+
+## Authorization and persistence
+All actor identifiers come from validated JWT sub and current DB status, never request fields.
+Recheck active profile, platform role, course scope and ownership inside write transactions; read endpoints
+also enforce their guard. Use public table/helper names exactly as migrations define them. All SQL parameters
+bound, all sorts/tables selected from compile-time allowlists; lock order consistent for concurrent operations.
+Lock resource before revision/file/session and mutations; append audit within the same transaction as admin
+or moderation changes. No service_role or database-owner workaround for closed grants.
+Never expose signed URLs, auth.user email or storage identifiers through generic DTO spread.
+
+## Errors, env and tests
+Use AppError codes from ENDPOINTS; SQLSTATE 42501 maps forbidden, 23505 conflict, 23514 validation,
+P0002 not_found; P0001 business helpers use operation-specific explicit mapping, never raw exception text.
+Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
+all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
+validate exact output schemas. This module participates in >=60% API coverage across all source.

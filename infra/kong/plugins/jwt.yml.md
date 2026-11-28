@@ -1,28 +1,16 @@
 # `infra/kong/plugins/jwt.yml`
 
-Reference stanza for route-scoped Kong JWT authentication in kong.yml.md. Do not
-load this as a separate declarative file or use !include. A single rendered root
-config owns consumers and protected routes; a global JWT plugin would block the
-public allowed-domain hint endpoint.
-
-```yaml
-name: jwt
-config:
-  header_names: [authorization]
-  uri_param_names: []
-  cookie_names: []
-  key_claim_name: iss
-  claims_to_verify: [exp, nbf]
-  run_on_preflight: false
-```
-
-Local consumer credentials use algorithm HS256, key SUPABASE_JWT_ISSUER and secret
-SUPABASE_JWT_SECRET. The renderer injects env values safely. Kong does not supply
-application roles or trusted user UUID headers. Backends independently validate
-issuer, audience, signature and expiry, then read roles from public.user_roles.
-No global plugin bypass tricks such as plugins: [] are used.
-GET /api/v1/auth/allowed-domains omits JWT; internal auth hooks are not gateway routes.
-Probes use direct upstream /healthz and /readyz. The 24h verification-link lifetime
-is a Supabase Auth rule, not an API JWT maximum-expiration setting.
-Hosted asymmetric/JWKS gateway configuration remains a team release gate as recorded
-in kong.yml.md. Test synthetic valid, missing, expired, invalid-signature JWTs locally.
+## Exact JWT policy
+Apply JWT plugin only to protected Next routes, claims_to_verify:[exp], run_on_preflight:false,
+no anonymous consumer or query/cookie token fallback. Authorization Bearer only; prevent token logging.
+Local APP_ENV=local: algorithm HS256, key_claim_name:iss, one consumer credential key equals exact
+SUPABASE_JWT_ISSUER and secret SUPABASE_JWT_SECRET supplied only through renderer environment.
+Production plan supports explicitly provisioned RS256 credentials with key_claim_name:kid; each approved
+Auth public key kid maps to a jwt_secret key and rsa_public_key PEM, algorithm RS256. Configure active and
+previous public keys during rotation, never private keys. Next verifies issuer/audience independently.
+Do not claim built-in dynamic JWKS polling by Kong OSS JWT plugin. If Auth uses unsupported signing
+algorithm (including unverified ES256/EdDSA setup), fail configuration; agree compatible Kong plugin/key
+provisioning before rollout. Never silently disable gateway JWT or change Auth signing settings remotely.
+KONG_JWT_ALGORITHM and KONG_JWT_PUBLIC_KEYS_JSON supplied by env (empty locally); no remote JWKS fetch
+in renderer. Local JSON fixtures contain synthetic public keys only. Missing/invalid issuer/key/algorithm
+fails rendering; no hosted verification authorized in this phase. Tests JWT tamper/expiry/rotation/kid matrix.

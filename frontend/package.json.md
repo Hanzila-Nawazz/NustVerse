@@ -1,103 +1,66 @@
 # `frontend/package.json`
 
-## Purpose
-npm package manifest for the NustVerse Next.js 15 TypeScript web application (`MNT1`, `MNT2`, `PER2`, `AUTH1-4`, `UPL4`, `SRCH1-9`). Declares runtime framework/UI/auth/query dependencies, Tailwind CSS v3 + TypeScript + ESLint + Vitest tooling, build/test scripts aligned with Docker multi-stage standalone builds (`infra/docker/frontend.Dockerfile`), and Node.js engine constraints matching the repository baseline.
+## API-only package manifest
+The directory name frontend is retained for compatibility; this is the sole HTTP backend.
+React/react-dom remain Next framework peer dependencies, not UI code. No Tailwind/components/client hooks,
+React Query, icon/form libraries, SSR browser session adapter or ORM. pg preserves SQL migration ownership.
+Pinned package versions were checked using npm registry metadata only on28 November 2026, including
+Next/ESLint and Zod/OpenAPI peer ranges. Generate and commit package-lock.json at implementation;
+no lockfile, dependencies or executable manifest is created in this docs-only phase. Transitive/security
+and build compatibility remain implementation checks, not inferred from metadata.
 
-
-## Imports / Package Manifest Definition
 ```json
 {
-  "name": "nustverse-frontend",
+  "name": "nustverse-api",
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.0.0",
-    "npm": ">=10.0.0"
+    "node": ">=22.12.0 <23",
+    "npm": ">=10"
   },
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
-    "@supabase/supabase-js": "^2.49.0",
-    "@tanstack/react-query": "^5.66.0",
-    "clsx": "^2.1.1",
-    "lucide-react": "^0.475.0",
-    "next": "^15.2.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tailwind-merge": "^2.6.0"
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "@supabase/supabase-js": "2.119.2",
+    "zod": "4.6.7",
+    "pg": "8.23.1",
+    "jose": "6.2.18",
+    "nats": "2.29.3",
+    "minio": "8.0.7",
+    "ioredis": "6.1.0",
+    "@asteasolutions/zod-to-openapi": "9.1.0",
+    "swagger-ui-dist": "5.36.0",
+    "standardwebhooks": "1.3.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.2.0",
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.2.0",
-    "@testing-library/user-event": "^14.6.0",
-    "@types/node": "^22.13.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "autoprefixer": "^10.4.20",
-    "eslint": "^9.20.0",
-    "eslint-config-next": "^15.2.0",
-    "jsdom": "^26.0.0",
-    "postcss": "^8.5.1",
-    "prettier": "^3.5.0",
-    "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.3",
-    "vitest": "^3.0.6"
+    "typescript": "5.9.3",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.29",
+    "@eslint/eslintrc": "3.3.7",
+    "vitest": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
   }
 }
 ```
-*(Exact resolved versions and cryptographic integrity hashes are pinned in `frontend/package-lock.json` and installed deterministically with `npm ci`.)*
 
-## Exports / Dependency & Script Map
-| Package / Script | Consumer Files | Role |
-|---|---|---|
-| `next` | `next.config.ts`, `src/middleware.ts`, `src/app/**/page.tsx`, `src/app/layout.tsx` | App Router SSR/SSG, `next/font/google`, `next/navigation`, `output: "standalone"` |
-| `react`, `react-dom` | All `src/app/**/*.tsx`, `src/components/**/*.tsx`, `src/hooks/*.ts` | UI rendering (`React.JSX.Element`) |
-| `@supabase/ssr` | `src/lib/supabase/client.ts`, `src/lib/supabase/server.ts`, `src/middleware.ts` | Cookie-backed browser/server/edge Supabase Auth sessions (`AUTH3`, `AUTH4`) |
-| `@supabase/supabase-js` | `src/lib/supabase/client.ts` | Typed `Session`, `User`, `AuthChangeEvent` GoTrue auth contracts |
-| `@tanstack/react-query` | `src/app/layout.tsx` (`QueryProvider`), `src/hooks/useSearch.ts`, `src/hooks/useResource.ts` | Client query caching, abortable search fetches, `keepPreviousData`, selective retry suppression |
-| `lucide-react` | All UI components and pages under `src/components/` & `src/app/` | Consistent lightweight SVG icon set |
-| `clsx`, `tailwind-merge` | Shared UI class-merging helpers (e.g. `cn(...)`) | Conflict-free conditional Tailwind class composition |
-| `tailwindcss`, `postcss`, `autoprefixer` | `frontend/tailwind.config.ts`, `frontend/postcss.config.mjs`, `src/app/globals.css` | Design-system token compilation (`brand-*`, `rounded-card`, `font-*`) |
-| `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `@vitejs/plugin-react`, `jsdom` | `frontend/src/**/*.test.{ts,tsx}` | Unit and component test runner (`npm run test`) |
-| `typescript`, `eslint`, `eslint-config-next`, `prettier` | CI & local lint/typecheck (`MNT2`) | Static type safety (`npm run typecheck`) and lint gates (`npm run lint`) |
-
-## Connections to Other Files
-- Locked by `frontend/package-lock.json` (kept separate from the repo-root `package.json`, which pins `supabase` CLI `3.4.0` for database workflows).
-- Installed and built by `infra/docker/frontend.Dockerfile` (`COPY frontend/package.json frontend/package-lock.json ./`, `RUN npm ci --no-audit --no-fund`, `RUN npm run build`) and `frontend/Dockerfile`.
-- Configures TypeScript, ESLint, PostCSS/Tailwind (`frontend/tailwind.config.ts`), Next.js (`frontend/next.config.ts`), and Vitest across all files under `frontend/src/`.
-
-## Endpoints / Logic Owned
-- **Deterministic Dependency & Lockfile Discipline**:
-  - Keeping `frontend/package.json` isolated from root `package.json` prevents Supabase CLI / Docker DB tooling from entering frontend builds and allows `infra/docker/frontend.Dockerfile` to cache `npm ci` cleanly when only `frontend/src/` changes.
-- **CI Quality Gates (`MNT2`)**:
-  - `npm run lint` (`next lint`), `npm run typecheck` (`tsc --noEmit`), `npm run test` (`vitest run`), and `npm run build` (`next build`) provide the complete frontend CI verification pipeline before merging PRs.
-- **Heavy Client Library Exclusion (`PER2`)**:
-  - Deliberately omits heavy PDF rendering libraries (`pdfjs-dist` ; handled by native browser `<iframe>` in `PreviewViewer.tsx`), unused form/schema abstractions (`zod`, `react-hook-form`), and server-only DB/storage SDKs (`pg`, `@azure/storage-blob`).
-
-## DB Tables & Columns Touched
-- None directly (npm package manifest only).
-
-## Error Handling
-- Lockfile drift between `frontend/package.json` and `frontend/package-lock.json` fails `npm ci` immediately during Docker/CI builds (`exit 1`), preventing unpinned transitive upgrades.
-- Unpinned or missing `engines.node` guardrails are caught when deploying on older runtimes (`< Node 22`).
-- Strict TypeScript (`tsconfig.json` `strict: true`) causes `npm run typecheck` to fail fast on broken DTO contracts (`frontend/src/lib/api/types.ts`).
-
-## Config / Env Vars
-- `NEXT_TELEMETRY_DISABLED=1` (set during `npm run build` in `frontend/Dockerfile` / `infra/docker/frontend.Dockerfile`)
-- Public build/runtime `NEXT_PUBLIC_*` vars and server-only `INTERNAL_API_URL` are documented in `frontend/next.config.ts.md` and `infra/docker/frontend.Dockerfile.md`.
-
-## Test Notes
-- **Dependency, Type, Lint, Test & Build Verification (`MNT2`)**:
-  - `cd frontend && npm ci` completes deterministically with exit `0`.
-  - `cd frontend && npm run lint && npm run typecheck && npm run test` executes ESLint, `tsc --noEmit`, and all Vitest `*.test.{ts,tsx}` suites cleanly.
-  - `cd frontend && npm run build` exits `0` and emits `.next/standalone/server.js`.
+## Build and test acceptance
+npm ci then lint/typecheck/test:coverage/build, one heavy job at a time. eslint CLI (not next lint).
+Node22.12+ supports current Vitest/Vite; Next15 keeps src/middleware.ts contract. Pin runtime image to
+compatible Node22 patch. Build emits standalone server and every endpoint without UI pages/layouts.
+No build-time DB/Auth/object-store/network call, remote fonts or real env secret required. No dynamic
+version ranges. Runtime secrets only from env, documented in infra/.env.example.md.

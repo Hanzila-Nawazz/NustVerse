@@ -1,115 +1,221 @@
-# NustVerse Blueprint Checklist
+# NustVerse API-only blueprint checklist
 
-Checked means the canonical Markdown contract exists, not that code is implemented.
-Every listed target has a sibling <target>.md. Keep reference-only Markdown notes;
-do not generate their retired code targets. See [consistency decisions](CONSISTENCY.md).
+Checked means the sibling Markdown contract exists, not that code/build/tests are complete.
+Owner final architecture dated28 November 2026: Next HTTP API only, NATS Go workers, no UI.
+Sources: AGENTS.md, PROJECT_CONTEXT.md, README.md, DATABASE_PROGRESS.md, docs/requirements/SRS.md,
+docs/database/*.md and all 12 immutable supabase/migrations/*.sql.
+See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md).
 
-Sources of truth: AGENTS.md, PROJECT_CONTEXT.md, README.md, DATABASE_PROGRESS.md,
-docs/requirements/SRS.md, docs/database/*.md and supabase/migrations/*.sql.
-
-## Workspace
+## Design review
+- [x] 110 HTTP method contracts,102 route-handler files, all paths /api/v1.
+- [x] Go workspace only pkg + file-check-worker + notification-worker.
+- [x] Kong -> next-api:3000, private worker health/metrics only.
+- [x] SRS traceability, explicit wire DTOs, guards, errors, env vars, jobs and negative tests.
+- [x] MNT1-3 mapped to modular API/workers, OpenAPI/Swagger,>=60% each coverage, CI lint/tests.
 - [x] services/go.work
 
-## Shared Go library
-- [x] services/pkg/auth/jwt.go
+## Next API configuration
+- [x] frontend/src/middleware.ts
+- [x] frontend/Dockerfile
+- [x] frontend/eslint.config.mjs
+- [x] frontend/next-env.d.ts
+- [x] frontend/next.config.ts
+- [x] frontend/package-lock.json
+- [x] frontend/package.json
+- [x] frontend/tsconfig.json
+- [x] frontend/vitest.config.ts
+
+## Next HTTP route handlers
+- [x] frontend/src/app/api/v1/admin/audit-logs/route.ts
+- [x] frontend/src/app/api/v1/admin/campuses/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/campuses/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/[id]/aliases/[aliasId]/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/[id]/aliases/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/[id]/programmes/[programmeId]/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/[id]/programmes/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/courses/route.ts
+- [x] frontend/src/app/api/v1/admin/domains/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/domains/route.ts
+- [x] frontend/src/app/api/v1/admin/instructors/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/instructors/[id]/schools/[schoolId]/route.ts
+- [x] frontend/src/app/api/v1/admin/instructors/[id]/schools/route.ts
+- [x] frontend/src/app/api/v1/admin/instructors/route.ts
+- [x] frontend/src/app/api/v1/admin/moderation/escalated/route.ts
+- [x] frontend/src/app/api/v1/admin/no-result-queries/route.ts
+- [x] frontend/src/app/api/v1/admin/offerings/merge/route.ts
+- [x] frontend/src/app/api/v1/admin/offerings/route.ts
+- [x] frontend/src/app/api/v1/admin/programmes/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/programmes/route.ts
+- [x] frontend/src/app/api/v1/admin/resource-types/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/resource-types/route.ts
+- [x] frontend/src/app/api/v1/admin/resources/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/resources/hidden/route.ts
+- [x] frontend/src/app/api/v1/admin/schools/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/schools/route.ts
+- [x] frontend/src/app/api/v1/admin/stats/route.ts
+- [x] frontend/src/app/api/v1/admin/support-requests/[id]/review/route.ts
+- [x] frontend/src/app/api/v1/admin/support-requests/route.ts
+- [x] frontend/src/app/api/v1/admin/tags/[id]/route.ts
+- [x] frontend/src/app/api/v1/admin/tags/route.ts
+- [x] frontend/src/app/api/v1/admin/terms/route.ts
+- [x] frontend/src/app/api/v1/admin/users/[id]/moderator-scopes/route.ts
+- [x] frontend/src/app/api/v1/admin/users/[id]/roles/[role]/route.ts
+- [x] frontend/src/app/api/v1/admin/users/[id]/roles/route.ts
+- [x] frontend/src/app/api/v1/admin/users/[id]/suspend/route.ts
+- [x] frontend/src/app/api/v1/admin/users/[id]/unsuspend/route.ts
+- [x] frontend/src/app/api/v1/admin/users/route.ts
+- [x] frontend/src/app/api/v1/auth/allowed-domains/route.ts
+- [x] frontend/src/app/api/v1/auth/hooks/before-user-created/route.ts
+- [x] frontend/src/app/api/v1/auth/login/route.ts
+- [x] frontend/src/app/api/v1/auth/logout/route.ts
+- [x] frontend/src/app/api/v1/auth/refresh/route.ts
+- [x] frontend/src/app/api/v1/auth/register/route.ts
+- [x] frontend/src/app/api/v1/auth/resend/route.ts
+- [x] frontend/src/app/api/v1/auth/verify/route.ts
+- [x] frontend/src/app/api/v1/catalogue/campuses/route.ts
+- [x] frontend/src/app/api/v1/catalogue/courses/[id]/route.ts
+- [x] frontend/src/app/api/v1/catalogue/courses/route.ts
+- [x] frontend/src/app/api/v1/catalogue/instructors/route.ts
+- [x] frontend/src/app/api/v1/catalogue/offerings/route.ts
+- [x] frontend/src/app/api/v1/catalogue/programmes/route.ts
+- [x] frontend/src/app/api/v1/catalogue/requests/[id]/review/route.ts
+- [x] frontend/src/app/api/v1/catalogue/requests/queue/route.ts
+- [x] frontend/src/app/api/v1/catalogue/requests/route.ts
+- [x] frontend/src/app/api/v1/catalogue/resource-types/route.ts
+- [x] frontend/src/app/api/v1/catalogue/schools/route.ts
+- [x] frontend/src/app/api/v1/catalogue/tags/route.ts
+- [x] frontend/src/app/api/v1/catalogue/terms/route.ts
+- [x] frontend/src/app/api/v1/courses/[id]/follow/route.ts
+- [x] frontend/src/app/api/v1/docs/route.ts
+- [x] frontend/src/app/api/v1/healthz/route.ts
+- [x] frontend/src/app/api/v1/me/batch/route.ts
+- [x] frontend/src/app/api/v1/me/bookmarks/route.ts
+- [x] frontend/src/app/api/v1/me/catalogue-requests/route.ts
+- [x] frontend/src/app/api/v1/me/course-follows/route.ts
+- [x] frontend/src/app/api/v1/me/notification-preferences/route.ts
+- [x] frontend/src/app/api/v1/me/notifications/[id]/read/route.ts
+- [x] frontend/src/app/api/v1/me/notifications/read-all/route.ts
+- [x] frontend/src/app/api/v1/me/notifications/route.ts
+- [x] frontend/src/app/api/v1/me/notifications/unread-count/route.ts
+- [x] frontend/src/app/api/v1/me/profile/route.ts
+- [x] frontend/src/app/api/v1/me/resources/route.ts
+- [x] frontend/src/app/api/v1/me/support-requests/route.ts
+- [x] frontend/src/app/api/v1/me/upload-quota/route.ts
+- [x] frontend/src/app/api/v1/moderation/queue/route.ts
+- [x] frontend/src/app/api/v1/moderation/resources/[id]/files/[fileId]/preview-url/route.ts
+- [x] frontend/src/app/api/v1/moderation/resources/[id]/history/route.ts
+- [x] frontend/src/app/api/v1/moderation/resources/[id]/review/route.ts
+- [x] frontend/src/app/api/v1/moderation/resources/[id]/route.ts
+- [x] frontend/src/app/api/v1/openapi.json/route.ts
+- [x] frontend/src/app/api/v1/readyz/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/bookmark/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/draft/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/files/[fileId]/download-url/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/helpful/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/manage/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/metadata/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/related/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/reports/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/revisions/[revisionId]/files/[fileId]/complete/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/revisions/[revisionId]/files/[fileId]/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/revisions/[revisionId]/upload-urls/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/revisions/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/route.ts
+- [x] frontend/src/app/api/v1/resources/[id]/submit/route.ts
+- [x] frontend/src/app/api/v1/resources/drafts/route.ts
+- [x] frontend/src/app/api/v1/search/route.ts
+- [x] frontend/src/app/api/v1/search/suggestions/route.ts
+- [x] frontend/src/app/api/v1/users/[id]/resources/route.ts
+- [x] frontend/src/app/api/v1/users/[id]/route.ts
+
+## Next server libraries
+- [x] frontend/src/lib/auth.ts
+- [x] frontend/src/lib/config.ts
+- [x] frontend/src/lib/contracts.ts
+- [x] frontend/src/lib/db.ts
+- [x] frontend/src/lib/domain/admin.ts
+- [x] frontend/src/lib/domain/auth.ts
+- [x] frontend/src/lib/domain/catalogue.ts
+- [x] frontend/src/lib/domain/interactions.ts
+- [x] frontend/src/lib/domain/moderation.ts
+- [x] frontend/src/lib/domain/notifications.ts
+- [x] frontend/src/lib/domain/operations.ts
+- [x] frontend/src/lib/domain/profiles.ts
+- [x] frontend/src/lib/domain/resources.ts
+- [x] frontend/src/lib/domain/search.ts
+- [x] frontend/src/lib/domain/support.ts
+- [x] frontend/src/lib/endpoint-manifest.ts
+- [x] frontend/src/lib/errors.ts
+- [x] frontend/src/lib/http.ts
+- [x] frontend/src/lib/minio.ts
+- [x] frontend/src/lib/nats.ts
+- [x] frontend/src/lib/openapi.ts
+- [x] frontend/src/lib/pagination.ts
+- [x] frontend/src/lib/redis.ts
+- [x] frontend/src/lib/supabase.ts
+- [x] frontend/src/lib/validation.ts
+
+## Next API tests
+- [x] frontend/tests/setup.ts
+- [x] frontend/tests/auth.test.ts
+- [x] frontend/tests/contracts.test.ts
+- [x] frontend/tests/infrastructure.test.ts
+- [x] frontend/tests/integration.test.ts
+- [x] frontend/tests/routes.test.ts
+- [x] frontend/tests/storage.test.ts
+- [x] frontend/tests/workflow.test.ts
+
+## Shared Go worker library
 - [x] services/pkg/config/config.go
+- [x] services/pkg/config/config_test.go
 - [x] services/pkg/db/postgres.go
-- [x] services/pkg/errors/errors.go
+- [x] services/pkg/db/postgres_test.go
 - [x] services/pkg/events/nats.go
+- [x] services/pkg/events/nats_test.go
 - [x] services/pkg/events/outbox.go
+- [x] services/pkg/events/outbox_test.go
 - [x] services/pkg/go.mod
-- [x] services/pkg/httputil/response.go
-- [x] services/pkg/middleware/auth.go
 - [x] services/pkg/middleware/logging.go
-- [x] services/pkg/middleware/ratelimit.go
-- [x] services/pkg/nats/client.go
-- [x] services/pkg/storage/azureblob.go
+- [x] services/pkg/middleware/logging_test.go
 - [x] services/pkg/storage/minio.go
+- [x] services/pkg/storage/minio_test.go
 - [x] services/pkg/storage/storage.go
+- [x] services/pkg/storage/storage_test.go
 - [x] services/pkg/telemetry/health.go
-
-## Identity and catalogue
-- [x] services/identity-catalogue/Dockerfile
-- [x] services/identity-catalogue/cmd/server/main.go
-- [x] services/identity-catalogue/go.mod
-- [x] services/identity-catalogue/internal/handler/admin.go
-- [x] services/identity-catalogue/internal/handler/auth_hook.go
-- [x] services/identity-catalogue/internal/handler/catalogue.go
-- [x] services/identity-catalogue/internal/handler/profile.go
-- [x] services/identity-catalogue/internal/handler/support.go
-- [x] services/identity-catalogue/internal/model/catalogue.go
-- [x] services/identity-catalogue/internal/model/profile.go
-- [x] services/identity-catalogue/internal/repository/admin_repo.go
-- [x] services/identity-catalogue/internal/repository/catalogue_repo.go
-- [x] services/identity-catalogue/internal/repository/profile_repo.go
-- [x] services/identity-catalogue/internal/repository/support.go
-- [x] services/identity-catalogue/internal/router/router.go
-- [x] services/identity-catalogue/internal/service/admin_service.go
-- [x] services/identity-catalogue/internal/service/catalogue.go
-- [x] services/identity-catalogue/internal/service/catalogue_service.go
-- [x] services/identity-catalogue/internal/service/profile_service.go
-- [x] services/identity-catalogue/internal/service/support.go
-
-## Resources
-- [x] services/resource/Dockerfile
-- [x] services/resource/cmd/server/main.go
-- [x] services/resource/go.mod
-- [x] services/resource/internal/handler/download.go
-- [x] services/resource/internal/handler/draft.go
-- [x] services/resource/internal/handler/health.go
-- [x] services/resource/internal/handler/interaction.go
-- [x] services/resource/internal/handler/resource.go
-- [x] services/resource/internal/handler/upload.go
-- [x] services/resource/internal/model/resource.go
-- [x] services/resource/internal/repository/file.go
-- [x] services/resource/internal/repository/interaction_repo.go
-- [x] services/resource/internal/repository/resource_repo.go
-- [x] services/resource/internal/router/router.go
-- [x] services/resource/internal/service/event.go
-- [x] services/resource/internal/service/resource.go
-- [x] services/resource/internal/service/resource_service.go
-- [x] services/resource/internal/service/storage.go
-- [x] services/resource/internal/service/upload_service.go
-
-## Moderation and search
-- [x] services/moderation-search/Dockerfile
-- [x] services/moderation-search/cmd/server/main.go
-- [x] services/moderation-search/go.mod
-- [x] services/moderation-search/internal/handler/audit.go
-- [x] services/moderation-search/internal/handler/health.go
-- [x] services/moderation-search/internal/handler/moderation.go
-- [x] services/moderation-search/internal/handler/notification.go
-- [x] services/moderation-search/internal/handler/search.go
-- [x] services/moderation-search/internal/model/moderation.go
-- [x] services/moderation-search/internal/model/search.go
-- [x] services/moderation-search/internal/repository/audit.go
-- [x] services/moderation-search/internal/repository/moderation_repo.go
-- [x] services/moderation-search/internal/repository/notification_repo.go
-- [x] services/moderation-search/internal/repository/search_repo.go
-- [x] services/moderation-search/internal/router/router.go
-- [x] services/moderation-search/internal/service/moderation_service.go
-- [x] services/moderation-search/internal/service/notification_service.go
-- [x] services/moderation-search/internal/service/search_service.go
+- [x] services/pkg/telemetry/health_test.go
+- [x] services/pkg/telemetry/metrics.go
+- [x] services/pkg/telemetry/metrics_test.go
 
 ## File-check worker
 - [x] services/file-check-worker/Dockerfile
 - [x] services/file-check-worker/cmd/worker/main.go
+- [x] services/file-check-worker/cmd/worker/main_test.go
 - [x] services/file-check-worker/go.mod
 - [x] services/file-check-worker/internal/consumer/job_runner.go
+- [x] services/file-check-worker/internal/consumer/job_runner_test.go
 - [x] services/file-check-worker/internal/extractor/text.go
+- [x] services/file-check-worker/internal/extractor/text_test.go
 - [x] services/file-check-worker/internal/repository/check_repo.go
+- [x] services/file-check-worker/internal/repository/check_repo_test.go
 - [x] services/file-check-worker/internal/scanner/clamav.go
+- [x] services/file-check-worker/internal/scanner/clamav_test.go
 - [x] services/file-check-worker/internal/scanner/signature.go
+- [x] services/file-check-worker/internal/scanner/signature_test.go
 
 ## Notification worker
 - [x] services/notification-worker/Dockerfile
 - [x] services/notification-worker/cmd/worker/main.go
+- [x] services/notification-worker/cmd/worker/main_test.go
 - [x] services/notification-worker/go.mod
 - [x] services/notification-worker/internal/consumer/event_handler.go
+- [x] services/notification-worker/internal/consumer/event_handler_test.go
 - [x] services/notification-worker/internal/mailer/smtp.go
+- [x] services/notification-worker/internal/mailer/smtp_test.go
 - [x] services/notification-worker/internal/repository/delivery_repo.go
-- [x] services/notification-worker/internal/repository/outbox.go
+- [x] services/notification-worker/internal/repository/delivery_repo_test.go
 - [x] services/notification-worker/internal/scheduler/digest.go
+- [x] services/notification-worker/internal/scheduler/digest_test.go
 
 ## Infrastructure
 - [x] infra/.env.example
@@ -125,96 +231,17 @@ docs/requirements/SRS.md, docs/database/*.md and supabase/migrations/*.sql.
 - [x] infra/nats/nats.conf
 - [x] infra/redis/redis.conf
 
-## Frontend
-- [x] frontend/Dockerfile
-- [x] frontend/next.config.ts
-- [x] frontend/package.json
-- [x] frontend/src/app/(app)/courses/[courseId]/page.tsx
-- [x] frontend/src/app/(app)/courses/page.tsx
-- [x] frontend/src/app/(app)/moderator/queue/page.tsx
-- [x] frontend/src/app/(auth)/login/page.tsx
-- [x] frontend/src/app/(auth)/register/page.tsx
-- [x] frontend/src/app/(auth)/verify/page.tsx
-- [x] frontend/src/app/admin/page.tsx
-- [x] frontend/src/app/api/healthz/route.ts
-- [x] frontend/src/app/auth/callback/route.ts
-- [x] frontend/src/app/contribute/page.tsx
-- [x] frontend/src/app/dashboard/page.tsx
-- [x] frontend/src/app/layout.tsx
-- [x] frontend/src/app/moderator/page.tsx
-- [x] frontend/src/app/notifications/page.tsx
-- [x] frontend/src/app/onboarding/page.tsx
-- [x] frontend/src/app/page.tsx
-- [x] frontend/src/app/profile/page.tsx
-- [x] frontend/src/app/resources/[id]/page.tsx
-- [x] frontend/src/app/search/page.tsx
-- [x] frontend/src/app/users/[id]/page.tsx
-- [x] frontend/src/components/layout/AppShell.tsx
-- [x] frontend/src/components/layout/Sidebar.tsx
-- [x] frontend/src/components/moderation/ModerationQueue.tsx
-- [x] frontend/src/components/moderation/ReviewPanel.tsx
-- [x] frontend/src/components/resource/PreviewViewer.tsx
-- [x] frontend/src/components/resource/ResourceCard.tsx
-- [x] frontend/src/components/search/SearchBar.tsx
-- [x] frontend/src/components/search/SearchFilters.tsx
-- [x] frontend/src/components/upload/UploadForm.tsx
-- [x] frontend/src/hooks/useAuth.ts
-- [x] frontend/src/hooks/useResource.ts
-- [x] frontend/src/hooks/useSearch.ts
-- [x] frontend/src/lib/api/client.ts
-- [x] frontend/src/lib/api/identity.ts
-- [x] frontend/src/lib/api/moderation.ts
-- [x] frontend/src/lib/api/resource.ts
-- [x] frontend/src/lib/api/search.ts
-- [x] frontend/src/lib/api/types.ts
-- [x] frontend/src/lib/supabase/client.ts
-- [x] frontend/src/lib/supabase/server.ts
-- [x] frontend/src/lib/types/api.ts
-- [x] frontend/src/middleware.ts
-- [x] frontend/tailwind.config.ts
+## CI
+- [x] .github/workflows/ci.yml
 
-## Consolidated reference notes
-These retain old Markdown locations without adding alternate code targets.
-- frontend/middleware.ts.md
-- frontend/src/app/(app)/admin/page.tsx.md
-- frontend/src/app/(app)/dashboard/page.tsx.md
-- frontend/src/app/(app)/layout.tsx.md
-- frontend/src/app/(app)/moderator/page.tsx.md
-- frontend/src/app/(app)/profile/page.tsx.md
-- frontend/src/app/(app)/resources/[resourceId]/page.tsx.md
-- frontend/src/app/(app)/search/page.tsx.md
-- frontend/src/app/(app)/upload/page.tsx.md
-- frontend/src/components/layout/Navbar.tsx.md
-- frontend/src/components/resource/UploadForm.tsx.md
-- infra/nats/jetstream.conf.md
-- services/file-check-worker/cmd/main.go.md
-- services/file-check-worker/internal/config/config.go.md
-- services/file-check-worker/internal/repository/job.go.md
-- services/file-check-worker/internal/worker/checker.go.md
-- services/file-check-worker/internal/worker/clamav.go.md
-- services/file-check-worker/internal/worker/consumer.go.md
-- services/file-check-worker/internal/worker/extractor.go.md
-- services/identity-catalogue/cmd/main.go.md
-- services/identity-catalogue/internal/config/config.go.md
-- services/identity-catalogue/internal/handler/health.go.md
-- services/identity-catalogue/internal/repository/catalogue.go.md
-- services/identity-catalogue/internal/repository/domain.go.md
-- services/identity-catalogue/internal/repository/profile.go.md
-- services/identity-catalogue/internal/service/profile.go.md
-- services/moderation-search/cmd/main.go.md
-- services/moderation-search/internal/repository/moderation.go.md
-- services/moderation-search/internal/repository/search.go.md
-- services/moderation-search/internal/service/moderation.go.md
-- services/moderation-search/internal/service/search.go.md
-- services/notification-worker/cmd/main.go.md
-- services/notification-worker/internal/config/config.go.md
-- services/notification-worker/internal/repository/notification.go.md
-- services/notification-worker/internal/worker/consumer.go.md
-- services/notification-worker/internal/worker/inbox.go.md
-- services/notification-worker/internal/worker/mailer.go.md
-- services/pkg/db/pool.go.md
-- services/pkg/minio/client.go.md
-- services/pkg/response/response.go.md
-- services/resource/cmd/main.go.md
-- services/resource/internal/repository/interaction.go.md
-- services/resource/internal/repository/resource.go.md
+## Required implementation gates (not completed by this phase)
+- [ ] Implement API and each worker, generate lockfiles/checksums, keep sibling.md files.
+- [ ] Approve restricted runtime role/grants forward migration; preserve existing migration history.
+- [ ] Locally verify Auth hook/domain/password/24h policy and Kong JWT algorithm/rotation.
+- [ ] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing.
+- [ ] Resolve configurable search-weight gap through separately approved schema work.
+- [ ] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
+- [ ] Each Go module go build ./... && go vet ./... && go test ./..., sequentially.
+- [ ] CI lint+tests;>=60% coverage for Next API and each Go worker independently.
+- [ ] Local disposable end-to-end, security/concurrency, performance and restore verification.
+- [ ] Reviewed PR before merge; no direct main push, no external deployment in this phase.

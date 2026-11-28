@@ -1,71 +1,82 @@
-# Blueprint consistency decisions
+# Final architecture reconciliation
 
-This phase edits Markdown only. It does not approve a new architecture or grants,
-implement applications, apply migrations or contact hosted services.
+Owner decision: 28 November 2026. This is a Markdown-only re-plan, not application implementation.
+The earlier NestJS-versus-Go architecture gate is CLOSED by the owner's explicit final decision.
 
-## Canonical layout
-- Module prefix: github.com/nustverse/nustverse/services, Go 1.24.
-- Modules: pkg, identity-catalogue, resource, moderation-search, file-check-worker,
-  notification-worker. The latter two already owned their go.mod.md files.
-- Worker code contracts now live under internal/consumer, repository and
-  scanner/extractor or mailer/scheduler. Both entrypoints are cmd/worker.
-- HTTP entrypoints are cmd/server. Ports are 8081 identity, 8082 resource,
-  8083 moderation/search. Workers expose internal probes at HEALTH_ADDR=:8080.
-- Duplicate worker trees were removed. Their useful bounded-stream hashing,
-  110s job deadline, scanner, extractor, lease/retry, inbox, SMTP and digest details
-  were retained in the canonical contracts. Old overlapping Markdown remains as
-  reference-only notes, preventing duplicate package exports and route registration.
-- Files below blueprint/services, blueprint/frontend and blueprint/infra are links
-  to the sibling-path specifications; they do not define another application tree.
+## Ownership
+Client -> Kong JWT/rate limits -> Next.js API in frontend/src/app/api/v1 -> Supabase PostgreSQL/Auth.
+Next owns all HTTP contracts in ENDPOINTS.md and modular domain logic, validation, pg transactions,
+JWT/RBAC, Redis limits, MinIO presigning and OpenAPI/Swagger. frontend/ contains no UI. Next15 API-only
+App Router needs no page/layout. middleware stays Edge-safe; route handlers explicitly use Node runtime.
+Go workspace has pkg, file-check-worker and notification-worker only. No public Go handlers/upstreams.
+Scanner handles file checks, bounded extraction and title similarity. Notification worker handles inbox,
+SMTP, digests and durable outbox relay. Probe/metrics endpoints remain private on 8080.
+SQL triggers maintain resource_search_documents synchronously, including hidden-resource removal;
+there is no redundant index/scoring service. Original submitted documents remain unchanged.
 
-## Shared contracts
-- pkg/config owns Config and all typed sub-configs, loaded with Load(serviceName).
-  Service-specific requirements do not demand unrelated worker/Auth secrets.
-- Provider names are minio and azure_blob. STORAGE_* keys configure both;
-  MINIO_ROOT_* is limited to local server/bootstrap credentials.
-- pkg/db/postgres, pkg/httputil/response, pkg/storage and pkg/events own their
-  respective contracts. Legacy wrappers cannot redeclare package-local symbols.
-- Kong uses /api/v1 paths unchanged and routes each /me and /admin endpoint to
-  its owner. Public domain hints omit JWT. Internal hooks stay private.
-- Kong cannot expand env placeholders itself. An offline Python renderer blueprint
-  safely writes one private rendered config; Compose waits for its completion.
-- Only identity owns catalogue requests and global admin audit. Campus/school/
-  programme lists permit verified incomplete profiles so onboarding can complete.
-- api/client.ts and api/types.ts own frontend wire contracts. Retired App Router
-  duplicates and nested shell specifications are reference notes only.
-- /auth/callback and /api/healthz now have sibling Markdown contracts matching
-  existing Auth and Docker references. No route implementation was added.
+## Contract inventory and changes
+110 HTTP method/path contracts, 102 Next route files; all application routes under /api/v1.
+Endpoint count includes auth/session/domain hook, support, catalogue/admin, user published uploads,
+resource/draft/upload/interaction, search, moderation preview/history, notifications/follows, health and docs.
+No unrelated product features. New session endpoints replace browser Supabase calls; scoped clean previews
+and public profile upload listing make existing MOD3/PROF6 flows explicit. Bounded suggestions use items;
+all potentially growing lists use pagination, search fixed20. TypeScript DTO exports preserve prior wire
+contracts except documented pagination/auth/preview additions. All table/column/helper names follow SQL.
+Retired UI blueprint files and reference mirrors were deleted, not left as competing future code targets.
+Three HTTP-only Go service trees were deleted after moving their responsibilities to Next domains.
+services/pkg retains only worker configuration, DB, NATS/outbox, private MinIO storage, logging and telemetry.
 
-## Database and event boundary
-All 12 migrations through 20261125001200 remain unchanged: 42 public tables plus
-profile_directory and moderation_queue views. The current support table is
-support_requests. Quotas use upload_daily_usage; exact hashes use file_hash_claims.
-Inbox and SMTP persistence use notifications, notification_preferences and
-email_deliveries; events use event_outbox. DTO-only counts/flags are projections,
-not invented database columns. Existing SQL helpers remain the source of signatures.
+## Persistence and messaging
+All 12 migrations through 20261125001200 unchanged: 42 public tables, profile_directory and moderation_queue.
+Current table is support_requests, not batch_change_requests. No applied migration was edited or added.
+Direct pg queries and existing app_private helpers preserve migration ownership; no ORM introduced.
+resource.check_requested entity_id=file_check_jobs.id, payload {revision_id}.
+resource.status_changed entity_id=resources.id, payload {from,to,uploader_id,offering_id,revision_id}.
+NATS subject prefix default nustverse, stream NUSTVERSE_EVENTS, LimitsPolicy/FileStorage, DiscardNew,
+MaxBytes256MiB local, seven-day max age and two-minute MsgID dedup. Consumers file-check-worker and
+notification-worker, at least once. Next post-commit publishing is bounded best effort; notification worker
+always relays undelivered DB events. Consumers must handle out-of-order status events and DB idempotency.
+File scan budget initial attempt plus3 retries, separate NATS MaxDeliver5, job deadline110s with lease3m.
+Private clean copies survive transient post-promotion DB failure; only checked authorized files get read URLs.
 
-The outbox contains resource.check_requested (entity_id=file_check_jobs.id,
-payload.revision_id) and resource.status_changed (entity_id=resources.id,
-payload.from/to/uploader_id/offering_id/revision_id). Prefixing yields
-nustverse.resource.check_requested and nustverse.resource.status_changed.
-NUSTVERSE_EVENTS uses LimitsPolicy and file storage. Durables are file-check-worker
-and notification-worker; custom prefixes must change both publish and filters.
-DB scan attempts permit one initial attempt plus three retries; NATS MaxDeliver=5
-is a separate transport budget. Promotion retries retain private clean copies after
-transient DB failures and never serve quarantine objects.
+## Security and infrastructure
+Kong has one upstream next-api:3000, preserves /api/v1 paths, validates protected JWTs and shares Redis
+limits. Public auth/health/docs have explicit exceptions; private Auth hook and readiness blocked at public
+Kong. Next independently verifies JWT issuer/audience and fresh DB role/suspension/scopes for writes.
+Local HS256 only; production RS256 static kid credentials need approved key rotation. No assumed dynamic
+JWKS in Kong OSS; unsupported Auth algorithms fail configuration rather than bypass JWT.
+Auth uses provider-signed Standard Webhooks, domain allowlist and 24h verification; no passwords in app tables.
+No module/build-time connections; no application secrets in NEXT_PUBLIC, Docker ARGs or Next config.
+Compose local-only, service-specific secret allowlists, private worker ports, restricted process DSNs,
+MinIO quarantine/clean private, Mailpit capture, scanner concurrency1 and bounded volume/log/cache usage.
+One heavy build/test at a time; docker image prune -f after builds, never volume pruning.
 
-## Verification and remaining gates
-Local static verification checks module/workspace membership, duplicate exports and
-frontend routes, exact schema references, YAML, gateway ownership, ports, env coverage,
-checklist targets, Markdown links, unchanged migrations and Markdown-only changes.
-Go dependency versions were checked against the package registry without installation.
-Go build/vet/test and npm run build do not apply until code/manifests are generated;
-no executable module, frontend manifest or Docker image was created in this phase.
+## Known implementation and release gaps
+- Current migrations grant no runtime backend/worker access. Restricted roles/grants need owner review and
+  a forward migration before integration; never use database-owner/service-role bypass as authorization.
+- SRCH configurable ranking boosts are not present: migration 007 hardcodes constants. A separately approved
+  forward migration is needed for configurable weights; no invented columns/settings endpoint in this phase.
+- Signed PUT replay: complete only after its <=10m URL expires, validate HEAD size and trusted LastModified
+  inside the session window, record that upload timestamp. Return409 upload_not_finalized while active.
+  This is a deliberate upload-finalization latency tradeoff that avoids an unapproved version-ID migration.
+  Prove immutability/replay/clock-boundary behavior with local MinIO before integration. URL expiry governs
+  write time, completion API call can arrive later. Do not silently reject every late completion as expired.
+- Local Auth hook/private reachability/password/expiry policy, gateway signing-key rotation, restricted grants,
+  extracted-text limits, SMTP ambiguity and per-worker coverage need executable validation. No hosted test
+  or dependency integration claim follows from this document. SMTP stable Message-ID reduces duplicates
+  but does not make provider acceptance exactly once.
+- Representative200-user/search20k/p95<=1.5s, backups/restore and cloud hosting remain release checks.
 
-The submitted/project baseline still says NestJS modular monolith while the provided
-blueprints specify Go services. This discrepancy needs team confirmation before code
-implementation; it is flagged rather than silently changing approved requirements.
-Restricted backend/worker roles and grants remain unimplemented in the migrations.
-Hosted asymmetric JWT verification at Kong, rollout defaults and production recovery/
-load tests remain release gates. Local HS256 gateway examples do not imply dynamic
-JWKS support. No remote verification, deployment or new schema is authorized here.
+## Verification for this phase
+Static local checks verify endpoint/route/domain/DTO parity, no UI or public Go handler targets,
+three-module workspace, exact migration table/helper references, Markdown-only changes and byte-for-byte
+unchanged migrations. Package metadata and selected peer constraints checked through npm registry only;
+no dependencies installed, Docker job or remote runtime/database connection.
+Build/vet/test and npm build are NOT RUN because executable Go modules/Next package/source do not exist.
+The documented implementation gates remain mandatory, including lint/tests and >=60% API and each worker
+coverage. Checked targets in CHECKLIST mean blueprint present, never runtime completion.
+
+Final local evidence: 2,802 static assertions passed; 110 Next method contracts, 102 route files,
+203 sibling targets in CHECKLIST, all 66 functional requirement IDs mapped, and all 61 explicit old
+Go router-table operations retained (administrative inline routes reviewed separately). Markdown links
+resolve, migrations match Git byte-for-byte, and git diff --check passes. These are static checks only.

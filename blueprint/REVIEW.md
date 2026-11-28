@@ -1,18 +1,16 @@
-# Blueprint consistency review
+# Final architecture blueprint review
 
-Reviewed on 28 November 2026. This is a design review, not implementation completion.
-The exhaustive active target list is [CHECKLIST.md](CHECKLIST.md).
+28 November 2026, docs/reconcile-blueprints. Owner-authorized docs re-plan and commit only; no push.
 
-- [x] Preserve file-check-worker and notification-worker, each with one Go module.
-- [x] Merge scan, lease, retry, delivery, SMTP and digest detail into those workers.
-- [x] Remove the duplicate worker directories and normalize all Markdown references.
-- [x] Align six module paths, Go 1.24 and cmd/server versus cmd/worker entrypoints.
-- [x] Align ports, env keys, gateway route ownership and offline config rendering.
-- [x] Match event_outbox topics, NATS subject prefix, consumers and scaler names.
-- [x] Audit table/column/helper references against all 12 immutable migrations.
-- [x] Resolve competing shared config, response and repository type declarations.
-- [x] Retain misplaced blueprint mirrors as links to sibling-path source contracts.
-- [x] Resolve duplicate frontend routes and add missing callback/health route contracts.
+- [x] Close NestJS/Go HTTP architecture gate using owner's final Next API/Go NATS worker decision.
+- [x] Record110 HTTP contracts with paths, methods, guards, request/response shapes, SRS IDs and Go jobs.
+- [x] Create102 matching Next route-handler siblings and server domain/library/config/test blueprints.
+- [x] Delete UI pages/layouts/components/styles/client hooks and stale reference mirrors.
+- [x] Remove public Go HTTP service trees; retain file-check/notification workers plus shared pkg.
+- [x] Move gateway upstreams to Next, keep local-only infrastructure and bounded laptop resources.
+- [x] Preserve all 12 migrations and use exact schema/event/helper names.
+- [x] Map MNT1-3 to modular code, OpenAPI/Swagger,>=60% per API/service coverage and CI lint/tests.
+- [x] Record upload replay tradeoff, search-weight configurability gap, grants/Auth/JWT release gates.
 
-Verification evidence and unresolved team release gates are recorded in
-[CONSISTENCY.md](CONSISTENCY.md) and [DATABASE_PROGRESS.md](../DATABASE_PROGRESS.md).
+Static validation is documentation evidence. Runtime build/test/coverage and deployment are not completed.
+See [reconciliation](CONSISTENCY.md), [inventory](ENDPOINTS.md) and [database progress](../DATABASE_PROGRESS.md).

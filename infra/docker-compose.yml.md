@@ -1,349 +1,45 @@
 # `infra/docker-compose.yml`
 
-## Purpose
-Local development orchestration stack for NustVerse (`SRS.md`, `PROJECT_CONTEXT.md`, `DATABASE_PROGRESS.md`, `SEC4`, `SEC5`, `SEC8`, `REL1`, `REL3`). Starts all local infrastructure dependencies (Kong API Gateway, Redis, MinIO + one-shot `minio-init`, NATS JetStream, ClamAV, and optional Mailpit local SMTP inbox) alongside the three Go HTTP microservices (`identity-catalogue`, `resource`, `moderation-search`), the two Go background workers (`file-check-worker`, `notification-worker`), and the Next.js `frontend`, connecting only to local Supabase CLI through `host.docker.internal` for this phase.
+## Topology and service contracts
+Local Docker only. Compose project nustverse-app; reference already-running local Supabase CLI through
+host.docker.internal:54321/54322 (extra_hosts host-gateway on Linux). Do not start a second database or
+connect to a hosted DSN. Validate local addresses before startup. Explicit --env-file .env.local for Compose
+interpolation, then service-specific environment allowlists; never give every service all secrets via env_file.
 
+| Service | Image/build context | Internal ports | Host bindings | Startup / memory |
+| --- | --- | --- | --- | --- |
+| next-api | root context, infra/docker/frontend.Dockerfile | 3000 | none | health /api/v1/healthz, limit768MiB |
+| kong-config | Python3 slim, render.py | none | none | one-shot render, shared config volume mode0600 |
+| kong | Kong3.9 compatible pinned image | 8000 proxy | 127.0.0.1:8000:8000 | DB-less, admin disabled, limit384MiB |
+| redis | Redis7 alpine pinned image | 6379 | none | auth, bounded128MiB, limit192MiB |
+| nats | NATS2.10 alpine pinned image | 4222/8222 | none | JetStream file storage, limit256MiB |
+| minio | approved pinned MinIO image | 9000 | 127.0.0.1:9000:9000 | private volumes, limit512MiB |
+| minio-init | matching pinned mc image | none | none | one-shot private buckets/CORS/policy |
+| clamav | pinned clamav-debian image | 3310 | none | signatures from local cached volume, limit2GiB |
+| mailpit | pinned Mailpit image | 1025/8025 | 127.0.0.1:8025:8025 | local capture, no relay, limit128MiB |
+| file-check-worker | services context, service.Dockerfile SERVICE=file-check-worker | 8080 | none | WORKER_CONCURRENCY=1, limit384MiB |
+| notification-worker | services context, service.Dockerfile SERVICE=notification-worker | 8080 | none | WORKER_CONCURRENCY=1, limit192MiB |
 
-## Imports / Base Software & Dependencies
-- **Compose specification**: Docker Compose v2 (`name: nustverse-dev`).
-- **Infrastructure images**:
-  - `kong:3.7-ubuntu` (DB-less declarative API Gateway)
-  - `redis:7-alpine` (shared rate-limit state + short-TTL actor status cache)
-  - `minio/minio:latest` + `minio/mc:latest` (S3-compatible private `quarantine` and `resources` buckets)
-  - `nats:2.10-alpine` (JetStream `NUSTVERSE_EVENTS` broker)
-  - `clamav/clamav-debian:latest` (`clamd` TCP scanner on `:3310`)
-  - `axllent/mailpit:latest` (local SMTP test sink on `:1025` / UI `:8025`)
-- **Application build templates**:
-  - `infra/docker/service.Dockerfile` (Go `1.24` -> `alpine:3.21` non-root `10001:10001`)
-  - `infra/docker/frontend.Dockerfile` (`node:24-alpine` standalone Next.js 15)
+No old HTTP Go services. Kong routes only to http://next-api:3000. Private network connects API/workers to
+Redis/NATS/MinIO/ClamAV, separate gateway network for Kong-to-Next. Only Next and notification receive
+DB/Auth domain credentials they need; scanner receives scan DB/storage credentials, no Auth keys/SMTP.
+Pass NEXT_DATABASE_URL as Next DATABASE_URL, FILE_CHECK_DATABASE_URL to scanner DATABASE_URL,
+NOTIFICATION_DATABASE_URL to notification DATABASE_URL. Runtime roles do not yet exist; fail closed until
+approved grants. Local DSN credentials supplied by user in ignored env, never default to database owner.
+Supabase Auth hook targets private reachable Next /api/v1/auth/hooks/before-user-created; use an explicitly
+attached local Docker network, never expose Next host port merely to reach it. Public Kong blocks hook.
 
-## Exports (Services, Ports, Networks & Volumes)
-```yaml
-name: nustverse-dev
+Define healthchecks: Next Node fetch /api/v1/healthz, worker self-probe binary flag, Redis PING, NATS healthz,
+MinIO live, ClamAV zPING, Mailpit HTTP; no missing curl/wget in slim images. service_healthy dependencies and
+service_completed_successfully for init/render; restarts unless-stopped except jobs. API imports do not
+connect at build. NATS outage after durable submission does not lose events; readiness can become unready.
+No runtime service calls outside local Docker except explicitly approved future deployment. Disable ClamAV
+freshclam network in this phase; provide cached signatures and fail ready if absent. Never bypass scanning.
 
-networks:
-  nustverse-dev:
-    driver: bridge
-
-volumes:
-  kong-config:
-  minio-data:
-  nats-data:
-  clamav-data:
-
-services:
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
-    volumes:
-      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
-    ports:
-      - "127.0.0.1:6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks: [nustverse-dev]
-
-  nats:
-    image: nats:2.10-alpine
-    command: ["-c", "/etc/nats/nats.conf"]
-    volumes:
-      - ./nats/nats.conf:/etc/nats/nats.conf:ro
-      - nats-data:/data/jetstream
-    ports:
-      - "127.0.0.1:4222:4222"
-      - "127.0.0.1:8222:8222"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks: [nustverse-dev]
-
-  minio:
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
-    env_file: ["./.env.local"]
-    environment:
-      MINIO_API_CORS_ALLOW_ORIGIN: "http://127.0.0.1:3000,http://localhost:3000"
-    volumes:
-      - minio-data:/data
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"] # or curl/wget http://127.0.0.1:9000/minio/health/live
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks: [nustverse-dev]
-
-  minio-init:
-    image: minio/mc:latest
-    env_file: ["./.env.local"]
-    environment:
-      MINIO_ENDPOINT_URL: "http://minio:9000"
-      STORAGE_QUARANTINE_BUCKET: "${STORAGE_QUARANTINE_BUCKET:-quarantine}"
-      STORAGE_CLEAN_BUCKET: "${STORAGE_CLEAN_BUCKET:-resources}"
-    volumes:
-      - ./minio/init.sh:/init.sh:ro
-    entrypoint: ["/bin/sh", "/init.sh"]
-    depends_on:
-      minio: { condition: service_healthy }
-    restart: "no"
-    networks: [nustverse-dev]
-
-  clamav:
-    image: clamav/clamav-debian:latest
-    volumes:
-      - clamav-data:/var/lib/clamav
-    ports:
-      - "127.0.0.1:3310:3310"
-    healthcheck:
-      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
-      interval: 30s
-      timeout: 10s
-      start_period: 120s
-      retries: 5
-    networks: [nustverse-dev]
-
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8025/livez"]
-      interval: 15s
-      timeout: 3s
-      retries: 3
-    networks: [nustverse-dev]
-
-  identity-catalogue:
-    build:
-      context: ../services
-      dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: identity-catalogue, HEALTH_PORT: "8081" }
-    env_file: ["./.env.local"]
-    environment:
-      PORT: "8081"
-      REDIS_ADDR: "redis:6379"
-    ports: ["127.0.0.1:8081:8081"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    depends_on:
-      redis: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/readyz"]
-      interval: 15s
-      timeout: 3s
-      start_period: 10s
-      retries: 3
-    networks: [nustverse-dev]
-
-  resource:
-    build:
-      context: ../services
-      dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: resource, HEALTH_PORT: "8082" }
-    env_file: ["./.env.local"]
-    environment:
-      PORT: "8082"
-      REDIS_ADDR: "redis:6379"
-      NATS_URL: "nats://nats:4222"
-      STORAGE_PROVIDER: "minio"
-      STORAGE_ENDPOINT: "minio:9000"
-      STORAGE_PUBLIC_ENDPOINT: "http://127.0.0.1:9000"
-    ports: ["127.0.0.1:8082:8082"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    depends_on:
-      redis: { condition: service_healthy }
-      nats: { condition: service_healthy }
-      minio-init: { condition: service_completed_successfully }
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/readyz"]
-      interval: 15s
-      timeout: 3s
-      start_period: 10s
-      retries: 3
-    networks: [nustverse-dev]
-
-  moderation-search:
-    build:
-      context: ../services
-      dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: moderation-search, HEALTH_PORT: "8083" }
-    env_file: ["./.env.local"]
-    environment:
-      PORT: "8083"
-      REDIS_ADDR: "redis:6379"
-      NATS_URL: "nats://nats:4222"
-      STORAGE_PROVIDER: "minio"
-      STORAGE_ENDPOINT: "minio:9000"
-      STORAGE_PUBLIC_ENDPOINT: "http://127.0.0.1:9000"
-    ports: ["127.0.0.1:8083:8083"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    depends_on:
-      redis: { condition: service_healthy }
-      nats: { condition: service_healthy }
-      minio-init: { condition: service_completed_successfully }
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
-      interval: 15s
-      timeout: 3s
-      start_period: 10s
-      retries: 3
-    networks: [nustverse-dev]
-
-  file-check-worker:
-    build:
-      context: ../services
-      dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: file-check-worker, HEALTH_PORT: "8080" }
-    env_file: ["./.env.local"]
-    environment:
-      HEALTH_ADDR: ":8080"
-      NATS_URL: "nats://nats:4222"
-      CLAMAV_ADDR: "clamav:3310"
-      STORAGE_PROVIDER: "minio"
-      STORAGE_ENDPOINT: "minio:9000"
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    read_only: true
-    tmpfs: ["/tmp:size=256m,mode=1777"]
-    security_opt: ["no-new-privileges:true"]
-    depends_on:
-      nats: { condition: service_healthy }
-      minio-init: { condition: service_completed_successfully }
-      clamav: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
-      interval: 15s
-      timeout: 3s
-      start_period: 15s
-      retries: 3
-    networks: [nustverse-dev]
-
-  notification-worker:
-    build:
-      context: ../services
-      dockerfile: ../infra/docker/service.Dockerfile
-      args: { SERVICE: notification-worker, HEALTH_PORT: "8080" }
-    env_file: ["./.env.local"]
-    environment:
-      HEALTH_ADDR: ":8080"
-      NATS_URL: "nats://nats:4222"
-      SMTP_HOST: "mailpit"
-      SMTP_PORT: "1025"
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    depends_on:
-      nats: { condition: service_healthy }
-      mailpit: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
-      interval: 15s
-      timeout: 3s
-      start_period: 10s
-      retries: 3
-    networks: [nustverse-dev]
-
-  frontend:
-    build:
-      context: ../frontend
-      dockerfile: ../infra/docker/frontend.Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}"
-        NEXT_PUBLIC_SUPABASE_URL: "${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}"
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "${NEXT_PUBLIC_SUPABASE_ANON_KEY}"
-        NEXT_PUBLIC_STORAGE_ORIGIN: "${NEXT_PUBLIC_STORAGE_ORIGIN:-http://127.0.0.1:9000}"
-        NEXT_PUBLIC_APP_ENV: "local"
-    environment:
-      INTERNAL_API_URL: "http://kong:8000"
-    ports: ["127.0.0.1:3000:3000"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    networks: [nustverse-dev]
-
-  kong-config:
-    image: python:3.13-alpine
-    env_file: ["./.env.local"]
-    command: ["python", "/templates/render.py", "/templates/kong.yml", "/rendered/kong.yml"]
-    volumes:
-      - ./kong:/templates:ro
-      - kong-config:/rendered
-    network_mode: none
-
-  kong:
-    image: kong:3.7-ubuntu
-    env_file: ["./.env.local"]
-    environment:
-      KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: "/kong/declarative/kong.yml"
-      KONG_PROXY_LISTEN: "0.0.0.0:8000"
-      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
-      KONG_PROXY_ACCESS_LOG: "/dev/stdout"
-      KONG_PROXY_ERROR_LOG: "/dev/stderr"
-    volumes:
-      - kong-config:/kong/declarative:ro
-    ports:
-      - "127.0.0.1:8000:8000"
-      - "127.0.0.1:8001:8001"
-    depends_on:
-      kong-config: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
-      identity-catalogue: { condition: service_healthy }
-      resource: { condition: service_healthy }
-      moderation-search: { condition: service_healthy }
-      frontend: { condition: service_started }
-    healthcheck:
-      test: ["CMD", "kong", "health"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-    networks: [nustverse-dev]
-```
-
-## Connections to Other Files
-- Runs `kong-config` offline to render `infra/kong/kong.yml` via `infra/kong/render.py` into the private `kong-config` volume.
-- Sources environment variables from gitignored `infra/.env.local`, templated by `infra/.env.example`.
-- Mounts configuration/init scripts from:
-  - `infra/kong/kong.yml` (`infra/kong/plugins/jwt.yml`, `infra/kong/plugins/rate-limiting.yml`)
-  - `infra/redis/redis.conf`
-  - `infra/nats/nats.conf`
-  - `infra/minio/init.sh`
-- Builds container images using:
-  - `infra/docker/service.Dockerfile` (or per-service `services/*/Dockerfile`)
-  - `infra/docker/frontend.Dockerfile`.
-- Local Supabase database & Auth (`supabase/config.jsonc`, `supabase/migrations/20261125000100`–`20261125001200`) runs outside Compose via `npm.cmd run db:start` (local only for implementation/testing).
-
-## Endpoints / Logic Owned
-- **Startup Dependency DAG**:
-  - `redis`, `nats`, `minio`, `clamav`, `mailpit` start first; `minio-init` runs after `minio` passes healthcheck and creates private buckets.
-  - Go services and workers wait for their exact infrastructure dependencies (`service_healthy` / `service_completed_successfully`).
-  - `kong` starts only once `redis` and all three Go HTTP APIs pass `/readyz`.
-- **Loopback Isolation**:
-  - Host ports bind strictly to `127.0.0.1` (`8000` Kong proxy, `8001` Kong admin, `3000` frontend, `9000/9001` MinIO, `6379` Redis, `4222/8222` NATS, `3310` ClamAV, `1025/8025` Mailpit, `8081-8083` APIs).
-
-## DB Tables & Volumes Touched
-- **Docker volumes**: `minio-data` (`/data`), `nats-data` (`/data/jetstream`), `clamav-data` (`/var/lib/clamav`).
-- **PostgreSQL**: Managed by Supabase (`supabase/migrations/*`), not inside this Compose file.
-
-## Error Handling
-- Missing `infra/.env.local` or invalid `kong.yml` / `nats.conf` / `redis.conf` causes Compose startup or `kong config parse` / healthcheck failure before traffic is routed.
-- If `minio-init` fails (`STORAGE_QUARANTINE_BUCKET == STORAGE_CLEAN_BUCKET` or bad credentials), `resource`, `moderation-search`, and `file-check-worker` do not start.
-- ClamAV uses `start_period: 120s` so initial signature DB load does not falsely mark `clamav` unhealthy on first boot.
-
-## Config / Env Vars
-- Loaded from `infra/.env.local` (see `infra/.env.example`):
-  - `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_AUTH_HOOK_SECRET`
-  - `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_STORAGE_ORIGIN`
-  - `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_QUARANTINE_BUCKET`, `STORAGE_CLEAN_BUCKET`
-  - `REDIS_PASSWORD`, `REDIS_DB`, `REDIS_KEY_PREFIX`, `RATE_LIMIT_RPM`
-  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_ADDR`
-
-## Test Notes
-- **Static syntax validation**:
-  - `docker compose -f infra/docker-compose.yml --env-file infra/.env.example config -q` exits `0`.
-- **Loopback security check**:
-  - Verify every `ports:` entry in `docker compose ps` binds `127.0.0.1:<port>` (zero `0.0.0.0:<port>` bindings).
-- **Smoke check**:
-  - `docker compose up -d` brings all services to `healthy` (and `minio-init` to `Exited (0)`), and `http://127.0.0.1:8000/api/v1/auth/allowed-domains` returns `200 OK` through Kong.
+Named volumes: private MinIO data, JetStream data, Redis persistence, ClamAV signatures, rendered Kong config.
+NATS storage cap256MiB/memory64MiB; Redis maxmemory128MiB policy noeviction for counters; bounded json-file
+logs max-size10m/max-file2. Read-only rootfs for API/workers, tmpfs /tmp with scanner max256MiB. No mounts of
+real student data. Document free-space check before pulls/builds; ~5GB free means build one image at a time,
+use cached base layers, stop if insufficient. Run docker image prune -f after builds, never prune volumes.
+Verification when implemented: docker compose config (redacted locally), local probes, gateway JWT/error/
+rate/CORS matrix, direct Next inaccessible publicly, every ENDPOINTS route reaches Next, no UI/Go API route.

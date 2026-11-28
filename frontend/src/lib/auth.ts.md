@@ -1,0 +1,23 @@
+# `frontend/src/lib/auth.ts`
+
+## Exports and dependencies
+Import server-only, jose, pg, errors, redis. Export type Guard = Public|Token|Verified|Student|Owner|Reviewer|
+Admin|Appeal|Internal|Hook; Actor {id:string;emailVerified:boolean;complete:boolean;suspended:boolean;
+roles:RoleCode[];scopes:ModeratorScope[]}; authenticate(req):Promise<Actor>; authorize(actor,guard):Promise<void>;
+loadActor(tx,sub):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
+requireReviewer(tx,actor,resourceId):Promise<void>; invalidateActor(id):Promise<void>.
+Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub and supported algorithm allowlist.
+JWKS via configured URL with jose remote key set and bounded timeout, cache rotation with unknown-kid refresh.
+Only APP_ENV=local allows explicit HS256 secret; never accept alg none or use HS secret as asymmetric key.
+Always check auth.users.email_confirmed_at and current profile/roles from DB. No role from user_metadata or
+raw Kong consumer headers. Token allows absent profile/unverified/suspended for self state/logout only.
+Verified requires confirmed email and no suspension, even before profile completion. Student also requires
+programme_id/admission_year and active student role. Appeal allows suspended existing verified profile.
+Reviewer resource access uses can_moderate_course or administrator; catalogue stage rules use
+review_catalogue_request, whose first stage requires actual moderator scope even if admin. Owner guard still
+requires Student. Return 404 for nonowned private resource/file. Internal network reachability is mandatory;
+client-supplied forwarded/IP headers never establish network trust. Hook uses signature verifier separately.
+Fresh DB reads on privileged reads and every protected write, not cached authorization. Short cached profile
+DTOs cannot permit stale role/suspension writes. Redis outage never bypasses authorization.
+Tests: tampered/expired/wrong issuer/aud/nbf/kid, rotation, local-only HMAC, missing profile, suspended appeal,
+role spoofing, cross-programme moderators, batch recorded without filtering papers, non-self publication.

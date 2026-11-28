@@ -1,0 +1,30 @@
+# `frontend/src/lib/domain/moderation.ts`
+
+## Purpose and exports
+Server-only `moderation` module. Export `operations` with the following asynchronous methods, each
+`(ctx: RequestContext, input: validated operation input): Promise<documented response DTO or void>`.
+RequestContext contains requestId, verified Actor (unless public), abort signal and injected dependencies;
+raw request/cookies are never stored globally. Import shared DTOs/validation, db transaction helpers,
+Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serialization.
+
+- `moderationQueue` (GET /api/v1/moderation/queue): public.moderation_queue scoped by can_moderate_course or administrator; oldest pending_since/resource_id first. Exclude own uploads from actionable queue, escalation_at exposed; escalated review admin only. Return 200 ListResponse<ModerationQueueItem>. Jobs: none.
+- `moderationDetail` (GET /api/v1/moderation/resources/{id}): Authorize course scope before hydration; checked metadata, flags, reports and audit history; no quarantine URL. Reviewer clean-file preview uses the dedicated scoped route below. Return 200 ModerationResourceDetail. Jobs: none.
+- `moderationPreview` (POST /api/v1/moderation/resources/{id}/files/{fileId}/preview-url): Scope plus non-self reviewer and current pending_review revision; admin required when escalated. Only passed clean PDF/images; <=5m inline URL. Do not insert resource_downloads because trigger allows published only. Audit preview access. No quarantine signing. Return 201 {file_id:uuid,url:string,expires_at:timestamp}. Jobs: none.
+- `reviewResource` (POST /api/v1/moderation/resources/{id}/review): app_private.review_resource(actor,resource_uuid,decision,reason); exact legal states, reasons for changes_requested/rejected; no self-publication, hidden restore admin only, >72h admin only. Audit/outbox/search in transaction. Return 200 {resource_id:uuid,status:ResourceStatus}. Jobs: notification-worker via resource.status_changed.
+- `resourceHistory` (GET /api/v1/moderation/resources/{id}/history): Same resource scope as detail; public.audit_log resource history only, safe details projection. Return 200 ListResponse<AuditLogEntry>. Jobs: none.
+
+## Authorization and persistence
+All actor identifiers come from validated JWT sub and current DB status, never request fields.
+Recheck active profile, platform role, course scope and ownership inside write transactions; read endpoints
+also enforce their guard. Use public table/helper names exactly as migrations define them. All SQL parameters
+bound, all sorts/tables selected from compile-time allowlists; lock order consistent for concurrent operations.
+Lock resource before revision/file/session and mutations; append audit within the same transaction as admin
+or moderation changes. No service_role or database-owner workaround for closed grants.
+Never expose signed URLs, auth.user email or storage identifiers through generic DTO spread.
+
+## Errors, env and tests
+Use AppError codes from ENDPOINTS; SQLSTATE 42501 maps forbidden, 23505 conflict, 23514 validation,
+P0002 not_found; P0001 business helpers use operation-specific explicit mapping, never raw exception text.
+Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
+all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
+validate exact output schemas. This module participates in >=60% API coverage across all source.

@@ -81,7 +81,7 @@ func readNullTerminatedLine(conn net.Conn) (string, error)
 - `Ping` is registered as the `"clamav"` readiness dependency check in `telemetry.NewChecker` (`services/pkg/telemetry/health.go`) for `GET /readyz`.
 - `ScanReader` is called by `services/file-check-worker/internal/consumer/job_runner.go` on every uploaded file immediately after `SignatureInspector.Inspect` (`services/file-check-worker/internal/scanner/signature.go`) and before `TextExtractor.Extract` (`services/file-check-worker/internal/extractor/text.go`) or clean promotion.
 - `ScanResult.Status` is persisted by `services/file-check-worker/internal/repository/check_repo.go` into `public.resource_files.antivirus_result`.
-- Connects over TCP port `3310` to `clamav` (`clamav/clamav-debian:latest` in `infra/docker-compose.yml` or AKS sidecar/service in `infra/k8s/keda-and-hpa.yml`).
+- Connects over TCP port `3310` to `clamav` (the pinned ClamAV image in `infra/docker-compose.yml` or AKS sidecar/service in `infra/k8s/keda-and-hpa.yml`).
 
 ## Endpoints / Logic Owned
 *(Client library ; exposes no HTTP endpoints; implements TCP `clamd` wire protocol.)*

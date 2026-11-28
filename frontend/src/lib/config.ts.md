@@ -1,0 +1,14 @@
+# `frontend/src/lib/config.ts`
+
+## Exports and dependencies
+Import server-only and zod. Export type Config, getConfig():Config, resetConfigForTest():void.
+Lazy validated singleton, never read required secrets during next build/import. APP_ENV local/staging/production.
+Map exact env keys from infra/.env.example.md: PostgreSQL pool/TLS, Supabase URL/anon key/issuer/audience/
+JWKS or explicitly local HS256, webhook signing secret, Redis, NATS and private MinIO credentials/endpoints,
+CORS origins, request deadlines, search logging. No NEXT_PUBLIC_* or Next config env injection.
+Defaults: 20 API pool slots, statement timeout 5s, request deadline 15s, auth requests 10s, JSON 64KiB,
+NATS publish 2s, upload <=10m/download <=5m, status cache <=15s. Worker process has separate role DSNs.
+Reject URL credentials printed in errors; HTTPS/TLS mandatory outside local; exact issuer independent from
+container URL. STORAGE_PROVIDER=minio only in this architecture, preserve relational provider abstraction.
+Do not demand SMTP or ClamAV env in Next. Do not require DB/NATS connectivity to build or generate spec.
+Tests: missing values named without values, invalid limits/provider, TLS/issuer rules, lazy build, redaction.

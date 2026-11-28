@@ -1,0 +1,39 @@
+# `frontend/src/lib/domain/catalogue.ts`
+
+## Purpose and exports
+Server-only `catalogue` module. Export `operations` with the following asynchronous methods, each
+`(ctx: RequestContext, input: validated operation input): Promise<documented response DTO or void>`.
+RequestContext contains requestId, verified Actor (unless public), abort signal and injected dependencies;
+raw request/cookies are never stored globally. Import shared DTOs/validation, db transaction helpers,
+Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serialization.
+
+- `listCampuses` (GET /api/v1/catalogue/campuses): Read public.campuses; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Campus>. Jobs: none.
+- `listSchools` (GET /api/v1/catalogue/schools): Read public.schools; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<School>. Jobs: none.
+- `listProgrammes` (GET /api/v1/catalogue/programmes): Read public.programmes; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Programme>. Jobs: none.
+- `listCourses` (GET /api/v1/catalogue/courses): Read public.courses; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Course>. Jobs: none.
+- `listInstructors` (GET /api/v1/catalogue/instructors): Read public.instructors; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Instructor>. Jobs: none.
+- `listTerms` (GET /api/v1/catalogue/terms): Read public.terms; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Term>. Jobs: none.
+- `listResourceTypes` (GET /api/v1/catalogue/resource-types): Read public.resource_types; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<ResourceType>. Jobs: none.
+- `listOfferings` (GET /api/v1/catalogue/offerings): Read public.course_offerings; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<CourseOffering>. Jobs: none.
+- `listTags` (GET /api/v1/catalogue/tags): Read public.tags; active choices by default. include_inactive=true allowed only for administrator; hierarchy/filter predicates parameterized. Return 200 ListResponse<Tag>. Jobs: none.
+- `getCourse` (GET /api/v1/catalogue/courses/{id}): Read public.courses with programme_courses and course_aliases; no semester grouping. Return 200 CourseDetail. Jobs: none.
+- `createCatalogueRequest` (POST /api/v1/catalogue/requests): For resource_id call app_private.request_contribution_option(actor,resource_uuid,option_kind,option_name,option_code), then persist optional details in same transaction; only owned draft/changes_requested. Without resource_id insert requester programme request. Kind course/instructor/term/resource_type, one open choice per draft/kind. Return 201 CatalogueRequest. Jobs: none.
+- `listMyCatalogueRequests` (GET /api/v1/me/catalogue-requests): Own public.catalogue_requests with saved review_reason and resolved IDs. Return 200 ListResponse<CatalogueRequest>. Jobs: none.
+- `catalogueQueue` (GET /api/v1/catalogue/requests/queue): Moderator programme scopes restrict pending_moderator; administrator pending_admin. An administrator needs a moderator appointment to perform first-stage review. Return 200 ListResponse<CatalogueRequest>. Jobs: none.
+- `reviewCatalogueRequest` (POST /api/v1/catalogue/requests/{id}/review): Call app_private.review_catalogue_request(actor,request_uuid,decision,reason,resolved_id). First stage moderator to pending_admin/rejected, second admin approved/rejected. Rejection reason required. Validate resolved row type and active hierarchy; do not silently apply offering to student draft. Return 200 CatalogueRequest. Jobs: none.
+
+## Authorization and persistence
+All actor identifiers come from validated JWT sub and current DB status, never request fields.
+Recheck active profile, platform role, course scope and ownership inside write transactions; read endpoints
+also enforce their guard. Use public table/helper names exactly as migrations define them. All SQL parameters
+bound, all sorts/tables selected from compile-time allowlists; lock order consistent for concurrent operations.
+Lock resource before revision/file/session and mutations; append audit within the same transaction as admin
+or moderation changes. No service_role or database-owner workaround for closed grants.
+Never expose signed URLs, auth.user email or storage identifiers through generic DTO spread.
+
+## Errors, env and tests
+Use AppError codes from ENDPOINTS; SQLSTATE 42501 maps forbidden, 23505 conflict, 23514 validation,
+P0002 not_found; P0001 business helpers use operation-specific explicit mapping, never raw exception text.
+Read config through lib/config only. Test using dependency injection and local PostgreSQL fixtures:
+all operations success, every guard boundary, invalid state, rollback, repeat submissions and races;
+validate exact output schemas. This module participates in >=60% API coverage across all source.

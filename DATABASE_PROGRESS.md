@@ -1,4 +1,4 @@
-# NustVerse — database development progress
+# NustVerse  -  database development progress
 
 ## Current checkpoint
 - Submitted baseline: Web Engineering SRS v1.0 (4 October 2026); Cloud Computing proposal (19 October 2026).
@@ -80,7 +80,7 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Open issues / blockers:
 - Next action:
 
-## Blueprint consistency checkpoint - 28 November 2026
+## Earlier blueprint consistency checkpoint - 28 November 2026 (superseded architecture)
 - Task/branch: Markdown-only reconciliation on `docs/reconcile-blueprints`; explicitly authorized commit, no push.
 - Consolidated workers into `services/file-check-worker` and `services/notification-worker`, where the module blueprints already lived. Merged detailed consumers, scanners/extraction, repositories, SMTP and digest contracts; removed duplicate worker trees and fixed references, workspace, build and scaler names.
 - Aligned six Go module paths/Go 1.24, API ports 8081/8082/8083, worker probes 8080, typed shared config and env examples. Added missing CORS dependency declarations and callback/health route blueprints. No executable files or dependencies were installed.
@@ -90,3 +90,15 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Go build/vet/test and frontend npm build were not run: this phase has no executable Go modules, frontend package manifest or generated application code. No Docker jobs, remote database connections or remote service calls occurred; registry metadata was the only permitted external access.
 - Open gates: project/SRS baseline describes a NestJS modular monolith while the supplied implementation blueprints describe Go services. Team confirmation is required before implementation. Restricted backend/worker grants and hosted asymmetric JWT verification at Kong remain separate release decisions; no approval was inferred here.
 - Next action: review `blueprint/CONSISTENCY.md` and the refreshed checklist, confirm the architecture gate, then implement a bounded approved phase with its required build/test commands. SQL/Auth/storage/worker integration remains unverified by this documentation phase.
+
+## Final architecture re-plan - 28 November 2026
+- Task/branch: docs-only re-plan on docs/reconcile-blueprints; owner explicitly authorized this phase commit, no push.
+- Decision: CLOSED the NestJS-versus-Go architecture gate. Final backend is Kong -> API-only Next.js in frontend/src/app/api/v1 -> Supabase PostgreSQL/Auth, Redis and private MinIO. Go is NATS background computation plus private probes/metrics. Older architecture checkpoints are historical.
+- Built as blueprints: ENDPOINTS.md has 110 method/path contracts with guards, input/output DTOs, SRS IDs and job ownership; 102 sibling Next route specs, server domain/shared libs, configuration, environment/lockfile and test specs. No application code generated.
+- Removed UI pages/layouts/components/styles/client hooks and reference mirrors. Deleted identity-catalogue, resource and moderation-search Go HTTP trees; moved their behavior to Next domain specs. Retained file-check-worker, notification-worker and services/pkg, with notification worker owning durable outbox relay. SQL search refresh triggers remain authoritative.
+- Updated workspace, Compose/Docker/Kong/MinIO/NATS/Redis/scaling/env blueprints, CI lint/tests and coverage gates, AGENTS.md, PROJECT_CONTEXT.md, README.md, application-schema wording, CHECKLIST/CONSISTENCY/REVIEW. MNT1-3 now explicitly cover modular code, OpenAPI/Swagger and >=60% coverage for Next and each Go service separately.
+- Schema: all 12 migrations through 20261125001200 are byte-for-byte unchanged; no SQL, grants or database operation. Exact 42 public table and two view references checked; helper signatures reviewed against migrations. Support/catalogue decisions, revisions, quota, scope, audit and outbox contracts preserved.
+- Verification: 2,802 local static assertions passed for endpoint/route/domain/DTO parity, schema references, no UI/public Go HTTP targets, three Go modules, Markdown-only scope and unchanged migrations. Checklist parity passed for 203 sibling targets; local Markdown links resolved. All 66 functional requirement IDs mapped and all 61 explicit prior Go router-table operations retained; inline administrative routes reviewed separately. git diff --check passed. Detailed counts and acceptance boundaries are in blueprint/CONSISTENCY.md; selected npm versions/peer constraints verified from registry metadata only.
+- Not run: Go build/vet/test/coverage, frontend npm build/lint/tests, Docker or database tests. This phase has no executable Go modules, frontend manifest or generated application source. No dependencies installed. No hosted/remote service connection; only npm package registry metadata requested.
+- Open implementation gates: approved restricted runtime DB grants, local Auth domain hook/password/24h verification, Kong asymmetric signing/rotation, signed PUT finalization immutability/expiry proof, configurable search weights absent from migration 007, end-to-end concurrency/load/recovery and actual coverage. Signed PUT completion deliberately waits out URL expiry before pinning upload timestamps; no unsupported version columns added.
+- Next action: implement a bounded API/worker phase from CHECKLIST, keeping the sibling.md contracts. Add any approved grants/configurability migration forward only, then run required sequential build/vet/lint/test/coverage gates locally. No implementation or rollout gate is marked complete here.

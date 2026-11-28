@@ -1,7 +1,7 @@
 # `services/pkg/events/nats.go`
 
 ## Purpose
-Provides the shared NATS JetStream client, durable stream and pull-consumer provisioning, typed workflow event envelopes, deduplicated publishing, and resilient pull-consumer loop for NustVerse asynchronous pipelines (`CHK1`, `NOTF1-6`, `REL3`, `PROJECT_CONTEXT.md`). Decouples HTTP services and state producers (`resource`, `moderation-search`, `file-check-worker`) from asynchronous workers (`file-check-worker`, `notification-worker`) with at-least-once delivery, broker-level `MsgID` deduplication, and poison-message isolation.
+Provides the shared NATS JetStream client, durable stream and pull-consumer provisioning, typed workflow event envelopes, deduplicated publishing, and resilient pull-consumer loop for NustVerse asynchronous pipelines (`CHK1`, `NOTF1-6`, `REL3`, `PROJECT_CONTEXT.md`). Connects Next API/database state producers and the file-check worker from asynchronous workers (`file-check-worker`, `notification-worker`) with at-least-once delivery, broker-level `MsgID` deduplication, and poison-message isolation.
 
 
 ## Imports
@@ -100,13 +100,9 @@ func nakDelayForDelivery(numDelivered uint64) time.Duration
 ```
 
 ## Connections to Other Files
-- Configured via `config.NATSConfig` from `services/pkg/config/config.go` (`NATS_URL`, `NATS_STREAM_NAME`, `NATS_SUBJECT_PREFIX`, `NATS_CONNECT_TIMEOUT`).
-- Implements `Publisher` consumed by `services/pkg/events/outbox.go` (`OutboxRelay`) in `services/resource/cmd/server/main.go`, `services/moderation-search/cmd/server/main.go`, and `services/file-check-worker/cmd/worker/main.go`.
-- `Ping` implements `telemetry.Pinger` for `/readyz` in `services/pkg/telemetry/health.go` (used by `resource`, `moderation-search`, `file-check-worker`, and `notification-worker`).
-- Pull consumer used by:
-  - `services/file-check-worker/internal/consumer/job_runner.go` (`DurableName: "file-check-worker"`, `FilterSubject: "nustverse.resource.check_requested"`)
-  - `services/notification-worker/internal/consumer/event_handler.go` (`DurableName: "notification-worker"`, `FilterSubject: "nustverse.resource.status_changed"`).
-- Stream/consumer names and retention align with `infra/nats/nats.conf` and KEDA scalers in `infra/k8s/keda-and-hpa.yml`.
+Worker-only JetStream shared package. Config from services/pkg/config; publishes through notification-worker
+outbox relay and consumes in file-check-worker and notification-worker. Next lib/nats uses identical JSON
+and Nats-Msg-Id. No HTTP API service/module. Ensure stream config matches infra/nats/nats.conf blueprint.
 
 ## Endpoints / Logic Owned
 *(Shared NATS JetStream library ; exposes no HTTP routes directly.)*
@@ -115,7 +111,7 @@ func nakDelayForDelivery(numDelivered uint64) time.Duration
   - Validates `cfg.URL != ""`; normalizes `StreamName` (default `"NUSTVERSE_EVENTS"`), `SubjectPrefix` (default `"nustverse"`, trimmed of trailing `.`), and `ConnectTimeout` (default `5s`).
   - Connects via `nats.Connect` with `nats.Name("nustverse")`, `nats.MaxReconnects(-1)`, `nats.ReconnectWait(time.Second)`, `nats.Timeout(cfg.ConnectTimeout)`, and structured `slog` disconnect/reconnect handlers (never logging credentials or token URLs per `SEC8`).
   - Initializes `jetstream.New(conn)`.
-  - `EnsureStream`: calls `c.js.CreateOrUpdateStream` for `Name: cfg.StreamName`, `Subjects: []string{prefix + ".>"}` (`nustverse.>`), `Retention: jetstream.LimitsPolicy`, `Storage: jetstream.FileStorage`, `Discard: jetstream.DiscardOld`, `MaxAge: 7 * 24 * time.Hour`, and `Duplicates: 2 * time.Minute` (`MsgID` deduplication window matching `infra/nats/nats.conf`).
+  - `EnsureStream`: calls `c.js.CreateOrUpdateStream` for `Name: cfg.StreamName`, `Subjects: []string{prefix + ".>"}` (`nustverse.>`), `Retention: jetstream.LimitsPolicy`, `Storage: jetstream.FileStorage`, `Discard: jetstream.DiscardNew`, `MaxAge: 7 * 24 * time.Hour`, `MaxBytes: 256 << 20`, and `Duplicates: 2 * time.Minute` (`MsgID` deduplication window matching `infra/nats/nats.conf`).
   - `Ping`: verifies `c.conn.Status() == nats.CONNECTED` and calls `c.js.Stream(pingCtx, c.cfg.StreamName)` with bounded timeout (`2s` if caller `ctx` has no shorter deadline) to confirm JetStream availability.
   - `Close`: drains/closes `c.conn` safely (`if c != nil && c.conn != nil { c.conn.Close() }`).
 - **Topic & Subject Validation (`SubjectForTopic`)**:
@@ -160,4 +156,4 @@ func nakDelayForDelivery(numDelivered uint64) time.Duration
   - `EventEnvelope` + `ResourceStatusChangedPayload` and `ResourceCheckRequestedPayload` JSON round-trip matches `app_private.enqueue_workflow_event()` (`from`, `to`, `uploader_id`, `offering_id`, `revision_id` and `revision_id` including nullable fields).
   - `ConsumeLoop` unit test with mock `jetstream.Msg` verifies `nil` calls `Ack()`, `ErrPoisonMessage` or invalid JSON calls `Term()`, transient error calls `NakWithDelay()`, and cancelling `ctx` exits `nil` after finishing in-flight messages.
 - Integration test (disposable NATS JetStream server in CI):
-  - Duplicate `Publish` calls with identical `EventID` are deduplicated by `NUSTVERSE_EVENTS`; two concurrent pull consumers sharing `DurableName` process each message exactly once.
+  - Duplicate `Publish` calls with identical `EventID` are deduplicated by `NUSTVERSE_EVENTS`; two concurrent pull consumers sharing `DurableName` exercise redelivery with DB idempotency; transport is at least once.

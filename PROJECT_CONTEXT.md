@@ -1,8 +1,11 @@
-# NustVerse v1.0 — project handoff
+# NustVerse v1.0 - project handoff
 ## Baseline
 Unofficial NUST student academic resource platform; Web Engineering 344 (BESE 15A), team Hanzila Nawaz (lead, currently database owner), Ali Akbar (backend/infrastructure), Danyal Khalid (frontend). Cloud SE-315 team additionally includes Muhammad Safiullah (cost/operations). SRS dated Oct 4 2026; cloud proposal Oct 19 2026. Pilot SEECS: 150 verified students first month, 300 published resources across 20 courses by semester end. Future community, AI, mentorship, opportunities, mobile, Qalam/LMS integration excluded.
 ## Architecture
-Next.js/TypeScript/Tailwind -> Kong JWT/rate limits -> NestJS modular monolith -> Supabase PostgreSQL. Supabase Auth manages passwords, verification and JWT. Direct browser object uploads to private quarantine, NATS JetStream events, ClamAV/type/hash/text worker, notification worker. Original SRS MinIO and Docker Compose VPS; cloud proposal AKS UAE North, Azure Blob SAS, Supabase Mumbai, Redis shared rate limits, HPA/KEDA. Keep database independent of storage provider. Cloud proposal assigns backup operations to Danyal; coordinate with him. GitHub issues, reviewed PRs, no direct main pushes.
+Owner decision, 28 November 2026, final: BACKEND ONLY. Client consumers -> Kong (JWT and rate limits) -> Next.js/TypeScript API-only app in frontend/ (App Router src/app/api/v1) -> Supabase PostgreSQL. Next serves every application HTTP endpoint, including Auth integration, signed MinIO URLs and OpenAPI/Swagger. Supabase Auth owns passwords, confirmation and JWTs. Redis provides shared rate limits/cache. Private MinIO holds quarantine and clean files. NATS JetStream feeds two Go services: file-check-worker for signature/ClamAV/hash/text/title-similarity jobs, notification-worker for status notifications/email/digests and durable outbox relay. Go exposes private health/metrics only. Existing SQL triggers maintain search documents atomically; Next handles search/moderation HTTP and existing SQL helpers. Keep services/pkg and version-controlled Supabase SQL migrations; no new ORM/migration history. No UI pages, components, styles or client hooks in this release.
+
+This supersedes earlier NestJS modular monolith and Go HTTP-service plans, plus UI/Tailwind blueprint instructions. Submitted originals remain unchanged. Historical cloud proposal (AKS/Azure Blob) is context, not the current implementation target; local Docker/MinIO is the authorized phase environment. Keep storage provider metadata separate from relational data. No remote DB/service access during implementation phases without explicit authorization; package/image registries permitted. Catalogue/support/profile and moderation approved refinements remain in force. Endpoint scope and schemas: blueprint/ENDPOINTS.md. Cloud backup operations remain coordinated with Danyal before any deployment.
+
 ## Requirements to preserve
 - AUTH1–5: admin-managed official email domains; password >=8 with letter and number; verification link 24h; verified upload/download/vote; default Student role, admin grants privileged roles. Never store passwords in application tables.
 - PROF1–6: campus/school/programme/batch required; section/residence optional and visibility controlled; computed year tag based on programme duration, batch self-change once; public published uploads and helpful total. Clarify intermediate year for 5-year programmes and academic year boundary.
@@ -17,7 +20,7 @@ Next.js/TypeScript/Tailwind -> Kong JWT/rate limits -> NestJS modular monolith -
 - PER1–4: p95 search <=1.5s at 20k published resources, pages <=3s normal 4G, 200 concurrent users, gzip JSON >1KB, paginate lists.
 - SEC1–8: HTTPS, Supabase Auth passwords, Kong JWT + backend RBAC, IP rate limits, private object storage, validated input and parameterized SQL, private email, secrets in environment only. Plan RLS/least privilege according to actual backend connection model; service-role bypass must not be mistaken for user-level enforcement.
 - REL1–3: 99% availability excluding announced maintenance, daily DB backups retained 7 days; SRS weekly MinIO backup; cloud proposal nightly DB dump to private Blob and 7-day Blob soft delete; coordinate recovery policy. Preserve metadata during retries.
-- MNT1–3: modular NestJS, reviewed PR/CI lint+tests, backend service coverage >=60%, Swagger, new campus/school requires no code changes.
+- MNT1-3 (owner-approved architecture mapping): modular Next API/domain code and Go workers; OpenAPI specification and Swagger for all HTTP endpoints; >=60% coverage for the Next API and each Go service separately; reviewed PRs and CI lint plus tests. New campus/school requires no code changes.
 ## Proposed implementation order (not submitted schema)
 1. Inspect repo and confirm tooling/ORM and Supabase local vs hosted setup.
 2. ERD and requirements traceability: catalogue, profiles linked to auth.users, roles/scopes.
@@ -33,7 +36,7 @@ The academic catalogue design and its implementation are approved; see docs/data
 - Resolve whether normalized course-code uniqueness is enforced, how unknown term/instructor offerings are represented, how shared courses affect moderation, and how file replacement affects published visibility. Decide which rules belong in database constraints/transactions versus backend or workers; do not treat every SRS requirement as a SQL constraint.
 - Prefer an initial read-only discovery session, then ERD approval, then bounded implementation milestones. Proposed table names and tooling must be checked against the repository and team decisions.
 
-## Approved development decisions — 24 November 2026
+## Approved development decisions - 24 November 2026
 - Hanzila confirmed that Ali has not created a database. Hanzila owns database implementation; Ali will build the backend against the agreed database structure.
 - Main scope and technology stack remain commitments. Smaller design details can be refined with Hanzila's approval while preserving the resource-sharing purpose.
 - Start with local Supabase/PostgreSQL for development and synthetic tests; create a hosted project later with separate approval. No hosted project is currently configured.
@@ -41,7 +44,7 @@ The academic catalogue design and its implementation are approved; see docs/data
 - A course offering is course + academic term + instructor. Do not attach taught batches or student groups to offerings; the term is sufficient for past resources. Admission batch remains part of student profiles. The earlier recommended-semester proposal was superseded by the approved free-browsing refinement below.
 - Initial scope was repository preparation and local setup. Hanzila subsequently approved implementation of the academic catalogue and dynamic resource types.
 
-## Verified setup checkpoint — 25 November 2026
+## Verified setup checkpoint - 25 November 2026
 - Work is on feat/local-database-setup; changes remain uncommitted and unpushed.
 - Supabase CLI 3.4.0 is installed as a pinned development dependency. Local configuration is supabase/config.jsonc.
 - Local PostgreSQL 17.12 responds to SQL; Studio responds at http://127.0.0.1:54323. Docker reports core services healthy. Initial downloads are complete.
@@ -50,7 +53,7 @@ The academic catalogue design and its implementation are approved; see docs/data
 - Next: finish network configuration, explain and review the academic tables, then implement the first approved migration. Keep explanations short, concrete, and paced; explain new files before creating them.
 - Later on 25 November: restarting PostgreSQL did not correct all-interface port bindings. Ordinary `supabase stop` completed successfully with data preserved; services are now stopped during schema review. Networking remains unresolved and must be corrected before restarting for development. Initial setup is not fully complete.
 
-## Academic catalogue checkpoint — 25 November 2026
+## Academic catalogue checkpoint - 25 November 2026
 - Approved: permanent UUIDs alongside readable campus codes; campus city/location; shared programme-course links without recommended semester; instructor-school links; school-scoped normalized course codes; offerings unique by course/term/instructor, including unknown values; dynamically managed resource types.
 - Migration 20261125000100_create_academic_catalogue.sql implements 12 catalogue tables. See docs/database/academic-catalogue.md for fields, requirement mapping, and boundaries.
 - Tested successfully twice on fresh isolated PostgreSQL 17.12 containers with no network or published ports. Reusable command: npm.cmd run db:test:catalogue. Temporary containers removed; main development volumes untouched.
@@ -58,7 +61,7 @@ The academic catalogue design and its implementation are approved; see docs/data
 - Main Supabase migration application subsequently completed; see the current operational checkpoint below. No resources/files, profiles, request workflow, or full search implementation yet. No commits/pushes or hosted changes.
 - Keep DATABASE_PROGRESS.md current at each milestone and before ending a session; do not rely on detecting usage-limit timing. Explain small steps and new files in plain language.
 
-## Current operational checkpoint — 25 November 2026
+## Current operational checkpoint - 25 November 2026
 - Supabase is running. Catalogue migration 20261125000100 applied through Supabase CLI to the main local database; migration history and 12 public tables verified.
 - Studio table editor: http://127.0.0.1:54323/project/default/editor (HTTP 200 verified). Tables are empty; synthetic test fixtures were rolled back in isolated testing.
 - Docker Desktop ignores the intended localhost binding. Workaround: administrator-installed Windows firewall rule NustVerse-Local-Supabase-Block-Remote blocks non-loopback IPv4/IPv6 inbound TCP on ports 54321-54324 for all profiles. Active rule and filters verified; firewall profiles enabled. Docker bindings still show all interfaces; protection depends on Windows Firewall. No second-device access test performed.
@@ -84,3 +87,9 @@ Local migrations 20261125000900–20261125001200 implement support requests, own
 Full local replay through 20261125001200 passed via `npm.cmd run db:test`, including the legacy support upgrade and concurrent submission, hash and report checks. See docs/database/hosted-deployment.md for team-owned hosted setup and handoff. A private hosted database can be verified before application integration.
 
 Hanzila applied the migration series to the team Supabase project and confirmed the table count, support table rename, and sample access checks. This is the private schema milestone. The GitHub handoff and student-facing integration are separate steps.
+
+## Architecture re-plan checkpoint - 28 November 2026
+- Blueprint phase only: 110 HTTP method/path contracts across 102 Next route-handler targets, API domain/shared library/test/config blueprints; no application code implemented.
+- Removed UI and three Go HTTP-service blueprint trees. Retained two NATS workers plus services/pkg; Kong upstream is next-api:3000. Notification worker owns durable relay for both existing outbox topics; Next only best-effort publishes after commit.
+- All 12 migrations unchanged. Search document refresh remains transactional SQL, no redundant index worker. Search ranking configurability is a known SRS/schema gap because migration 007 hardcodes boosts; no invented settings endpoint or columns.
+- Remaining rollout gates: approved restricted DB grants, local Auth hook/policy, Kong asymmetric key compatibility/rotation, immutable upload finalization and representative load/recovery checks. See blueprint/CONSISTENCY.md. Historical setup checkpoints above are evidence from prior phases, not current runtime claims.

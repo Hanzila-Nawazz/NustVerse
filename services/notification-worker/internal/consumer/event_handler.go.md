@@ -66,7 +66,7 @@ func emailKindForStatus(toStatus string) (string, bool)
 - Reads/writes PostgreSQL via `repository.DeliveryRepository` (`services/notification-worker/internal/repository/delivery_repo.go`).
 - Renders and dispatches immediate notification emails via `mailer.Mailer` (`services/notification-worker/internal/mailer/smtp.go`).
 - Hands off transient immediate-send failures to `services/notification-worker/internal/scheduler/digest.go` (`SweepPendingEmails`) via `public.email_deliveries`.
-- Emits notification `kind` strings consumed by `frontend/src/app/notifications/page.tsx` and read via `services/moderation-search/internal/repository/notification_repo.go`.
+- Emits notification `kind` strings consumed by the future API consumer and read via `frontend/src/lib/domain/notifications.ts`.
 
 ## Endpoints / Logic Owned
 *(Background NATS JetStream consumer ; exposes no HTTP routes directly.)*
@@ -147,3 +147,10 @@ Resolve the filter with events.Client.SubjectForTopic("resource.status_changed")
 EnsurePullConsumer. The shown nustverse prefix is the default only. A non-default
 NATS_SUBJECT_PREFIX must work for publishing and consuming together; add that unit
 case. Durable names stay tied to the canonical worker directories.
+
+## API-only event ordering and privacy
+NATS delivery may reorder statuses across replicas. Use immutable event payload/timestamp for inbox kind,
+then recheck current resource visibility and recipient eligibility before exposing a title or sending email.
+A stale published event must not notify followers of a currently hidden resource. Missing/deleted records
+are safe no-op or unavailable notices. No assumed UI routes. All SMTP dispatches set EmailMessage.DeliveryID
+from persisted email_deliveries.id for stable Message-ID; SMTP acknowledgement ambiguity remains at least once.

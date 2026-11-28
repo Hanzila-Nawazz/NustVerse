@@ -12,4 +12,7 @@ Test offline standalone startup/build, Swagger asset tracing, nonroot and health
 at a time then docker image prune -f. Never build without executable implementation/lockfile.
 
 ## API core phase clarification
-API core implements this canonical file and frontend/Dockerfile identically using Node 24.22.3 alpine, which matches the verified local runtime and supported engine range. No Docker image build is claimed.
+Uses Node24.22.3 alpine, matching the verified API runtime. The infrastructure canonical build also removes
+the npm download cache and Next build cache within their build layers to reduce temporary disk use.
+Builder inherits the deps stage rather than copying node_modules to a duplicate layer.
+The standalone runner contract remains identical to frontend/Dockerfile.

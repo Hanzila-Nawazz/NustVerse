@@ -3,7 +3,7 @@ A student-built platform for the NUST community. The first release focuses on sh
 
 ## Development status
 
-The database schema is applied locally and privately hosted in the team's Supabase organization. The local test suite passed a clean replay of all 12 migrations. The project owner confirmed 42 public tables, migration history, and the access checks for resources and profiles on hosted Supabase. Student sign-up, backend and worker integration remain separate release steps. See [database progress](DATABASE_PROGRESS.md) for the handoff.
+The database schema is applied locally and privately hosted in the team's Supabase organization. The database baseline contains12 immutable migrations; three forward runtime-access migrations now wire the local backend. The local tests replay all15. The project owner confirmed 42 public tables, migration history, and the access checks for resources and profiles on hosted Supabase. The local backend and Auth integration now pass acceptance; hosted student signup and deployment remain separate release steps. See [database progress](DATABASE_PROGRESS.md) for the handoff.
 
 ## Start here
 
@@ -41,3 +41,5 @@ blueprints are superseded by the owner decision of 28 November 2026.
 See [endpoint inventory](blueprint/ENDPOINTS.md), [implementation checklist](blueprint/CHECKLIST.md)
 and [architecture reconciliation](blueprint/CONSISTENCY.md). Markdown sibling files define future code;
 checked blueprint targets are design coverage, not passing runtime implementation.
+
+Local backend containers and offline infrastructure checks: [infra runbook](infra/README.md).

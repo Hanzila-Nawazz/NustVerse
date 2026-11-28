@@ -236,8 +236,9 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 
 ## Required implementation gates (not completed by this phase)
 - [x] Implement API and each worker, generate lockfiles/checksums, keep sibling.md files.
-- [ ] Approve restricted runtime role/grants forward migration; preserve existing migration history.
-- [ ] Locally verify Auth hook/domain/password/24h policy and Kong JWT algorithm/rotation.
+- [x] Restricted runtime roles/grants in the explicitly permitted missing forward migrations; original history preserved.
+- [x] Local real Auth hook/domain/password/24h configuration and HS256 Kong/Next checks.
+- [ ] Production asymmetric key rotation and deployment Auth/client integration.
 - [x] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing locally.
 - [ ] Resolve configurable search-weight gap through separately approved schema work.
 - [x] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
@@ -265,7 +266,8 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [x] OpenAPI for implemented operations, offline Swagger, JSON errors, request limits, CORS/method guards and sequential API CI.
 - [x] Unit coverage thresholds, disposable full-migration PostgreSQL checks and standalone health/docs/gzip checks. See DATABASE_PROGRESS.md for results.
 - [x] Remaining resource/admin/search/moderation/notification operations and corresponding domain methods. Retained sibling Markdown is the contract, not an executable stub.
-- [ ] Runtime grants, live Auth/Kong/storage acceptance, MinIO parser advisory resolution and full-stack performance/recovery.
+- [x] Runtime grants and live local Auth/Kong/storage/worker acceptance.
+- [ ] MinIO parser advisory resolution and full-stack performance/recovery.
 
 The API features phase completes source/Edge/OpenAPI parity for all 110 operations and 102 route files.
 See DATABASE_PROGRESS.md for actual local validation and the remaining release gates.
@@ -277,3 +279,20 @@ See DATABASE_PROGRESS.md for actual local validation and the remaining release g
 - Production Next build/standalone smoke and all three sequential Go build/vet/test gates pass.
 - Migrations unchanged; no hosted access, runtime grant approval, deployment, push or merge.
 - Production Auth/Kong/IAM/quarantine lifecycle, search configurability and full-stack load/recovery remain open.
+
+
+## Infrastructure implementation checkpoint - 29 November 2026
+- Infra targets now have executable implementations; the Docker/Compose/runtime acceptance gate is tracked in DATABASE_PROGRESS.md.
+- Eight offline tests cover credentials, local-only addresses, all110 gateway policies, Compose isolation and future autoscaler/secret/probe contracts.
+- Disposable official Auth/PostgreSQL verifies all12 immutable migrations, atomic history/checksums, replay and closed application roles.
+- Missing forward migration20261129000100 implements restricted runtime grants within the explicit phase scope.
+- Fresh official Auth/PostgreSQL replays all13 migrations and verifies permission denials. Full stack acceptance remains in progress.
+
+
+## Infrastructure final verification
+All infra targets implemented, with15 immutable migration files and12 healthy local services/3 init jobs.
+Real Auth/email and complete signed PNG lifecycle through Kong/NATS/ClamAV/review/download/removal pass.
+Gateway rates, spoof protection, CORS/private routes, Redis failure/recovery and persistence pass.
+API381 tests and all Go build/vet/test/race/integration gates pass above60% coverage; final API image builds.
+Normal upload TTL is10m. No hosted access, volume pruning, Kubernetes apply, push or merge occurred.
+See DATABASE_PROGRESS.md for exact evidence, the rotated local credential incident and remaining release gates.

@@ -54,3 +54,15 @@ helpers; no new job tables or event topics. SQL search triggers remain authorita
 Application tables/views/helpers remain closed until approved restricted Next and worker grants are added
 through a forward migration. No database-owner fallback; no browser direct table access or password columns.
 The re-plan changes no schema, migration or remote state. Exact HTTP contracts are in blueprint/ENDPOINTS.md.
+
+
+## Local runtime connection roles - 29 November 2026
+
+Forward migrations20261129000100-20261129000300 supply nonowner Next, scanner and notification roles.
+They do not change application tables or columns. The trusted-server model uses explicit table/column
+grants and service-only RLS policies; every HTTP operation still binds its verified actor in Next.
+API cannot mark scans passed, scanner has no Auth/profile access, and notification cannot mutate resources.
+Official GoTrue enables Auth RLS, so server identity reads have SELECT-only policies and only the
+id/email/email_confirmed_at columns. Password/token fields and Auth mutation stay inaccessible to these roles.
+See [runtime permissions](../../infra/postgres/RUNTIME-ACCESS.md) and [local stack](../../infra/README.md).
+These migrations are verified/applied only to the separate local Compose stack in this phase, not hosted Supabase.

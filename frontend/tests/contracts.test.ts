@@ -21,7 +21,8 @@ describe('phase contract parity', () => {
   });
   it('schema inventory matches immutable database names and enums', () => {
     const migrations=readdirSync('../supabase/migrations').filter(f=>f.endsWith('.sql'));
-    expect(migrations).toHaveLength(12);
+    expect(migrations.filter(f=>f.startsWith('20261125'))).toHaveLength(12);
+    expect(migrations).toContain('20261129000100_backend_runtime_access.sql');
     const sql=migrations.map(f=>readFileSync(path.join('../supabase/migrations',f),'utf8')).join('\n');
     for(const name of ['profiles','programmes','catalogue_requests','support_requests','moderator_scopes']) expect(sql).toMatch(new RegExp(`public\\.${name}\\b`));
     for(const value of ['pending_moderator','pending_admin','approved','rejected','course','instructor','term','resource_type']) expect(sql).toContain(`'${value}'`);

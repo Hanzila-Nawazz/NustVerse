@@ -99,3 +99,12 @@ Hanzila applied the migration series to the team Supabase project and confirmed 
 - Shared pg/JWT/Auth/Redis/NATS/MinIO infrastructure is lazy and server-only. Active hierarchy, privacy, fresh authorization, typed staged resolution and transaction rollback are enforced. Runtime grants remain closed.
 - API local verification and exact coverage are recorded in DATABASE_PROGRESS.md; frontend/README.md is the runbook. Build and standalone checks require no service credentials. Local integration uses only fresh disposable loopback PostgreSQL and synthetic Auth fixtures, not live GoTrue.
 - Remaining rollout gates: approved restricted roles/grants, GoTrue hook/password/24h confirmation policy, Kong/private ingress and key rotation, actual storage permissions/upload finalization, full-stack load/recovery. Two moderate inherited MinIO stream-json advisories remain; compatible patched PostCSS/URI overrides removed the high-severity audit findings.
+
+
+## Local backend integration checkpoint - 29 November 2026
+Compose now runs the complete API-only backend locally; see infra/README.md and DATABASE_PROGRESS.md.
+Forward migrations20261129000100-20261129000300 wire restricted API/scanner/notification roles and managed
+Auth RLS reads, without changing the12 original migrations or application columns. Local Auth, gateway,
+NATS workers and real signed file lifecycle pass acceptance;12 services remain healthy and3 init jobs pass.
+These changes are local only. Hosted state, client UI, deployment/load/recovery and other recorded release
+gates remain separate. Current runtime has no database-owner fallback or browser table grants.

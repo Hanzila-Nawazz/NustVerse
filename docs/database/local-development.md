@@ -85,3 +85,14 @@ Each task follows: feature branch, focused changes, local verification, commit, 
 Commit the configuration, package manifest and lockfile, migrations, synthetic seeds, and documentation. Do not commit `node_modules`, local logs, Supabase temporary files, credentials, or database exports. GitHub holds database construction instructions; Docker holds the running local database and its data.
 
 Official reference: [Supabase local development](https://supabase.com/docs/guides/local-development).
+
+
+## API and worker Compose stack
+
+The backend integration phase also provides an independent slim local stack in [infra/README.md](../../infra/README.md).
+It runs PostgreSQL17.12, official Supabase Auth and local Mailpit alongside Kong/Next/workers/Redis/NATS/MinIO/ClamAV.
+Use that runbook for application integration. Its named database volume is separate from this CLI-managed stack;
+never point it at a hosted DSN or reuse CLI volumes. It replays the same immutable migration files and records
+compatible Supabase migration history with exact-source checks. Do not run both stacks as a prerequisite.
+Migrations20261129000100-20261129000300 supply restricted runtime roles and Auth visibility for this phase. Missing roles
+intentionally stop application startup; runtime processes never use owner credentials.

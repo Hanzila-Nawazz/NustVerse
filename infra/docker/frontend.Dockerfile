@@ -2,14 +2,13 @@
 FROM node:24.22.3-alpine AS deps
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund && npm cache clean --force
 
-FROM node:24.22.3-alpine AS builder
+FROM deps AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY --from=deps /app/node_modules ./node_modules
 COPY frontend/ ./
-RUN npm run build
+RUN npm run build && rm -rf .next/cache
 
 FROM node:24.22.3-alpine AS runner
 WORKDIR /app

@@ -1,0 +1,154 @@
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    result = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result)
+    return result
+
+renderer = module('renderer', ROOT / 'kong/render.py')
+preflight = module('preflight', ROOT / 'preflight.py')
+initializer = module('initializer', ROOT / 'init-local.py')
+
+
+class InfrastructureTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name)
+        (self.path / '.env.example').write_text((ROOT / '.env.example').read_text())
+        initializer.generate(self.path)
+        self.env = preflight.load(self.path / '.env.local')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_private_generated_credentials_are_preserved(self):
+        self.assertEqual(stat.S_IMODE((self.path / '.env.local').stat().st_mode), 0o600)
+        with self.assertRaises(FileExistsError):
+            initializer.generate(self.path)
+        preflight.validate(self.env)
+        secrets = [self.env[k] for k in ['NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD']]
+        self.assertEqual(len(set(secrets)), 3)
+
+    def test_local_guard_rejects_remote_and_owner_connections(self):
+        for key in ['NEXT_DATABASE_URL', 'FILE_CHECK_DATABASE_URL', 'AUTH_DATABASE_URL', 'SUPABASE_URL', 'NATS_URL', 'REDIS_URL', 'STORAGE_PUBLIC_ENDPOINT']:
+            values = dict(self.env)
+            values[key] = 'postgresql://postgres:secret@remote.example:5432/postgres'
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                preflight.validate(values)
+        with self.assertRaises(ValueError):
+            preflight.validate(dict(self.env, SMTP_HOST='smtp.example'))
+
+    def test_renderer_is_offline_and_escapes_secrets(self):
+        env = dict(self.env, SUPABASE_JWT_SECRET='a' * 32 + '"\n\\', REDIS_PASSWORD='quotes"and\nnewlines')
+        with patch('socket.socket', side_effect=AssertionError('network forbidden')):
+            config = renderer.build(env)
+            output = self.path / 'kong.json'
+            renderer.write(config, output)
+        self.assertEqual(json.loads(output.read_text()), config)
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        self.assertEqual(config['consumers'][0]['jwt_secrets'][0]['secret'], env['SUPABASE_JWT_SECRET'])
+        self.assertEqual(config['services'][0]['url'], 'http://next-api:3000')
+        self.assertEqual(config['services'][0]['retries'], 0)
+
+    def test_renderer_fails_closed(self):
+        for changes in [dict(KONG_JWT_ALGORITHM='ES256'), dict(APP_ENV='production'), dict(SUPABASE_JWT_SECRET=''), dict(REDIS_PORT='0'), dict(REDIS_DB='-1'), dict(REDIS_TLS='bad'), dict(CORS_ALLOWED_ORIGINS='*'), dict(TRUSTED_PROXY_SECRET='"injection'), dict(SUPABASE_JWT_ISSUER='missing')]:
+            with self.subTest(changes=changes), self.assertRaises((ValueError, TypeError)):
+                renderer.build(dict(self.env, **changes))
+
+    def test_explicit_rotation_keys_and_bearer_only(self):
+        keys = {'current': '-----BEGIN PUBLIC KEY-----\nSYNTHETIC\n-----END PUBLIC KEY-----', 'previous': '-----BEGIN PUBLIC KEY-----\nSYNTHETIC-OLD\n-----END PUBLIC KEY-----'}
+        config = renderer.build(dict(self.env, KONG_JWT_ALGORITHM='RS256', KONG_JWT_PUBLIC_KEYS_JSON=json.dumps(keys)))
+        self.assertEqual({x['key'] for x in config['consumers'][0]['jwt_secrets']}, set(keys))
+        for route in config['services'][0]['routes']:
+            for plugin in route['plugins']:
+                if plugin['name'] == 'jwt':
+                    self.assertEqual(plugin['config']['key_claim_name'], 'kid')
+                    self.assertEqual(plugin['config']['uri_param_names'], [])
+                    self.assertEqual(plugin['config']['cookie_names'], [])
+                    self.assertEqual(plugin['config']['claims_to_verify'], ['exp'])
+
+    def test_route_policy_matrix(self):
+        routes = renderer.build(self.env)['services'][0]['routes']
+        def match(path, method):
+            for route in sorted(routes, key=lambda r: r['regex_priority'], reverse=True):
+                if method in route.get('methods', [method]) and any(re.match(p[1:], path) for p in route['paths']):
+                    return route
+        for path in ['/api/v1/readyz', '/api/v1/readyz/', '/api/v1/auth/hooks/before-user-created', '/api/v1/auth/hooks/before-user-created/']:
+            for method in ['GET', 'POST', 'OPTIONS', 'DELETE']:
+                self.assertEqual(match(path, method)['name'], 'blocked-internal')
+        for name in ['register', 'login', 'refresh', 'verify', 'resend']:
+            self.assertEqual(match('/api/v1/auth/' + name, 'POST')['name'], 'auth-public')
+            self.assertEqual(match('/api/v1/auth/' + name + '/extra', 'POST')['name'], 'protected-api')
+        self.assertEqual(match('/api/v1/auth/logout', 'POST')['name'], 'protected-api')
+        self.assertEqual(match('/api/v1/search', 'GET')['name'], 'search-protected')
+        self.assertEqual(match('/api/v1/resources/drafts', 'POST')['name'], 'protected-api')
+        self.assertIsNone(match('/prefix/api/v1/auth/login', 'POST'))
+
+    def test_every_endpoint_policy_and_future_manifests(self):
+        routes = renderer.build(self.env)['services'][0]['routes']
+        count = 0
+        for line in (ROOT.parent / 'blueprint/ENDPOINTS.md').read_text().splitlines():
+            parts = [p.strip() for p in line.split('|')]
+            if len(parts) < 6 or parts[2] not in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']:
+                continue
+            count += 1
+            method, path, guard = parts[2:5]
+            path = re.sub(r'\{[^}]+\}', 'eeeeeeee-1111-4111-8111-111111111111', path)
+            matched = next(r for r in sorted(routes, key=lambda r: r['regex_priority'], reverse=True)
+                           if method in r.get('methods', [method]) and any(re.match(p[1:], path) for p in r['paths']))
+            plugins = {p['name'] for p in matched['plugins']}
+            if guard not in ['Public', 'Internal', 'Hook']:
+                self.assertIn('jwt', plugins, path)
+            elif guard in ['Internal', 'Hook']:
+                self.assertIn('request-termination', plugins, path)
+            else:
+                self.assertNotIn('jwt', plugins, path)
+        self.assertEqual(count, 110)
+        objects = json.loads((ROOT / 'k8s/keda-and-hpa.yml').read_text())['items']
+        deployments = [o for o in objects if o['kind'] == 'Deployment']
+        self.assertEqual({d['metadata']['name'] for d in deployments}, {'next-api', 'file-check-worker', 'notification-worker'})
+        for deployment in deployments:
+            self.assertEqual(deployment['spec']['replicas'], 1)
+            c = deployment['spec']['template']['spec']['containers'][0]
+            self.assertTrue(c['securityContext']['readOnlyRootFilesystem'])
+            self.assertIn('secretRef', c['envFrom'][0])
+            self.assertIn('limits', c['resources'])
+        for scaled in [o for o in objects if o['kind'] == 'ScaledObject']:
+            self.assertEqual(scaled['spec']['minReplicaCount'], 1)
+            self.assertEqual(scaled['spec']['triggers'][0]['metadata']['stream'], 'NUSTVERSE_EVENTS')
+        self.assertEqual(len([o for o in objects if o['kind'] == 'NetworkPolicy']), 3)
+
+    def test_compose_security_and_image_contracts(self):
+        config = json.loads((ROOT / 'docker-compose.yml').read_text())
+        services = config['services']
+        self.assertTrue(config['networks']['private']['internal'])
+        for name, service in services.items():
+            self.assertNotIn('env_file', service)
+            self.assertNotIn('privileged', service)
+            for binding in service.get('ports', []):
+                self.assertTrue(binding.startswith('127.0.0.1:'))
+            if service.get('restart') != 'no':
+                self.assertIn('healthcheck', service, name)
+            self.assertNotIn(':latest', service.get('image', ''))
+        for name in ['next-api', 'file-check-worker', 'notification-worker']:
+            self.assertTrue(services[name]['read_only'])
+            self.assertNotIn('ports', services[name])
+        self.assertNotIn('SUPABASE_JWT_SECRET', services['file-check-worker']['environment'])
+        self.assertNotIn('MINIO_ROOT_PASSWORD', services['next-api']['environment'])
+        self.assertEqual(services['kong']['environment']['KONG_ADMIN_LISTEN'], 'off')
+        self.assertEqual(services['kong-config']['network_mode'], 'none')
+
+
+if __name__ == '__main__':
+    unittest.main()

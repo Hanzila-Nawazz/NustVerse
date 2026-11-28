@@ -35,6 +35,27 @@ describe('HTTP boundary', () => {
     } finally {vi.unstubAllEnvs();}
   });
 
+  it.each([
+    ['allowedDomains','GET','/api/v1/auth/allowed-domains',120,'default'],
+    ['register','POST','/api/v1/auth/register',10,'auth'],
+  ] as const)('uses the documented rate bucket for %s',async(operationId,method,path,limit,bucket)=>{
+    const deps=makeDeps();
+    const rateLimit=vi.fn(async()=>{});deps.rateLimit=rateLimit;
+    const payload=body(operationId);
+    const handler=apiRoute(operationId,'Public',schemas[operationId],async()=>sample(operationId),deps);
+    const response=await handler(new NextRequest(`http://local${path}`,{method,...(payload?{headers:{'content-type':'application/json'},body:JSON.stringify(payload)}:{})}),context);
+    expect(response.status).toBe(operationId==='register'?202:200);
+    expect(rateLimit).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${bucket}:`)),limit,60);
+  });
+
+  it('returns signed policy denials using the GoTrue hook transport envelope',async()=>{
+    const deps=makeDeps();deps.config=()=>({...config(),API_PRIVATE_ROUTES_ENABLED:true});
+    deps.auth.verifyAuthHook=vi.fn(()=>({user:{id,email:'student@outside.test'}}));
+    const handler=apiRoute('beforeUserCreated','Hook',schemas.beforeUserCreated,async()=>{throw new AppError(403,'email_domain_not_allowed');},deps);
+    const response=await handler(new NextRequest('http://private/api/v1/auth/hooks/before-user-created',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),context);
+    expect(response.status).toBe(200);expect((await response.json()).error.http_code).toBe(403);
+  });
+
   it('normalizes missing framework params on a static route',async()=>{
     const handler=apiRoute('healthz','Public',schemas.healthz,async()=>({status:'ok'}));
     const response=await handler(new NextRequest('http://local/api/v1/healthz'),{params:undefined} as unknown as Parameters<typeof handler>[1]);

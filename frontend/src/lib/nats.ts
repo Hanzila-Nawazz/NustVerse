@@ -13,7 +13,10 @@ export async function getNats(): Promise<NatsConnection> {
     return getNats();
   }
   const c = getConfig();
-  connection = connect({ servers: c.NATS_URL, timeout: c.NATS_CONNECT_TIMEOUT, maxReconnectAttempts: 3, reconnectTimeWait: 500 }).catch(e => { connection = undefined; throw e; });
+  const url = new URL(c.NATS_URL);
+  connection = connect({ servers: url.host,
+    ...(url.username ? { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) } : {}),
+    ...(url.protocol === 'tls:' ? { tls: {} } : {}), timeout: c.NATS_CONNECT_TIMEOUT, maxReconnectAttempts: 3, reconnectTimeWait: 500 }).catch(e => { connection = undefined; throw e; });
   return connection;
 }
 export function subjectForTopic(topic: string): string {

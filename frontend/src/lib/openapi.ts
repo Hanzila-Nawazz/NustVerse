@@ -11,11 +11,11 @@ registry.registerComponent('securitySchemes','bearerAuth',{type:'http',scheme:'b
 registry.register('ErrorResponse',errorSchema);
 for (const endpoint of endpoints) {
   const schema = schemas[endpoint.operationId as OperationId];
-  const responseSchema = schema.responses[endpoint.status];
+  const responseSchema = endpoint.guard === 'Hook' ? z.union([schema.responses[endpoint.status],hookError]) : schema.responses[endpoint.status];
   const body = !schema.body.safeParse(undefined).success;
   const contentType = endpoint.operationId === 'swagger' ? 'text/html' : 'application/json';
   const responses: Record<string, { description: string; headers?: z.ZodObject; content?: Record<string,{schema: z.ZodType}> }> = {
-    [endpoint.status]: { description: 'Success', ...(endpoint.status === 204 ? {} : { content:{[contentType]:{schema:responseSchema}} }) },
+    [endpoint.status]: { description: endpoint.guard === 'Hook' ? 'Accepted or policy denial in error.http_code' : 'Success', ...(endpoint.status === 204 ? {} : { content:{[contentType]:{schema:responseSchema}} }) },
   };
   for (const status of [400,401,403,404,405,409,413,415,422,429,500,503]) responses[status] = { description: status === 429 ? 'Rate limited; Retry-After gives seconds' : 'Standard API error', content:{'application/json':{schema:endpoint.guard === 'Hook' ? hookError : endpoint.operationId === 'readyz' && status === 503 ? z.object({status:z.literal('unready')}) : errorSchema}} };
   responses[405].headers = z.object({Allow:z.string()});

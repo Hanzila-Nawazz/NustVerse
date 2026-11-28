@@ -23,7 +23,10 @@ docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STO
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-features.sql" >/dev/null
 pg_port=$(docker port "$pg_name" 5432/tcp)
 export LOCAL_INTEGRATION=true
-export API_TEST_DATABASE_URL="postgresql://api_fixture@${pg_port}/nustverse_api_test?sslmode=disable"
+api_test_role=${API_TEST_ROLE:-api_fixture}
+case "$api_test_role" in api_fixture|nustverse_api) ;; *) echo 'Invalid API_TEST_ROLE' >&2; exit 1 ;; esac
+export API_TEST_DATABASE_URL="postgresql://${api_test_role}@${pg_port}/nustverse_api_test?sslmode=disable"
+export API_FIXTURE_DATABASE_URL="postgresql://api_fixture@${pg_port}/nustverse_api_test?sslmode=disable"
 export API_DENIED_DATABASE_URL="postgresql://api_denied@${pg_port}/nustverse_api_test?sslmode=disable"
 cd "$repo_dir/frontend"
 if [[ "${API_TEST_COVERAGE:-false}" == true ]]; then

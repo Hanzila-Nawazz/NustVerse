@@ -42,3 +42,7 @@ validate exact output schemas. This module participates in >=60% API coverage ac
 
 ## API core phase clarification
 All operations above are implemented by the API features phase. Completion uses a conditional ETag copy to a server-only quarantine key after expiry, protecting against PUTs already in flight. Source keys are resource/file UUIDs, pinned keys resource/revision/file UUIDs; cleanup removes both. Completion timestamps derive from the validated source, with second-precision LastModified clamped to session creation. Upload and download creation/expiry use one database wall timestamp. Submitted revisions stay immutable.
+
+Infra correction: completion uses SQL greatest(created_at, storageLastModified) and copies that exact
+completed_at into resource_files. JS Date loses PostgreSQL microseconds, causing same-second uploads
+to violate the existing session CHECK. Validation/pinning still waits for real signed PUT expiry.

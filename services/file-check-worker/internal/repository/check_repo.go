@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,12 +55,13 @@ type HashDuplicateError struct {
 func (e *HashDuplicateError) Error() string { return "duplicate uploaded file" }
 
 type CheckedFileUpdate struct {
-	FileID          uuid.UUID
-	DetectedFormat  string // "pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip"
-	SHA256          string // lowercase 64-char hex
-	AntivirusResult string // "clean"
-	ExtractedText   string
-	ExtractedPages  int16 // 0..50; must be 0 unless DetectedFormat in {"pdf","docx","pptx"}
+	StorageContainer string // physical clean container after successful promotion
+	FileID           uuid.UUID
+	DetectedFormat   string // "pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip"
+	SHA256           string // lowercase 64-char hex
+	AntivirusResult  string // "clean"
+	ExtractedText    string
+	ExtractedPages   int16 // 0..50; must be 0 unless DetectedFormat in {"pdf","docx","pptx"}
 }
 
 type RejectedFileUpdate struct {
@@ -249,12 +251,17 @@ func (r *CheckRepo) MarkRevisionPassed(ctx context.Context, p MarkPassedParams) 
 	if !(p.SimilarityMin >= 0.6 && p.SimilarityMin <= 1) {
 		return errors.New("invalid title similarity")
 	}
+	for _, file := range p.Files {
+		if strings.TrimSpace(file.StorageContainer) == "" {
+			return errors.New("clean storage container required")
+		}
+	}
 	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		if e := guard(ctx, tx, p.JobID, p.ResourceID, p.RevisionID); e != nil {
 			return e
 		}
 		for _, f := range p.Files {
-			tag, e := tx.Exec(ctx, `UPDATE public.resource_files SET detected_format=$2,sha256=$3,antivirus_result=$4,storage_state='clean',check_status='passed',extracted_text=$5,extracted_pages=$6 WHERE id=$1 AND revision_id=$7`, f.FileID, f.DetectedFormat, f.SHA256, f.AntivirusResult, f.ExtractedText, f.ExtractedPages, p.RevisionID)
+			tag, e := tx.Exec(ctx, `UPDATE public.resource_files SET detected_format=$2,sha256=$3,antivirus_result=$4,storage_state='clean',check_status='passed',extracted_text=$5,extracted_pages=$6,storage_container=$8 WHERE id=$1 AND revision_id=$7`, f.FileID, f.DetectedFormat, f.SHA256, f.AntivirusResult, f.ExtractedText, f.ExtractedPages, p.RevisionID, f.StorageContainer)
 			if e != nil {
 				return e
 			}

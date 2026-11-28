@@ -17,3 +17,7 @@ requests/responses, served doc parses and local Swagger works with no internet.
 The current document contains exactly the 33 implemented phase operations, including provider HookError envelopes/signature headers and readiness 503. Later endpoints enter the registry when implemented; no undocumented stub handlers are exposed. Swagger assets resolve from the standalone process working directory and are traced explicitly.
 
 For standalone packaging, assets use explicit node_modules/swagger-ui-dist filesystem paths beneath process.cwd(); dynamic createRequire paths produced a webpack warning and were removed.
+
+Live GoTrue correction: a signature-validated domain policy denial returns HTTP200 with HookError.error.
+http_code403; GoTrue converts it to a rejected signup. Transport403 produced unexpected_failure500.
+Signature/configuration failures retain their non-2xx status. OpenAPI200 documents both {} and HookError.

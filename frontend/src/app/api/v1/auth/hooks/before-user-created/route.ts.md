@@ -25,3 +25,7 @@ Tests in tests/routes.test.ts exercise every exported verb, happy response statu
 input, wrong role, cross-owner/scope/lineage denial, dependency failure, no-store and secret redaction.
 Public handlers verify no actor required; protected handlers reject missing/expired JWT and suspended actors
 except Appeal/Token allowances. Hook tests verify raw-body signatures/replay age and fail-closed domain checks.
+
+Live GoTrue correction: a signature-validated domain policy denial returns HTTP200 with HookError.error.
+http_code403; GoTrue converts it to a rejected signup. Transport403 produced unexpected_failure500.
+Signature/configuration failures retain their non-2xx status. OpenAPI200 documents both {} and HookError.

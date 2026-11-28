@@ -184,3 +184,6 @@ A deletion outage retries rather than falsely recording successful deletion. Per
 messages. SHA/AV rejection writes follow the corrected repository trigger order. Extractor failures are
 nonfatal. Antivirus signatures are included in malware audit details. No object belonging to a winning
 hash claim is removed. Public methods and temporary-file cleanup remain as specified.
+
+Persist CheckedFileUpdate.StorageContainer from storage.ContainerName(BucketClean) after promotion,
+so provider metadata and storage_state agree and permanent removal cannot leave a clean object accessible.

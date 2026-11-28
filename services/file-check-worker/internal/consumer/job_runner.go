@@ -385,7 +385,7 @@ func (r *JobRunner) processFilesRevision(ctx context.Context, job repository.Cla
 		}
 		seen[out.SHA256] = f.FileID
 		updates = append(updates, u)
-		checked = append(checked, repository.CheckedFileUpdate{FileID: f.FileID, DetectedFormat: out.DetectedFormat, SHA256: out.SHA256, AntivirusResult: "clean", ExtractedText: out.ExtractedText, ExtractedPages: out.ExtractedPages})
+		checked = append(checked, repository.CheckedFileUpdate{StorageContainer: r.storage.ContainerName(storage.BucketClean), FileID: f.FileID, DetectedFormat: out.DetectedFormat, SHA256: out.SHA256, AntivirusResult: "clean", ExtractedText: out.ExtractedText, ExtractedPages: out.ExtractedPages})
 	}
 	for _, f := range job.Files {
 		if e := r.storage.PromoteToClean(ctx, f.ObjectKey); e != nil {

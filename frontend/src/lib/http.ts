@@ -96,7 +96,7 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
         if (!processOnly && guard !== 'Internal') {
           const signing=operationId==='downloadURL'||operationId==='moderationPreview';
           const search=operationId==='search'||operationId==='suggestions';
-          const authPath=request.nextUrl.pathname.startsWith('/api/v1/auth/');
+          const authPath=request.nextUrl.pathname.startsWith('/api/v1/auth/') && operationId!=='allowedDomains';
           await deps.rateLimit(`${signing?'download':search?'search':authPath?'auth':'default'}:${signing?ctx.actor!.id:rateIdentity(request,config!)}`,signing||search?60:authPath?10:120,60);
         }
         const params = parse(schema.params, (await route.params) ?? {}, 400);
@@ -136,7 +136,11 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
     } catch (error) {
       const e = toAppError(error, operationId);
       status = e.status;
-      if (guard === 'Hook') return jsonResponse({ error: { http_code: e.status, message: e.status >= 500 ? 'Service unavailable' : 'Request rejected' } }, e.status, requestId);
+      if (guard === 'Hook') {
+        // GoTrue reads intentional policy denials from a successful transport response.
+        status = e.code === 'email_domain_not_allowed' ? 200 : e.status;
+        return jsonResponse({ error: { http_code: e.status, message: e.status >= 500 ? 'Service unavailable' : 'Request rejected' } }, status, requestId);
+      }
       const response = errorResponse(e, requestId);
       if (origin && config?.CORS_ALLOWED_ORIGINS.includes(origin)) { response.headers.set('Access-Control-Allow-Origin', origin); response.headers.set('Vary', 'Origin'); }
       return response;

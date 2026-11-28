@@ -153,11 +153,11 @@ export const operations = {
         const head=await storage.headQuarantine(f.object_key);const modified=head.lastModified.getTime();
         // S3 LastModified has second precision. The signed URL starts in the session's creation second.
         if(head.size!==Number(f.byte_size)||!Number.isFinite(modified)||modified<Math.floor(new Date(f.created_at).getTime()/1000)*1000||modified>new Date(f.expires_at).getTime())throw new AppError(422,'invalid_upload');
-        const completed=new Date(Math.max(modified,new Date(f.created_at).getTime()));
         const pinned=`${p.id}/${p.revisionId}/${p.fileId}`;
         await storage.pinQuarantine(f.object_key,pinned,head.etag);
-        await tx.query('UPDATE public.upload_sessions SET completed_at=$2 WHERE id=$1',[input.body.session_id,completed]);
-        await tx.query('UPDATE public.resource_files SET upload_completed_at=$2,object_key=$3 WHERE id=$1',[p.fileId,completed,pinned]);
+        // Preserve PostgreSQL microseconds when the PUT occurred in the creation second.
+        await tx.query('UPDATE public.upload_sessions SET completed_at=greatest(created_at,$2::timestamptz) WHERE id=$1',[input.body.session_id,head.lastModified]);
+        await tx.query('UPDATE public.resource_files SET upload_completed_at=(SELECT completed_at FROM public.upload_sessions WHERE id=$2),object_key=$3 WHERE id=$1',[p.fileId,input.body.session_id,pinned]);
       }
       return (await filesFor(tx,p.revisionId)).find(f=>f.id===p.fileId)!;
     });

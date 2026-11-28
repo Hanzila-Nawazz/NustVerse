@@ -17,3 +17,7 @@ Tests: TypeScript/Go JSON fixture parity, custom prefix, duplicate MsgID, broker
 crash after PubAck before DB update, relay races with worker safe through consumer DB idempotency.
 
 Closed connections are replaced on a later request after bounded reconnect attempts are exhausted. Concurrent callers share the replacement promise. No background connection is opened during import.
+
+Infra correction: nats.js receives URL.host plus explicitly percent-decoded user/pass options.
+Passing credential-bearing URL text to its server parser misreads a numeric password prefix as a port.
+For tls: URLs supply tls:{} so certificate verification stays enabled. Never log those options.

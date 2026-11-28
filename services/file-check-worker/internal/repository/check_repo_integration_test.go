@@ -130,12 +130,16 @@ func TestPostgresChecksConcurrencyAndRecovery(t *testing.T) {
 	}
 	hash := strings.Repeat("a", 64)
 	pass := func(res, rev, j, fi uuid.UUID) error {
-		return repo.MarkRevisionPassed(WithAttempt(ctx, 1), MarkPassedParams{JobID: j, ResourceID: res, RevisionID: rev, CourseID: f.course, Title: "Synthetic operating systems paper", SimilarityMin: 0.6, Files: []CheckedFileUpdate{{FileID: fi, DetectedFormat: "pdf", SHA256: hash, AntivirusResult: "clean", ExtractedText: "Synthetic text", ExtractedPages: 1}}})
+		return repo.MarkRevisionPassed(WithAttempt(ctx, 1), MarkPassedParams{JobID: j, ResourceID: res, RevisionID: rev, CourseID: f.course, Title: "Synthetic operating systems paper", SimilarityMin: 0.6, Files: []CheckedFileUpdate{{StorageContainer: "resources", FileID: fi, DetectedFormat: "pdf", SHA256: hash, AntivirusResult: "clean", ExtractedText: "Synthetic text", ExtractedPages: 1}}})
 	}
 	if e := pass(resource, revision, job, file); e != nil {
 		t.Fatal(e)
 	}
 	f.assertStatus(t, resource, "pending_review")
+	var container string
+	if e := f.pool.Raw.QueryRow(ctx, `SELECT storage_container FROM public.resource_files WHERE id=$1`, file).Scan(&container); e != nil || container != "resources" {
+		t.Fatalf("promoted container=%s error=%v", container, e)
+	}
 	if _, claimed, e := repo.ClaimJob(ctx, job, time.Minute); e != nil || claimed {
 		t.Fatal(claimed, e)
 	}

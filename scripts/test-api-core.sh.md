@@ -5,3 +5,7 @@ Start fresh PostgreSQL 17.12 on ephemeral loopback, replay all unchanged migrati
 API features adds api-features.sql and features-integration.test.ts. API_TEST_COVERAGE=true runs the
 complete unit plus local SQL suite under coverage in the same disposable database. Default mode runs
 both SQL suites. Credentials/URLs are synthetic loopback fixtures, not runtime grants.
+
+Infra acceptance can set API_TEST_ROLE=nustverse_api to run all SQL workflows through the restricted runtime
+role from migration20261129000100 instead of the broad synthetic api_fixture. Both roles are allowlisted;
+the runner always creates a new disposable loopback database.

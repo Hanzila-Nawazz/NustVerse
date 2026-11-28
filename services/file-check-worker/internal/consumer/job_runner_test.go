@@ -192,7 +192,7 @@ func TestPipelineOutcomes(t *testing.T) {
 			}
 			switch name {
 			case "pass", "extract_failure", "clean_fallback":
-				if repo.passed == nil || len(repo.passed.Files) != 1 || store.promoted != 1 {
+				if repo.passed == nil || len(repo.passed.Files) != 1 || store.promoted != 1 || repo.passed.Files[0].StorageContainer != "resources" {
 					t.Fatal("not passed")
 				}
 			case "infected", "spoof", "incomplete", "empty", "duplicate", "intra_duplicate", "race_duplicate", "size_mismatch":

@@ -173,7 +173,7 @@ func guardedRepo(job, resource, revision uuid.UUID) (*CheckRepo, *fakeStore) {
 func TestAtomicTransitionsAndDuplicateRollback(t *testing.T) {
 	ctx := WithAttempt(context.Background(), 1)
 	job, res, rev, course, file := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	p := MarkPassedParams{JobID: job, ResourceID: res, RevisionID: rev, CourseID: course, Title: "Synthetic paper", SimilarityMin: 0.6, Files: []CheckedFileUpdate{{FileID: file, DetectedFormat: "pdf", SHA256: strings.Repeat("a", 64), AntivirusResult: "clean", ExtractedPages: 1}}}
+	p := MarkPassedParams{JobID: job, ResourceID: res, RevisionID: rev, CourseID: course, Title: "Synthetic paper", SimilarityMin: 0.6, Files: []CheckedFileUpdate{{StorageContainer: "resources", FileID: file, DetectedFormat: "pdf", SHA256: strings.Repeat("a", 64), AntivirusResult: "clean", ExtractedPages: 1}}}
 	repo, s := guardedRepo(job, res, rev)
 	if e := repo.MarkRevisionPassed(ctx, p); e != nil {
 		t.Fatal(e)

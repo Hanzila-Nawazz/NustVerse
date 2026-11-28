@@ -30,6 +30,9 @@ export WORKER_TEST_NATS_URL="nats://${nats_port}"
 for worker in file-check-worker notification-worker; do
  if [[ "$worker" == notification-worker ]]; then
   docker exec "$pg_name" dropdb -U postgres nustverse_workers_test
+  for runtime_role in nustverse_api nustverse_scanner nustverse_notification; do
+   docker exec "$pg_name" dropuser -U postgres "$runtime_role"
+  done
   docker exec "$pg_name" createdb -U postgres nustverse_workers_test
  fi
  prepare_database

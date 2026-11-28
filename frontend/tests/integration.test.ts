@@ -13,7 +13,8 @@ import { env,id,otherId,context,makeDeps } from './helpers';
 const integration=process.env.LOCAL_INTEGRATION==='true';
 function fixtureUrl(key:string,role:string):string {
   const url=new URL(process.env[key]??'');
-  if(url.protocol!=='postgresql:'||url.hostname!=='127.0.0.1'||url.username!==role||url.pathname!=='/nustverse_api_test') throw new Error('Integration requires disposable loopback fixture URLs');
+  const roles=role==='api_fixture'?['api_fixture','nustverse_api']:[role];
+  if(url.protocol!=='postgresql:'||url.hostname!=='127.0.0.1'||!roles.includes(url.username)||url.pathname!=='/nustverse_api_test') throw new Error('Integration requires disposable loopback fixture URLs');
   return url.toString();
 }
 describe.skipIf(!integration)('disposable PostgreSQL migration and API integration',()=>{

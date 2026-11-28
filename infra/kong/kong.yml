@@ -1,0 +1,8 @@
+{
+  "_format_version": "3.0",
+  "services": [{
+    "name": "next-api", "url": "http://next-api:3000",
+    "connect_timeout": 5000, "read_timeout": 15000, "write_timeout": 15000,
+    "retries": 0
+  }]
+}

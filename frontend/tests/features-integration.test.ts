@@ -1,4 +1,5 @@
 import { describe,it,expect,beforeAll,afterAll,vi } from 'vitest';
+import { Pool, type PoolClient } from 'pg';
 import { getPool,withTx,closePool } from '@/lib/db';
 import { loadActor } from '@/lib/auth';
 import { resetConfigForTest } from '@/lib/config';
@@ -19,11 +20,19 @@ const all={...resources,...interactions,...moderation,...search,...notifications
 const reason='Synthetic integration review';
 type Raw={params?:Record<string,string>;body?:unknown;query?:Record<string,string|undefined>};
 describe.skipIf(!enabled)('remaining API against all migrations in disposable PostgreSQL',()=>{
+  let fixtures:Pool;
   beforeAll(()=>{
-    const url=new URL(process.env.API_TEST_DATABASE_URL??'');if(url.hostname!=='127.0.0.1'||url.username!=='api_fixture'||url.pathname!=='/nustverse_api_test')throw new Error('Disposable loopback fixture required');
+    const url=new URL(process.env.API_TEST_DATABASE_URL??'');if(url.protocol!=='postgresql:'||url.hostname!=='127.0.0.1'||!['api_fixture','nustverse_api'].includes(url.username)||url.pathname!=='/nustverse_api_test')throw new Error('Disposable loopback fixture required');
+    const fixtureUrl=new URL(process.env.API_FIXTURE_DATABASE_URL??url.toString());
+    if(fixtureUrl.protocol!=='postgresql:'||fixtureUrl.hostname!=='127.0.0.1'||fixtureUrl.username!=='api_fixture'||fixtureUrl.pathname!=='/nustverse_api_test')throw new Error('Disposable fixture control connection required');
+    fixtures=new Pool({connectionString:fixtureUrl.toString(),max:2});
     for(const[k,v]of Object.entries({...env,DATABASE_URL:url.toString()}))vi.stubEnv(k,v);resetConfigForTest();
   });
-  afterAll(async()=>{vi.restoreAllMocks();await closePool();vi.unstubAllEnvs();resetConfigForTest();});
+  afterAll(async()=>{vi.restoreAllMocks();await closePool();await fixtures?.end();vi.unstubAllEnvs();resetConfigForTest();});
+  async function fixtureTx(fn:(tx:PoolClient)=>Promise<void>){
+    const tx=await fixtures.connect();try{await tx.query('BEGIN');await fn(tx);await tx.query('COMMIT');}
+    catch(error){await tx.query('ROLLBACK');throw error;}finally{tx.release();}
+  }
   async function ctx(subject=otherId){const deps=makeDeps();deps.db=getPool();deps.withTx=withTx;return context(deps,await loadActor(getPool(),subject));}
   async function call(name:OperationId,raw:Raw={},subject=otherId){
     const schema=schemas[name];const input={params:schema.params.parse(raw.params??{}),query:schema.query.parse(raw.query??{}),body:schema.body.parse(raw.body)};
@@ -50,15 +59,15 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await expect(call('uploadURL',{params:{id:resourceId,revisionId},body:{slot:1,original_name:'notes.pdf',byte_size:42}})).rejects.toHaveProperty('code','23505');
     await expect(call('completeUpload',{params:p,body:{session_id:sessionId}})).rejects.toMatchObject({code:'upload_not_finalized'});
     await expect(call('removeDraftFile',{params:p})).rejects.toMatchObject({code:'upload_not_finalized'});
-    const created=new Date(Date.now()-1200000),expires=new Date(created.getTime()+600000),lastModified=new Date(created.getTime()+100000);
-    await getPool().query('UPDATE public.upload_sessions SET created_at=$2,expires_at=$3 WHERE id=$1',[sessionId,created,expires]);
+    const created=new Date(Date.now()-1200000),expires=new Date(created.getTime()+600000),lastModified=new Date(Math.floor(created.getTime()/1000)*1000);
+    await fixtures.query("UPDATE public.upload_sessions SET created_at=$2::timestamptz+interval '321 microseconds',expires_at=$3 WHERE id=$1",[sessionId,created,expires]);
     const head=vi.spyOn(storage,'headQuarantine').mockResolvedValue({size:43,lastModified,etag:'a'.repeat(32)});
     await expect(call('completeUpload',{params:p,body:{session_id:sessionId}})).rejects.toMatchObject({code:'invalid_upload'});
     head.mockResolvedValue({size:42,lastModified,etag:'a'.repeat(32)});
     const pin=vi.spyOn(storage,'pinQuarantine').mockResolvedValue();
     await call('completeUpload',{params:p,body:{session_id:sessionId}});expect(pin).toHaveBeenCalledWith(`${resourceId}/${fileId}`,`${resourceId}/${revisionId}/${fileId}`,'a'.repeat(32));
     await call('completeUpload',{params:p,body:{session_id:sessionId}});expect(pin).toHaveBeenCalledTimes(1);
-    const file=(await getPool().query('SELECT object_key,upload_completed_at FROM public.resource_files WHERE id=$1',[fileId])).rows[0];expect(file.object_key).toBe(`${resourceId}/${revisionId}/${fileId}`);expect(file.upload_completed_at).toEqual(lastModified);
+    const file=(await getPool().query('SELECT object_key,upload_completed_at FROM public.resource_files WHERE id=$1',[fileId])).rows[0];expect(file.object_key).toBe(`${resourceId}/${revisionId}/${fileId}`);expect(file.upload_completed_at).toEqual(created);
     await expect(call('completeUpload',{params:{...p,revisionId:id},body:{session_id:sessionId}})).rejects.toMatchObject({status:409});
   });
   it('deduplicates concurrent submissions, charges quota once and leaves durable checks/outbox without a broker',async()=>{
@@ -70,7 +79,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await expect(call('removeDraftFile',{params:{id:resourceId,revisionId,fileId}})).rejects.toMatchObject({status:409});
     await expect(call('updateDraft',{params:{id:resourceId},body:{title:'Should reject'}})).rejects.toMatchObject({status:409});
     // Simulate the separately tested Go worker's checked-state transaction; no fake serving path.
-    await withTx(async tx=>{
+    await fixtureTx(async tx=>{
       await tx.query("UPDATE public.resource_files SET storage_state='clean',storage_container='resources',detected_format='pdf',sha256=$2,antivirus_result='clean',check_status='passed' WHERE id=$1",[fileId,'b'.repeat(64)]);
       await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[revisionId]);
       await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resourceId]);
@@ -88,7 +97,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'published'}})).rejects.toHaveProperty('code','42501');
     await call('grantRole',{params:{id:fourth},body:{role_code:'moderator',reason}},adminId);
     await call('replaceScopes',{params:{id:fourth},body:{scopes:[{programme_id:id,admission_year:2026}],reason}},adminId);
-    await getPool().query("UPDATE public.resources SET pending_since=now()-interval '73 hours' WHERE id=$1",[resourceId]);
+    await fixtures.query("UPDATE public.resources SET pending_since=now()-interval '73 hours' WHERE id=$1",[resourceId]);
     expect((await call('moderationQueue',{},fourth)).items).toHaveLength(0);expect((await call('escalated',{},adminId)).items).toHaveLength(1);
     await expect(call('moderationDetail',{params:{id:resourceId}},fourth)).rejects.toMatchObject({status:403});
     await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},fourth)).rejects.toMatchObject({status:403});
@@ -109,7 +118,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
   });
   it('reports exact final full search pages using a second-page probe in the same snapshot',async()=>{
     const ids:string[]=[];
-    await withTx(async tx=>{
+    await fixtureTx(async tx=>{
       for(let n=0;n<21;n++){
         const r=(await tx.query("INSERT INTO public.resources(uploader_id,offering_id,resource_type_id,title) VALUES($1,$2,$2,'Paginationcasezz notes') RETURNING id",[fifth,id])).rows[0];ids.push(r.id);
         const v=(await tx.query("INSERT INTO public.resource_revisions(resource_id,revision_number,content_kind,link_url,sharing_rights_confirmed_at,check_status) VALUES($1,1,'link','https://example.test/notes',now(),'passed') RETURNING id",[r.id])).rows[0];
@@ -141,7 +150,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
   });
   it('keeps notification payloads private and implements inbox/read/preferences/follows ownership',async()=>{
     const event=(await getPool().query("SELECT id FROM public.event_outbox WHERE entity_id=$1 AND topic='resource.status_changed' ORDER BY created_at DESC LIMIT 1",[resourceId])).rows[0];
-    const n=(await getPool().query("INSERT INTO public.notifications(user_id,event_id,kind) VALUES($1,$2,'status') RETURNING id",[fourth,event.id])).rows[0];
+    const n=(await fixtures.query("INSERT INTO public.notifications(user_id,event_id,kind) VALUES($1,$2,'status') RETURNING id",[fourth,event.id])).rows[0];
     const inbox=await call('notifications',{},fourth);expect(JSON.stringify(inbox)).not.toContain('Synthetic resource notes');
     expect((await call('unreadCount',{},fourth)).unread_count).toBe(1);
     await expect(call('readNotification',{params:{id:n.id}},fifth)).rejects.toMatchObject({status:404});
@@ -197,7 +206,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('editMetadata',{params:{id:resourceId},body:{title:'Synthetic replacement notes',tag_ids:[]}});
     const quota=(await call('getQuota')).used_today;
     await call('submitResource',{params:{id:resourceId},body:{idempotency_key:crypto.randomUUID(),revision_id:next.id}});expect((await call('getQuota')).used_today).toBe(quota);
-    await withTx(async tx=>{await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[next.id]);await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resourceId]);});
+    await fixtureTx(async tx=>{await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[next.id]);await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resourceId]);});
     await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
     await expect(call('downloadURL',{params:{id:resourceId,fileId},body:{}})).rejects.toMatchObject({status:404});
     const published=await call('getResource',{params:{id:resourceId}});expect(published.content_kind).toBe('link');expect(published.files).toEqual([]);

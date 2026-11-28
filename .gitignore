@@ -28,3 +28,7 @@ Thumbs.db
 # Next API build output
 frontend/.next/
 frontend/*.tsbuildinfo
+
+# Local Python validation output
+__pycache__/
+*.pyc

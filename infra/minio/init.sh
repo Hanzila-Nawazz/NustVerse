@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+umask 077
+: "${MINIO_ENDPOINT_URL:?}" "${MINIO_ROOT_USER:?}" "${MINIO_ROOT_PASSWORD:?}"
+: "${MINIO_API_ACCESS_KEY:?}" "${MINIO_API_SECRET_KEY:?}" "${MINIO_SCAN_ACCESS_KEY:?}" "${MINIO_SCAN_SECRET_KEY:?}"
+: "${STORAGE_QUARANTINE_BUCKET:?}" "${STORAGE_CLEAN_BUCKET:?}"
+for bucket in "$STORAGE_QUARANTINE_BUCKET" "$STORAGE_CLEAN_BUCKET"; do
+  case "$bucket" in *[!a-z0-9-]*|'') echo 'Invalid bucket name' >&2; exit 1 ;; esac
+done
+[ "$STORAGE_QUARANTINE_BUCKET" != "$STORAGE_CLEAN_BUCKET" ]
+[ "$MINIO_API_ACCESS_KEY" != "$MINIO_SCAN_ACCESS_KEY" ]
+[ "$MINIO_API_ACCESS_KEY" != "$MINIO_ROOT_USER" ]
+[ "$MINIO_SCAN_ACCESS_KEY" != "$MINIO_ROOT_USER" ]
+mc alias set local "$MINIO_ENDPOINT_URL" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+attempt=0
+until mc ready local >/dev/null 2>&1; do
+  attempt=$((attempt+1)); [ "$attempt" -lt 60 ] || exit 1
+  sleep 1
+done
+for bucket in "$STORAGE_QUARANTINE_BUCKET" "$STORAGE_CLEAN_BUCKET"; do
+  mc mb --ignore-existing "local/$bucket" >/dev/null
+  mc anonymous set none "local/$bucket" >/dev/null
+done
+q="arn:aws:s3:::$STORAGE_QUARANTINE_BUCKET"
+c="arn:aws:s3:::$STORAGE_CLEAN_BUCKET"
+cat > /tmp/api-policy.json <<JSON
+{"Version":"2012-10-17","Statement":[
+{"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket"],"Resource":["$q","$c"]},
+{"Effect":"Allow","Action":["s3:PutObject","s3:GetObject","s3:DeleteObject"],"Resource":["$q/*"]},
+{"Effect":"Allow","Action":["s3:GetObject","s3:DeleteObject"],"Resource":["$c/*"]}]}
+JSON
+cat > /tmp/scan-policy.json <<JSON
+{"Version":"2012-10-17","Statement":[
+{"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket"],"Resource":["$q","$c"]},
+{"Effect":"Allow","Action":["s3:GetObject","s3:DeleteObject"],"Resource":["$q/*"]},
+{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Resource":["$c/*"]}]}
+JSON
+mc admin policy create local next-api /tmp/api-policy.json >/dev/null
+mc admin policy create local file-check /tmp/scan-policy.json >/dev/null
+mc admin user add local "$MINIO_API_ACCESS_KEY" "$MINIO_API_SECRET_KEY" >/dev/null
+mc admin user add local "$MINIO_SCAN_ACCESS_KEY" "$MINIO_SCAN_SECRET_KEY" >/dev/null
+mc admin policy attach local next-api --user "$MINIO_API_ACCESS_KEY" >/dev/null
+mc admin policy attach local file-check --user "$MINIO_SCAN_ACCESS_KEY" >/dev/null
+rm /tmp/api-policy.json /tmp/scan-policy.json
+echo 'Private buckets and separate runtime policies ready'

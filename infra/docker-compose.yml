@@ -1,0 +1,849 @@
+{
+  "name": "nustverse-app",
+  "services": {
+    "postgres": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "256m",
+      "environment": {
+        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD}",
+        "AUTH_DB_PASSWORD": "${AUTH_DB_PASSWORD}",
+        "POSTGRES_DB": "postgres"
+      },
+      "volumes": [
+        "postgres-data:/var/lib/postgresql/data",
+        "./postgres/bootstrap.sh:/docker-entrypoint-initdb.d/00-auth.sh:ro"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U postgres -d postgres"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "command": [
+        "postgres",
+        "-c",
+        "max_connections=60",
+        "-c",
+        "shared_buffers=64MB"
+      ],
+      "shm_size": "64m",
+      "image": "postgres:17.12-alpine"
+    },
+    "supabase-auth": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": {
+        "private": {
+          "aliases": [
+            "auth-proxy"
+          ]
+        }
+      },
+      "mem_limit": "128m",
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        },
+        "mailpit": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": {
+        "GOTRUE_API_HOST": "0.0.0.0",
+        "GOTRUE_API_PORT": "9999",
+        "API_EXTERNAL_URL": "http://127.0.0.1:8000",
+        "GOTRUE_DB_DRIVER": "postgres",
+        "GOTRUE_DB_DATABASE_URL": "${AUTH_DATABASE_URL:?Set AUTH_DATABASE_URL in infra/.env.local}",
+        "GOTRUE_SITE_URL": "${AUTH_CONFIRM_REDIRECT_URL}",
+        "GOTRUE_URI_ALLOW_LIST": "${AUTH_CONFIRM_REDIRECT_URL}",
+        "GOTRUE_JWT_SECRET": "${SUPABASE_JWT_SECRET:?Set SUPABASE_JWT_SECRET in infra/.env.local}",
+        "GOTRUE_JWT_ISSUER": "${SUPABASE_JWT_ISSUER}",
+        "GOTRUE_JWT_AUD": "authenticated",
+        "GOTRUE_JWT_EXP": "3600",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true",
+        "GOTRUE_MAILER_AUTOCONFIRM": "false",
+        "GOTRUE_MAILER_OTP_EXP": "86400",
+        "GOTRUE_PASSWORD_MIN_LENGTH": "8",
+        "GOTRUE_PASSWORD_REQUIRED_CHARACTERS": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789",
+        "GOTRUE_SMTP_HOST": "mailpit",
+        "GOTRUE_SMTP_PORT": "1025",
+        "GOTRUE_SMTP_ADMIN_EMAIL": "${SMTP_FROM_ADDR}",
+        "GOTRUE_SMTP_SENDER_NAME": "NustVerse Local",
+        "GOTRUE_SMTP_MAX_FREQUENCY": "1s",
+        "GOTRUE_RATE_LIMIT_EMAIL_SENT": "100",
+        "GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED": "true",
+        "GOTRUE_HOOK_BEFORE_USER_CREATED_URI": "http://localhost:8080/api/v1/auth/hooks/before-user-created",
+        "GOTRUE_HOOK_BEFORE_USER_CREATED_SECRETS": "${SUPABASE_AUTH_HOOK_SECRET}",
+        "GOTRUE_DISABLE_SIGNUP": "false",
+        "GOTRUE_LOG_LEVEL": "warn",
+        "GOTRUE_DB_MAX_POOL_SIZE": "5",
+        "GOTRUE_MAILER_TEMPLATES_CONFIRMATION": "http://localhost:8080/templates/confirmation.html"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:9999/health"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "public.ecr.aws/supabase/gotrue:v2.198.0"
+    },
+    "auth-proxy": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "mem_limit": "32m",
+      "user": "101:101",
+      "read_only": true,
+      "tmpfs": [
+        "/tmp:rw,noexec,nosuid,size=16m"
+      ],
+      "entrypoint": [
+        "nginx",
+        "-g",
+        "daemon off;"
+      ],
+      "volumes": [
+        "./auth/nginx.conf:/etc/nginx/nginx.conf:ro",
+        "./auth/confirmation.html:/templates/confirmation.html:ro"
+      ],
+      "depends_on": {
+        "supabase-auth": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/healthz"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "nginx:1.28.0-alpine",
+      "network_mode": "service:supabase-auth"
+    },
+    "db-migrate": {
+      "restart": "no",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "128m",
+      "depends_on": {
+        "supabase-auth": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": {
+        "NEXT_DB_PASSWORD": "${NEXT_DB_PASSWORD}",
+        "FILE_CHECK_DB_PASSWORD": "${FILE_CHECK_DB_PASSWORD}",
+        "NOTIFICATION_DB_PASSWORD": "${NOTIFICATION_DB_PASSWORD}",
+        "PGHOST": "postgres",
+        "PGUSER": "postgres",
+        "PGDATABASE": "postgres",
+        "PGPASSWORD": "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env.local}"
+      },
+      "volumes": [
+        "../supabase/migrations:/migrations:ro",
+        "./postgres/migrate.sh:/migrate.sh:ro"
+      ],
+      "entrypoint": [
+        "sh",
+        "/migrate.sh"
+      ],
+      "image": "postgres:17.12-alpine"
+    },
+    "redis": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "192m",
+      "environment": {
+        "REDIS_PASSWORD": "${REDIS_PASSWORD}"
+      },
+      "volumes": [
+        "redis-data:/data",
+        "./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro"
+      ],
+      "command": [
+        "sh",
+        "-ec",
+        "exec redis-server /usr/local/etc/redis/redis.conf --requirepass \"$$REDIS_PASSWORD\""
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "redis:7.4.2-alpine"
+    },
+    "nats": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "256m",
+      "environment": {
+        "NATS_USER": "${NATS_USER}",
+        "NATS_PASSWORD": "${NATS_PASSWORD}"
+      },
+      "volumes": [
+        "nats-data:/data",
+        "./nats/nats.conf:/etc/nats/nats.conf:ro"
+      ],
+      "command": [
+        "-c",
+        "/etc/nats/nats.conf"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8222/healthz?js-enabled-only=true"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "nats:2.10.26-alpine"
+    },
+    "minio": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private",
+        "gateway"
+      ],
+      "mem_limit": "384m",
+      "environment": {
+        "MINIO_ROOT_USER": "${MINIO_ROOT_USER}",
+        "MINIO_ROOT_PASSWORD": "${MINIO_ROOT_PASSWORD}",
+        "MINIO_BROWSER": "off",
+        "MINIO_API_CORS_ALLOW_ORIGIN": "${CORS_ALLOWED_ORIGINS}",
+        "MINIO_UPDATE": "off"
+      },
+      "command": [
+        "server",
+        "/data",
+        "--address",
+        ":9000"
+      ],
+      "volumes": [
+        "minio-data:/data"
+      ],
+      "ports": [
+        "127.0.0.1:9000:9000"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "curl",
+          "-f",
+          "http://127.0.0.1:9000/minio/health/live"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    },
+    "minio-init": {
+      "restart": "no",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "384m",
+      "depends_on": {
+        "minio": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": {
+        "MINIO_ENDPOINT_URL": "${MINIO_ENDPOINT_URL}",
+        "MINIO_ROOT_USER": "${MINIO_ROOT_USER}",
+        "MINIO_ROOT_PASSWORD": "${MINIO_ROOT_PASSWORD}",
+        "MINIO_API_ACCESS_KEY": "${MINIO_API_ACCESS_KEY}",
+        "MINIO_API_SECRET_KEY": "${MINIO_API_SECRET_KEY}",
+        "MINIO_SCAN_ACCESS_KEY": "${MINIO_SCAN_ACCESS_KEY}",
+        "MINIO_SCAN_SECRET_KEY": "${MINIO_SCAN_SECRET_KEY}",
+        "STORAGE_QUARANTINE_BUCKET": "${STORAGE_QUARANTINE_BUCKET}",
+        "STORAGE_CLEAN_BUCKET": "${STORAGE_CLEAN_BUCKET}",
+        "GOMEMLIMIT": "192MiB",
+        "GOMAXPROCS": "2"
+      },
+      "volumes": [
+        "./minio/init.sh:/init.sh:ro"
+      ],
+      "entrypoint": [
+        "sh",
+        "/init.sh"
+      ],
+      "image": "nustverse/minio-init:local",
+      "build": {
+        "context": ".",
+        "dockerfile": "docker/minio-init.Dockerfile"
+      }
+    },
+    "clamav": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "2g",
+      "environment": {
+        "CLAMAV_NO_FRESHCLAMD": "true",
+        "CLAMAV_NO_CLAMD": "false",
+        "CLAMAV_NO_MILTERD": "true"
+      },
+      "volumes": [
+        "clamav-signatures:/var/lib/clamav",
+        "./clamav/clamd.conf:/etc/clamav/clamd.conf:ro"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "printf \"zPING\\0\" | nc -w 2 127.0.0.1 3310 | grep -q PONG"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "stop_grace_period": "30s",
+      "image": "clamav/clamav:1.4.3",
+      "entrypoint": [
+        "clamd",
+        "--config-file=/etc/clamav/clamd.conf"
+      ]
+    },
+    "mailpit": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private",
+        "gateway"
+      ],
+      "mem_limit": "96m",
+      "ports": [
+        "127.0.0.1:8025:8025"
+      ],
+      "environment": {
+        "MP_MAX_MESSAGES": "100",
+        "MP_DATABASE": "/data/mailpit.db",
+        "MP_SMTP_AUTH_ACCEPT_ANY": "false",
+        "MP_SMTP_AUTH_ALLOW_INSECURE": "false",
+        "MP_DISABLE_VERSION_CHECK": "true"
+      },
+      "volumes": [
+        "mailpit-data:/data"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/mailpit",
+          "readyz"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "axllent/mailpit:v1.27.8"
+    },
+    "next-api": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "768m",
+      "build": {
+        "context": "..",
+        "dockerfile": "infra/docker/frontend.Dockerfile"
+      },
+      "environment": {
+        "APP_ENV": "${APP_ENV}",
+        "LOG_LEVEL": "${LOG_LEVEL}",
+        "DB_REQUIRE_TLS": "${DB_REQUIRE_TLS}",
+        "DB_STATEMENT_TIMEOUT": "${DB_STATEMENT_TIMEOUT}",
+        "NATS_URL": "${NATS_URL}",
+        "NATS_STREAM_NAME": "${NATS_STREAM_NAME}",
+        "NATS_SUBJECT_PREFIX": "${NATS_SUBJECT_PREFIX}",
+        "DB_MAX_CONNS": "20",
+        "DB_MIN_CONNS": "0",
+        "STORAGE_PROVIDER": "${STORAGE_PROVIDER}",
+        "STORAGE_ENDPOINT": "${STORAGE_ENDPOINT}",
+        "STORAGE_PUBLIC_ENDPOINT": "${STORAGE_PUBLIC_ENDPOINT}",
+        "STORAGE_REGION": "${STORAGE_REGION}",
+        "STORAGE_USE_SSL": "${STORAGE_USE_SSL}",
+        "STORAGE_QUARANTINE_BUCKET": "${STORAGE_QUARANTINE_BUCKET}",
+        "STORAGE_CLEAN_BUCKET": "${STORAGE_CLEAN_BUCKET}",
+        "UPLOAD_URL_TTL": "${UPLOAD_URL_TTL}",
+        "DOWNLOAD_URL_TTL": "${DOWNLOAD_URL_TTL}",
+        "SUPABASE_URL": "${SUPABASE_URL}",
+        "SUPABASE_ANON_KEY": "${SUPABASE_ANON_KEY}",
+        "SUPABASE_JWT_ISSUER": "${SUPABASE_JWT_ISSUER}",
+        "SUPABASE_JWT_AUDIENCE": "${SUPABASE_JWT_AUDIENCE}",
+        "SUPABASE_JWT_SECRET": "${SUPABASE_JWT_SECRET}",
+        "SUPABASE_AUTH_HOOK_SECRET": "${SUPABASE_AUTH_HOOK_SECRET}",
+        "AUTH_CONFIRM_REDIRECT_URL": "${AUTH_CONFIRM_REDIRECT_URL}",
+        "AUTH_CONFIRM_EXPIRY_SECONDS": "${AUTH_CONFIRM_EXPIRY_SECONDS}",
+        "AUTH_REQUEST_TIMEOUT": "${AUTH_REQUEST_TIMEOUT}",
+        "JWKS_CACHE_TTL": "${JWKS_CACHE_TTL}",
+        "STATUS_CACHE_TTL": "${STATUS_CACHE_TTL}",
+        "REDIS_URL": "${REDIS_URL}",
+        "REDIS_KEY_PREFIX": "${REDIS_KEY_PREFIX}",
+        "NATS_CONNECT_TIMEOUT": "${NATS_CONNECT_TIMEOUT}",
+        "NATS_PUBLISH_TIMEOUT": "${NATS_PUBLISH_TIMEOUT}",
+        "CORS_ALLOWED_ORIGINS": "${CORS_ALLOWED_ORIGINS}",
+        "API_PRIVATE_ROUTES_ENABLED": "${API_PRIVATE_ROUTES_ENABLED}",
+        "TRUSTED_PROXY_SECRET": "${TRUSTED_PROXY_SECRET}",
+        "API_REQUEST_TIMEOUT": "${API_REQUEST_TIMEOUT}",
+        "API_JSON_MAX_BYTES": "${API_JSON_MAX_BYTES}",
+        "SEARCH_LOG_NO_RESULTS": "${SEARCH_LOG_NO_RESULTS}",
+        "DATABASE_URL": "${NEXT_DATABASE_URL:?Set NEXT_DATABASE_URL in infra/.env.local}",
+        "NEXT_TELEMETRY_DISABLED": "1",
+        "STORAGE_ACCESS_KEY": "${MINIO_API_ACCESS_KEY}",
+        "STORAGE_SECRET_KEY": "${MINIO_API_SECRET_KEY}"
+      },
+      "read_only": true,
+      "tmpfs": [
+        "/tmp:rw,noexec,nosuid,size=32m"
+      ],
+      "depends_on": {
+        "redis": {
+          "condition": "service_healthy"
+        },
+        "nats": {
+          "condition": "service_healthy"
+        },
+        "auth-proxy": {
+          "condition": "service_healthy"
+        },
+        "db-migrate": {
+          "condition": "service_completed_successfully"
+        },
+        "minio-init": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/v1/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "nustverse/next-api:local"
+    },
+    "file-check-worker": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "384m",
+      "build": {
+        "context": "../services",
+        "dockerfile": "../infra/docker/service.Dockerfile",
+        "args": {
+          "SERVICE": "file-check-worker"
+        }
+      },
+      "environment": {
+        "APP_ENV": "${APP_ENV}",
+        "LOG_LEVEL": "${LOG_LEVEL}",
+        "DB_REQUIRE_TLS": "${DB_REQUIRE_TLS}",
+        "DB_STATEMENT_TIMEOUT": "${DB_STATEMENT_TIMEOUT}",
+        "NATS_URL": "${NATS_URL}",
+        "NATS_STREAM_NAME": "${NATS_STREAM_NAME}",
+        "NATS_SUBJECT_PREFIX": "${NATS_SUBJECT_PREFIX}",
+        "DB_MAX_CONNS": "4",
+        "DB_MIN_CONNS": "0",
+        "WORKER_CONCURRENCY": "${WORKER_CONCURRENCY}",
+        "NATS_CONNECT_TIMEOUT": "${NATS_CONNECT_TIMEOUT}",
+        "OUTBOX_POLL_INTERVAL": "${OUTBOX_POLL_INTERVAL}",
+        "OUTBOX_BATCH_SIZE": "${OUTBOX_BATCH_SIZE}",
+        "DATABASE_URL": "${FILE_CHECK_DATABASE_URL:?Set FILE_CHECK_DATABASE_URL in infra/.env.local}",
+        "HEALTH_ADDR": ":8080",
+        "SHUTDOWN_TIMEOUT": "30s",
+        "STORAGE_PROVIDER": "${STORAGE_PROVIDER}",
+        "STORAGE_ENDPOINT": "${STORAGE_ENDPOINT}",
+        "STORAGE_PUBLIC_ENDPOINT": "${STORAGE_PUBLIC_ENDPOINT}",
+        "STORAGE_REGION": "${STORAGE_REGION}",
+        "STORAGE_USE_SSL": "${STORAGE_USE_SSL}",
+        "STORAGE_QUARANTINE_BUCKET": "${STORAGE_QUARANTINE_BUCKET}",
+        "STORAGE_CLEAN_BUCKET": "${STORAGE_CLEAN_BUCKET}",
+        "UPLOAD_URL_TTL": "${UPLOAD_URL_TTL}",
+        "DOWNLOAD_URL_TTL": "${DOWNLOAD_URL_TTL}",
+        "CLAMAV_ADDR": "${CLAMAV_ADDR}",
+        "CLAMAV_DIAL_TIMEOUT": "${CLAMAV_DIAL_TIMEOUT}",
+        "CLAMAV_SCAN_TIMEOUT": "${CLAMAV_SCAN_TIMEOUT}",
+        "CLAMAV_CHUNK_SIZE": "${CLAMAV_CHUNK_SIZE}",
+        "FILE_CHECK_JOB_LEASE": "${FILE_CHECK_JOB_LEASE}",
+        "FILE_CHECK_SWEEP_INTERVAL": "${FILE_CHECK_SWEEP_INTERVAL}",
+        "FILE_CHECK_ACK_WAIT": "${FILE_CHECK_ACK_WAIT}",
+        "FILE_CHECK_MAX_DELIVER": "${FILE_CHECK_MAX_DELIVER}",
+        "MAX_FILE_SIZE_MB": "${MAX_FILE_SIZE_MB}",
+        "MAX_EXTRACT_PAGES": "${MAX_EXTRACT_PAGES}",
+        "TITLE_SIMILARITY_MIN": "${TITLE_SIMILARITY_MIN}",
+        "STORAGE_ACCESS_KEY": "${MINIO_SCAN_ACCESS_KEY}",
+        "STORAGE_SECRET_KEY": "${MINIO_SCAN_SECRET_KEY}"
+      },
+      "depends_on": {
+        "nats": {
+          "condition": "service_healthy"
+        },
+        "postgres": {
+          "condition": "service_healthy"
+        },
+        "db-migrate": {
+          "condition": "service_completed_successfully"
+        },
+        "clamav": {
+          "condition": "service_healthy"
+        },
+        "minio-init": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "read_only": true,
+      "tmpfs": [
+        "/tmp:rw,noexec,nosuid,size=256m"
+      ],
+      "stop_grace_period": "30s",
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/app/worker",
+          "--healthcheck"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "nustverse/file-check-worker:local"
+    },
+    "notification-worker": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "192m",
+      "build": {
+        "context": "../services",
+        "dockerfile": "../infra/docker/service.Dockerfile",
+        "args": {
+          "SERVICE": "notification-worker"
+        }
+      },
+      "environment": {
+        "APP_ENV": "${APP_ENV}",
+        "LOG_LEVEL": "${LOG_LEVEL}",
+        "DB_REQUIRE_TLS": "${DB_REQUIRE_TLS}",
+        "DB_STATEMENT_TIMEOUT": "${DB_STATEMENT_TIMEOUT}",
+        "NATS_URL": "${NATS_URL}",
+        "NATS_STREAM_NAME": "${NATS_STREAM_NAME}",
+        "NATS_SUBJECT_PREFIX": "${NATS_SUBJECT_PREFIX}",
+        "DB_MAX_CONNS": "4",
+        "DB_MIN_CONNS": "0",
+        "WORKER_CONCURRENCY": "${WORKER_CONCURRENCY}",
+        "NATS_CONNECT_TIMEOUT": "${NATS_CONNECT_TIMEOUT}",
+        "OUTBOX_POLL_INTERVAL": "${OUTBOX_POLL_INTERVAL}",
+        "OUTBOX_BATCH_SIZE": "${OUTBOX_BATCH_SIZE}",
+        "DATABASE_URL": "${NOTIFICATION_DATABASE_URL:?Set NOTIFICATION_DATABASE_URL in infra/.env.local}",
+        "HEALTH_ADDR": ":8080",
+        "SHUTDOWN_TIMEOUT": "30s",
+        "SMTP_HOST": "${SMTP_HOST}",
+        "SMTP_PORT": "${SMTP_PORT}",
+        "SMTP_USER": "${SMTP_USER}",
+        "SMTP_PASS": "${SMTP_PASS}",
+        "SMTP_USE_TLS": "${SMTP_USE_TLS}",
+        "SMTP_FROM_ADDR": "${SMTP_FROM_ADDR}",
+        "SMTP_FROM_NAME": "${SMTP_FROM_NAME}",
+        "NOTIFICATION_ACK_WAIT": "${NOTIFICATION_ACK_WAIT}",
+        "NOTIFICATION_MAX_DELIVER": "${NOTIFICATION_MAX_DELIVER}",
+        "NOTIFICATION_MAX_ACK_PENDING": "${NOTIFICATION_MAX_ACK_PENDING}",
+        "NOTIFICATION_FETCH_BATCH": "${NOTIFICATION_FETCH_BATCH}",
+        "NOTIFICATION_FETCH_MAX_WAIT": "${NOTIFICATION_FETCH_MAX_WAIT}",
+        "EMAIL_SWEEP_INTERVAL": "${EMAIL_SWEEP_INTERVAL}",
+        "DIGEST_HOUR_LOCAL": "${DIGEST_HOUR_LOCAL}",
+        "DIGEST_CHECK_INTERVAL": "${DIGEST_CHECK_INTERVAL}",
+        "DIGEST_TIMEZONE": "${DIGEST_TIMEZONE}",
+        "MAX_EMAIL_ATTEMPTS": "${MAX_EMAIL_ATTEMPTS}",
+        "SWEEP_BATCH_SIZE": "${SWEEP_BATCH_SIZE}",
+        "EMAIL_CLAIM_LEASE": "${EMAIL_CLAIM_LEASE}"
+      },
+      "depends_on": {
+        "nats": {
+          "condition": "service_healthy"
+        },
+        "postgres": {
+          "condition": "service_healthy"
+        },
+        "db-migrate": {
+          "condition": "service_completed_successfully"
+        },
+        "mailpit": {
+          "condition": "service_healthy"
+        }
+      },
+      "read_only": true,
+      "tmpfs": [
+        "/tmp:rw,noexec,nosuid,size=16m"
+      ],
+      "stop_grace_period": "30s",
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/app/worker",
+          "--healthcheck"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "nustverse/notification-worker:local"
+    },
+    "kong-config": {
+      "restart": "no",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "mem_limit": "128m",
+      "environment": {
+        "APP_ENV": "${APP_ENV}",
+        "CORS_ALLOWED_ORIGINS": "${CORS_ALLOWED_ORIGINS}",
+        "SUPABASE_JWT_ISSUER": "${SUPABASE_JWT_ISSUER}",
+        "SUPABASE_JWT_SECRET": "${SUPABASE_JWT_SECRET}",
+        "KONG_JWT_ALGORITHM": "${KONG_JWT_ALGORITHM}",
+        "KONG_JWT_PUBLIC_KEYS_JSON": "${KONG_JWT_PUBLIC_KEYS_JSON}",
+        "REDIS_HOST": "${REDIS_HOST}",
+        "REDIS_PORT": "${REDIS_PORT}",
+        "REDIS_PASSWORD": "${REDIS_PASSWORD}",
+        "REDIS_DB": "${REDIS_DB}",
+        "REDIS_TLS": "${REDIS_TLS}",
+        "TRUSTED_PROXY_SECRET": "${TRUSTED_PROXY_SECRET}"
+      },
+      "volumes": [
+        "./kong:/renderer:ro",
+        "kong-config:/config"
+      ],
+      "command": [
+        "python",
+        "/renderer/render.py",
+        "/config/kong.json"
+      ],
+      "network_mode": "none",
+      "image": "python:3.13.3-alpine"
+    },
+    "kong": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "gateway",
+        "private"
+      ],
+      "mem_limit": "384m",
+      "ports": [
+        "127.0.0.1:8000:8000"
+      ],
+      "environment": {
+        "KONG_DATABASE": "off",
+        "KONG_DECLARATIVE_CONFIG": "/config/kong.json",
+        "KONG_ADMIN_LISTEN": "off",
+        "KONG_PROXY_LISTEN": "0.0.0.0:8000",
+        "KONG_STATUS_LISTEN": "127.0.0.1:8100",
+        "KONG_PROXY_ACCESS_LOG": "off",
+        "KONG_PROXY_ERROR_LOG": "/dev/stderr",
+        "KONG_NGINX_WORKER_PROCESSES": "1",
+        "KONG_MEM_CACHE_SIZE": "32m",
+        "KONG_TRUSTED_IPS": "",
+        "KONG_REAL_IP_HEADER": "X-Real-IP",
+        "KONG_ANONYMOUS_REPORTS": "off",
+        "KONG_ROUTER_FLAVOR": "traditional"
+      },
+      "volumes": [
+        "kong-config:/config:ro"
+      ],
+      "depends_on": {
+        "kong-config": {
+          "condition": "service_completed_successfully"
+        },
+        "next-api": {
+          "condition": "service_healthy"
+        },
+        "redis": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "kong",
+          "health"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 8,
+        "start_period": "15s"
+      },
+      "image": "kong:3.9.1",
+      "ulimits": {
+        "nofile": {
+          "soft": 4096,
+          "hard": 4096
+        }
+      }
+    }
+  },
+  "networks": {
+    "private": {
+      "internal": true
+    },
+    "gateway": {
+      "internal": false
+    }
+  },
+  "volumes": {
+    "postgres-data": {},
+    "redis-data": {},
+    "nats-data": {},
+    "minio-data": {},
+    "clamav-signatures": {},
+    "mailpit-data": {},
+    "kong-config": {}
+  }
+}

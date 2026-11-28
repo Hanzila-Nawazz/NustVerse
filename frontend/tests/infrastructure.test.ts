@@ -104,6 +104,11 @@ describe('Redis bounded limits and optional cache',()=>{
 });
 describe('NATS durable relay',()=>{
   const event={event_id:id,entity_id:id,topic:'resource.check_requested',payload:{revision_id:id},created_at:time};
+  it('separates encoded URL credentials from the SDK server address and enables verified TLS',async()=>{
+    vi.stubEnv('NATS_URL','tls://worker:12345%40encoded@nats.example.test:4222');resetConfigForTest();
+    await getNats();
+    expect(mocks.natsConnect).toHaveBeenCalledWith(expect.objectContaining({servers:'nats.example.test:4222',user:'worker',pass:'12345@encoded',tls:{}}));
+  });
   it('preserves Go event wire format, custom prefix and MsgID',async()=>{
     vi.stubEnv('NATS_SUBJECT_PREFIX','custom.events');resetConfigForTest();
     expect(subjectForTopic(event.topic)).toBe('custom.events.resource.check_requested');

@@ -33,6 +33,7 @@ python3 infra/preflight.py --runtime
 COMPOSE_PARALLEL_LIMIT=1 docker compose --env-file infra/.env.local -f infra/docker-compose.yml up -d --no-build
 python3 infra/tests/smoke.py
 python3 infra/tests/gateway.py
+python3 infra/tests/srs_flows.py --report /tmp/nustverse-srs-flows.json
 ```
 
 Only Kong `127.0.0.1:8000`, MinIO S3 `127.0.0.1:9000` and Mailpit `127.0.0.1:8025` are published.
@@ -80,6 +81,23 @@ Kong/NATS/scanning/review/search/notifications. It also uploads a synthetic PNG,
 checks ClamAV/hash results and signed clean preview/download, then tests audited file removal. It intentionally retains synthetic acceptance records.
 No link is fetched by a worker. Repeat runs create distinct accounts/resources and preserve volumes.
 Rate limits may make a repeat run wait for the next minute; the test never clears security counters.
+
+The broader `srs_flows.py` suite exercises every public OpenAPI operation through Kong and fails if an
+operation has no successful execution. It adds dynamic catalogue administration, all four missing-option
+request types, support/batch correction, replacement and reasoned moderation, scoped/self/72h denials,
+search/filter/alias refresh, reports/hiding/restoration, preferences/follows/inbox ownership, suspension
+appeals and quota rollback. Real file cases cover all seven supported formats, first-50-page extraction,
+spoofed signatures, EICAR and exact duplicates. It retains uniquely named synthetic fixtures and uses
+only one audited admin bootstrap plus a synthetic timestamp fixture for the 72h boundary.
+Expect at least ten minutes at the normal PUT TTL, plus genuine rate-limit waits and about three minutes
+for the scanner-outage retry budget. That case restores ClamAV in `finally` and preserves its signatures.
+The rejected-file probes verify physical ingress/checked object removal. Keep this separate
+from `gateway.py`, which deliberately stops/restarts Redis to prove fail-closed behavior. No result from
+these functional checks proves the separate production TLS, capacity or recovery requirements.
+
+For a bounded rerun of explicit cross-school course sharing and immediate moderator authority changes,
+use `python3 infra/tests/srs_flows.py --catalogue-sharing-only`. It creates fresh synthetic accounts and
+catalogue records through the same Auth/HTTP helpers, and does not claim the full operation/file coverage.
 
 Inspect health with `docker compose --env-file infra/.env.local -f infra/docker-compose.yml ps -a`.
 `stop` preserves this stack and its data. Never use volume pruning or `down -v` on a working database.

@@ -50,7 +50,11 @@ def request(path, method='GET', body=None, token=None, expected=200, headers=Non
         data = response.read()
         status = response.code
         if status == 429 and expected != 429 and attempt < 2:
-            time.sleep(min(61, int(response.headers.get('Retry-After', '60')) + 1))
+            remaining = min(61, int(response.headers.get('Retry-After', '60')) + 1)
+            while remaining > 0:
+                interval = min(30, remaining)
+                time.sleep(interval)
+                remaining -= interval
             continue
         wanted = (expected,) if isinstance(expected, int) else expected
         if status not in wanted:
@@ -63,8 +67,8 @@ def request(path, method='GET', body=None, token=None, expected=200, headers=Non
     raise AssertionError('rate limit did not reset')
 
 
-def sql(statement):
-    result = subprocess.run(COMPOSE + ['exec', '-T', 'postgres', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], input=statement, text=True, capture_output=True)
+def sql(statement, scalar=False):
+    result = subprocess.run(COMPOSE + ['exec', '-T', 'postgres', 'psql', '-X', '-q', *(['-At'] if scalar else []), '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], input=statement, text=True, capture_output=True)
     if result.returncode:
         raise AssertionError('Local acceptance SQL failed')
     return result.stdout
@@ -89,6 +93,8 @@ def confirmed_account(label):
             token_hash = (query.get('token_hash') or query.get('token'))[0]
             assert match.group(0).startswith(ENV['AUTH_CONFIRM_REDIRECT_URL'])
             session, _ = request('/api/v1/auth/verify', 'POST', {'token_hash': token_hash, 'type': 'signup'})
+            # Exercise password login too: verification returning tokens alone does not prove login.
+            session, _ = request('/api/v1/auth/login', 'POST', {'email': email, 'password': password})
             return session
         time.sleep(0.5)
     raise AssertionError('Auth email not delivered to local Mailpit')
@@ -155,19 +161,27 @@ def file_workflow(token, admin_token):
     with HTTP.open(put, timeout=10) as response:
         assert response.status == 200
     file_id = signed['file_id']
+    spare, _ = request(f'/api/v1/resources/{resource}/revisions/{revision_id}/upload-urls', 'POST', {'slot': 2, 'original_name': 'spare.png', 'byte_size': len(image), 'content_type': 'image/png'}, token, 201)
+    with HTTP.open(Request(spare['upload']['url'], data=image, method='PUT', headers=spare['upload']['headers']), timeout=10) as response:
+        assert response.status == 200
+    spare_path = f"/api/v1/resources/{resource}/revisions/{revision_id}/files/{spare['file_id']}"
+    request(spare_path, 'DELETE', token=token, expected=409)
     path = f'/api/v1/resources/{resource}/revisions/{revision_id}/files/{file_id}/complete'
     request(path, 'POST', {'session_id': signed['session_id']}, token, 409)
-    expiry = datetime.datetime.fromisoformat(signed['expires_at'].replace('Z', '+00:00')).timestamp()
+    expiry = max(datetime.datetime.fromisoformat(item['expires_at'].replace('Z', '+00:00')).timestamp() for item in [signed, spare])
     wait = max(0, expiry + 1.5 - time.time())
     assert wait <= 602
     print(f'Waiting {wait:.0f}s for signed PUT expiry before pinning checked bytes', flush=True)
-    time.sleep(wait)
+    while wait > 0:
+        time.sleep(min(wait, 30))
+        wait = max(0, expiry + 1.5 - time.time())
     try:
         HTTP.open(put, timeout=10)
         raise AssertionError('Expired PUT accepted')
     except HTTPError as error:
         assert error.code == 403
     request(path, 'POST', {'session_id': signed['session_id']}, token)
+    request(spare_path, 'DELETE', token=token, expected=204)
     request(f'/api/v1/resources/{resource}/submit', 'POST', {'idempotency_key': str(uuid.uuid4()), 'revision_id': revision_id}, token, 202)
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:

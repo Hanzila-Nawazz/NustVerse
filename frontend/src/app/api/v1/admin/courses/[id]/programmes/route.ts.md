@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `linkCoursesProgrammes`, guard `Admin`, schema `linkCoursesProgrammesSchema`.
 - Input: `LinkCourseProgrammeRequest`. Output: `204`. SRS: CAT2-3 CAT6 ADM1 ADM4.
 - Domain call: `operations.linkCoursesProgrammes(ctx,input)` from `@/lib/domain/admin`.
-- Logic: Parameterized insert public.programme_courses with actor/reason audit, verify parent-child identity. Alias SQL triggers refresh search; links change moderator scope immediately. Repeated linking can return existing row, never duplicate audits.
+- Logic: Parameterized insert public.programme_courses with actor/reason audit. Verify and lock the existing course and programme independently; explicit administrator links across schools are approved shared-course membership. Keep each record's parent school unchanged. Links change moderator scope immediately. Repeated linking never duplicates audits.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

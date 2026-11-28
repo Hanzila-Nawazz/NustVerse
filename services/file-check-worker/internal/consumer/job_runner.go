@@ -406,6 +406,16 @@ func (r *JobRunner) processFilesRevision(ctx context.Context, job repository.Cla
 }
 func (r *JobRunner) rejectRevision(ctx context.Context, job repository.ClaimedJob, reason string, details map[string]any, updates []repository.RejectedFileUpdate) error {
 	// A delete outage must retry; never persist a claim that malware was deleted when it was not.
+	// Next pins the expired signed PUT source into a revision-specific key before submission.
+	// Remove ingress copies first so a failed source delete preserves checked bytes for retry.
+	for _, f := range job.Files {
+		source := job.ResourceID.String() + "/" + f.FileID.String()
+		if source != f.ObjectKey {
+			if e := r.storage.DeleteObject(ctx, storage.BucketQuarantine, source); e != nil && !errors.Is(e, storage.ErrObjectNotFound) {
+				return e
+			}
+		}
+	}
 	for _, f := range job.Files {
 		for _, bucket := range []storage.BucketKind{storage.BucketQuarantine, storage.BucketClean} {
 			if e := r.storage.DeleteObject(ctx, bucket, f.ObjectKey); e != nil && !errors.Is(e, storage.ErrObjectNotFound) {

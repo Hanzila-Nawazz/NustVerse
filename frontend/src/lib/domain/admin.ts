@@ -87,7 +87,8 @@ export const operations = {
     await tx.query('DELETE FROM public.course_offerings WHERE id=$1',[b.source_offering_id]);await audit(tx,actor.id,'course_offering',b.source_offering_id,'merged',b.reason,{source_offering_id:b.source_offering_id,target_offering_id:b.target_offering_id});return {reassigned_resources:changed.rowCount??0};
   });},
   async linkCoursesProgrammes(ctx: RequestContext,input: OperationInput<'linkCoursesProgrammes'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{
-    const b=input.body;if(!(await tx.query('SELECT c.id FROM public.courses c JOIN public.programmes p ON p.school_id=c.school_id WHERE c.id=$1 AND p.id=$2 FOR SHARE OF c,p',[input.params.id,b.programme_id])).rows.length)throw new AppError(422,'invalid_catalogue_choice');
+    // Programme-course membership is explicitly many-to-many, including shared courses across schools.
+    const b=input.body;if(!(await tx.query('SELECT c.id FROM public.courses c CROSS JOIN public.programmes p WHERE c.id=$1 AND p.id=$2 FOR SHARE OF c,p',[input.params.id,b.programme_id])).rows.length)throw new AppError(422,'invalid_catalogue_choice');
     const r=await tx.query('INSERT INTO public.programme_courses(course_id,programme_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[input.params.id,b.programme_id]);if(r.rowCount)await audit(tx,actor.id,'course',input.params.id,'programme_linked',b.reason);
   });},
   async unlinkCoursesProgrammes(ctx: RequestContext,input: OperationInput<'unlinkCoursesProgrammes'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{const r=await tx.query('DELETE FROM public.programme_courses WHERE course_id=$1 AND programme_id=$2',[input.params.id,input.params.programmeId]);if(r.rowCount)await audit(tx,actor.id,'course',input.params.id,'programme_unlinked',input.body.reason);});},

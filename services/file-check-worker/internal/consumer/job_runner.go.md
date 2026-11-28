@@ -187,3 +187,10 @@ hash claim is removed. Public methods and temporary-file cleanup remain as speci
 
 Persist CheckedFileUpdate.StorageContainer from storage.ContainerName(BucketClean) after promotion,
 so provider metadata and storage_state agree and permanent removal cannot leave a clean object accessible.
+
+Rejection must also delete each original signed PUT ingress key (`resource_id/file_id`) from quarantine,
+in addition to the immutable checked key (`resource_id/revision_id/file_id`) in both buckets. Delete all
+ingress sources before the checked copies, so a source-delete outage retries with checked bytes intact.
+Do not record successful rejection/deletion until storage cleanup succeeds. Never delete the winning
+duplicate's bytes or another resource's key. Late in-flight PUTs and abandoned sessions still require a
+separate quarantine lifecycle policy; this cleanup covers copies present during deterministic rejection.

@@ -73,6 +73,7 @@ type fakeStore struct {
 	openErr, promoteErr, deleteErr error
 	promoted, deleted              int
 	opened                         []storage.BucketKind
+	deleteKeyErr                   map[string]error
 }
 
 func (s *fakeStore) Provider() string { return "minio" }
@@ -105,12 +106,47 @@ func (s *fakeStore) PromoteToClean(_ context.Context, key string) error {
 	return nil
 }
 func (s *fakeStore) DeleteObject(_ context.Context, k storage.BucketKind, key string) error {
+	if err := s.deleteKeyErr[string(k)+key]; err != nil {
+		return err
+	}
 	if s.deleteErr != nil {
 		return s.deleteErr
 	}
 	s.deleted++
 	delete(s.objects, string(k)+key)
 	return nil
+}
+func TestRejectedPinnedRevisionDeletesIngressSources(t *testing.T) {
+	for _, unavailable := range []bool{false, true} {
+		t.Run(map[bool]string{false: "deleted", true: "source_delete_retries"}[unavailable], func(t *testing.T) {
+			r, repo, store := setup(t)
+			file := &repo.job.Files[0]
+			payload := store.objects["quarantine"+file.ObjectKey]
+			delete(store.objects, "quarantine"+file.ObjectKey)
+			source := repo.job.ResourceID.String() + "/" + file.FileID.String()
+			file.ObjectKey = repo.job.ResourceID.String() + "/" + repo.job.RevisionID.String() + "/" + file.FileID.String()
+			store.objects["quarantine"+source] = payload
+			store.objects["quarantine"+file.ObjectKey] = payload
+			store.objects["quarantine/unrelated"] = []byte("another resource")
+			r.clamav = fakeAV{scanner.ErrInfected}
+			if unavailable {
+				store.deleteKeyErr = map[string]error{"quarantine" + source: errors.New("storage unavailable")}
+			}
+			if err := r.ProcessJobByID(context.Background(), repo.job.JobID); err != nil {
+				t.Fatal(err)
+			}
+			if unavailable {
+				if repo.rejected != nil || repo.backoff != 15*time.Second || len(store.objects["quarantine"+file.ObjectKey]) == 0 {
+					t.Fatal("source deletion failure must retry while preserving checked bytes")
+				}
+			} else if repo.rejected == nil || len(store.objects["quarantine"+source]) != 0 || len(store.objects["quarantine"+file.ObjectKey]) != 0 {
+				t.Fatal("rejected file retained its signed ingress or pinned bytes")
+			}
+			if string(store.objects["quarantine/unrelated"]) != "another resource" {
+				t.Fatal("deleted another resource's object")
+			}
+		})
+	}
 }
 
 type fakeAV struct{ err error }

@@ -243,8 +243,10 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [ ] Resolve configurable search-weight gap through separately approved schema work.
 - [x] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
 - [x] Each Go module go build ./... && go vet ./... && go test ./..., sequentially.
-- [ ] CI lint+tests;>=60% coverage for Next API and each Go worker independently.
-- [ ] Local disposable end-to-end, security/concurrency, performance and restore verification.
+- [x] Local lint/tests and >=60% coverage for Next API and each Go worker independently.
+- [ ] Remote CI execution and teammate review of its results.
+- [x] Local Kong functional flows/security and disposable SQL/NATS/storage concurrency verification.
+- [ ] Representative full-stack performance and backup/restore verification.
 - [ ] Reviewed PR before merge; no direct main push, no external deployment in this phase.
 
 ## Shared Go implementation checkpoint
@@ -296,3 +298,15 @@ Gateway rates, spoof protection, CORS/private routes, Redis failure/recovery and
 API381 tests and all Go build/vet/test/race/integration gates pass above60% coverage; final API image builds.
 Normal upload TTL is10m. No hosted access, volume pruning, Kubernetes apply, push or merge occurred.
 See DATABASE_PROGRESS.md for exact evidence, the rotated local credential incident and remaining release gates.
+
+## SRS integration verification - 29 November 2026
+
+Full Kong suite: 612 checks, all 108 public operations succeed, both private operations blocked,
+99 bearer denials and no missing operation. A further 106 HTTP checks verify explicit cross-school
+sharing and immediate moderator scope changes. All seven file formats, bounded text extraction,
+actual signed expiry, AV/hash/duplicates, physical rejection cleanup, four-attempt scanner failure and
+recovery, quota rollback, decision mail, opt-out and real idempotent daily summaries pass.
+Fixed ingress-object rejection cleanup and the unsupported same-school linking restriction; retained
+and corrected sibling contracts. All migrations unchanged. API 381 tests plus the separate SDK case,
+all Go build/vet/test/race/integration gates and both final slim image builds pass above 60% coverage.
+See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbers and remaining gates.

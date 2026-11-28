@@ -169,7 +169,12 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     const tag=await call('createAdminTag',{body:{name:'Feature tag',reason}},adminId);await call('updateAdminTag',{params:{id:tag.id as string},body:{is_active:false,reason}},adminId);
     const cp={id:course.id as string},ip={id:instructor.id as string};
     await call('linkCoursesProgrammes',{params:cp,body:{programme_id:programme.id,reason}},adminId);await call('linkCoursesProgrammes',{params:cp,body:{programme_id:programme.id,reason}},adminId);
-    await expect(call('linkCoursesProgrammes',{params:cp,body:{programme_id:id,reason}},adminId)).rejects.toMatchObject({status:422});
+    // Approved catalogue design permits explicit shared-course links across schools.
+    await call('linkCoursesProgrammes',{params:cp,body:{programme_id:id,reason}},adminId);
+    expect((await getPool().query('SELECT app_private.can_moderate_course($1,$2) AS allowed',[otherId,course.id])).rows[0].allowed).toBe(true);
+    await call('unlinkCoursesProgrammes',{params:{...cp,programmeId:id},body:{reason}},adminId);
+    expect((await getPool().query('SELECT app_private.can_moderate_course($1,$2) AS allowed',[otherId,course.id])).rows[0].allowed).toBe(false);
+    await expect(call('linkCoursesProgrammes',{params:cp,body:{programme_id:crypto.randomUUID(),reason}},adminId)).rejects.toMatchObject({status:422});
     const alias=await call('linkCoursesAliases',{params:cp,body:{alias:'Feature alias',reason}},adminId);await call('linkCoursesAliases',{params:cp,body:{alias:'Feature alias',reason}},adminId);await call('unlinkCoursesAliases',{params:{...cp,aliasId:alias.id as string},body:{reason}},adminId);
     await call('unlinkCoursesProgrammes',{params:{...cp,programmeId:programme.id as string},body:{reason}},adminId);
     await call('linkInstructorsSchools',{params:ip,body:{school_id:id,reason}},adminId);await call('unlinkInstructorsSchools',{params:{...ip,schoolId:id},body:{reason}},adminId);

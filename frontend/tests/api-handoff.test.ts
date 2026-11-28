@@ -45,11 +45,14 @@ function artifacts() {
     let body = media ? sample(media.schema as Shape) as Record<string,unknown> : undefined;
     if (endpoint.operationId === 'reviewCatalogueRequest') body = {decision:'pending_admin',reason:values.reason};
     if (endpoint.operationId === 'updateAdminAllowedDomain') body = {is_active:true,reason:values.reason};
-    if (endpoint.operationId === 'createSupport') body = {category:'feedback',reason:values.reason};
+    if (endpoint.operationId === 'createSupport') body = {category:'school_change',requested_school_id:'{{schoolId}}',reason:'Transferred to the requested school'};
     if (endpoint.operationId === 'createRevision') body = {content_kind:'link',link_url:values.link_url,confirm_sharing_rights:true};
     if (endpoint.operationId === 'createDraft') body = {title:values.title,offering_id:uuid,resource_type_id:uuid,tag_ids:[]};
     if (endpoint.operationId === 'beforeUserCreated') body = {user:{id:uuid,email:values.email}};
-    if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); media!.example = resolve(body); }
+    if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); if (!media!.examples) media!.example = resolve(body); }
+    for (const example of Object.values(media?.examples ?? {})) {
+      if ('value' in example) expect(operationSchema.body.safeParse(example.value).success, `${endpoint.operationId} named example`).toBe(true);
+    }
     const query = (op.parameters ?? []).filter(p=>'in' in p && p.in==='query').map(p=>{
       if (!('name' in p)) throw new Error('Unexpected parameter ref');
       const value = p.name==='page'?'1':p.name==='per_page'?'20':p.name==='q'?'calculus':String(sample(p.schema as Shape,p.name));

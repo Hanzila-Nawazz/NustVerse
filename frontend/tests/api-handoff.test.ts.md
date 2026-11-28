@@ -11,3 +11,8 @@ noauth for public/private server examples, bearer for protected calls and token-
 successful verify/login/refresh. Private hook headers remain invalid placeholders. Include all optional
 query fields disabled initially. Explain ownership/state/UUID preconditions in the guide; do not run the
 collection as a destructive automated suite. Generate endpoint method/path/guard/SRS rows from source.
+
+Refresh: createSupport Postman defaults to school_change with requested_school_id={{schoolId}}.
+Validate every named Swagger body example against the runtime schema; do not emit example alongside
+examples on a media object. Preserve the 112-request inventory and validate the served school contract
+in standalone smoke, including private profile fields and the shared live OpenAPI URL in Swagger.

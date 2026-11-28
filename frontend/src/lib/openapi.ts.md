@@ -31,3 +31,9 @@ middleware and Kong public docs rate limit. The alias adds no business operation
 
 ## School lock documentation
 Generated profile and support operation descriptions explain school_locked_to_email_domain, school_change intake, domain-bound approval and the follow-up programme selection. Generated schemas include requested_school_id, the new category and private onboarding constraint fields. Regenerate docs/api/openapi.yaml and Postman descriptions with npm run docs:generate.
+
+## Handoff refresh
+Document private/omitted school constraints, NULL/inactive mappings, existing-profile support intake,
+admin filtering, exact-domain grants, follow-up profile selection and duplicate/stale review errors.
+Expose named synthetic school_change/batch_correction/feedback and approve/reject body examples
+in the live document so offline Swagger and generated YAML present the same alternatives.

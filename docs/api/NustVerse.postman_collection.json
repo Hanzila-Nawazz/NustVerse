@@ -500,7 +500,7 @@
               ],
               "query": []
             },
-            "description": "PROF1-6 AUTH5. Returns locked_school_id for the verified email domain and approved_school_ids for audited overrides. School and campus derive from programme_id. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -547,7 +547,7 @@
                 }
               }
             },
-            "description": "PROF1-6 AUTH5. Programme must belong to the verified email domain school or an approved school override. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. With a mapped verified domain, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -634,14 +634,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"feedback\",\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"category\": \"school_change\",\n  \"requested_school_id\": \"{{schoolId}}\",\n  \"reason\": \"Transferred to the requested school\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "PROF5 ADM2. Use category school_change with requested_school_id and a typed reason. Other categories forbid requested_school_id. One pending school request per student. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2. Requires an existing profile, including for suspended students. Use category school_change with requested_school_id (active school/campus) and a nonblank reason of at most 2000 characters; omit requested_year. Other categories forbid requested_school_id. One pending school request per student; duplicate intake returns 409 conflict. Requester identity is server-bound. Request details cannot be edited. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -685,7 +685,7 @@
                 }
               ]
             },
-            "description": "PROF5 ADM2.  Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2. Lists only requests owned by the current user, including requested_school_id for school_change; captured email domain and override records remain private to the server. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4892,7 +4892,7 @@
                 }
               ]
             },
-            "description": "PROF5 ADM2.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2. Administrator queue supports category=school_change and status=pending filters; includes requested_school_id, requester_name and requester_email. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4941,7 +4941,7 @@
                 }
               }
             },
-            "description": "PROF5 ADM2 ADM4. School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Rejection grants no override. Changed requester domain returns 409 school_change_domain_changed. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2 ADM4. School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Approval does not change the profile, campus, programme or admission year. Rejection grants no override. Already reviewed requests return 409 invalid_state. Changed requester domain on approval returns 409 school_change_domain_changed; reject the stale pending request before submitting another. Decision reason is required for either outcome. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

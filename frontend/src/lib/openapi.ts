@@ -17,10 +17,12 @@ const guardNotes: Record<string,string> = {
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
 const operationNotes: Record<string,string> = {
-  getMyProfile:'Returns locked_school_id for the verified email domain and approved_school_ids for audited overrides. School and campus derive from programme_id.',
-  upsertMyProfile:'Programme must belong to the verified email domain school or an approved school override. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id.',
-  createSupport:'Use category school_change with requested_school_id and a typed reason. Other categories forbid requested_school_id. One pending school request per student.',
-  reviewSupport:'School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Rejection grants no override. Changed requester domain returns 409 school_change_domain_changed.',
+  getMyProfile:'Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id.',
+  upsertMyProfile:'With a mapped verified domain, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id.',
+  createSupport:'Requires an existing profile, including for suspended students. Use category school_change with requested_school_id (active school/campus) and a nonblank reason of at most 2000 characters; omit requested_year. Other categories forbid requested_school_id. One pending school request per student; duplicate intake returns 409 conflict. Requester identity is server-bound. Request details cannot be edited.',
+  listMySupport:'Lists only requests owned by the current user, including requested_school_id for school_change; captured email domain and override records remain private to the server.',
+  adminSupport:'Administrator queue supports category=school_change and status=pending filters; includes requested_school_id, requester_name and requester_email.',
+  reviewSupport:'School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Approval does not change the profile, campus, programme or admission year. Rejection grants no override. Already reviewed requests return 409 invalid_state. Changed requester domain on approval returns 409 school_change_domain_changed; reject the stale pending request before submitting another. Decision reason is required for either outcome.',
 };
 const hookError = z.object({error:z.object({http_code:z.number().int(),message:z.string()})});
 registry.registerComponent('securitySchemes','bearerAuth',{type:'http',scheme:'bearer',bearerFormat:'JWT'});
@@ -37,11 +39,19 @@ for (const endpoint of endpoints) {
   for (const status of [400,401,403,404,405,409,413,415,422,429,500,503]) responses[status] = { description: status === 429 ? 'Rate limited; Retry-After gives seconds' : 'API error envelope; Kong may instead return {message} before the handler', content:{'application/json':{schema:endpoint.guard === 'Hook' ? hookError : endpoint.operationId === 'readyz' && status === 503 ? z.object({status:z.literal('unready')}) : ['Hook','Internal'].includes(endpoint.guard) ? apiError : publicError}} };
   responses[405].headers = z.object({Allow:z.string()});
   responses[429].headers = z.object({'Retry-After':z.string()});
+  const requestExamples: Record<string,{summary:string;value:Record<string,unknown>}> | undefined = endpoint.operationId === 'createSupport' ? {
+    school_change:{summary:'Request a school transfer',value:{category:'school_change',requested_school_id:'eeeeeeee-1111-4111-8111-111111111111',reason:'Transferred to the requested school'}},
+    batch_correction:{summary:'Request an admission-year correction',value:{category:'batch_correction',requested_year:2025,reason:'Admission year needs correction'}},
+    feedback:{summary:'General feedback',value:{category:'feedback',reason:'Feedback about catalogue navigation'}},
+  } : endpoint.operationId === 'reviewSupport' ? {
+    approve:{summary:'Grant the requested school override',value:{approve:true,reason:'School transfer verified'}},
+    reject:{summary:'Reject without granting access',value:{approve:false,reason:'Transfer could not be verified'}},
+  } : undefined;
   registry.registerPath({
     method:endpoint.method.toLowerCase() as 'get' | 'post' | 'put', path:endpoint.path, operationId:endpoint.operationId,
     tags:[endpoint.path.split('/')[3]], summary:endpoint.operationId, description:`${endpoint.srs}. ${operationNotes[endpoint.operationId] ?? ''} Guard: ${endpoint.guard}. ${guardNotes[endpoint.guard] ?? ''}${['Hook','Internal'].includes(endpoint.guard) ? 'Private listener only; blocked at public Kong ingress.' : ''}`,
     security:['Public','Hook','Internal'].includes(endpoint.guard) ? [] : [{bearerAuth:[]}],
-    request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : endpoint.operationId === 'submitResource' ? {headers:z.object({'Idempotency-Key':z.uuid().optional()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body}}}} : {}) },
+    request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : endpoint.operationId === 'submitResource' ? {headers:z.object({'Idempotency-Key':z.uuid().optional()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body,...(requestExamples ? {examples:requestExamples} : {})}}}} : {}) },
     responses,
   });
 }

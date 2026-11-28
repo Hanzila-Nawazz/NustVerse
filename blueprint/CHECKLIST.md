@@ -325,3 +325,8 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 - [x] Existing Next profile/support/admin endpoints and strict DTO validation; safe mismatch/stale-domain errors, private onboarding constraints and updated OpenAPI/consumer guide.
 - [x] Synthetic SQL and Vitest regressions, including restricted runtime grants, duplicate/concurrent decisions, rollback and domain changes.
 - [x] Local next-api slim image rebuild/restart and real Auth/Kong transfer acceptance; all 12 services healthy. Evidence and remaining release gates recorded in DATABASE_PROGRESS.md.
+
+## Handoff refresh - 29 November 2026
+- [x] Compared implementation changes since425c6fd and refreshed OpenAPI YAML, live Swagger examples/descriptions, Postman and consumer guide for the domain school lock and school_change flow.
+- [x] Local schema/artifact/example validation, API lint/typecheck/coverage/build/standalone smoke and all three sequential Go build/vet/test gates passed. See DATABASE_PROGRESS.md for exact results and skipped integration checks.
+- [x] Sibling contracts preserved; no migrations, dependencies, environment keys or running services changed. Production and load/recovery release gates remain separate.

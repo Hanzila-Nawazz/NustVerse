@@ -22,12 +22,12 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
 
 ## Authentication and onboarding
 
-1. `GET /auth/allowed-domains` returns active exact domains. The local smoke suite provisions synthetic fixtures; do not use real student data. Administrator-managed domain hints do not grant roles or academic affiliation.
+1. `GET /auth/allowed-domains` returns active exact domains. The local smoke suite provisions synthetic fixtures; do not use real student data. A domain school mapping constrains profile programme selection after email verification; it never grants roles.
 2. `POST /auth/register` with `{"email":"student@example.test","password":"<local password>"}` returns `202 {"verification_required":true}`. Duplicate signup deliberately has the same accepted response. Disallowed domains return 422. Registration does not return a session.
 3. Open the confirmation message in Mailpit. The link targets `AUTH_CONFIRM_REDIRECT_URL` (default future client `http://127.0.0.1:3001/verify`) with `token_hash` and `type=signup`. No client page is included. Copy the hash into Postman's `token_hash`, then `POST /auth/verify` with `{"token_hash":"{{token_hash}}","type":"signup"}`. Confirmation expires after 24 hours. `POST /auth/resend` requests another message without revealing account existence.
 4. Verify, login and refresh return `access_token`, `refresh_token`, `expires_in`, `token_type:"bearer"` and `user:{id,email_verified}`. Their Postman test scripts save both tokens only after HTTP 200. Use `POST /auth/login` for subsequent password login and `POST /auth/refresh` with the latest refresh token. Refresh replaces both saved tokens. Keep real credentials out of shared exports and source control.
 5. Send `Authorization: Bearer <access_token>` to protected API calls. Sessions are explicit JSON tokens, not application cookies. The client should refresh before expiration using `expires_in` and handle refresh failure by signing in again. `POST /auth/logout` returns 204 and revokes the current refresh session. An issued access JWT may remain valid until expiry; clear client tokens on logout.
-6. `GET /me/profile` works before profile completion. Fetch `/catalogue/campuses`, `/catalogue/schools?campus_id=...` and `/catalogue/programmes?school_id=...` using the verified token. `PUT /me/profile` with display name, programme UUID, admission year and both visibility booleans completes onboarding. Campus and school derive from the programme. GET /me/profile returns locked_school_id and approved_school_ids. A different-school programme returns 422 school_locked_to_email_domain. Complete the domain-school profile, then POST /me/support-requests with category school_change, requested_school_id and a typed reason. An administrator reviews it at /admin/support-requests/{id}/review with approve and reason. After approval, select a programme in the approved school through PUT /me/profile. Rejection grants nothing; NULL domain school_id is unrestricted. Do not send roles or password fields.
+6. `GET /me/profile` works before profile completion. Fetch `/catalogue/campuses`, `/catalogue/schools?campus_id=...` and `/catalogue/programmes?school_id=...` using the verified token. `PUT /me/profile` with display name, programme UUID, admission year and both visibility booleans completes onboarding. Campus and school derive from the programme. Use the school constraints below to select the programme. Do not send roles, school/campus IDs or password fields.
 
 ```json
 {
@@ -38,6 +38,33 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
   "show_residence": false
 }
 ```
+
+## Domain school lock and school-change requests
+
+This refresh covers the changes since handoff commit `425c6fd`, implemented in `a9c9f8a` and forward migration `20261129000400`. The API still has 110 canonical operations; school transfer uses the existing profile and support routes. There are no new environment variables.
+
+`GET /me/profile` returns private onboarding fields:
+
+| Field | Client use |
+| --- | --- |
+| `locked_school_id` | Restrict programme choices to this school plus approved schools. Omitted when the verified domain has no school mapping, including a NULL mapping. |
+| `approved_school_ids` | Exact schools approved for this user and current verified email domain; the implementation returns an empty array when none exist. |
+| `programme_id`, `school_id`, `campus_id` | Current academic hierarchy, derived from the programme; optional before onboarding. |
+
+These constraints are absent from public `/users/{id}` responses. NULL domain mappings allow any active programme hierarchy. A mapped domain keeps its school restriction even if the domain is deactivated. The server enforces the lock on initial creation and subsequent profile changes; disabling a client control is insufficient. Overrides do not follow an email-domain change and do not grant arbitrary schools. All selected programmes, schools and campuses must remain active.
+
+1. Complete a profile in the domain school first. Support intake requires a verified account and an existing profile (`Appeal`), so it is unavailable to an account with no profile. Suspended accounts with profiles can still submit and list their own requests.
+2. Choose an active target school from the catalogue. In Postman set `schoolId`, then use `createSupport` with the body below. The request must omit `requested_year`. The server supplies the requester and captures the verified domain. Do not send `user_id` or `school_change_domain`.
+
+   ```json
+   {"category":"school_change","requested_school_id":"{{schoolId}}","reason":"Transferred to the requested school"}
+   ```
+
+3. `POST /me/support-requests` returns 201 with `id`, `user_id`, `category`, `requested_school_id`, `reason`, `status:"pending"` and `created_at`. Read your own requests through `GET /me/support-requests`. Request details cannot be edited. Only one pending school-change request is allowed per student, across target schools; another returns `409 conflict`.
+4. An administrator with their own session calls `GET /admin/support-requests?category=school_change&status=pending`. This queue includes requester name/email. Set Postman's `id` to the support request ID, then `POST /admin/support-requests/{id}/review` with `{"approve":true,"reason":"School transfer verified"}` or `{"approve":false,"reason":"Transfer could not be verified"}`. Either decision requires a nonblank reason, at most 2000 characters. Review returns 200 with the request, decision status, `reviewed_by`, `reviewed_at` and `review_reason`. Students and moderators without administrator privileges cannot review.
+5. Approval creates an audited override for exactly the requester, captured domain and requested school. It does not change the profile or select a programme. Switch back to the student's session, re-fetch `/me/profile`, then submit `PUT /me/profile` with a programme from the approved school and the ordinary profile fields. A cross-campus programme derives its new school and campus automatically. Keep the existing admission year; batch changes use their dedicated endpoint/support policy. Rejection grants no override.
+
+A mismatch returns `422 school_locked_to_email_domain` with `details.next_action` directing the user to the support flow. An already reviewed request returns `409 invalid_state`. If the verified requester domain changed before approval, review returns `409 school_change_domain_changed` without granting an override; an administrator can reject the stale pending request, then the student can submit a fresh one. There is no student cancellation endpoint. Invalid/missing school IDs, inactive target hierarchies, blank reasons and category/field mismatches return 422. Other categories forbid `requested_school_id`; only `batch_correction` requires `requested_year`. Named Swagger request examples include school change, batch correction, feedback, approval and rejection. The Postman intake example defaults to school change.
 
 Most operations require verified email, an active account, a complete academic profile and the Student role. `Token` guards allow onboarding reads/logout; `Verified` guards allow initial catalogue/profile setup. `Owner` additionally checks contribution ownership and file lineage. `Reviewer` requires a current moderator scope or administrator role; each resource and review stage has further checks. `Admin` requires administrator. Scoped moderation follows programme-course membership; batch is stored but does not filter papers. No self-approval. Catalogue requests pass moderator then administrator stages, so administrator status alone cannot complete the first stage. Suspended users with existing profiles can use their own support endpoints (`Appeal`). Roles are checked freshly by the server, not trusted from client state.
 
@@ -80,6 +107,8 @@ Next errors use this JSON envelope and `X-Request-ID`:
 | 401 `unauthorized` | Refresh once or sign in; failed confirmation/login can also return this |
 | 403 `email_not_verified`, `profile_incomplete`, `account_suspended`, `forbidden` | Show the relevant onboarding, support or permission state |
 | 404 `not_found` | Missing, unpublished, inaccessible or private endpoint; do not infer record existence |
+| 409 `conflict`, `invalid_state`, `school_change_domain_changed` | For school requests, re-read the request; avoid duplicate intake/review and resolve a stale domain as described above |
+| 422 `school_locked_to_email_domain` | Retain the current profile; select an allowed programme or request an exact-school override |
 | 409 `upload_not_finalized` | Wait for signed expiry plus one second, then retry completion |
 | 409 `invalid_state`, `idempotency_conflict`, `unresolved_catalogue_choice` | Re-read state and correct the action; preserve submission retry keys |
 | 422 `validation_error`, `invalid_catalogue_choice`, `invalid_upload` | Correct input or upload; do not blindly retry |

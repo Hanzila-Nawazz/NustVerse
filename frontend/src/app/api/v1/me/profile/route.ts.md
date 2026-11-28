@@ -33,3 +33,6 @@ Tests in tests/routes.test.ts exercise every exported verb, happy response statu
 input, wrong role, cross-owner/scope/lineage denial, dependency failure, no-store and secret redaction.
 Public handlers verify no actor required; protected handlers reject missing/expired JWT and suspended actors
 except Appeal/Token allowances. Hook tests verify raw-body signatures/replay age and fail-closed domain checks.
+
+## School lock extension - 29 November 2026
+GET also returns locked_school_id and approved_school_ids for the verified domain. PUT derives campus/school from programme_id and rejects a different locked school with 422 school_locked_to_email_domain unless an exact approved override exists. NULL domain school_id is unrestricted. No new route or env key.

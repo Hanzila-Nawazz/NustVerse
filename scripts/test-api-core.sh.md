@@ -9,3 +9,6 @@ both SQL suites. Credentials/URLs are synthetic loopback fixtures, not runtime g
 Infra acceptance can set API_TEST_ROLE=nustverse_api to run all SQL workflows through the restricted runtime
 role from migration20261129000100 instead of the broad synthetic api_fixture. Both roles are allowlisted;
 the runner always creates a new disposable loopback database.
+
+## Domain lock regression extension
+Replay supabase/tests/domain_school_lock.sql before the API fixtures. Export API_OWNER_DATABASE_URL only for the disposable loopback fixture control connection; it is never a runtime credential. Include domain-lock-integration.test.ts in the normal integration run and full coverage mode.

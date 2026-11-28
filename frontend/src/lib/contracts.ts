@@ -39,7 +39,7 @@ export interface AllowedDomainsResponse {
 
 
 export type ResidenceType = "hostellite" | "day_scholar";
-export type SupportRequestCategory = "batch_correction" | "account_issue" | "feedback" | "other";
+export type SupportRequestCategory = "batch_correction" | "school_change" | "account_issue" | "feedback" | "other";
 export type SupportRequestStatus = "pending" | "approved" | "rejected";
 
 export interface ModeratorScope {
@@ -53,6 +53,8 @@ export interface MyProfile {
   id: string;
   email: string;
   email_verified: boolean;
+  locked_school_id?: string;
+  approved_school_ids?: string[];
   has_profile: boolean;
   is_profile_complete: boolean;
   display_name: string;
@@ -112,6 +114,7 @@ export interface SupportRequest {
   user_id: string;
   category: SupportRequestCategory;
   requested_year?: number;
+  requested_school_id?: string;
   reason: string;
   status: SupportRequestStatus;
   reviewed_by?: string;
@@ -123,6 +126,7 @@ export interface SupportRequest {
 export interface CreateSupportRequestInput {
   category: SupportRequestCategory;
   requested_year?: number;
+  requested_school_id?: string;
   reason: string;
 }
 

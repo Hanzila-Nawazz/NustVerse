@@ -190,3 +190,11 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
 Next business route targets and do not add any public application method to the 110-method inventory.
+
+## Institutional school lock (owner decision 29 November 2026)
+- GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.
+- PUT /api/v1/me/profile accepts programme_id, derives school and campus, and rejects a school outside that domain lock/its approved overrides with 422 school_locked_to_email_domain. Error details explain the support flow. NULL allowed_email_domains.school_id imposes no lock. Existing hierarchy/activity and batch rules still apply.
+- POST /api/v1/me/support-requests accepts {category:"school_change",requested_school_id:uuid,reason:string}. Nonblank reason required; requested_year forbidden. Other categories forbid requested_school_id. One pending school request per requester; duplicates return 409 conflict. Existing Appeal guard requires a verified account with a profile (suspension allowed). A student can complete their domain school profile before requesting a transfer.
+- Own/admin support GET responses include requested_school_id; admin category filtering accepts school_change.
+- POST /api/v1/admin/support-requests/{id}/review keeps {approve:boolean,reason:string}. Approval records one immutable domain-bound school_change_overrides row and an audit entry atomically; rejection grants nothing. Approval authorizes only the requested school, then the student chooses its programme using PUT /me/profile. Repeated reviews return 409 invalid_state. Changed verified domain returns 409 school_change_domain_changed; reject the old request and submit a fresh one.
+- The database also enforces the lock on direct profile changes, Auth email/confirmation updates, programme school reassignment and domain remapping. These academic statements share a transaction fence to avoid concurrent bypass. Approved grants remain historical and apply only to their recorded user/domain/school. Deactivating a domain stops signup but retains its mapped school lock.

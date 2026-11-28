@@ -1083,3 +1083,6 @@ CreateUploadSessionInput allocates exactly one slot per call; five calls maximum
 ResourceFileView is a metadata projection only. Search output preserves ranked order and count projections.
 Zod schemas in validation.ts are runtime source of truth and must satisfy these interfaces; contracts.test.ts
 checks request/response/OpenAPI drift including enum literal parity with all 12 migration files.
+
+## School change DTO extension
+SupportRequestCategory adds school_change. SupportRequest and CreateSupportRequestInput add requested_school_id?:string. It is required only for school_change, which forbids requested_year. MyProfile adds locked_school_id?:string and approved_school_ids?:string[] for the verified domain; the public profile does not disclose these constraints.

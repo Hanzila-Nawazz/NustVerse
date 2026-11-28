@@ -30,3 +30,6 @@ validate exact output schemas. This module participates in >=60% API coverage ac
 
 ## API core phase clarification
 Implemented all four profile methods plus separate published-contribution listing in resources.ts. Initial completion requires programme/year and active campus/school/programme hierarchy. Omitted optional section/residence preserve existing values; explicit null clears them. Existing admission-year changes cannot pass through PUT. Public output uses profile_directory and published-only counts.
+
+## Domain school lock (owner decision 29 November 2026)
+Own profile returns optional locked_school_id and approved_school_ids (empty when none); only the verified email domain is used. Upsert calls app_private.assert_profile_school(actor,programme) after active hierarchy validation and before writing; the database trigger repeats enforcement for direct SQL. The programme determines school/campus. A mismatch returns 422 school_locked_to_email_domain with support-request instructions. NULL domain school_id permits any active hierarchy. Approved domain-bound overrides authorize their exact target school. Acquire the academic advisory transaction fence before profile row locks.

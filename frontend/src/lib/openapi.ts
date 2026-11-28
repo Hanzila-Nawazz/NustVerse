@@ -16,6 +16,12 @@ const guardNotes: Record<string,string> = {
   Admin:'Student requirements plus administrator role.',
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
+const operationNotes: Record<string,string> = {
+  getMyProfile:'Returns locked_school_id for the verified email domain and approved_school_ids for audited overrides. School and campus derive from programme_id.',
+  upsertMyProfile:'Programme must belong to the verified email domain school or an approved school override. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id.',
+  createSupport:'Use category school_change with requested_school_id and a typed reason. Other categories forbid requested_school_id. One pending school request per student.',
+  reviewSupport:'School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Rejection grants no override. Changed requester domain returns 409 school_change_domain_changed.',
+};
 const hookError = z.object({error:z.object({http_code:z.number().int(),message:z.string()})});
 registry.registerComponent('securitySchemes','bearerAuth',{type:'http',scheme:'bearer',bearerFormat:'JWT'});
 const apiError = registry.register('ErrorResponse',errorSchema);
@@ -33,7 +39,7 @@ for (const endpoint of endpoints) {
   responses[429].headers = z.object({'Retry-After':z.string()});
   registry.registerPath({
     method:endpoint.method.toLowerCase() as 'get' | 'post' | 'put', path:endpoint.path, operationId:endpoint.operationId,
-    tags:[endpoint.path.split('/')[3]], summary:endpoint.operationId, description:`${endpoint.srs}. Guard: ${endpoint.guard}. ${guardNotes[endpoint.guard] ?? ''}${['Hook','Internal'].includes(endpoint.guard) ? 'Private listener only; blocked at public Kong ingress.' : ''}`,
+    tags:[endpoint.path.split('/')[3]], summary:endpoint.operationId, description:`${endpoint.srs}. ${operationNotes[endpoint.operationId] ?? ''} Guard: ${endpoint.guard}. ${guardNotes[endpoint.guard] ?? ''}${['Hook','Internal'].includes(endpoint.guard) ? 'Private listener only; blocked at public Kong ingress.' : ''}`,
     security:['Public','Hook','Internal'].includes(endpoint.guard) ? [] : [{bearerAuth:[]}],
     request:{ ...(endpoint.guard === 'Hook' ? {headers:z.object({'webhook-id':z.string(),'webhook-timestamp':z.string(),'webhook-signature':z.string()})} : endpoint.operationId === 'submitResource' ? {headers:z.object({'Idempotency-Key':z.uuid().optional()})} : {}), params:schema.params, query:schema.query, ...(body ? {body:{required:true,content:{'application/json':{schema:schema.body}}}} : {}) },
     responses,

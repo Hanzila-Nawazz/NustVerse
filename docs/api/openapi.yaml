@@ -54,7 +54,7 @@ paths:
       tags:
         - auth
       summary: allowedDomains
-      description: "AUTH1. Guard: Public. "
+      description: "AUTH1.  Guard: Public. "
       security: []
       responses:
         "200":
@@ -158,7 +158,7 @@ paths:
       tags:
         - auth
       summary: register
-      description: "AUTH1-5. Guard: Public. "
+      description: "AUTH1-5.  Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -285,7 +285,7 @@ paths:
       tags:
         - auth
       summary: login
-      description: "AUTH2-4. Guard: Public. "
+      description: "AUTH2-4.  Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -433,7 +433,7 @@ paths:
       tags:
         - auth
       summary: refreshSession
-      description: "AUTH3-4. Guard: Public. "
+      description: "AUTH3-4.  Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -575,7 +575,7 @@ paths:
       tags:
         - auth
       summary: logout
-      description: "AUTH3-4. Guard: Token. Valid JWT; profile and verification may be incomplete."
+      description: "AUTH3-4.  Guard: Token. Valid JWT; profile and verification may be incomplete."
       security:
         - bearerAuth: []
       responses:
@@ -669,7 +669,7 @@ paths:
       tags:
         - auth
       summary: verifyEmail
-      description: "AUTH3-4. Guard: Public. "
+      description: "AUTH3-4.  Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -817,7 +817,7 @@ paths:
       tags:
         - auth
       summary: resendVerification
-      description: "AUTH3-4. Guard: Public. "
+      description: "AUTH3-4.  Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -937,7 +937,7 @@ paths:
       tags:
         - auth
       summary: beforeUserCreated
-      description: "AUTH1 SEC6-8. Guard: Hook. Private listener only; blocked at public Kong ingress."
+      description: "AUTH1 SEC6-8.  Guard: Hook. Private listener only; blocked at public Kong ingress."
       security: []
       parameters:
         - schema:
@@ -1253,7 +1253,9 @@ paths:
       tags:
         - me
       summary: getMyProfile
-      description: "PROF1-6 AUTH5. Guard: Token. Valid JWT; profile and verification may be incomplete."
+      description: "PROF1-6 AUTH5. Returns locked_school_id for the verified email domain and approved_school_ids for audited
+        overrides. School and campus derive from programme_id. Guard: Token. Valid JWT; profile and verification may be
+        incomplete."
       security:
         - bearerAuth: []
       responses:
@@ -1272,6 +1274,14 @@ paths:
                     format: email
                   email_verified:
                     type: boolean
+                  locked_school_id:
+                    type: string
+                    format: uuid
+                  approved_school_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
                   has_profile:
                     type: boolean
                   is_profile_complete:
@@ -1460,7 +1470,9 @@ paths:
       tags:
         - me
       summary: upsertMyProfile
-      description: "PROF1-6 AUTH5. Guard: Verified. Verified email and active account. Complete profile is not required."
+      description: "PROF1-6 AUTH5. Programme must belong to the verified email domain school or an approved school override.
+        Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified.
+        Verified email and active account. Complete profile is not required."
       security:
         - bearerAuth: []
       requestBody:
@@ -1528,6 +1540,14 @@ paths:
                     format: email
                   email_verified:
                     type: boolean
+                  locked_school_id:
+                    type: string
+                    format: uuid
+                  approved_school_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
                   has_profile:
                     type: boolean
                   is_profile_complete:
@@ -1717,7 +1737,7 @@ paths:
       tags:
         - me
       summary: changeOwnBatch
-      description: "PROF5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "PROF5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       requestBody:
@@ -1752,6 +1772,14 @@ paths:
                     format: email
                   email_verified:
                     type: boolean
+                  locked_school_id:
+                    type: string
+                    format: uuid
+                  approved_school_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
                   has_profile:
                     type: boolean
                   is_profile_complete:
@@ -1941,7 +1969,7 @@ paths:
       tags:
         - users
       summary: getPublicProfile
-      description: "PROF3-6 SEC7. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "PROF3-6 SEC7.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -2091,7 +2119,7 @@ paths:
       tags:
         - users
       summary: listUserResources
-      description: "PROF6 RES1 PER4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "PROF6 RES1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -2267,7 +2295,9 @@ paths:
       tags:
         - me
       summary: createSupport
-      description: "PROF5 ADM2. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake."
+      description: "PROF5 ADM2. Use category school_change with requested_school_id and a typed reason. Other categories
+        forbid requested_school_id. One pending school request per student. Guard: Appeal. Verified email and an
+        existing profile; suspended accounts may use support intake."
       security:
         - bearerAuth: []
       requestBody:
@@ -2281,6 +2311,7 @@ paths:
                   type: string
                   enum:
                     - batch_correction
+                    - school_change
                     - account_issue
                     - feedback
                     - other
@@ -2288,6 +2319,9 @@ paths:
                   type: integer
                   minimum: 1900
                   maximum: 9999
+                requested_school_id:
+                  type: string
+                  format: uuid
                 reason:
                   type: string
                   minLength: 1
@@ -2320,6 +2354,7 @@ paths:
                     type: string
                     enum:
                       - batch_correction
+                      - school_change
                       - account_issue
                       - feedback
                       - other
@@ -2327,6 +2362,9 @@ paths:
                     type: integer
                     minimum: 1900
                     maximum: 9999
+                  requested_school_id:
+                    type: string
+                    format: uuid
                   reason:
                     type: string
                   status:
@@ -2437,7 +2475,7 @@ paths:
       tags:
         - me
       summary: listMySupport
-      description: "PROF5 ADM2. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake."
+      description: "PROF5 ADM2.  Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake."
       security:
         - bearerAuth: []
       parameters:
@@ -2481,6 +2519,7 @@ paths:
                           type: string
                           enum:
                             - batch_correction
+                            - school_change
                             - account_issue
                             - feedback
                             - other
@@ -2488,6 +2527,9 @@ paths:
                           type: integer
                           minimum: 1900
                           maximum: 9999
+                        requested_school_id:
+                          type: string
+                          format: uuid
                         reason:
                           type: string
                         status:
@@ -2617,7 +2659,7 @@ paths:
       tags:
         - catalogue
       summary: listCampuses
-      description: "CAT1 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required."
+      description: "CAT1 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required."
       security:
         - bearerAuth: []
       parameters:
@@ -2785,7 +2827,7 @@ paths:
       tags:
         - catalogue
       summary: listSchools
-      description: "CAT1 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required."
+      description: "CAT1 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required."
       security:
         - bearerAuth: []
       parameters:
@@ -2960,7 +3002,7 @@ paths:
       tags:
         - catalogue
       summary: listProgrammes
-      description: "CAT1-2 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required."
+      description: "CAT1-2 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required."
       security:
         - bearerAuth: []
       parameters:
@@ -3139,7 +3181,7 @@ paths:
       tags:
         - catalogue
       summary: listCourses
-      description: "CAT2-4 SRCH1-2. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT2-4 SRCH1-2.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -3330,7 +3372,7 @@ paths:
       tags:
         - catalogue
       summary: listInstructors
-      description: "CAT3. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT3.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -3510,7 +3552,7 @@ paths:
       tags:
         - catalogue
       summary: listTerms
-      description: "CAT3. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT3.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -3669,7 +3711,7 @@ paths:
       tags:
         - catalogue
       summary: listResourceTypes
-      description: "UPL1 ADM1. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL1 ADM1.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -3831,7 +3873,7 @@ paths:
       tags:
         - catalogue
       summary: listOfferings
-      description: "CAT3-4 UPL1. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT3-4 UPL1.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -4022,7 +4064,7 @@ paths:
       tags:
         - catalogue
       summary: listTags
-      description: "UPL1 ADM1. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL1 ADM1.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -4189,7 +4231,7 @@ paths:
       tags:
         - catalogue
       summary: getCourse
-      description: "CAT2-4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT2-4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -4378,7 +4420,7 @@ paths:
       tags:
         - catalogue
       summary: createCatalogueRequest
-      description: "CAT5 UPL6. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT5 UPL6.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       requestBody:
@@ -4584,7 +4626,7 @@ paths:
       tags:
         - me
       summary: listMyCatalogueRequests
-      description: "CAT5 UPL6. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "CAT5 UPL6.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -4794,7 +4836,7 @@ paths:
       tags:
         - catalogue
       summary: catalogueQueue
-      description: "CAT5 MOD1 ADM2. Guard: Reviewer. Student requirements plus administrator role or a current scoped
+      description: "CAT5 MOD1 ADM2.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
         moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -5025,7 +5067,7 @@ paths:
       tags:
         - catalogue
       summary: reviewCatalogueRequest
-      description: "CAT5 ADM2 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped
+      description: "CAT5 ADM2 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
         moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -5226,7 +5268,7 @@ paths:
       tags:
         - me
       summary: getQuota
-      description: "UPL8. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL8.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       responses:
@@ -5342,7 +5384,7 @@ paths:
       tags:
         - me
       summary: listMyResources
-      description: "UPL5-7 PER4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL5-7 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -5527,7 +5569,7 @@ paths:
       tags:
         - resources
       summary: createDraft
-      description: "UPL1 UPL5-6. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL1 UPL5-6.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       requestBody:
@@ -6038,7 +6080,7 @@ paths:
       tags:
         - resources
       summary: manageContribution
-      description: "UPL5-7 CHK3-6. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL5-7 CHK3-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -6525,7 +6567,7 @@ paths:
       tags:
         - resources
       summary: updateDraft
-      description: "UPL5-6. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL5-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -7043,7 +7085,7 @@ paths:
       tags:
         - resources
       summary: deleteDraft
-      description: "UPL5. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL5.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -7144,7 +7186,7 @@ paths:
       tags:
         - resources
       summary: editMetadata
-      description: "UPL7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -7661,7 +7703,7 @@ paths:
       tags:
         - resources
       summary: createRevision
-      description: "UPL2-3 UPL7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL2-3 UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -7914,7 +7956,7 @@ paths:
       tags:
         - resources
       summary: uploadURL
-      description: "UPL2 UPL4. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL2 UPL4.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -8104,7 +8146,7 @@ paths:
       tags:
         - resources
       summary: completeUpload
-      description: "UPL4 CHK7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL4 CHK7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -8307,7 +8349,7 @@ paths:
       tags:
         - resources
       summary: removeDraftFile
-      description: "UPL2 UPL5. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL2 UPL5.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -8420,7 +8462,7 @@ paths:
       tags:
         - resources
       summary: submitResource
-      description: "UPL1-8 CHK1-7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL1-8 CHK1-7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -8941,7 +8983,7 @@ paths:
       tags:
         - resources
       summary: getResource
-      description: "RES1-3 CHK7. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES1-3 CHK7.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9253,7 +9295,7 @@ paths:
       tags:
         - resources
       summary: relatedResources
-      description: "RES7 PER4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES7 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9425,7 +9467,7 @@ paths:
       tags:
         - resources
       summary: downloadURL
-      description: "RES2-3 CHK7. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES2-3 CHK7.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9575,7 +9617,7 @@ paths:
       tags:
         - me
       summary: listBookmarks
-      description: "RES4 PER4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES4 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9746,7 +9788,7 @@ paths:
       tags:
         - resources
       summary: addBookmark
-      description: "RES4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9859,7 +9901,7 @@ paths:
       tags:
         - resources
       summary: removeBookmark
-      description: "RES4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -9973,7 +10015,7 @@ paths:
       tags:
         - resources
       summary: addHelpful
-      description: "RES5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10089,7 +10131,7 @@ paths:
       tags:
         - resources
       summary: removeHelpful
-      description: "RES5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10206,7 +10248,7 @@ paths:
       tags:
         - resources
       summary: reportResource
-      description: "RES6 MOD5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "RES6 MOD5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10349,7 +10391,7 @@ paths:
       tags:
         - search
       summary: search
-      description: "SRCH1-9 PER1 PER4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "SRCH1-9 PER1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10659,7 +10701,7 @@ paths:
       tags:
         - search
       summary: suggestions
-      description: "SRCH7. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "SRCH7.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10787,7 +10829,7 @@ paths:
       tags:
         - me
       summary: notifications
-      description: "NOTF1-5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF1-5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10977,7 +11019,7 @@ paths:
       tags:
         - me
       summary: unreadCount
-      description: "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       responses:
@@ -11080,7 +11122,7 @@ paths:
       tags:
         - me
       summary: readNotification
-      description: "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -11195,7 +11237,7 @@ paths:
       tags:
         - me
       summary: readAllNotifications
-      description: "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       responses:
@@ -11298,7 +11340,7 @@ paths:
       tags:
         - me
       summary: getPreferences
-      description: "NOTF6. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF6.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       responses:
@@ -11404,7 +11446,7 @@ paths:
       tags:
         - me
       summary: putPreferences
-      description: "NOTF6. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF6.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       requestBody:
@@ -11525,7 +11567,7 @@ paths:
       tags:
         - me
       summary: listFollows
-      description: "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -11684,7 +11726,7 @@ paths:
       tags:
         - courses
       summary: follow
-      description: "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -11797,7 +11839,7 @@ paths:
       tags:
         - courses
       summary: unfollow
-      description: "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -11911,7 +11953,7 @@ paths:
       tags:
         - moderation
       summary: moderationQueue
-      description: "MOD1-2 MOD7. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
+      description: "MOD1-2 MOD7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
         appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -12144,8 +12186,8 @@ paths:
       tags:
         - moderation
       summary: moderationDetail
-      description: "MOD1-7 CHK3-7. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
-        appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD1-7 CHK3-7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
+        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -12512,7 +12554,7 @@ paths:
       tags:
         - moderation
       summary: moderationPreview
-      description: "MOD3 RES2 CHK7. Guard: Reviewer. Student requirements plus administrator role or a current scoped
+      description: "MOD3 RES2 CHK7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
         moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -12638,7 +12680,7 @@ paths:
       tags:
         - moderation
       summary: reviewResource
-      description: "MOD3-7 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
+      description: "MOD3-7 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
         appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -12788,7 +12830,7 @@ paths:
       tags:
         - moderation
       summary: resourceHistory
-      description: "MOD6 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
+      description: "MOD6 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
         appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
@@ -12962,7 +13004,7 @@ paths:
       tags:
         - admin
       summary: escalated
-      description: "MOD7. Guard: Admin. Student requirements plus administrator role."
+      description: "MOD7.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13194,7 +13236,7 @@ paths:
       tags:
         - admin
       summary: hiddenResources
-      description: "ADM3 MOD5. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM3 MOD5.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13364,7 +13406,7 @@ paths:
       tags:
         - admin
       summary: noResultQueries
-      description: "ADM5 SRCH9. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM5 SRCH9.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13512,7 +13554,7 @@ paths:
       tags:
         - admin
       summary: removeResource
-      description: "ADM3 MOD5 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM3 MOD5 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13629,7 +13671,7 @@ paths:
       tags:
         - admin
       summary: createAdminCampus
-      description: "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -13791,7 +13833,7 @@ paths:
       tags:
         - admin
       summary: updateAdminCampus
-      description: "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13956,7 +13998,7 @@ paths:
       tags:
         - admin
       summary: createAdminSchool
-      description: "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -14113,7 +14155,7 @@ paths:
       tags:
         - admin
       summary: updateAdminSchool
-      description: "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -14273,7 +14315,7 @@ paths:
       tags:
         - admin
       summary: createAdminProgramme
-      description: "CAT1-2 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1-2 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -14433,7 +14475,7 @@ paths:
       tags:
         - admin
       summary: updateAdminProgramme
-      description: "CAT1-2 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT1-2 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -14596,7 +14638,7 @@ paths:
       tags:
         - admin
       summary: createAdminCourse
-      description: "CAT2 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -14756,7 +14798,7 @@ paths:
       tags:
         - admin
       summary: updateAdminCourse
-      description: "CAT2 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -14919,7 +14961,7 @@ paths:
       tags:
         - admin
       summary: createAdminInstructor
-      description: "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -15075,7 +15117,7 @@ paths:
       tags:
         - admin
       summary: updateAdminInstructor
-      description: "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -15234,7 +15276,7 @@ paths:
       tags:
         - admin
       summary: createAdminResourceType
-      description: "ADM1 UPL1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM1 UPL1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -15377,7 +15419,7 @@ paths:
       tags:
         - admin
       summary: updateAdminResourceType
-      description: "ADM1 UPL1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM1 UPL1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -15531,7 +15573,7 @@ paths:
       tags:
         - admin
       summary: createAdminAllowedDomain
-      description: "AUTH1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -15674,7 +15716,7 @@ paths:
       tags:
         - admin
       summary: adminDomains
-      description: "AUTH1 ADM1. Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -15829,7 +15871,7 @@ paths:
       tags:
         - admin
       summary: updateAdminAllowedDomain
-      description: "AUTH1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -15977,7 +16019,7 @@ paths:
       tags:
         - admin
       summary: createAdminTag
-      description: "UPL1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "UPL1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -16113,7 +16155,7 @@ paths:
       tags:
         - admin
       summary: updateAdminTag
-      description: "UPL1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "UPL1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16258,7 +16300,7 @@ paths:
       tags:
         - admin
       summary: createTerm
-      description: "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -16410,7 +16452,7 @@ paths:
       tags:
         - admin
       summary: createOffering
-      description: "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -16578,7 +16620,7 @@ paths:
       tags:
         - admin
       summary: mergeOfferings
-      description: "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -16707,7 +16749,7 @@ paths:
       tags:
         - admin
       summary: linkCoursesProgrammes
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16829,7 +16871,7 @@ paths:
       tags:
         - admin
       summary: unlinkCoursesProgrammes
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16952,7 +16994,7 @@ paths:
       tags:
         - admin
       summary: linkCoursesAliases
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17096,7 +17138,7 @@ paths:
       tags:
         - admin
       summary: unlinkCoursesAliases
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17219,7 +17261,7 @@ paths:
       tags:
         - admin
       summary: linkInstructorsSchools
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17341,7 +17383,7 @@ paths:
       tags:
         - admin
       summary: unlinkInstructorsSchools
-      description: "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17464,7 +17506,7 @@ paths:
       tags:
         - admin
       summary: adminUsers
-      description: "ADM2 SEC7. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM2 SEC7.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17698,7 +17740,7 @@ paths:
       tags:
         - admin
       summary: grantRole
-      description: "AUTH5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -17894,7 +17936,7 @@ paths:
       tags:
         - admin
       summary: revokeRole
-      description: "AUTH5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18019,7 +18061,7 @@ paths:
       tags:
         - admin
       summary: replaceScopes
-      description: "MOD1 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "MOD1 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18227,7 +18269,7 @@ paths:
       tags:
         - admin
       summary: suspendUser
-      description: "ADM2 ADM4 SEC3. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM2 ADM4 SEC3.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18416,7 +18458,7 @@ paths:
       tags:
         - admin
       summary: unsuspendUser
-      description: "ADM2 ADM4 SEC3. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM2 ADM4 SEC3.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18605,7 +18647,7 @@ paths:
       tags:
         - admin
       summary: adminSupport
-      description: "PROF5 ADM2. Guard: Admin. Student requirements plus administrator role."
+      description: "PROF5 ADM2.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18636,6 +18678,7 @@ paths:
             type: string
             enum:
               - batch_correction
+              - school_change
               - account_issue
               - feedback
               - other
@@ -18668,6 +18711,7 @@ paths:
                           type: string
                           enum:
                             - batch_correction
+                            - school_change
                             - account_issue
                             - feedback
                             - other
@@ -18675,6 +18719,9 @@ paths:
                           type: integer
                           minimum: 1900
                           maximum: 9999
+                        requested_school_id:
+                          type: string
+                          format: uuid
                         reason:
                           type: string
                         status:
@@ -18811,7 +18858,9 @@ paths:
       tags:
         - admin
       summary: reviewSupport
-      description: "PROF5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "PROF5 ADM2 ADM4. School approval grants a domain-bound audited override; the student then selects a
+        programme in that school through PUT /me/profile. Rejection grants no override. Changed requester domain returns
+        409 school_change_domain_changed. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -18862,6 +18911,7 @@ paths:
                     type: string
                     enum:
                       - batch_correction
+                      - school_change
                       - account_issue
                       - feedback
                       - other
@@ -18869,6 +18919,9 @@ paths:
                     type: integer
                     minimum: 1900
                     maximum: 9999
+                  requested_school_id:
+                    type: string
+                    format: uuid
                   reason:
                     type: string
                   status:
@@ -18980,7 +19033,7 @@ paths:
       tags:
         - admin
       summary: auditLogs
-      description: "ADM4. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM4.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -19173,7 +19226,7 @@ paths:
       tags:
         - admin
       summary: stats
-      description: "ADM5. Guard: Admin. Student requirements plus administrator role."
+      description: "ADM5.  Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       responses:
@@ -19320,7 +19373,7 @@ paths:
       tags:
         - healthz
       summary: healthz
-      description: "REL1. Guard: Public. "
+      description: "REL1.  Guard: Public. "
       security: []
       responses:
         "200":
@@ -19424,7 +19477,7 @@ paths:
       tags:
         - readyz
       summary: readyz
-      description: "REL1. Guard: Internal. Private listener only; blocked at public Kong ingress."
+      description: "REL1.  Guard: Internal. Private listener only; blocked at public Kong ingress."
       security: []
       responses:
         "200":
@@ -19535,7 +19588,7 @@ paths:
       tags:
         - openapi.json
       summary: openapi
-      description: "MNT1-3. Guard: Public. "
+      description: "MNT1-3.  Guard: Public. "
       security: []
       responses:
         "200":
@@ -19633,7 +19686,7 @@ paths:
       tags:
         - docs
       summary: swagger
-      description: "MNT1-3. Guard: Public. "
+      description: "MNT1-3.  Guard: Public. "
       security: []
       responses:
         "200":

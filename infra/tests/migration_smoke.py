@@ -62,7 +62,7 @@ try:
                     error = error.replace(value, '[redacted]')
             print(error, file=sys.stderr)
         raise AssertionError('Migration history count mismatch')
-    assert query("SELECT count(*) FROM pg_tables WHERE schemaname='public';") == '42'
+    assert query("SELECT count(*) FROM pg_tables WHERE schemaname='public';") == '43'
     for migration in migrations:
         version = migration.name.split('_')[0]
         checksum = query(f"SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='{version}';")
@@ -74,6 +74,7 @@ try:
     else:
         assert first.returncode == second.returncode == 0, 'Approved runtime bootstrap failed'
     query((ROOT / 'infra/tests/runtime-access.sql').read_text())
+    query((ROOT / 'supabase/tests/domain_school_lock.sql').read_text())
     assert query("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema='public';") == '0'
     print(f'PASS: official Auth schema, {len(migrations)} atomic migrations/checksums, idempotent replay, closed browser grants and runtime-role gate')
 except Exception as error:

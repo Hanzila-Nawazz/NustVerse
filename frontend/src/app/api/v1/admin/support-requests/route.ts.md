@@ -25,3 +25,6 @@ Tests in tests/routes.test.ts exercise every exported verb, happy response statu
 input, wrong role, cross-owner/scope/lineage denial, dependency failure, no-store and secret redaction.
 Public handlers verify no actor required; protected handlers reject missing/expired JWT and suspended actors
 except Appeal/Token allowances. Hook tests verify raw-body signatures/replay age and fail-closed domain checks.
+
+## School lock extension - 29 November 2026
+The category query accepts school_change. The private administrator response includes requested_school_id alongside existing requester identity and decision fields.

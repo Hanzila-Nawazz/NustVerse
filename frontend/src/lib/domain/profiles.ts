@@ -12,7 +12,11 @@ async function ownProfile(tx: PoolClient, actor: Actor): Promise<MyProfile> {
     coalesce(p.show_residence,false) AS show_residence,coalesce(p.batch_self_changes,0) AS batch_self_changes,
     p.suspended_at,p.suspension_reason,p.created_at,p.updated_at,
     g.name AS programme_name,s.id AS school_id,s.name AS school_name,s.abbreviation AS school_abbreviation,
-    c.id AS campus_id,c.code AS campus_code,c.name AS campus_name,d.year_tag
+    c.id AS campus_id,c.code AS campus_code,c.name AS campus_name,d.year_tag,
+    (SELECT e.school_id FROM public.allowed_email_domains e
+      WHERE e.domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL) AS locked_school_id,
+    ARRAY(SELECT DISTINCT o.school_id FROM public.school_change_overrides o WHERE o.user_id=u.id
+      AND o.email_domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL) AS approved_school_ids
     FROM auth.users u LEFT JOIN public.profiles p ON p.id=u.id
     LEFT JOIN public.programmes g ON g.id=p.programme_id LEFT JOIN public.schools s ON s.id=g.school_id
     LEFT JOIN public.campuses c ON c.id=s.campus_id LEFT JOIN public.profile_directory d ON d.id=u.id WHERE u.id=$1`, [actor.id]);
@@ -32,6 +36,7 @@ export const operations = {
       const hierarchy = await tx.query(`SELECT g.id FROM public.programmes g JOIN public.schools s ON s.id=g.school_id JOIN public.campuses c ON c.id=s.campus_id
         WHERE g.id=$1 AND g.is_active AND s.is_active AND c.is_active FOR SHARE OF g,s,c`, [programme]);
       if (!hierarchy.rows.length) throw new AppError(422, 'inactive_programme');
+      await tx.query('SELECT app_private.assert_profile_school($1,$2)', [actor.id, programme]);
       await tx.query(`INSERT INTO public.profiles(id,display_name,programme_id,admission_year,section,residence,show_section,show_residence)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET display_name=EXCLUDED.display_name,
         programme_id=EXCLUDED.programme_id,admission_year=EXCLUDED.admission_year,
@@ -40,7 +45,7 @@ export const operations = {
         show_section=EXCLUDED.show_section,show_residence=EXCLUDED.show_residence`, [actor.id, body.display_name, programme, admissionYear, body.section ?? null, body.residence ?? null, body.show_section, body.show_residence, Object.hasOwn(body, 'section'), Object.hasOwn(body, 'residence')]);
       const { loadActor } = await import('../auth');
       return ownProfile(tx, await loadActor(tx, actor.id));
-    });
+    }, true);
     await ctx.deps.invalidateActor(ctx.actor!.id);
     return result;
   },

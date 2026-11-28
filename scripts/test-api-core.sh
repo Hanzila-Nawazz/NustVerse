@@ -19,10 +19,12 @@ CREATE SCHEMA extensions;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz);
 SQL
 docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'
+docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/domain_school_lock.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-core.sql" >/dev/null
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-features.sql" >/dev/null
 pg_port=$(docker port "$pg_name" 5432/tcp)
 export LOCAL_INTEGRATION=true
+export API_OWNER_DATABASE_URL="postgresql://postgres@${pg_port}/nustverse_api_test?sslmode=disable"
 api_test_role=${API_TEST_ROLE:-api_fixture}
 case "$api_test_role" in api_fixture|nustverse_api) ;; *) echo 'Invalid API_TEST_ROLE' >&2; exit 1 ;; esac
 export API_TEST_DATABASE_URL="postgresql://${api_test_role}@${pg_port}/nustverse_api_test?sslmode=disable"
@@ -32,5 +34,5 @@ cd "$repo_dir/frontend"
 if [[ "${API_TEST_COVERAGE:-false}" == true ]]; then
   npm run test:coverage
 else
-  npm exec -- vitest run tests/integration.test.ts tests/features-integration.test.ts
+  npm exec -- vitest run tests/integration.test.ts tests/features-integration.test.ts tests/domain-lock-integration.test.ts
 fi

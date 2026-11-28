@@ -28,3 +28,6 @@ this registry; validate OpenAPI 3.1 locally with external resolution disabled an
 Document precise guard semantics, gateway {message} errors alongside Next error envelopes, and tags.
 The canonical swagger operation includes x-aliases: [/api/docs], served by a Next rewrite with the same
 middleware and Kong public docs rate limit. The alias adds no business operation or new environment key.
+
+## School lock documentation
+Generated profile and support operation descriptions explain school_locked_to_email_domain, school_change intake, domain-bound approval and the follow-up programme selection. Generated schemas include requested_school_id, the new category and private onboarding constraint fields. Regenerate docs/api/openapi.yaml and Postman descriptions with npm run docs:generate.

@@ -3,7 +3,7 @@ A student-built platform for the NUST community. The first release focuses on sh
 
 ## Development status
 
-The database schema is applied locally and privately hosted in the team's Supabase organization. The database baseline contains12 immutable migrations; three forward runtime-access migrations now wire the local backend. The local tests replay all15. The project owner confirmed 42 public tables, migration history, and the access checks for resources and profiles on hosted Supabase. The local backend and Auth integration now pass acceptance; hosted student signup and deployment remain separate release steps. See [database progress](DATABASE_PROGRESS.md) for the handoff.
+The database schema is applied locally and privately hosted in the team's Supabase organization. The database baseline contains 12 immutable migrations; three forward runtime-access migrations wire the local backend; a fourth adds the institutional school lock and audited transfer approvals. The local tests replay all 16. The project owner confirmed 42 public tables, migration history, and the access checks for resources and profiles on hosted Supabase. The local backend and Auth integration now pass acceptance; hosted student signup and deployment remain separate release steps. See [database progress](DATABASE_PROGRESS.md) for the handoff.
 
 ## Start here
 

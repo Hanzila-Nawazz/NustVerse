@@ -319,3 +319,9 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 - [x] Artifact drift/input validation in ordinary API tests; API build/lint/typecheck/coverage and sequential Go build/vet/test passed.
 - Existing running Docker stack was not rebuilt/reconfigured in this docs phase; reload instructions are in infra/README.md.
 - Production and performance/recovery gates above remain separate. Exact results are in DATABASE_PROGRESS.md.
+
+## Domain school lock phase - 29 November 2026
+- [x] Forward migration 20261129000400: verified-domain/profile school assertion, direct SQL/Auth/catalogue enforcement, typed school_change support and immutable audited overrides.
+- [x] Existing Next profile/support/admin endpoints and strict DTO validation; safe mismatch/stale-domain errors, private onboarding constraints and updated OpenAPI/consumer guide.
+- [x] Synthetic SQL and Vitest regressions, including restricted runtime grants, duplicate/concurrent decisions, rollback and domain changes.
+- [x] Local next-api slim image rebuild/restart and real Auth/Kong transfer acceptance; all 12 services healthy. Evidence and remaining release gates recorded in DATABASE_PROGRESS.md.

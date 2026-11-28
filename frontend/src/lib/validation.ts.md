@@ -24,3 +24,6 @@ The implementation explicitly enumerates all 110 operations, without permissive 
 All 110 operations now have explicit schemas. Core and feature output projections satisfy the wire DTOs.
 Submission documents its optional Idempotency-Key header and rejects any supplied mismatch, including empty.
 Permanent administrative resource removal requires ReasonRequest for its immutable audit tombstone.
+
+## School change validation
+Use the school_change category in intake/response/admin filter schemas. Enforce requested_school_id exactly for school_change and requested_year exactly for batch_correction. Strict bodies reject actor, status and override mass assignment. Own profile output includes locked_school_id and approved_school_ids.

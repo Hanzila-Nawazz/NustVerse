@@ -74,8 +74,8 @@ def sql(statement, scalar=False):
     return result.stdout
 
 
-def confirmed_account(label):
-    email = f'infra-{label}-{secrets.token_hex(4)}@example.test'
+def confirmed_account(label, domain="example.test"):
+    email = f'infra-{label}-{secrets.token_hex(4)}@{domain}'
     password = secrets.token_hex(20) + 'A1'
     request('/api/v1/auth/register', 'POST', {'email': email, 'password': password}, expected=202)
     if label == 'student':

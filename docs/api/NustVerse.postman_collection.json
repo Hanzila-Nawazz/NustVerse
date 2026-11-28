@@ -116,7 +116,7 @@
               ],
               "query": []
             },
-            "description": "AUTH1. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -156,7 +156,7 @@
                 }
               }
             },
-            "description": "AUTH1-5. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1-5.  Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -196,7 +196,7 @@
                 }
               }
             },
-            "description": "AUTH2-4. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH2-4.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -246,7 +246,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -289,7 +289,7 @@
               ],
               "query": []
             },
-            "description": "AUTH3-4. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4.  Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -329,7 +329,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -379,7 +379,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4.  Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -437,7 +437,7 @@
                 }
               }
             },
-            "description": "AUTH1 SEC6-8. Guard: Hook. Private listener only; blocked at public Kong ingress.\nSuccess: 200. Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client."
+            "description": "AUTH1 SEC6-8.  Guard: Hook. Private listener only; blocked at public Kong ingress.\nSuccess: 200. Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client."
           },
           "event": [],
           "response": []
@@ -462,7 +462,7 @@
               ],
               "query": []
             },
-            "description": "REL1. Guard: Internal. Private listener only; blocked at public Kong ingress.\nSuccess: 200. Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client."
+            "description": "REL1.  Guard: Internal. Private listener only; blocked at public Kong ingress.\nSuccess: 200. Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client."
           },
           "event": [],
           "response": []
@@ -500,7 +500,7 @@
               ],
               "query": []
             },
-            "description": "PROF1-6 AUTH5. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. Returns locked_school_id for the verified email domain and approved_school_ids for audited overrides. School and campus derive from programme_id. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -547,7 +547,7 @@
                 }
               }
             },
-            "description": "PROF1-6 AUTH5. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. Programme must belong to the verified email domain school or an approved school override. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -594,7 +594,7 @@
                 }
               }
             },
-            "description": "PROF5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -641,7 +641,7 @@
                 }
               }
             },
-            "description": "PROF5 ADM2. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2. Use category school_change with requested_school_id and a typed reason. Other categories forbid requested_school_id. One pending school request per student. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -685,7 +685,7 @@
                 }
               ]
             },
-            "description": "PROF5 ADM2. Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2.  Guard: Appeal. Verified email and an existing profile; suspended accounts may use support intake.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -734,7 +734,7 @@
                 }
               ]
             },
-            "description": "CAT5 UPL6. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT5 UPL6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -767,7 +767,7 @@
               ],
               "query": []
             },
-            "description": "UPL8. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL8.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -816,7 +816,7 @@
                 }
               ]
             },
-            "description": "UPL5-7 PER4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-7 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -860,7 +860,7 @@
                 }
               ]
             },
-            "description": "RES4 PER4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES4 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -909,7 +909,7 @@
                 }
               ]
             },
-            "description": "NOTF1-5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF1-5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -943,7 +943,7 @@
               ],
               "query": []
             },
-            "description": "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -978,7 +978,7 @@
               ],
               "query": []
             },
-            "description": "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1012,7 +1012,7 @@
               ],
               "query": []
             },
-            "description": "NOTF5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1045,7 +1045,7 @@
               ],
               "query": []
             },
-            "description": "NOTF6. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1092,7 +1092,7 @@
                 }
               }
             },
-            "description": "NOTF6. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1136,7 +1136,7 @@
                 }
               ]
             },
-            "description": "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1174,7 +1174,7 @@
               ],
               "query": []
             },
-            "description": "PROF3-6 SEC7. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF3-6 SEC7.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1219,7 +1219,7 @@
                 }
               ]
             },
-            "description": "PROF6 RES1 PER4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF6 RES1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1273,7 +1273,7 @@
                 }
               ]
             },
-            "description": "CAT1 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1327,7 +1327,7 @@
                 }
               ]
             },
-            "description": "CAT1 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1381,7 +1381,7 @@
                 }
               ]
             },
-            "description": "CAT1-2 PROF1. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1-2 PROF1.  Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1445,7 +1445,7 @@
                 }
               ]
             },
-            "description": "CAT2-4 SRCH1-2. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-4 SRCH1-2.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1504,7 +1504,7 @@
                 }
               ]
             },
-            "description": "CAT3. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1548,7 +1548,7 @@
                 }
               ]
             },
-            "description": "CAT3. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1597,7 +1597,7 @@
                 }
               ]
             },
-            "description": "UPL1 ADM1. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 ADM1.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1656,7 +1656,7 @@
                 }
               ]
             },
-            "description": "CAT3-4 UPL1. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3-4 UPL1.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1710,7 +1710,7 @@
                 }
               ]
             },
-            "description": "UPL1 ADM1. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 ADM1.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1744,7 +1744,7 @@
               ],
               "query": []
             },
-            "description": "CAT2-4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1791,7 +1791,7 @@
                 }
               }
             },
-            "description": "CAT5 UPL6. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT5 UPL6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1851,7 +1851,7 @@
                 }
               ]
             },
-            "description": "CAT5 MOD1 ADM2. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT5 MOD1 ADM2.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1900,7 +1900,7 @@
                 }
               }
             },
-            "description": "CAT5 ADM2 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT5 ADM2 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1952,7 +1952,7 @@
                 }
               }
             },
-            "description": "UPL1 UPL5-6. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 UPL5-6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1986,7 +1986,7 @@
               ],
               "query": []
             },
-            "description": "UPL5-7 CHK3-6. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-7 CHK3-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2034,7 +2034,7 @@
                 }
               }
             },
-            "description": "UPL5-6. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2068,7 +2068,7 @@
               ],
               "query": []
             },
-            "description": "UPL5. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2116,7 +2116,7 @@
                 }
               }
             },
-            "description": "UPL7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2164,7 +2164,7 @@
                 }
               }
             },
-            "description": "UPL2-3 UPL7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL2-3 UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2214,7 +2214,7 @@
                 }
               }
             },
-            "description": "UPL2 UPL4. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL2 UPL4.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2266,7 +2266,7 @@
                 }
               }
             },
-            "description": "UPL4 CHK7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL4 CHK7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2303,7 +2303,7 @@
               ],
               "query": []
             },
-            "description": "UPL2 UPL5. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL2 UPL5.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2351,7 +2351,7 @@
                 }
               }
             },
-            "description": "UPL1-8 CHK1-7. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1-8 CHK1-7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2384,7 +2384,7 @@
               ],
               "query": []
             },
-            "description": "RES1-3 CHK7. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES1-3 CHK7.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2429,7 +2429,7 @@
                 }
               ]
             },
-            "description": "RES7 PER4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES7 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2479,7 +2479,7 @@
                 }
               }
             },
-            "description": "RES2-3 CHK7. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES2-3 CHK7.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2513,7 +2513,7 @@
               ],
               "query": []
             },
-            "description": "RES4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2547,7 +2547,7 @@
               ],
               "query": []
             },
-            "description": "RES4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2581,7 +2581,7 @@
               ],
               "query": []
             },
-            "description": "RES5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2615,7 +2615,7 @@
               ],
               "query": []
             },
-            "description": "RES5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2663,7 +2663,7 @@
                 }
               }
             },
-            "description": "RES6 MOD5. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "RES6 MOD5.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2751,7 +2751,7 @@
                 }
               ]
             },
-            "description": "SRCH1-9 PER1 PER4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH1-9 PER1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2790,7 +2790,7 @@
                 }
               ]
             },
-            "description": "SRCH7. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH7.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2829,7 +2829,7 @@
               ],
               "query": []
             },
-            "description": "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2863,7 +2863,7 @@
               ],
               "query": []
             },
-            "description": "NOTF4. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2922,7 +2922,7 @@
                 }
               ]
             },
-            "description": "MOD1-2 MOD7. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1-2 MOD7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2956,7 +2956,7 @@
               ],
               "query": []
             },
-            "description": "MOD1-7 CHK3-7. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1-7 CHK3-7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2993,7 +2993,7 @@
               ],
               "query": []
             },
-            "description": "MOD3 RES2 CHK7. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD3 RES2 CHK7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3042,7 +3042,7 @@
                 }
               }
             },
-            "description": "MOD3-7 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD3-7 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3088,7 +3088,7 @@
                 }
               ]
             },
-            "description": "MOD6 ADM4. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD6 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3148,7 +3148,7 @@
                 }
               ]
             },
-            "description": "MOD7. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD7.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3193,7 +3193,7 @@
                 }
               ]
             },
-            "description": "ADM3 MOD5. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM3 MOD5.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3237,7 +3237,7 @@
                 }
               ]
             },
-            "description": "ADM5 SRCH9. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM5 SRCH9.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3285,7 +3285,7 @@
                 }
               }
             },
-            "description": "ADM3 MOD5 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM3 MOD5 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3332,7 +3332,7 @@
                 }
               }
             },
-            "description": "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3380,7 +3380,7 @@
                 }
               }
             },
-            "description": "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3427,7 +3427,7 @@
                 }
               }
             },
-            "description": "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3475,7 +3475,7 @@
                 }
               }
             },
-            "description": "CAT1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3522,7 +3522,7 @@
                 }
               }
             },
-            "description": "CAT1-2 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1-2 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3570,7 +3570,7 @@
                 }
               }
             },
-            "description": "CAT1-2 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT1-2 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3617,7 +3617,7 @@
                 }
               }
             },
-            "description": "CAT2 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3665,7 +3665,7 @@
                 }
               }
             },
-            "description": "CAT2 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3712,7 +3712,7 @@
                 }
               }
             },
-            "description": "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3760,7 +3760,7 @@
                 }
               }
             },
-            "description": "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3807,7 +3807,7 @@
                 }
               }
             },
-            "description": "ADM1 UPL1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM1 UPL1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3855,7 +3855,7 @@
                 }
               }
             },
-            "description": "ADM1 UPL1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM1 UPL1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3902,7 +3902,7 @@
                 }
               }
             },
-            "description": "AUTH1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3950,7 +3950,7 @@
                 }
               }
             },
-            "description": "AUTH1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3997,7 +3997,7 @@
                 }
               }
             },
-            "description": "UPL1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4045,7 +4045,7 @@
                 }
               }
             },
-            "description": "UPL1 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4089,7 +4089,7 @@
                 }
               ]
             },
-            "description": "AUTH1 ADM1. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4136,7 +4136,7 @@
                 }
               }
             },
-            "description": "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4183,7 +4183,7 @@
                 }
               }
             },
-            "description": "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4231,7 +4231,7 @@
                 }
               }
             },
-            "description": "CAT3 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4280,7 +4280,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4330,7 +4330,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4379,7 +4379,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4429,7 +4429,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4478,7 +4478,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4528,7 +4528,7 @@
                 }
               }
             },
-            "description": "CAT2-3 CAT6 ADM1 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT2-3 CAT6 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4592,7 +4592,7 @@
                 }
               ]
             },
-            "description": "ADM2 SEC7. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM2 SEC7.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4641,7 +4641,7 @@
                 }
               }
             },
-            "description": "AUTH5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4691,7 +4691,7 @@
                 }
               }
             },
-            "description": "AUTH5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4740,7 +4740,7 @@
                 }
               }
             },
-            "description": "MOD1 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4789,7 +4789,7 @@
                 }
               }
             },
-            "description": "ADM2 ADM4 SEC3. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM2 ADM4 SEC3.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4838,7 +4838,7 @@
                 }
               }
             },
-            "description": "ADM2 ADM4 SEC3. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM2 ADM4 SEC3.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4892,7 +4892,7 @@
                 }
               ]
             },
-            "description": "PROF5 ADM2. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4941,7 +4941,7 @@
                 }
               }
             },
-            "description": "PROF5 ADM2 ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF5 ADM2 ADM4. School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Rejection grants no override. Changed requester domain returns 409 school_change_domain_changed. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5005,7 +5005,7 @@
                 }
               ]
             },
-            "description": "ADM4. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5038,7 +5038,7 @@
               ],
               "query": []
             },
-            "description": "ADM5. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM5.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5068,7 +5068,7 @@
               ],
               "query": []
             },
-            "description": "REL1. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "REL1.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5098,7 +5098,7 @@
               ],
               "query": []
             },
-            "description": "MNT1-3. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MNT1-3.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5128,7 +5128,7 @@
               ],
               "query": []
             },
-            "description": "MNT1-3. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MNT1-3.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

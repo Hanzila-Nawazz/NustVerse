@@ -33,7 +33,7 @@ async function writeCatalogue(ctx: RequestContext,kind: keyof typeof catalogue,b
       }
     }
     await audit(tx,actor.id,cfg.table,row.id,id?'updated':'created',body.reason as string);return omitNulls(row);
-  });
+  }, kind === 'Programme' || kind === 'AllowedDomain');
 }
 const userFields = `p.id,u.email,u.email_confirmed_at IS NOT NULL AS email_verified,p.display_name,p.programme_id,g.name AS programme_name,p.admission_year,p.suspended_at IS NOT NULL AS is_suspended,p.suspended_at,p.suspension_reason,p.created_at,
  ARRAY(SELECT role_code FROM public.user_roles WHERE user_id=p.id ORDER BY role_code) AS roles,
@@ -51,7 +51,7 @@ async function accountWrite<T>(ctx: RequestContext,id: string,fn:(tx:PoolClient,
   // Authorization always reads the database. Cache invalidation failure cannot undo a committed action.
   await ctx.deps.invalidateActor(id).catch(()=>{});return output;
 }
-const supportFields='q.id,q.user_id,q.category,q.requested_year,q.reason,q.status,q.reviewed_by,q.review_reason,q.reviewed_at,q.created_at';
+const supportFields='q.id,q.user_id,q.category,q.requested_year,q.requested_school_id,q.reason,q.status,q.reviewed_by,q.review_reason,q.reviewed_at,q.created_at';
 const noResultSql='SELECT query,count(*)::int AS hit_count,max(created_at) AS last_seen FROM public.search_no_results GROUP BY query ORDER BY hit_count DESC,last_seen DESC,query';
 export const operations = {
   async createAdminCampus(ctx: RequestContext,input: OperationInput<'createAdminCampus'>){return writeCatalogue(ctx,'Campus',input.body);},
@@ -119,10 +119,9 @@ export const operations = {
     const result=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
       const request=(await tx.query('SELECT user_id FROM public.support_requests WHERE id=$1',[input.params.id])).rows[0];if(!request)throw new AppError(404,'not_found');
       affected=request.user_id;
-      await tx.query('SELECT id FROM public.profiles WHERE id=$1 FOR UPDATE',[affected]);
       await tx.query('SELECT app_private.review_support_request($1,$2,$3,$4)',[actor.id,input.params.id,input.body.approve,input.body.reason]);
       return omitNulls((await tx.query(`SELECT ${supportFields} FROM public.support_requests q WHERE q.id=$1`,[input.params.id])).rows[0]);
-    });
+    }, true);
     if(affected)await ctx.deps.invalidateActor(affected).catch(()=>{});return result;
   },
   async escalated(ctx: RequestContext,input: OperationInput<'escalated'>){return actorTx(ctx,'Admin',true,(tx,actor)=>queue(tx,actor,input.query,true));},

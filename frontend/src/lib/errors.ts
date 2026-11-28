@@ -19,15 +19,16 @@ const helperErrors: Record<string, Record<string, [number, string]>> = {
   submitResource: submitErrors,
   editMetadata: {'Contribution cannot be edited in its current state':[409,'invalid_state']},
   reviewResource: {'Invalid review decision':[409,'invalid_state'],'A reason is required':[422,'validation_error']},
-  reviewSupport: {'Request already reviewed':[409,'invalid_state'],'Decision and reason required':[422,'validation_error']},
+  reviewSupport: {'Request already reviewed':[409,'invalid_state'],'Decision and reason required':[422,'validation_error'],'Requester email domain changed; submit a new school change request':[409,'school_change_domain_changed']},
   changeOwnBatch: { 'Further batch changes require administrator approval': [409, 'batch_change_requires_approval'] },
   createCatalogueRequest: { 'A missing option must be requested from an editable draft': [409, 'invalid_state'] },
 };
 export function toAppError(error: unknown, operationId = ''): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof SyntaxError) return new AppError(400, 'malformed_json');
-  const e = error as { code?: string; name?: string; message?: string } | null;
+  const e = error as { code?: string; name?: string; constraint?: string; message?: string } | null;
   const sqlCode = typeof e?.code === 'string' ? e.code : '';
+  if (sqlCode === '23514' && e?.constraint === 'profiles_email_domain_school_lock') return new AppError(422, 'school_locked_to_email_domain', { next_action: 'Submit a school_change support request with requested_school_id and reason; wait for administrator approval.' });
   const status = ({ '23505': 409, '23514': 422, '23503': 422, '22P02': 400, '42501': 403, P0002: 404 } as Record<string, number>)[sqlCode];
   if (status) return new AppError(status, ({ 409: 'conflict', 422: 'validation_error', 400: 'bad_request', 403: 'forbidden', 404: 'not_found' })[status as 409]);
   const helper = sqlCode === 'P0001' && helperErrors[operationId]?.[e?.message ?? ''];

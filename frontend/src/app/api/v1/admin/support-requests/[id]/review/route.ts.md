@@ -25,3 +25,6 @@ Tests in tests/routes.test.ts exercise every exported verb, happy response statu
 input, wrong role, cross-owner/scope/lineage denial, dependency failure, no-store and secret redaction.
 Public handlers verify no actor required; protected handlers reject missing/expired JWT and suspended actors
 except Appeal/Token allowances. Hook tests verify raw-body signatures/replay age and fail-closed domain checks.
+
+## School lock extension - 29 November 2026
+Approving school_change atomically creates an immutable verified-domain/school override and support audit; rejection creates no grant. The student next chooses a programme in that school via PUT /me/profile. Reason is required. Changed requester domain returns 409 school_change_domain_changed; repeated review returns 409 invalid_state.

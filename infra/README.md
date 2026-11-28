@@ -124,3 +124,6 @@ Frontend handoff: public Swagger also serves at `http://127.0.0.1:8000/api/docs`
 run `docker compose --env-file infra/.env.local -f infra/docker-compose.yml run --rm kong-config`, then
 recreate `next-api` and restart `kong` with the same Compose arguments. This reloads the alias route;
 it does not require database resets. See [the API guide](../docs/api/API_GUIDE.md) for client flows.
+
+## Domain school lock acceptance
+After applying forward migrations with the local db-migrate service and rebuilding/recreating next-api, run `python3 infra/tests/domain_lock.py`. It exercises real local Auth confirmation and the locked-profile/request/rejection/approval flow through Kong, including NULL domain mappings and private audited overrides. It creates and retains unique synthetic local accounts/catalogue records only; no hosted service is used. Source regressions run with `API_TEST_ROLE=nustverse_api bash scripts/test-api-core.sh` on Node 24.

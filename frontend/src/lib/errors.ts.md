@@ -9,3 +9,6 @@ Never send exception.message blindly. Connection/timeouts 503, unknown 500. Auth
 Every response has request_id, no raw SQL/detail/token/password/email/storage URL. JSON parse 400,
 unknown field/type 422, path/query parse 400, size 413, content type 415, unsupported method 405.
 Tests cover each code, validation details (field paths only, no submitted values), redaction and cause logs.
+
+## School lock errors
+Map SQLSTATE 23514 with constraint profiles_email_domain_school_lock to 422 school_locked_to_email_domain and safe next_action instructions. Other check constraints retain generic validation_error. reviewSupport maps the exact stale-domain helper message to 409 school_change_domain_changed. Never return raw database messages.

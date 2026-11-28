@@ -68,3 +68,6 @@ Review locks the requester profile before the support row and invalidates its ca
 Permanent removal uses deferred current-revision FK plus cascades; clearing that pointer while hidden
 would violate the resource state CHECK, so delete the resource directly after object cleanup.
 All administrative writes use the context advisory lock before actor/target profile locks.
+
+## Domain school lock
+Support projections include requested_school_id and filtering accepts school_change. School approvals use the narrowly privileged app_private.review_support_request helper, which alone inserts immutable overrides. Approval snapshots verified domain, target school, reviewer and reason and records audit details requested_school_id/school_override_granted. Academic profile writes, support reviews and programme/domain administration acquire the academic fence before profile locks; the helper locks requester then request.

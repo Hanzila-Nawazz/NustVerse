@@ -16,6 +16,8 @@ The local database holds the academic catalogue and the records that support the
 | 20261125001000 | Owner-only edits to title, description and tags |
 | 20261125001100 | Draft-linked catalogue requests and saved review reasons |
 | 20261125001200 | Disambiguates the request and decision reasons during support review |
+| 20261129000100-20261129000300 | Restricted runtime grants, catalogue locks and managed Auth RLS reads |
+| 20261129000400 | Verified email-domain school lock, typed school requests and audited overrides |
 
 ## How the records connect
 
@@ -66,3 +68,12 @@ Official GoTrue enables Auth RLS, so server identity reads have SELECT-only poli
 id/email/email_confirmed_at columns. Password/token fields and Auth mutation stay inaccessible to these roles.
 See [runtime permissions](../../infra/postgres/RUNTIME-ACCESS.md) and [local stack](../../infra/README.md).
 These migrations are verified/applied only to the separate local Compose stack in this phase, not hosted Supabase.
+
+## Verified-domain school enforcement - 29 November 2026
+Migration 20261129000400_lock_profile_school_to_email_domain.sql adds school_change to support_requests.category, requested_school_id (FK schools), internal school_change_domain (verified domain captured by trigger), a payload/category constraint and one-pending-school-request unique index. Request school/domain/user/reason are immutable after submission.
+
+school_change_overrides is an append-only RLS table: request_id PK/FK support_requests, user_id FK profiles, school_id FK schools, email_domain, approved_by FK profiles, approved_at and reason. Runtime API has SELECT only; browser and worker roles have no access. The narrowly scoped SECURITY DEFINER review_support_request verifies the administrator and current verified domain, locks requester then request, checks active target school/campus, inserts an override on approval and appends the support audit in one transaction. Audit details include requested_school_id and school_override_granted. Batch corrections retain their prior behavior. Approval never guesses a programme or changes the profile automatically.
+
+assert_profile_school(actor,programme) compares the programme's school to the verified Auth domain mapping, permitting an exact user/domain/school override or a NULL domain school_id. The profile trigger enforces the check even for trusted direct SQL. Additional triggers recheck affected profiles on Auth email/confirmation changes, programme school reassignment and domain insertion/remapping. Academic statements share advisory lock 689731247 before row writes; API academic mutations acquire the same fence before actor/profile locks. Mismatches raise SQLSTATE 23514, constraint profiles_email_domain_school_lock, mapped to HTTP 422 school_locked_to_email_domain. A stale requester domain at review raises 409 school_change_domain_changed.
+
+No duplicate campus/school columns are added to profiles. Existing rows are not silently rewritten. Domains remain exact and case-normalized; an inactive mapped domain retains its profile lock. NULL mappings impose no school restriction. Overrides remain historical and do not follow email-domain changes. Run scripts/test-api-core.sh for SQL and Vitest regressions; infra/tests/domain_lock.py verifies real local Auth and Kong HTTP flows.

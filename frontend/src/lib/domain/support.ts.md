@@ -34,3 +34,6 @@ API core phase implements createSupport and listMySupport for verified existing 
 ## API features ownership
 Administrative adminSupport and reviewSupport operations are implemented in domain/admin.ts, sharing
 its global account-write serialization and audits. This module continues to own createSupport/listMySupport.
+
+## School change requests (29 November 2026)
+createSupport also accepts category school_change, required requested_school_id and a typed nonblank reason; requested_year is forbidden. Other categories forbid requested_school_id. Return requested_school_id in own/admin request views. The database captures the verified domain and enforces one pending school request per user; duplicate pending requests return 409 conflict. Existing-profile and suspended appeal rules remain. reviewSupport grants an immutable school_change_overrides record only on approval, in the same transaction as the support decision and audit. Approval does not choose a programme; the student next uses PUT /me/profile. Rejection adds no grant. Changed email domain returns 409 school_change_domain_changed and requires a new request.

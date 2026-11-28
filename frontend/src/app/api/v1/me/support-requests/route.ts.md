@@ -33,3 +33,6 @@ Tests in tests/routes.test.ts exercise every exported verb, happy response statu
 input, wrong role, cross-owner/scope/lineage denial, dependency failure, no-store and secret redaction.
 Public handlers verify no actor required; protected handlers reject missing/expired JWT and suspended actors
 except Appeal/Token allowances. Hook tests verify raw-body signatures/replay age and fail-closed domain checks.
+
+## School lock extension - 29 November 2026
+POST also accepts school_change with requested_school_id and a typed nonblank reason, forbidding requested_year. Other categories forbid requested_school_id. GET/POST responses include requested_school_id for school requests. One pending school request per actor returns 409 on duplicates. Existing Appeal guard applies.

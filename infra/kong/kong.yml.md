@@ -20,7 +20,8 @@ known protected operations. Next independently checks JWT, issuer/audience, role
 
 Use plugins jwt/rate-limiting/cors/response-transformer/request-termination/post-function supplied by the selected Kong
 image. JWT details in plugins/jwt.yml.md; rate limits in plugins/rate-limiting.yml.md. Declarative template
-contains no real keys; render.py injects env safely into private runtime config. No env placeholders left in
+contains no real keys; render.py adds the configured JWT credentials to the private runtime config.
+Hosted credentials come from the public JWKS at pod startup. No env placeholders left in
 Kong YAML, no assumption Kong itself expands them. Secrets never sent in upstream x-consumer headers.
 
 Tests: route matrix from ENDPOINTS for every method, protected without JWT401, expired JWT401,

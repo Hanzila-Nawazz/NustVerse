@@ -13,6 +13,32 @@ async function jwt(claims: Record<string,unknown> = {},secret=env.SUPABASE_JWT_S
   return new SignJWT({session_id:otherId,...claims}).setProtectedHeader({alg:'HS256'}).setSubject(typeof claims.sub==='string'?claims.sub:id).setIssuer(typeof claims.iss==='string'?claims.iss:env.SUPABASE_JWT_ISSUER).setAudience(typeof claims.aud==='string'?claims.aud:'authenticated').setIssuedAt().setExpirationTime(typeof claims.exp==='number'?claims.exp:'5m').sign(new TextEncoder().encode(secret));
 }
 const request=(token:string)=>new Request('http://local',{headers:{authorization:`Bearer ${token}`}});
+const productionIssuer = 'https://auth.example.test/auth/v1';
+function configureProduction() {
+  for (const [key, value] of Object.entries({
+    APP_ENV: 'production',
+    DB_REQUIRE_TLS: 'true',
+    STORAGE_USE_SSL: 'true',
+    SUPABASE_URL: 'https://auth.example.test',
+    SUPABASE_JWT_ISSUER: productionIssuer,
+    SUPABASE_JWKS_URL: `${productionIssuer}/.well-known/jwks.json`,
+    AUTH_CONFIRM_REDIRECT_URL: 'https://app.example.test/verify',
+    STORAGE_PUBLIC_ENDPOINT: 'https://files.example.test',
+    CORS_ALLOWED_ORIGINS: 'https://app.example.test',
+    REDIS_URL: 'rediss://redis.example.test',
+    NATS_URL: 'tls://nats.example.test',
+  })) vi.stubEnv(key, value);
+  vi.stubEnv('SUPABASE_JWT_SECRET', undefined);
+  resetConfigForTest();
+}
+
+function signAccessToken(
+  key: CryptoKey, alg: 'ES256' | 'RS256', kid?: string, exp: number | string = '5m',
+) {
+  return new SignJWT({ session_id: otherId }).setProtectedHeader({ alg, kid }).setSubject(id)
+    .setIssuer(productionIssuer).setAudience('authenticated').setIssuedAt().setExpirationTime(exp).sign(key);
+}
+
 describe('JWT and platform authorization',()=>{
   it('validates signatures and ignores user-provided platform roles',async()=>{
     const a=await authenticate(request(await jwt({role:'administrator',user_metadata:{roles:['administrator']}})));
@@ -29,7 +55,8 @@ describe('JWT and platform authorization',()=>{
     await expect(loadActor(db,id)).rejects.toMatchObject({status:401});
   });
   it('forbids HMAC outside local even with otherwise secure settings',()=>{
-    vi.stubEnv('APP_ENV','production');resetConfigForTest();
+    configureProduction();
+    vi.stubEnv('SUPABASE_JWT_SECRET', env.SUPABASE_JWT_SECRET);
     expect(()=>getConfig()).toThrow('SUPABASE_JWT_SECRET');
   });
   it('allows onboarding/token and suspended appeals with exact boundaries',async()=>{
@@ -53,19 +80,67 @@ describe('JWT and platform authorization',()=>{
     query.mockImplementation(async(sql:string)=>result(sql.includes('AS has_profile')?[actorRow({...actor,roles:['student','administrator']})]:[{id}]));
     await expect(requireReviewer({query},actor,id)).resolves.toBeUndefined();
   });
-  it('resolves asymmetric JWKS and refreshes an unknown kid',async()=>{
-    const first=await generateKeyPair('ES256');const second=await generateKeyPair('ES256');
-    const jwk1={...await exportJWK(first.publicKey),kid:'first',alg:'ES256',use:'sig'};
-    const jwk2={...await exportJWK(second.publicKey),kid:'second',alg:'ES256',use:'sig'};
-    vi.stubEnv('SUPABASE_JWKS_URL','http://127.0.0.1:9999/jwks');resetConfigForTest();
-    const fetcher=vi.fn<typeof fetch>(async()=>Response.json({keys:[jwk1]}));vi.stubGlobal('fetch',fetcher);
-    const sign=(key:typeof first.privateKey,kid:string)=>new SignJWT({session_id:otherId}).setProtectedHeader({alg:'ES256',kid}).setSubject(id).setIssuer(env.SUPABASE_JWT_ISSUER).setAudience('authenticated').setIssuedAt().setExpirationTime('5m').sign(key);
-    expect((await authenticate(request(await sign(first.privateKey,'first')))).id).toBe(id);
-    fetcher.mockImplementation(async()=>Response.json({keys:[jwk2]}));
-    vi.useFakeTimers();vi.setSystemTime(new Date(Date.now()+1100));
-    expect((await authenticate(request(await sign(second.privateKey,'second')))).id).toBe(id);
-    await expect(authenticate(request(await sign(first.privateKey,'unknown')))).rejects.toMatchObject({status:401});
+  it('caches ES256 keys and refreshes an unknown kid after the brief cooldown', async () => {
+    configureProduction();
+    const first = await generateKeyPair('ES256');
+    const second = await generateKeyPair('ES256');
+    const jwk1 = { ...await exportJWK(first.publicKey), kid: 'first', alg: 'ES256', use: 'sig' };
+    const jwk2 = { ...await exportJWK(second.publicKey), kid: 'second', alg: 'ES256', use: 'sig' };
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ keys: [jwk1] }));
+    vi.stubGlobal('fetch', fetcher);
+    const current = request(await signAccessToken(first.privateKey, 'ES256', 'first'));
+    const rotated = request(await signAccessToken(second.privateKey, 'ES256', 'second'));
+    await expect(authenticate(current)).resolves.toMatchObject({ id });
+    await expect(authenticate(current)).resolves.toMatchObject({ id });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toBe(`${productionIssuer}/.well-known/jwks.json`);
+
+    fetcher.mockImplementation(async () => Response.json({ keys: [jwk1, jwk2] }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 1100);
+    await expect(authenticate(rotated)).resolves.toMatchObject({ id });
+    await expect(authenticate(current)).resolves.toMatchObject({ id });
+    const unknown = request(await signAccessToken(first.privateKey, 'ES256', 'unknown'));
+    await expect(authenticate(unknown)).rejects.toMatchObject({ status: 401 });
     expect(fetcher).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(Date.now() + 1100);
+    await expect(authenticate(unknown)).rejects.toMatchObject({ status: 401 });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects missing kid, expired and legacy HS256 access tokens in production', async () => {
+    configureProduction();
+    vi.stubEnv('SUPABASE_JWKS_URL', `${productionIssuer}/invalid-token-test`);
+    const { publicKey, privateKey } = await generateKeyPair('ES256');
+    const jwk = { ...await exportJWK(publicKey), kid: 'current', alg: 'ES256' };
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ keys: [jwk] }));
+    vi.stubGlobal('fetch', fetcher);
+    const legacy = await jwt({ iss: productionIssuer });
+    const noKid = await signAccessToken(privateKey, 'ES256');
+    for (const token of [legacy, noKid]) {
+      await expect(authenticate(request(token))).rejects.toMatchObject({ status: 401 });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+    const expired = await signAccessToken(privateKey, 'ES256', 'current', Math.floor(Date.now() / 1000) - 10);
+    await expect(authenticate(request(expired))).rejects.toMatchObject({ status: 401 });
+    await expect(authenticate(request(await signAccessToken(privateKey, 'ES256', 'current'))))
+      .resolves.toMatchObject({ id });
+  });
+
+  it('accepts an RS256 key only when the asymmetric allowlist includes RS256', async () => {
+    configureProduction();
+    vi.stubEnv('SUPABASE_JWKS_URL', `${productionIssuer}/rsa-test`);
+    const { publicKey, privateKey } = await generateKeyPair('RS256');
+    const jwk = { ...await exportJWK(publicKey), kid: 'rsa', alg: 'RS256' };
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ keys: [jwk] }));
+    vi.stubGlobal('fetch', fetcher);
+    const rsaToken = request(await signAccessToken(privateKey, 'RS256', 'rsa'));
+    await expect(authenticate(rsaToken)).rejects.toMatchObject({ status: 401 });
+    expect(fetcher).not.toHaveBeenCalled();
+
+    vi.stubEnv('SUPABASE_JWT_ALGORITHMS', 'ES256,RS256');
+    resetConfigForTest();
+    await expect(authenticate(rsaToken)).resolves.toMatchObject({ id });
   });
 });
 describe('Supabase boundary and signed hook',()=>{

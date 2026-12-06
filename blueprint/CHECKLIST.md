@@ -244,7 +244,8 @@ Runtime identity access follows [the private Auth lookup migration](../supabase/
 - [x] Implement API and each worker, generate lockfiles/checksums, keep sibling.md files.
 - [x] Restricted runtime roles/grants in the explicitly permitted missing forward migrations; original history preserved.
 - [x] Local real Auth hook/domain/password/24h configuration and HS256 Kong/Next checks.
-- [ ] Production asymmetric key rotation and deployment Auth/client integration.
+- [x] ES256 project JWKS verification in Next and Kong, plus a documented Kong rotation procedure.
+- [ ] Hosted key rotation rehearsal and deployment Auth/client integration.
 - [x] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing locally.
 - [x] Configure search weights at query time through migration 20261206000100.
 - [x] API npm lint/typecheck/test:coverage and npm run build, offline services during build.

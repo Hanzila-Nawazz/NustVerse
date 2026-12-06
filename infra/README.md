@@ -7,7 +7,9 @@ library for rendering or offline validation. No Kubernetes resources are applied
 ```sh
 python3 infra/init-local.py
 python3 infra/preflight.py
-python3 -m unittest discover -s infra/tests -v
+python3 -m venv /tmp/nustverse-infra-tests
+/tmp/nustverse-infra-tests/bin/pip install --only-binary=:all: -r infra/kong/requirements.txt
+/tmp/nustverse-infra-tests/bin/python -m unittest discover -s infra/tests -v
 docker compose --env-file infra/.env.local -f infra/docker-compose.yml config -q
 ```
 
@@ -61,7 +63,9 @@ Auth requires email confirmation, eight characters including a letter and digit,
 expiry. GoTrue permits plaintext hooks only on loopback, so nginx shares its network namespace and forwards
 the loopback-only callback to the signature-verified private Next hook. Its dynamic Docker DNS avoids a
 startup dependency cycle. Domain enforcement applies even to direct Auth signup. Mailpit captures
-mail locally without relaying. Tokens/keys/passwords never belong in Git or the relay report.
+mail locally without relaying. Keep tokens, keys and passwords out of Git and test logs.
+Local GoTrue issues HS256 tokens, and Kong and Next verify them with the generated
+local secret. AKS uses the project's ES256 public JWKS.
 
 The pinned mc source is built through the Go module registry because both public mc image pulls were denied.
 Build `minio-init` sequentially before startup with the same Compose build command, then prune dangling images.
@@ -122,7 +126,9 @@ client UI at that address. It avoids linking to an unimplemented provider GET ro
 The template itself is served only to Auth over loopback in its private namespace.
 
 After changing Kong credentials/templates, rerun kong-config and restart Kong to load the rendered file.
-Kong OSS does not poll remote JWKS or watch that file. Local CORS includes both the future consumer3001
+In AKS, Kong fetches the public JWKS during pod startup. Follow the
+[AKS runbook](../docs/deploy/AZURE_AKS.md#3-prepare-supabase-and-gmail) for key rotation.
+Local CORS includes both the future consumer3001
 and the Swagger/API origin8000, using exact origins with no wildcard.
 
 MinIO can remain healthy while rejecting writes below its disk watermark. The runtime preflight reserves

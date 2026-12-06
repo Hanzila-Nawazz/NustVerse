@@ -17,6 +17,18 @@ patches:
   - path: settings.yml
   - target:
       kind: Deployment
+      name: kong
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value:
+          name: SUPABASE_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kong-auth
+              key: SUPABASE_JWT_SECRET
+  - target:
+      kind: Deployment
       name: clamav
     patch: |-
       - op: remove

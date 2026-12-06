@@ -260,3 +260,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Verified all 21 migration checksums and replay on local Compose. Rebuilt the slim Next image and reran the email flows against it, including replay of the first email confirmation. The temporary auth rate was restored.
 - API lint, typecheck, OpenAPI and Postman validation, production build, standalone smoke and 432 tests with restricted-role PostgreSQL passed. Statement coverage was 93.55% and branch coverage was 89.40%. The separate live storage test was skipped.
 - All three Go modules passed sequential build, vet and tests at 84.5% shared, 79.1% file-check and 77.4% notification statement coverage. Ten infrastructure tests and the local Kubernetes render passed. Docker image pruning completed with volumes preserved.
+
+## Supabase signing keys
+
+- Next requires a protected JWT key ID in JWKS mode and defaults to ES256, with RS256 available through an explicit allowlist. It caches public keys and refreshes on unknown key IDs after a short cooldown. Issuer, audience and live session checks still apply.
+- The AKS Kong init container loads public JWKS keys over HTTPS. Both production verifiers reject HS256, while local GoTrue, Kong and Next use the local HS256 secret. The AKS runbook records the existing P-256 key and the Kong rollout steps for rotation.
+- The slim renderer image built and both Kubernetes overlays rendered and passed strict schema validation. A disposable Kong 3.9.1 instance with a local HTTPS JWKS accepted ES256 and opted-in RS256. Wrong or missing key IDs, expired tokens, invalid signatures and HS256 returned 401.
+- Next passed lint, typecheck, the production build, standalone smoke and 410 unit tests at 77.82% statement coverage and 67.60% branch coverage. The 29 opt-in integration tests were skipped. All three Go modules passed build, vet and tests with race coverage of 84.5% shared, 79.2% file check and 77.3% notification. Twelve infrastructure tests passed.
+- Rebuilt the slim API image and verified local GoTrue signup, Mailpit confirmation, login, refresh, protected requests and revocation through Kong. Docker image pruning completed. The release uses the existing migration series through `20261206000500`. Hosted AKS deployment and signing-key rotation still need a rehearsal.

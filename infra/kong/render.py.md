@@ -1,14 +1,17 @@
 # `infra/kong/render.py`
 
-## Offline renderer
-Python3 standard library only, main() reads required env/config template and writes supplied output path.
-No subprocess, network, remote JWKS or secret printing. Build structured declarative config for routes in
-kong.yml.md; JSON output is valid YAML and avoids interpolation/escaping injection. Validate algorithm,
-issuer, ports, origins, Redis credentials and key JSON shape. Reject missing placeholders and malformed input;
-no expression eval. Write atomic temp+rename with 0600 under same filesystem. Init job shares config volume
+## Declarative config renderer
+Python 3 reads environment and templates and writes structured JSON to the supplied path.
+In JWKS mode, fetch the configured URL once with a bounded timeout and response size,
+without following redirects. Require HTTPS outside local development. Use cryptography
+to validate supported public signing keys and serialize them as PEM. Reject malformed or
+duplicate eligible keys and sets without a supported key. See plugins/jwt.yml.md.
+Validate issuer, ports, origins and Redis credentials. Keep local shared-secret rendering
+offline. Write atomic temp+rename with mode 0600 under the same filesystem. The init job shares its config volume
 with Kong uid-readable file, then exits; never print rendered config in CI or command output.
 Tests with synthetic secrets containing quotes/newlines, wrong algorithm/missing fields, anchored exception
-paths/methods, all upstreams next-api:3000, no old Go service hosts, file mode and zero network calls.
+paths/methods, all API upstreams next-api:3000, file mode, offline local rendering and
+simulated public JWKS responses.
 
 Developer handoff: anchored /api/docs/?$ joins operations-public GET and public-method-fallback routes,
 sharing docs' 120/minute IP limit without JWT. Do not allow /api/docs/extra or alter private-route blocks.

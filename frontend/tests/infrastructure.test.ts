@@ -33,6 +33,10 @@ describe('configuration',()=>{
   it.each([['STORAGE_PROVIDER','blob'],['DB_MAX_CONNS','21'],['STATUS_CACHE_TTL','16s'],['API_REQUEST_TIMEOUT','NaN'],['CORS_ALLOWED_ORIGINS','https://good.test/path'],['DATABASE_URL','redis://bad']])('rejects %s constraints',(key,value)=>{
     vi.stubEnv(key,value);resetConfigForTest();expect(()=>getConfig()).toThrow(key);
   });
+  it.each(['HS256', 'ES256,ES256', 'ES256,', ''])('rejects the JWT allowlist %j', algorithms => {
+    vi.stubEnv('SUPABASE_JWT_ALGORITHMS', algorithms);
+    expect(() => getConfig()).toThrow('SUPABASE_JWT_ALGORITHMS');
+  });
   it('requires verified TLS and asymmetric issuer configuration outside local',()=>{
     vi.stubEnv('APP_ENV','production');resetConfigForTest();expect(()=>getConfig()).toThrow('DB_REQUIRE_TLS');
     vi.stubEnv('SUPABASE_JWT_SECRET',undefined);vi.stubEnv('SUPABASE_JWKS_URL','https://auth.example.test/jwks');vi.stubEnv('DB_REQUIRE_TLS','true');vi.stubEnv('STORAGE_USE_SSL','true');

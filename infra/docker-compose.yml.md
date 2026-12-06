@@ -22,6 +22,9 @@ interpolation, then service-specific environment allowlists; never give every se
 | file-check-worker | services context, service.Dockerfile SERVICE=file-check-worker | 8080 | none | WORKER_CONCURRENCY=1, limit384MiB |
 | notification-worker | services context, service.Dockerfile SERVICE=notification-worker | 8080 | none | WORKER_CONCURRENCY=1, limit192MiB |
 
+Compose GoTrue, Next and Kong use the same locally generated HS256 secret. The
+renderer runs with networking disabled. Hosted keys are configured by the AKS overlay.
+
 No old HTTP Go services. Kong routes only to http://next-api:3000. Private network connects API/workers to
 Redis/NATS/MinIO/ClamAV, separate publishing network for Kong/MinIO/Mailpit. Next stays private. Only Next and notification receive
 DB/Auth domain credentials they need; scanner receives scan DB/storage credentials, no Auth keys/SMTP.

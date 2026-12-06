@@ -4,6 +4,10 @@
 
 See [the Azure runbook](../../docs/deploy/AZURE_AKS.md) for cloud setup, secrets, release and operations. The base expects Secrets and the trust ConfigMap to exist. [The templates](templates/secrets.yml) list the AKS keys and contain empty values.
 
+AKS gives both API and Kong the project HTTPS JWKS URL and an ES256 allowlist in their ConfigMaps.
+Kong loads the public keys during pod startup. The local overlay uses HS256 with the locally
+generated secret from `local-bootstrap.py`.
+
 ## Validate both overlays
 
 ```sh

@@ -24,7 +24,7 @@ metadata:
   name: kong-config
 data:
   APP_ENV: local
-  KONG_JWT_ALGORITHM: HS256
+  SUPABASE_JWKS_URL: null
   KONG_API_HOST: localhost
   KONG_STORAGE_HOST: files.localhost
   SUPABASE_JWT_ISSUER: http://localhost:8000/auth/v1

@@ -6,6 +6,9 @@ Lazy validated singleton, never read required secrets during next build/import. 
 Map exact env keys from infra/.env.example.md: PostgreSQL pool/TLS, Supabase URL/anon key/issuer/audience/
 JWKS or explicitly local HS256, webhook signing secret, Redis, NATS and private MinIO credentials/endpoints,
 CORS origins, request deadlines, search logging. No NEXT_PUBLIC_* or Next config env injection.
+Use `SUPABASE_JWKS_URL` over HTTPS outside local development and omit `SUPABASE_JWT_SECRET`
+in JWKS mode. `SUPABASE_JWT_ALGORITHMS` is a comma-separated allowlist of ES256 and RS256
+that defaults to ES256. The local shared secret requires a minimum of 32 characters.
 Defaults: 20 API pool slots, statement timeout 5s, request deadline 15s, auth requests 10s, JSON 64KiB,
 NATS publish 2s, upload <=10m/download <=5m, status cache <=15s. Worker process has separate role DSNs.
 Reject URL credentials printed in errors; HTTPS/TLS mandatory outside local; exact issuer independent from

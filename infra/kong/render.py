@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Offline DB-less Kong renderer. Inputs are JSON (a subset of YAML)."""
+"""Render the DB-less Kong configuration and load configured public signing keys."""
+import base64
+from contextlib import closing
 import copy
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 import json
 import os
 from pathlib import Path
@@ -35,34 +38,94 @@ def origins(env):
     return values
 
 
+def fetch_jwks(url):
+    connection = HTTPSConnection if url.scheme == "https" else HTTPConnection
+    with closing(connection(url.hostname, url.port, timeout=10)) as client:
+        client.request("GET", url.path or "/", headers={"Accept": "application/json"})
+        response = client.getresponse()
+        if response.status != 200:
+            raise ValueError("SUPABASE_JWKS_URL")
+        body = response.read(65537)
+        if len(body) > 65536:
+            raise ValueError("SUPABASE_JWKS_URL")
+    return json.loads(body)
+
+
+def public_pem(jwk, algorithm):
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    def number(field, size=None):
+        value = jwk.get(field)
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+            raise ValueError("Invalid public JWK parameter")
+        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        if size is not None and len(raw) != size:
+            raise ValueError("Invalid public JWK parameter size")
+        return int.from_bytes(raw, "big")
+
+    if algorithm == "ES256":
+        key = ec.EllipticCurvePublicNumbers(number("x", 32), number("y", 32), ec.SECP256R1()).public_key()
+    else:
+        key = rsa.RSAPublicNumbers(number("e"), number("n")).public_key()
+        if key.key_size < 2048:
+            raise ValueError("RSA signing key must be at least 2048 bits")
+    return key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode("ascii")
+
+
+def jwt_credentials(env):
+    local = env.get("APP_ENV") == "local"
+    issuer = urlsplit(required(env, "SUPABASE_JWT_ISSUER"))
+    schemes = ("http", "https") if local else ("https",)
+    if issuer.scheme not in schemes or not issuer.hostname or issuer.username is not None or issuer.query or issuer.fragment:
+        raise ValueError("SUPABASE_JWT_ISSUER")
+    algorithms = [value.strip() for value in env.get("SUPABASE_JWT_ALGORITHMS", "ES256").split(",")]
+    if set(algorithms) - {"ES256", "RS256"} or len(set(algorithms)) != len(algorithms):
+        raise ValueError("SUPABASE_JWT_ALGORITHMS")
+    secret = env.get("SUPABASE_JWT_SECRET")
+    if local and not env.get("SUPABASE_JWKS_URL"):
+        if len(required(env, "SUPABASE_JWT_SECRET")) < 32:
+            raise ValueError("SUPABASE_JWT_SECRET")
+        return "iss", [{"key": env["SUPABASE_JWT_ISSUER"], "algorithm": "HS256", "secret": secret}]
+    if secret is not None:
+        raise ValueError("SUPABASE_JWT_SECRET")
+
+    url = urlsplit(required(env, "SUPABASE_JWKS_URL"))
+    if url.scheme not in schemes or not url.hostname or url.username is not None or url.query or url.fragment:
+        raise ValueError("SUPABASE_JWKS_URL")
+    jwks = fetch_jwks(url)
+    if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list):
+        raise ValueError("Invalid JWKS")
+    credentials = {}
+    for jwk in jwks["keys"]:
+        if not isinstance(jwk, dict):
+            raise ValueError("Invalid JWK")
+        operations = jwk.get("key_ops", ["verify"])
+        if jwk.get("use", "sig") != "sig" or not isinstance(operations, list) or "verify" not in operations:
+            continue
+        if jwk.get("kty") == "EC" and jwk.get("crv") == "P-256":
+            algorithm = "ES256"
+        elif jwk.get("kty") == "RSA":
+            algorithm = "RS256"
+        else:
+            continue
+        if algorithm not in algorithms or jwk.get("alg", algorithm) != algorithm:
+            continue
+        kid = jwk.get("kid")
+        if not isinstance(kid, str) or not kid or kid in credentials or "d" in jwk:
+            raise ValueError("Invalid or duplicate public signing key")
+        credentials[kid] = {"key": kid, "algorithm": algorithm, "rsa_public_key": public_pem(jwk, algorithm)}
+    if not credentials:
+        raise ValueError("No allowed signing keys in JWKS")
+    return "kid", list(credentials.values())
+
+
 def build(env, directory=None):
     directory = Path(directory or Path(__file__).parent)
     config = json.loads((directory / "kong.yml").read_text())
     jwt = json.loads((directory / "plugins/jwt.yml").read_text())
     rate = json.loads((directory / "plugins/rate-limiting.yml").read_text())
-    issuer = required(env, "SUPABASE_JWT_ISSUER")
-    u = urlsplit(issuer)
-    if u.scheme not in ("http", "https") or not u.hostname or u.username or u.query or u.fragment:
-        raise ValueError("SUPABASE_JWT_ISSUER")
-    algorithm = required(env, "KONG_JWT_ALGORITHM")
-    credentials = []
-    if algorithm == "HS256" and env.get("APP_ENV") == "local":
-        secret = required(env, "SUPABASE_JWT_SECRET")
-        if len(secret) < 32:
-            raise ValueError("SUPABASE_JWT_SECRET")
-        jwt["config"]["key_claim_name"] = "iss"
-        credentials.append({"key": issuer, "algorithm": "HS256", "secret": secret})
-    elif algorithm == "RS256":
-        jwt["config"]["key_claim_name"] = "kid"
-        keys = json.loads(required(env, "KONG_JWT_PUBLIC_KEYS_JSON"))
-        if not isinstance(keys, dict) or not keys:
-            raise ValueError("KONG_JWT_PUBLIC_KEYS_JSON")
-        for kid, pem in keys.items():
-            if not re.fullmatch(r"[\w-]{1,128}", kid) or not isinstance(pem, str) or not pem.startswith("-----BEGIN PUBLIC KEY-----\n") or not pem.rstrip().endswith("-----END PUBLIC KEY-----"):
-                raise ValueError("KONG_JWT_PUBLIC_KEYS_JSON")
-            credentials.append({"key": kid, "algorithm": "RS256", "rsa_public_key": pem})
-    else:
-        raise ValueError("KONG_JWT_ALGORITHM")
+    jwt["config"]["key_claim_name"], credentials = jwt_credentials(env)
     redis_host = required(env, "REDIS_HOST")
     if not re.fullmatch(r"[a-zA-Z0-9.-]+", redis_host):
         raise ValueError("REDIS_HOST")
@@ -183,8 +246,8 @@ def main():
         if len(sys.argv) != 2:
             raise ValueError("output path required")
         write(build(os.environ), sys.argv[1])
-    except (ValueError, OSError, KeyError, TypeError):
-        print("Kong configuration rejected; check required environment and templates", file=sys.stderr)
+    except (ValueError, OSError, KeyError, TypeError, HTTPException, ImportError):
+        print("Kong configuration rejected. Check environment, templates and JWKS availability.", file=sys.stderr)
         return 1
     return 0
 

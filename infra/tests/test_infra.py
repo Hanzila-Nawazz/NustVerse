@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import json
 import os
@@ -7,6 +8,9 @@ import stat
 import tempfile
 import unittest
 from unittest.mock import patch
+
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,6 +23,11 @@ def module(name, path):
 renderer = module('renderer', ROOT / 'kong/render.py')
 preflight = module('preflight', ROOT / 'preflight.py')
 initializer = module('initializer', ROOT / 'init-local.py')
+
+
+def b64url(number, size=None):
+    raw = number.to_bytes(size or (number.bit_length() + 7) // 8, 'big')
+    return base64.urlsafe_b64encode(raw).rstrip(b'=').decode()
 
 
 class InfrastructureTests(unittest.TestCase):
@@ -53,7 +62,7 @@ class InfrastructureTests(unittest.TestCase):
         self.assertEqual(preflight.load(target), updated)
 
     def test_local_guard_rejects_remote_and_owner_connections(self):
-        for key in ['NEXT_DATABASE_URL', 'FILE_CHECK_DATABASE_URL', 'CONTENT_CHECK_DATABASE_URL', 'AUTH_DATABASE_URL', 'SUPABASE_URL', 'NATS_URL', 'REDIS_URL', 'STORAGE_PUBLIC_ENDPOINT']:
+        for key in ['NEXT_DATABASE_URL', 'FILE_CHECK_DATABASE_URL', 'CONTENT_CHECK_DATABASE_URL', 'AUTH_DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_JWKS_URL', 'NATS_URL', 'REDIS_URL', 'STORAGE_PUBLIC_ENDPOINT']:
             values = dict(self.env)
             values[key] = 'postgresql://postgres:secret@remote.example:5432/postgres'
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -76,14 +85,41 @@ class InfrastructureTests(unittest.TestCase):
         self.assertEqual(config['services'][0]['retries'], 0)
 
     def test_renderer_fails_closed(self):
-        for changes in [dict(KONG_JWT_ALGORITHM='ES256'), dict(APP_ENV='production'), dict(SUPABASE_JWT_SECRET=''), dict(REDIS_PORT='0'), dict(REDIS_DB='-1'), dict(REDIS_TLS='bad'), dict(CORS_ALLOWED_ORIGINS='*'), dict(TRUSTED_PROXY_SECRET='"injection'), dict(SUPABASE_JWT_ISSUER='missing')]:
+        for changes in [dict(SUPABASE_JWT_ALGORITHMS='HS256'), dict(APP_ENV='production'), dict(SUPABASE_JWT_SECRET=''), dict(REDIS_PORT='0'), dict(REDIS_DB='-1'), dict(REDIS_TLS='bad'), dict(CORS_ALLOWED_ORIGINS='*'), dict(TRUSTED_PROXY_SECRET='"injection'), dict(SUPABASE_JWT_ISSUER='missing')]:
             with self.subTest(changes=changes), self.assertRaises((ValueError, TypeError)):
                 renderer.build(dict(self.env, **changes))
 
-    def test_explicit_rotation_keys_and_bearer_only(self):
-        keys = {'current': '-----BEGIN PUBLIC KEY-----\nSYNTHETIC\n-----END PUBLIC KEY-----', 'previous': '-----BEGIN PUBLIC KEY-----\nSYNTHETIC-OLD\n-----END PUBLIC KEY-----'}
-        config = renderer.build(dict(self.env, KONG_JWT_ALGORITHM='RS256', KONG_JWT_PUBLIC_KEYS_JSON=json.dumps(keys)))
-        self.assertEqual({x['key'] for x in config['consumers'][0]['jwt_secrets']}, set(keys))
+    def production_env(self):
+        env = dict(self.env, APP_ENV='production', SUPABASE_JWT_ISSUER='https://example.test/auth/v1',
+                   SUPABASE_JWKS_URL='https://example.test/auth/v1/.well-known/jwks.json')
+        del env['SUPABASE_JWT_SECRET']
+        return env
+
+    def test_public_jwks_loads_rotation_keys_and_bearers_only(self):
+        ec_keys = [ec.generate_private_key(ec.SECP256R1()).public_key() for _ in range(2)]
+        rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+        jwks = []
+        for kid, key in zip(['current', 'standby'], ec_keys):
+            numbers = key.public_numbers()
+            jwks.append(dict(kty='EC', crv='P-256', x=b64url(numbers.x, 32), y=b64url(numbers.y, 32),
+                             kid=kid, alg='ES256', use='sig', key_ops=['verify']))
+        numbers = rsa_key.public_numbers()
+        jwks.extend([dict(kty='RSA', n=b64url(numbers.n), e=b64url(numbers.e), kid='rsa'),
+                     dict(kty='oct', alg='HS256', kid='legacy')])
+
+        env = self.production_env()
+        with patch.object(renderer, 'fetch_jwks', return_value={'keys': jwks}) as fetch:
+            config = renderer.build(env)
+            fetch.assert_called_once()
+            self.assertEqual(fetch.call_args.args[0].geturl(), env['SUPABASE_JWKS_URL'])
+            self.assertEqual([item['key'] for item in config['consumers'][0]['jwt_secrets']], ['current', 'standby'])
+            config = renderer.build(dict(env, SUPABASE_JWT_ALGORITHMS='ES256,RS256'))
+
+        expected = []
+        for kid, alg, key in zip(['current', 'standby', 'rsa'], ['ES256', 'ES256', 'RS256'], [*ec_keys, rsa_key]):
+            pem = key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
+            expected.append(dict(key=kid, algorithm=alg, rsa_public_key=pem))
+        self.assertEqual(config['consumers'][0]['jwt_secrets'], expected)
         for route in config['services'][0]['routes']:
             for plugin in route['plugins']:
                 if plugin['name'] == 'jwt':
@@ -91,6 +127,28 @@ class InfrastructureTests(unittest.TestCase):
                     self.assertEqual(plugin['config']['uri_param_names'], [])
                     self.assertEqual(plugin['config']['cookie_names'], [])
                     self.assertEqual(plugin['config']['claims_to_verify'], ['exp'])
+
+    def test_production_requires_https_jwks_and_refuses_shared_secret(self):
+        env = self.production_env()
+        with patch.object(renderer, 'fetch_jwks', side_effect=AssertionError('unexpected fetch')):
+            for changes, key in [
+                (dict(SUPABASE_JWT_SECRET='synthetic' * 4), 'SUPABASE_JWT_SECRET'),
+                (dict(SUPABASE_JWKS_URL='http://example.test/jwks'), 'SUPABASE_JWKS_URL'),
+                (dict(SUPABASE_JWKS_URL='https://user@example.test/jwks'), 'SUPABASE_JWKS_URL'),
+                (dict(SUPABASE_JWKS_URL=''), 'SUPABASE_JWKS_URL'),
+            ]:
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                    renderer.build(dict(env, **changes))
+
+    def test_jwks_rejects_empty_malformed_or_ambiguous_signing_keys(self):
+        env = self.production_env()
+        key = ec.generate_private_key(ec.SECP256R1()).public_key().public_numbers()
+        jwk = dict(kty='EC', crv='P-256', x=b64url(key.x, 32), y=b64url(key.y, 32), kid='current')
+        for keys in [[], 'invalid', [None], [jwk, jwk], [dict(jwk, kid='')], [dict(jwk, x='bad')],
+                     [dict(jwk, use='enc')], [dict(jwk, key_ops=['sign'])], [dict(kty='oct', alg='HS256')]]:
+            with self.subTest(keys=keys), patch.object(renderer, 'fetch_jwks', return_value={'keys': keys}):
+                with self.assertRaises(ValueError):
+                    renderer.build(env)
 
     def test_route_policy_matrix(self):
         routes = renderer.build(self.env)['services'][0]['routes']

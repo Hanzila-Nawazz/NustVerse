@@ -91,23 +91,13 @@ Once the ingress controller shows an external IPv4 address, add one DNS A record
 
 ## 3. Prepare Supabase and Gmail
 
-1. Have the database owner review and apply the numbered SQL migrations through `20261206000400` using the [database runbook](../database/hosted-deployment.md). Keep student signup disabled until the hook and administrator are ready.
+1. Have the database owner review and apply the numbered SQL migrations through `20261206000500` using the [database runbook](../database/hosted-deployment.md). Keep student signup disabled until the hook and administrator are ready.
 2. In **Connect**, choose the IPv4-compatible **Session pooler**, port `5432`. Use four distinct restricted login roles. The usernames for the session pooler are `nustverse_api.<project-ref>`, `nustverse_scanner.<project-ref>`, `nustverse_content_check.<project-ref>` and `nustverse_notification.<project-ref>`. The owner must set strong, distinct passwords for those existing roles, for example using `\password nustverse_api` in an owner psql session. Percent-encode each password in its DSN. Use `postgresql://<role>.<project-ref>:<encoded-password>@<session-pooler-host>:5432/postgres?sslmode=verify-full`. Obtain the Supabase CA for this connection if required by the pooler's certificate chain. Use the supplied or system CA and keep hostname verification enabled.
-3. Under **Project Settings > API Keys**, copy the legacy public **anon** key or the publishable key for the API. Keep the service-role and secret keys out of AKS. Under **JWT Keys**, make an **RSA (RS256)** signing key active. Kong uses the public PEMs indexed by each JWKS `kid`. Next validates the same JWT independently against the project issuer, audience, and JWKS. Export the active and still-valid previous RSA public keys. This command reads a downloaded public JWKS and produces the one-line value for the Kong Secret:
+3. Under **Project Settings > JWT Keys**, keep the current **ECC P-256 (ES256)** signing key with ID `e52abb46-858f-47ec-a795-5e7d9332fb7b`. Do not create an RSA key. Give both Kong and Next the public JWKS URL, `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`. The AKS renderer sets `SUPABASE_JWKS_URL` in both ConfigMaps from `SUPABASE_PROJECT_HOST`. Keep `SUPABASE_JWT_ALGORITHMS=ES256` in both. Under **API Keys**, give Next the publishable key or legacy public **anon** key. Keep the service-role key, secret key and legacy HS256 signing secret out of AKS. Clients with legacy HS256 access tokens need a refreshed session or a new sign-in.
 
-   ```bash
-   node --input-type=module -e '
-     import {readFileSync} from "node:fs";
-     import {createPublicKey} from "node:crypto";
-     const {keys} = JSON.parse(readFileSync(process.argv[1], "utf8"));
-     const pem = Object.fromEntries(keys.filter(k => k.kty === "RSA" && k.kid && (!k.alg || k.alg === "RS256"))
-       .map(k => [k.kid, createPublicKey({key:k, format:"jwk"}).export({type:"spki",format:"pem"})]));
-     if (!Object.keys(pem).length) throw Error("No RSA public key in the JWKS");
-     process.stdout.write(JSON.stringify(pem));
-   ' "$NV_SECRET_DIR/supabase-jwks.json"
-   ```
+   Kong's init container fetches the public JWKS over HTTPS and loads every allowed signing key by `kid`. Existing Kong pods use the key set they loaded at startup. Next independently checks the signature, issuer, audience and active session. It caches the key set for 15 minutes by default and refreshes after an unknown `kid` once its one-second cooldown has passed.
 
-   Download `https://$SUPABASE_PROJECT_HOST/auth/v1/.well-known/jwks.json` into the private directory below, or use the public JWKs from the dashboard. During rotation, add the standby RSA key to Kong before activation, restart Kong, and then activate the new key. Retain previous keys until tokens signed with them expire. Legacy HS256 tokens require a fresh login after the production key migration.
+   For a planned rotation, confirm that the standby key is visible in the public JWKS, then roll Kong and wait for readiness before activating the key. If the new key appears only at activation, schedule the rotation and roll Kong as soon as the JWKS publishes it. Allow for temporary 401s during that window. Keep the previous key published until its access tokens expire. After removal, roll Kong again to remove it from the gateway. For an emergency revocation, roll Kong and Next after the updated JWKS is visible so they drop cached keys.
 4. In **Authentication > Email > SMTP settings**, enable custom SMTP. Set host `smtp.gmail.com`, port `465`, username and sender address to the Gmail address, sender name to `NustVerse`, and password to a Google app password. Enable Google 2-Step Verification first. Keep **Confirm email** enabled. Use eight or more characters for passwords and require letters and digits. Set **Email OTP Expiration** to `86400` seconds and check the deployed Auth plan accepts that value. Keep mail rate limits within your Gmail account limits.
 5. Under **Authentication > URL Configuration**, set **Site URL** to `https://$NV_CLIENT_HOST` and add the exact redirect `https://$NV_CLIENT_HOST/verify`. Under **Email Templates > Confirm signup**, use the [confirmation template](../../infra/auth/confirmation.html). The client reads `token_hash` and `type=signup` and posts them to `/api/v1/auth/verify`. For a manual API test, copy the token hash from the link and call the same endpoint. Keep it private.
 6. Open **Authentication > Auth Hooks**, add **Before User Created**, select **Postgres**, select schema `public` and function `nustverse_before_user_created`, and enable the hook. Its URI is `pg-functions://postgres/public/nustverse_before_user_created`. Hosted Supabase cannot reach the internal HTTP callback, so the AKS configuration uses this database hook and needs no dashboard webhook signing secret. It rejects direct Supabase signups for disallowed domains too. The existing HTTP alternative uses `http://next-api.nustverse.svc.cluster.local:3000/api/v1/auth/hooks/before-user-created` and the same Standard Webhooks secret on the signer and in `SUPABASE_AUTH_HOOK_SECRET`. Use that alternative only in a separately configured private deployment. Kong always returns 404 for the callback and private readiness route.
@@ -149,7 +139,6 @@ Create the following files inside `$NV_SECRET_DIR` with a private editor. Each l
 | `smtp-auth.env` | `SMTP_USER`, `SMTP_PASS` (app password without spaces), `SMTP_FROM_ADDR` (same Gmail address) |
 | `minio-root.env` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
 | `minio-backup-auth.env` | `MINIO_BACKUP_ACCESS_KEY`, `MINIO_BACKUP_SECRET_KEY` |
-| `kong-auth.env` | `KONG_JWT_PUBLIC_KEYS_JSON` from step 3, on one line |
 | `proxy-auth.env` | `TRUSTED_PROXY_SECRET`, at least 32 URL-safe characters |
 | `redis-auth.env` | `REDIS_PASSWORD`, `REDIS_URL=rediss://:<same-password>@redis:6379/0` |
 | `nats-auth.env` | `NATS_USER`, `NATS_PASSWORD`, `NATS_URL=tls://<same-user>:<same-password>@nats:4222` |
@@ -181,7 +170,6 @@ nv_secret nustverse-notification-worker
 nv_secret smtp-auth
 nv_secret minio-root
 nv_secret minio-backup-auth
-nv_secret kong-auth
 nv_secret proxy-auth
 nv_secret redis-auth
 nv_secret nats-auth
@@ -366,7 +354,8 @@ Set an Azure budget and review spending before increasing node limits or retenti
 | Pod is Pending or OOMKilled | Run `kubectl -n nustverse describe pod <pod>`. Check PVC binding, available node memory and autoscaler limits. ClamAV is the largest pod. |
 | Certificate stays pending | Check both DNS records and port 80, then describe the cert-manager Challenge. Remove stale AAAA records if the ingress only has IPv4. |
 | API readiness stays down | Check the MinIO bootstrap Job, restricted PostgreSQL credentials, pooler CA and hostname, NATS TLS and Redis TLS. Inspect `kubectl -n nustverse logs deploy/next-api`. |
-| Auth accepts a forbidden domain or rejects a good one | Check the native hook selection, execute permissions, and the exact active row in the admin domains list. Check that the issuer, RS256 key IDs and client redirect match. |
+| Auth accepts a forbidden domain or rejects a good one | Check the native hook selection, execute permissions, and the exact active row in the admin domains list. |
+| A new access token fails at Kong or Next | Check the configured issuer, audience and JWKS URL. Confirm the ES256 key ID appears in the public JWKS and Kong has rolled since it was published. |
 | SMTP fails | Check Gmail app password, sender address, account limits and TCP 465 egress. Test verification mail and notification mail separately. |
 | Signed file request is rejected | Use the exact files hostname, URL, content length and content type returned by the API. Check that ingress is preserving the Host and path, and that the clock is correct. |
 | KEDA shows Unknown | Check the KEDA operator logs and the NATS monitoring Service on 8222. Workers create their durable consumers asynchronously after JetStream is ready. |

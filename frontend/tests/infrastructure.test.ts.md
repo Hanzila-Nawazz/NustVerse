@@ -2,6 +2,8 @@
 
 ## Tests to implement
 Config lazy validation/redaction, transaction rollback/release and actor isolation, pagination final-full-page, NATS PubAck persistence race/outage/prefix, Redis atomic counters/outage, gzip over local Next server, Swagger assets offline, unsupported public internal route denial.
+Reject empty, malformed or duplicated JWT algorithm allowlists and require HTTPS
+for the JWKS in staging and production.
 
 Import describe/it/expect from vitest; use real domain code and injected boundary fakes for unit tests,
 local disposable services for integration. No production network or credentials. Tests must assert behavior,

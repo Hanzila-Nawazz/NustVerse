@@ -23,7 +23,7 @@ def validate(values):
         url = urlsplit(values.get(key, ''))
         if url.hostname != host or url.scheme != scheme or (user and url.username != user):
             raise ValueError(key)
-    for key, wanted in {'APP_ENV': 'local', 'CONTENT_CHECK_PROVIDER': 'local', 'SMTP_HOST': 'mailpit', 'SMTP_PORT': '1025', 'SMTP_USE_TLS': 'false', 'DB_REQUIRE_TLS': 'false', 'STORAGE_ENDPOINT': 'minio:9000', 'CLAMAV_ADDR': 'clamav:3310', 'REDIS_HOST': 'redis', 'KONG_JWT_ALGORITHM': 'HS256', 'SUPABASE_JWKS_URL': ''}.items():
+    for key, wanted in {'APP_ENV': 'local', 'CONTENT_CHECK_PROVIDER': 'local', 'SMTP_HOST': 'mailpit', 'SMTP_PORT': '1025', 'SMTP_USE_TLS': 'false', 'DB_REQUIRE_TLS': 'false', 'STORAGE_ENDPOINT': 'minio:9000', 'CLAMAV_ADDR': 'clamav:3310', 'REDIS_HOST': 'redis', 'SUPABASE_JWKS_URL': ''}.items():
         if values.get(key) != wanted:
             raise ValueError(key)
     for origin in values['CORS_ALLOWED_ORIGINS'].split(','):

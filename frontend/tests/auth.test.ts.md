@@ -1,7 +1,11 @@
 # `frontend/tests/auth.test.ts`
 
 ## Tests to implement
-JWT fixtures with local generated asymmetric keys: expiry, nbf, issuer/aud/sub, signature and kid rotation, HMAC only local, spoofed platform roles, private profile/email, one batch self-change, suspended appeals, last administrator races, auth hook signatures and stale/replayed header age, no leaked credentials.
+JWT fixtures with locally generated asymmetric keys cover a cached ES256 key, unknown-kid
+refresh on rotation, missing and wrong kids, expiration, and rejection of a legacy HS256
+token in production. Verify RS256 is accepted only if configured. Cover nbf, issuer/aud/sub,
+signature, spoofed platform roles, private profile/email, one batch self-change, suspended
+appeals, last administrator races, auth hook signatures and stale/replayed header age.
 
 Import describe/it/expect from vitest; use real domain code and injected boundary fakes for unit tests,
 local disposable services for integration. No production network or credentials. Tests must assert behavior,

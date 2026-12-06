@@ -31,7 +31,9 @@ Apply the migrations through `20261206000400` before starting the API. The restr
 application table, helper and trigger privileges. Its runtime connection works without usage on the
 managed Auth schema.
 
-JWTs use exact configured issuer/audience and asymmetric JWKS, or explicitly local HS256. Platform roles
+JWTs use exact configured issuer/audience and a cached public JWKS to verify ES256 by `kid`.
+Set `SUPABASE_JWT_ALGORITHMS=ES256,RS256` if the project uses both algorithms.
+Local GoTrue uses an explicit HS256 secret. Platform roles
 and suspension state are read from PostgreSQL. Writes lock the actor profile and recheck state in the same
 transaction; account-management writes use the same advisory/profile lock convention. Profile
 completion validates active programme, school and campus. Admission-year changes must use the batch route.

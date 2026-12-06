@@ -7,7 +7,7 @@ The project owner has completed the initial private deployment and confirmed the
 ## 1. Prepare the exact database release
 
 1. Agree on the owner, team organization, project name, environment, budget, and region. Choose a region close to the planned backend and compatible with the team's data location requirements. Use a separate project for staging and production when both are needed.
-2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. For the AKS release, the required migration is `20261206000400`.
+2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. For the AKS release, apply migrations through `20261206000500`.
 
    ```powershell
    git status --short --branch

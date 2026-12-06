@@ -1,5 +1,5 @@
 import 'server-only';
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey, type JWTVerifyOptions } from 'jose';
 import { z } from 'zod';
 import type { RoleCode, ModeratorScope } from './contracts';
 import type { Querier } from './db';
@@ -30,13 +30,29 @@ export async function authenticate(req: Request): Promise<Actor> {
   let sub: string;
   let sessionId: string;
   try {
+    const token = header.slice(7);
+    const options: JWTVerifyOptions = {
+      issuer: c.SUPABASE_JWT_ISSUER,
+      audience: c.SUPABASE_JWT_AUDIENCE,
+      requiredClaims: ['exp', 'sub', 'iat'],
+    };
     let payload;
     if (c.SUPABASE_JWKS_URL) {
-      if (!jwks || jwks.url !== c.SUPABASE_JWKS_URL) jwks = { url: c.SUPABASE_JWKS_URL, resolver: createRemoteJWKSet(new URL(c.SUPABASE_JWKS_URL), { timeoutDuration: c.AUTH_REQUEST_TIMEOUT, cacheMaxAge: c.JWKS_CACHE_TTL, cooldownDuration: 1000 }) };
-      ({ payload } = await jwtVerify(header.slice(7), jwks.resolver, { issuer: c.SUPABASE_JWT_ISSUER, audience: c.SUPABASE_JWT_AUDIENCE, algorithms: ['RS256', 'ES256'], requiredClaims: ['exp', 'sub', 'iat'] }));
+      if (!jwks || jwks.url !== c.SUPABASE_JWKS_URL) {
+        const remote = createRemoteJWKSet(new URL(c.SUPABASE_JWKS_URL), {
+          timeoutDuration: c.AUTH_REQUEST_TIMEOUT,
+          cacheMaxAge: c.JWKS_CACHE_TTL,
+          cooldownDuration: 1000,
+        });
+        jwks = { url: c.SUPABASE_JWKS_URL, resolver: (protectedHeader, jws) => {
+          if (typeof protectedHeader.kid !== 'string' || !protectedHeader.kid) throw new Error('JWT key ID required');
+          return remote(protectedHeader, jws);
+        } };
+      }
+      ({ payload } = await jwtVerify(token, jwks.resolver, { ...options, algorithms: c.SUPABASE_JWT_ALGORITHMS }));
     } else {
       if (c.APP_ENV !== 'local' || !c.SUPABASE_JWT_SECRET) throw new Error('Asymmetric key required');
-      ({ payload } = await jwtVerify(header.slice(7), new TextEncoder().encode(c.SUPABASE_JWT_SECRET), { issuer: c.SUPABASE_JWT_ISSUER, audience: c.SUPABASE_JWT_AUDIENCE, algorithms: ['HS256'], requiredClaims: ['exp', 'sub', 'iat'] }));
+      ({ payload } = await jwtVerify(token, new TextEncoder().encode(c.SUPABASE_JWT_SECRET), { ...options, algorithms: ['HS256'] }));
     }
     sub = z.uuid().parse(payload.sub);
     sessionId = z.uuid().parse(payload.session_id);

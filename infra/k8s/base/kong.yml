@@ -147,8 +147,6 @@ spec:
         envFrom:
         - configMapRef:
             name: kong-config
-        - secretRef:
-            name: kong-auth
         env:
         - name: KONG_STORAGE_CA_FILE
           value: /trust/ca.crt

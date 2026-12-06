@@ -7,8 +7,10 @@ roles:RoleCode[];scopes:ModeratorScope[]}; authenticate(req):Promise<Actor>; aut
 loadActor(tx,sub,sessionId?):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
 requireReviewer(tx,actor,resourceId):Promise<void>; invalidateActor(id):Promise<void>.
 Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub, UUID session_id and supported algorithm allowlist.
-JWKS via configured URL with jose remote key set and bounded timeout, cache rotation with unknown-kid refresh.
-Only APP_ENV=local allows explicit HS256 secret; never accept alg none or use HS secret as asymmetric key.
+Require a nonempty protected header `kid` for asymmetric tokens. Resolve it through
+`SUPABASE_JWKS_URL` with the jose remote key set, bounded timeout, TTL and refresh on
+unknown key IDs after a one-second cooldown. `SUPABASE_JWT_ALGORITHMS` defaults to ES256
+and can also allow RS256. HS256 requires APP_ENV=local, an explicit shared secret and no JWKS URL.
 For signed requests, call app_private.auth_session_active to reject revoked or expired sessions. Internal actor reloads may omit sessionId.
 Always check email_confirmed_at via app_private.auth_user(sub) and read current profile/roles from DB. No role from user_metadata or
 raw Kong consumer headers. Token allows absent profile/unverified/suspended for self state/logout only.

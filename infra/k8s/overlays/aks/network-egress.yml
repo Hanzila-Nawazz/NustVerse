@@ -35,8 +35,12 @@ metadata:
   name: supabase-auth
 spec:
   podSelector:
-    matchLabels:
-      app: next-api
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - next-api
+      - kong
   policyTypes:
   - Egress
   egress:

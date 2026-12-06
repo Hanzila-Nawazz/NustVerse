@@ -25,6 +25,7 @@ data:
   SUPABASE_URL: https://project.example.invalid
   SUPABASE_JWT_ISSUER: https://project.example.invalid/auth/v1
   SUPABASE_JWKS_URL: https://project.example.invalid/auth/v1/.well-known/jwks.json
+  SUPABASE_JWT_ALGORITHMS: ES256
   AUTH_CONFIRM_REDIRECT_URL: https://app.example.invalid/verify
   STORAGE_PUBLIC_ENDPOINT: https://files.example.invalid
   CORS_ALLOWED_ORIGINS: https://app.example.invalid
@@ -39,7 +40,8 @@ metadata:
   name: kong-config
 data:
   APP_ENV: production
-  KONG_JWT_ALGORITHM: RS256
+  SUPABASE_JWT_ALGORITHMS: ES256
+  SUPABASE_JWKS_URL: https://project.example.invalid/auth/v1/.well-known/jwks.json
   SUPABASE_JWT_ISSUER: https://project.example.invalid/auth/v1
   CORS_ALLOWED_ORIGINS: https://app.example.invalid
   REDIS_HOST: redis

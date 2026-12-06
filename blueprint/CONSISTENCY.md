@@ -43,8 +43,9 @@ Private clean copies survive transient post-promotion DB failure; only checked a
 Kong has one upstream next-api:3000, preserves /api/v1 paths, validates protected JWTs and shares Redis
 limits. Public auth/health/docs have explicit exceptions; private Auth hook and readiness blocked at public
 Kong. Next independently verifies JWT issuer/audience and fresh DB role/suspension/scopes for writes.
-Local HS256 only; production RS256 static kid credentials need approved key rotation. No assumed dynamic
-JWKS in Kong OSS; unsupported Auth algorithms fail configuration rather than bypass JWT.
+Local GoTrue uses HS256. Production uses an ES256 allowlist and the project JWKS.
+Next refreshes its cached keys on unknown key IDs after a short cooldown. Kong loads
+the key set at startup and rolls when the published keys change.
 Auth uses provider-signed Standard Webhooks, domain allowlist and 24h verification; no passwords in app tables.
 No module/build-time connections; no application secrets in NEXT_PUBLIC, Docker ARGs or Next config.
 Compose local-only, service-specific secret allowlists, private worker ports, restricted process DSNs,

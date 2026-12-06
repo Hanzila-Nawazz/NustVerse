@@ -7,7 +7,7 @@ The project owner has completed the initial private deployment and confirmed the
 ## 1. Prepare the exact database release
 
 1. Agree on the owner, team organization, project name, environment, budget, and region. Choose a region close to the planned backend and compatible with the team's data location requirements. Use a separate project for staging and production when both are needed.
-2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. For the AKS release, the required migration is `20261206000300`.
+2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. For the AKS release, the required migration is `20261206000400`.
 
    ```powershell
    git status --short --branch
@@ -37,6 +37,8 @@ Replace `YOUR_PROJECT_REF` with the value from the selected dashboard project. C
 
 If a migration fails, record its version and sanitized error, recheck history, repair the cause and preview again. Applied SQL stays in Git as written. Use a follow-up migration for a schema correction. Plan a restore with the project owner if a failure requires it. [Supabase migration deployment guide](https://supabase.com/docs/guides/deployment/database-migrations)
 
+The historical `GRANT USAGE ON SCHEMA auth` in `20261129000100` can emit `no privileges were granted for "auth"`. The platform owns that schema. Preserve the applied migration history and reuse the four runtime roles. Future role provisioning should check `pg_roles` before creating a role, since PostgreSQL roles are cluster-wide. Migration `20261206000400` changes only application-owned functions. The API and notification worker use `app_private.auth_user(uuid)` even where the older Auth schema grant succeeded. Apply the migration before starting either updated service.
+
 ## 3. Verify the hosted schema and access
 
 1. In **Table Editor**, choose the `public` schema and inspect representative tables such as `courses`, `profiles`, `resources`, `support_requests`, `catalogue_requests` and `audit_log`. At migration `20261125001200` there should be **42 app tables**, with `support_requests` present and `batch_change_requests` absent.
@@ -51,10 +53,16 @@ If a migration fails, record its version and sanitized error, recheck history, r
           has_table_privilege(rolname, 'public.resources', 'SELECT') AS can_read_resources,
           has_table_privilege(rolname, 'public.profiles', 'UPDATE') AS can_update_profiles
    FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role');
+   SELECT rolname,
+          has_schema_privilege(rolname, 'auth', 'USAGE') AS direct_auth_usage,
+          has_function_privilege(rolname, 'app_private.auth_user(uuid)', 'EXECUTE') AS can_lookup_identity
+   FROM pg_roles WHERE rolname IN (
+       'nustverse_api', 'nustverse_notification', 'nustverse_scanner', 'nustverse_content_check'
+   );
    ```
 
-   Expect all reviewed migration versions, the renamed support table, `pg_trgm`, and false privilege checks for all three roles. The local AKS migration test reports 44 public tables through `20261206000300`. Compare hosted counts after accounting for any project-specific tables. The dashboard owner can inspect the data while ordinary API roles remain closed.
-3. Record the project reference, region, PostgreSQL major, latest migration version, verified table count and access result in the handoff. Keep screenshots free of connection strings and credentials. At this point the hosted database is online for private inspection.
+   Expect all reviewed migration versions, the renamed support table, `pg_trgm`, and false privilege checks for all three roles. The local migration test reports 44 public tables through `20261206000400`. Compare hosted counts after accounting for any project-specific tables. The dashboard owner can inspect the data while ordinary API roles remain closed.
+3. Expect lookup execution only for the API and notification roles. Direct Auth usage can be false for all four roles on hosted Supabase. Smoke-test profile loading and delivery with their runtime connections after releasing the updated services. Record the project reference, region, PostgreSQL major, latest migration version, verified table count and access result in the handoff. Keep screenshots free of connection strings and credentials. At this point the hosted database is online for private inspection.
 
 ## 4. Configure the project before opening the app to students
 

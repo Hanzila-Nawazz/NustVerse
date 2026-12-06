@@ -17,7 +17,7 @@ export async function loadActor(tx: Querier, sub: string): Promise<Actor> {
     ARRAY(SELECT role_code FROM public.user_roles WHERE user_id=u.id ORDER BY role_code) AS roles,
     coalesce((SELECT jsonb_agg(jsonb_build_object('programme_id',s.programme_id,'programme_name',g.name,'admission_year',s.admission_year,'assigned_at',s.assigned_at) ORDER BY s.programme_id,s.admission_year)
       FROM public.moderator_scopes s JOIN public.programmes g ON g.id=s.programme_id WHERE s.user_id=u.id),'[]'::jsonb) AS scopes
-    FROM auth.users u LEFT JOIN public.profiles p ON p.id=u.id WHERE u.id=$1`, [sub]);
+    FROM app_private.auth_user($1) u LEFT JOIN public.profiles p ON p.id=u.id`, [sub]);
   const row = rows[0];
   if (!row) throw new AppError(401, 'unauthorized');
   return { id: row.id, emailVerified: row.verified, complete: row.complete, suspended: row.suspended, hasProfile: row.has_profile, roles: row.roles, scopes: row.scopes };

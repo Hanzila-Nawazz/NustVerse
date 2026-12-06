@@ -27,10 +27,16 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
   const empty={params:{},query:{},body:undefined};
   const page={page:1,per_page:20};
   const adminId='33333333-3333-4333-8333-333333333333';
-  it('keeps browser/denied roles closed and rejects auth-table writes',async()=>{
+  it('uses the Auth lookup while direct Auth access and browser access are denied',async()=>{
     const denied=new Pool({connectionString:fixtureUrl('API_DENIED_DATABASE_URL','api_denied')});
-    try{await expect(denied.query('SELECT id FROM public.profiles')).rejects.toHaveProperty('code','42501');}finally{await denied.end();}
+    try{
+      await expect(denied.query('SELECT id FROM public.profiles')).rejects.toHaveProperty('code','42501');
+      await expect(denied.query('SELECT id FROM app_private.auth_user($1)',[id])).rejects.toHaveProperty('code','42501');
+    }finally{await denied.end();}
+    await expect(getPool().query('SELECT id FROM auth.users WHERE id=$1',[id])).rejects.toHaveProperty('code','42501');
     await expect(getPool().query("UPDATE auth.users SET email='private@example.test' WHERE id=$1",[id])).rejects.toHaveProperty('code','42501');
+    await expect(loadActor(getPool(),id)).resolves.toMatchObject({id,emailVerified:true});
+    await expect(loadActor(getPool(),'ffffffff-1111-4111-8111-333333333333')).rejects.toMatchObject({status:401});
     const grants=await getPool().query("SELECT has_table_privilege('anon','public.profiles','SELECT') AS allowed");expect(grants.rows[0].allowed).toBe(false);
   });
   it('onboards through active hierarchy, assigns Student and enforces one batch correction under a race',async()=>{

@@ -9,7 +9,7 @@ requireReviewer(tx,actor,resourceId):Promise<void>; invalidateActor(id):Promise<
 Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub and supported algorithm allowlist.
 JWKS via configured URL with jose remote key set and bounded timeout, cache rotation with unknown-kid refresh.
 Only APP_ENV=local allows explicit HS256 secret; never accept alg none or use HS secret as asymmetric key.
-Always check auth.users.email_confirmed_at and current profile/roles from DB. No role from user_metadata or
+Always check email_confirmed_at via app_private.auth_user(sub) and read current profile/roles from DB. No role from user_metadata or
 raw Kong consumer headers. Token allows absent profile/unverified/suspended for self state/logout only.
 Verified requires confirmed email and no suspension, even before profile completion. Student also requires
 programme_id/admission_year and active student role. Appeal allows suspended existing verified profile.

@@ -21,7 +21,7 @@ import (
 )
 
 type integrationFixture struct {
-	pool                                               *db.Pool
+	pool, runtimePool                                  *db.Pool
 	user, moderator, offering, kind, course, programme uuid.UUID
 }
 
@@ -45,7 +45,13 @@ func integration(t *testing.T) integrationFixture {
 	if e != nil {
 		t.Fatal(e)
 	}
-	f := integrationFixture{pool: pool}
+	u.User = url.User("nustverse_notification")
+	runtimePool, e := db.NewPool(context.Background(), config.DatabaseConfig{URL: u.String(), MaxConns: 4, StatementTimeout: 5 * time.Second})
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(runtimePool.Close)
+	f := integrationFixture{pool: pool, runtimePool: runtimePool}
 	conn, e := pool.Raw.Acquire(context.Background())
 	if e != nil {
 		t.Fatal(e)
@@ -100,7 +106,7 @@ func (f integrationFixture) assertStatus(t *testing.T, res uuid.UUID, want strin
 }
 func TestPostgresDeliveryFanoutClaimsAndDigests(t *testing.T) {
 	f := integration(t)
-	repo := NewDeliveryRepo(f.pool)
+	repo := NewDeliveryRepo(f.runtimePool)
 	ctx := context.Background()
 	res, rev, job, _ := f.resource(t, false)
 	f.exec(t, `UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1`, rev)

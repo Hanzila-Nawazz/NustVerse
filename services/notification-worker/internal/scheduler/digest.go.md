@@ -124,7 +124,7 @@ Delegates all SQL operations to `repository.DeliveryRepository` (`services/notif
 - `public.moderator_scopes` (`user_id`, `programme_id`), `public.programme_courses` (`programme_id`, `course_id`), `public.user_roles` (`user_id`, `role_code`)
 - `public.notification_preferences` (`user_id`, `email_enabled`)
 - `public.resources` (`id`, `uploader_id`, `offering_id`, `title`), `public.course_offerings`, `public.courses`, `public.audit_log`, `public.event_outbox`
-- `public.profiles` (`id`, `display_name`, `suspended_at`) and `auth.users` (`id`, `email`, `email_confirmed_at`).
+- `public.profiles` (`id`, `display_name`, `suspended_at`) and `app_private.auth_user(uuid)` (`id`, `email`, `email_confirmed_at`).
 
 ## Error Handling
 - Invalid `SchedulerConfig` (`DigestHourLocal` outside `0..23`, invalid `DigestTimezone`) fails fast in `NewDigestScheduler` before entering the worker loop.

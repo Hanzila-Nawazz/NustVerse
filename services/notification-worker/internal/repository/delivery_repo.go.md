@@ -1,7 +1,7 @@
 # `services/notification-worker/internal/repository/delivery_repo.go`
 
 ## Purpose
-Encapsulates all PostgreSQL persistence for `notification-worker` (`NOTF1-6`, `REL3`, `20261125000200`, `20261125000400`, `20261125000600`). Handles recipient resolution (`profiles`, `auth.users`, `moderator_scopes`, `course_follows`, `notification_preferences`), idempotent `public.notifications` inbox fan-out, `public.email_deliveries` claiming with `FOR UPDATE SKIP LOCKED`, daily moderator digest enqueuing (`UNIQUE NULLS NOT DISTINCT`), and live `moderation_queue` aggregation.
+Encapsulates all PostgreSQL persistence for `notification-worker` (`NOTF1-6`, `REL3`, `20261125000200`, `20261125000400`, `20261125000600`). Handles recipient resolution (`profiles`, `app_private.auth_user(uuid)`, `moderator_scopes`, `course_follows`, `notification_preferences`), idempotent `public.notifications` inbox fan-out, `public.email_deliveries` claiming with `FOR UPDATE SKIP LOCKED`, daily moderator digest enqueuing (`UNIQUE NULLS NOT DISTINCT`), and live `moderation_queue` aggregation.
 
 
 ## Imports
@@ -93,7 +93,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
             ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS latest_reason
     FROM public.resources r
     JOIN public.profiles p ON p.id = r.uploader_id
-    JOIN auth.users u ON u.id = p.id
+    CROSS JOIN LATERAL app_private.auth_user(p.id) u
     LEFT JOIN public.notification_preferences np ON np.user_id = p.id
     JOIN public.course_offerings o ON o.id = r.offering_id
     JOIN public.courses c ON c.id = o.course_id
@@ -122,7 +122,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
     JOIN public.programme_courses pc ON pc.programme_id = s.programme_id
     JOIN public.user_roles ur ON ur.user_id = s.user_id AND ur.role_code = 'moderator'
     JOIN public.profiles p ON p.id = s.user_id
-    JOIN auth.users u ON u.id = p.id
+    CROSS JOIN LATERAL app_private.auth_user(p.id) u
     WHERE pc.course_id = $1
       AND s.user_id <> $2
       AND p.suspended_at IS NULL
@@ -130,7 +130,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
       AND p.admission_year IS NOT NULL
       AND u.email_confirmed_at IS NOT NULL;
     ```
-  - `ListCourseFollowerIDs`: runs in `WithReadTx` over `public.course_follows cf JOIN public.profiles p ON p.id = cf.user_id JOIN auth.users u ON u.id = p.id` with `cf.course_id = $1 AND cf.user_id <> $2 AND p.suspended_at IS NULL AND p.programme_id IS NOT NULL AND p.admission_year IS NOT NULL AND u.email_confirmed_at IS NOT NULL`.
+  - `ListCourseFollowerIDs`: runs in `WithReadTx` over `public.course_follows cf JOIN public.profiles p ON p.id = cf.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u` with `cf.course_id = $1 AND cf.user_id <> $2 AND p.suspended_at IS NULL AND p.programme_id IS NOT NULL AND p.admission_year IS NOT NULL AND u.email_confirmed_at IS NOT NULL`.
   - Both return non-nil `[]uuid.UUID{}` on zero rows.
 - **Event Email Enqueuing (`EnqueueEmailDelivery`, `NOTF2`, `NOTF6`)**:
   - Validates `kind` in `{"changes_requested", "rejected"}` (matching `public.email_deliveries` CHECK; returns `*db.AppError` `422 validation_error` otherwise).
@@ -144,7 +144,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
        RETURNING id;
        ```
        Sets initial `attempts = 1` + 60s lease because `EventHandler` immediately attempts SMTP delivery. If `pgx.ErrNoRows` (already inserted by an earlier delivery), returns `(nil, nil)`.
-    3. Hydrates and returns `*EmailJob` joining `profiles`, `auth.users`, `event_outbox`, `resources`, `course_offerings`, `courses`, and latest `audit_log` reason.
+    3. Hydrates and returns `*EmailJob` joining `profiles`, `app_private.auth_user(uuid)`, `event_outbox`, `resources`, `course_offerings`, `courses`, and latest `audit_log` reason.
 - **Concurrent Email Claiming & State Updates (`ClaimDueEmailDeliveries`, `MarkEmailSent`, `ScheduleEmailRetry`, `SuppressEmailDelivery`, `MarkEmailTerminalFailure`)**:
   - `ClaimDueEmailDeliveries`: runs in `WithTx`, binding `pgtype.Interval{Microseconds: lease.Microseconds(), Valid: true}` (`lease > 0`) and claiming due rows via `email_deliveries_pending_idx`:
     ```sql
@@ -169,7 +169,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
            r.id AS resource_id, r.title AS resource_title, c.code AS course_code, al.reason
     FROM updated upd
     JOIN public.profiles p ON p.id = upd.user_id
-    JOIN auth.users u ON u.id = p.id
+    CROSS JOIN LATERAL app_private.auth_user(p.id) u
     LEFT JOIN public.notification_preferences np ON np.user_id = upd.user_id
     LEFT JOIN public.event_outbox e ON e.id = upd.event_id
     LEFT JOIN public.resources r ON r.id = e.entity_id AND e.topic = 'resource.status_changed'
@@ -197,7 +197,7 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
     JOIN public.moderator_scopes s ON s.programme_id = pc.programme_id
     JOIN public.user_roles ur ON ur.user_id = s.user_id AND ur.role_code = 'moderator'
     JOIN public.profiles p ON p.id = s.user_id
-    JOIN auth.users u ON u.id = p.id
+    CROSS JOIN LATERAL app_private.auth_user(p.id) u
     LEFT JOIN public.notification_preferences np ON np.user_id = s.user_id
     WHERE r.uploader_id <> s.user_id
       AND p.suspended_at IS NULL
@@ -213,12 +213,12 @@ func NewDeliveryRepo(pool *db.Pool) *DeliveryRepo
 
 ## DB Tables & Columns Touched
 - Reads/writes `public.notifications` (`id`, `user_id`, `event_id`, `kind`, `created_at`, `read_at`), `public.email_deliveries` (`id`, `user_id`, `event_id`, `kind`, `digest_date`, `attempts`, `available_at`, `sent_at`, `last_error`).
-- Reads `public.notification_preferences` (`user_id`, `email_enabled`), `public.course_follows` (`user_id`, `course_id`), `public.moderator_scopes` (`user_id`, `programme_id`), `public.programme_courses` (`programme_id`, `course_id`), `public.user_roles` (`user_id`, `role_code`), `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `suspended_at`), `auth.users` (`id`, `email`, `email_confirmed_at`), `public.resources` (`id`, `uploader_id`, `offering_id`, `title`), `public.course_offerings` (`id`, `course_id`), `public.courses` (`id`, `code`, `title`), `public.moderation_queue` (`resource_id`, `course_id`, `pending_since`, `escalation_at`), `public.event_outbox` (`id`, `topic`, `entity_id`, `payload`), `public.audit_log` (`id`, `entity_type`, `entity_id`, `reason`, `created_at`).
+- Reads `public.notification_preferences` (`user_id`, `email_enabled`), `public.course_follows` (`user_id`, `course_id`), `public.moderator_scopes` (`user_id`, `programme_id`), `public.programme_courses` (`programme_id`, `course_id`), `public.user_roles` (`user_id`, `role_code`), `public.profiles` (`id`, `display_name`, `programme_id`, `admission_year`, `suspended_at`), `app_private.auth_user(uuid)` (`id`, `email`, `email_confirmed_at`), `public.resources` (`id`, `uploader_id`, `offering_id`, `title`), `public.course_offerings` (`id`, `course_id`), `public.courses` (`id`, `code`, `title`), `public.moderation_queue` (`resource_id`, `course_id`, `pending_since`, `escalation_at`), `public.event_outbox` (`id`, `topic`, `entity_id`, `payload`), `public.audit_log` (`id`, `entity_type`, `entity_id`, `reason`, `created_at`).
 
 ## Error Handling
 - Maps PostgreSQL errors via `db.MapPGError(err)` (`40001`/`40P01` -> retryable `503`, `23503`/`23514` -> `422 validation_error`) so consumers and schedulers retry transient errors on the next poll or NATS redelivery.
 - Respects all `email_deliveries` check constraints (`event_id IS NOT NULL AND digest_date IS NULL` for `changes_requested`/`rejected`; `digest_date IS NOT NULL AND event_id IS NULL` for `moderator_digest`).
-- Never prints or logs `auth.users.email` or email contents (`SEC7`, `SEC8`).
+- Never prints or logs recipient email addresses or email contents (`SEC7`, `SEC8`).
 
 ## Config / Env Vars
 - None directly; receives `*db.Pool` configured by `services/notification-worker/cmd/worker/main.go`.
@@ -240,7 +240,7 @@ Digest counts also recheck active moderator role, profile eligibility and curren
 ClaimDueEmailDeliveries terminates expired attempts >=5 with infinity availability after a final-attempt crash.
 WithAttempt fences completion/retry/suppression against a later claim. Mutable delivery writes use the claimed
 attempt where supplied. Internal transactionStore permits unit injection without changing public constructors.
-Tagged integration uses fresh full-migration disposable databases and synthetic Auth fixture columns only.
+Tagged integration replays all migrations against a fresh disposable database and uses the restricted notification role with Auth schema usage revoked.
 
 ## Runtime settings
 

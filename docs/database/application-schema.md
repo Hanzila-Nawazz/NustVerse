@@ -19,6 +19,9 @@ The local database holds the academic catalogue and the records that support the
 | 20261129000100-20261129000300 | Restricted runtime grants, catalogue locks and managed Auth RLS reads |
 | 20261129000400 | Verified email-domain school lock, typed school requests and audited overrides |
 | 20261206000100 | Typed runtime settings, restricted patch function, audit/outbox and SQL policy integration |
+| 20261206000200 | Content moderation jobs and revision scores |
+| 20261206000300 | Private Supabase signup hook |
+| 20261206000400 | Private runtime Auth lookup and active-student check |
 
 ## How the records connect
 
@@ -65,10 +68,11 @@ Forward migrations20261129000100-20261129000300 supply nonowner Next, scanner an
 They do not change application tables or columns. The trusted-server model uses explicit table/column
 grants and service-only RLS policies; every HTTP operation still binds its verified actor in Next.
 API cannot mark scans passed, scanner has no Auth/profile access, and notification cannot mutate resources.
-Official GoTrue enables Auth RLS, so server identity reads have SELECT-only policies and only the
-id/email/email_confirmed_at columns. Password/token fields and Auth mutation stay inaccessible to these roles.
+Migration `20261206000400` moves runtime identity reads behind the private by-ID function
+`app_private.auth_user(uuid)`. It returns only ID, email, and confirmation timestamp to the API and
+notification roles. The function runs as `postgres` with an empty search path. The active-student
+helper retains invoker privileges and calls this lookup.
 See [runtime permissions](../../infra/postgres/RUNTIME-ACCESS.md) and [local stack](../../infra/README.md).
-These migrations are verified/applied only to the separate local Compose stack in this phase, not hosted Supabase.
 
 ## Verified-domain school enforcement - 29 November 2026
 Migration 20261129000400_lock_profile_school_to_email_domain.sql adds school_change to support_requests.category, requested_school_id (FK schools), internal school_change_domain (verified domain captured by trigger), a payload/category constraint and one-pending-school-request unique index. Request school/domain/user/reason are immutable after submission.

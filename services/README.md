@@ -30,13 +30,13 @@ scripts/test-go-workers.sh
 
 The first script builds, formats/vets, tests with the race detector and enforces 60% coverage separately
 for all three modules. The second creates fresh PostgreSQL 17.12 and NATS 2.10 containers on random
-loopback ports, replays all 12 immutable migrations, and runs tagged integration plus unit tests. It
+loopback ports, replays all versioned migrations, and runs tagged integration plus unit tests. It
 creates no shared volumes and removes its containers on exit. Each worker gets a fresh test database.
-Synthetic `auth.users` fixture columns exercise worker joins only; this does not test Supabase Auth.
+Each repository connects as its runtime role with Auth schema usage revoked. The notification worker
+resolves synthetic recipients through `app_private.auth_user(uuid)`. The Compose flow suite covers real GoTrue.
 Tagged integration refuses non-loopback URLs and databases other than `nustverse_workers_test`.
 ClamAV and SMTP protocol tests use in-process loopback servers; no live SMTP or hosted service is used.
-Actual ClamAV signatures, MinIO permissions, complete API integration, throughput and recovery/load
-acceptance still need local stack validation. The Next application remains blueprint-only.
+Run the local Compose acceptance suite for ClamAV signatures, MinIO permissions and complete API flows.
 
 Each Dockerfile uses the `services/` build context, GOWORK=off and a nonroot Alpine runtime with CA/tzdata.
 For a separately requested image check, build one image at a time, then run `docker image prune -f`.

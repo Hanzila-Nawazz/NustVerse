@@ -26,10 +26,10 @@ Docker images are intentionally not built by the unit suite. Build only one imag
 
 Copy `.env.example` to ignored `.env.local` and supply process-specific credentials. Leave unused optional
 settings unset. Use a restricted database login, never `postgres`, `supabase_admin` or a service-role key.
-All 12 existing migrations remain unchanged. Runtime grants are still closed and require an approved
-forward migration before real database integration. The fixture grants below do not approve runtime access.
-The API needs a minimal `auth.users(id,email,email_confirmed_at)` projection plus its operation-specific
-public tables, invoker helpers and triggers.
+Apply the migrations through `20261206000400` before starting the API. The restricted
+`nustverse_api` role reads identity fields via `app_private.auth_user(uuid)` and uses the existing
+application table, helper and trigger privileges. Its runtime connection works without usage on the
+managed Auth schema.
 
 JWTs use exact configured issuer/audience and asymmetric JWKS, or explicitly local HS256. Platform roles
 and suspension state are read from PostgreSQL. Writes lock the actor profile and recheck state in the same

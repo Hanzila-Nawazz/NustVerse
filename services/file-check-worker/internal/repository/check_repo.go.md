@@ -235,8 +235,9 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
 WithAttempt(ctx, attempts) carries the claimed attempt into heartbeat, completion, requeue and failure writes.
 ErrLeaseLost rejects expired or superseded attempts before mutations; job and resource locks serialize final
 transitions. Repository pool fields use an internal transactionStore interface for unit injection, while public
-constructors still accept *db.Pool. Tagged local integration replays all 12 migrations with synthetic auth.users
-fixture columns, and checks claiming, duplicate rollback/rejection, title flags, retries, events and recovery.
+constructors still accept *db.Pool. Tagged local integration replays all migrations with synthetic Auth fixture
+columns and uses the restricted scanner role with Auth schema usage revoked. It checks claiming, duplicate
+rollback/rejection, title flags, retries, events and recovery.
 
 Infra acceptance correction: passed files persist the adapter-provided clean storage_container in the same
 transaction as clean status/hash. Reject blank containers. This makes later removal delete actual clean bytes.

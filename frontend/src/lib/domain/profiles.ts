@@ -17,9 +17,9 @@ async function ownProfile(tx: PoolClient, actor: Actor): Promise<MyProfile> {
       WHERE e.domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL) AS locked_school_id,
     ARRAY(SELECT DISTINCT o.school_id FROM public.school_change_overrides o WHERE o.user_id=u.id
       AND o.email_domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL) AS approved_school_ids
-    FROM auth.users u LEFT JOIN public.profiles p ON p.id=u.id
+    FROM app_private.auth_user($1) u LEFT JOIN public.profiles p ON p.id=u.id
     LEFT JOIN public.programmes g ON g.id=p.programme_id LEFT JOIN public.schools s ON s.id=g.school_id
-    LEFT JOIN public.campuses c ON c.id=s.campus_id LEFT JOIN public.profile_directory d ON d.id=u.id WHERE u.id=$1`, [actor.id]);
+    LEFT JOIN public.campuses c ON c.id=s.campus_id LEFT JOIN public.profile_directory d ON d.id=u.id`, [actor.id]);
   if (!rows[0]) throw new AppError(401, 'unauthorized');
   return omitNulls({ ...rows[0], id: actor.id, email_verified: actor.emailVerified, has_profile: actor.hasProfile, is_profile_complete: actor.complete, is_suspended: actor.suspended, roles: actor.roles, moderator_scopes: actor.scopes }) as MyProfile;
 }

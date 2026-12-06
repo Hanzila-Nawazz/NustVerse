@@ -7,7 +7,7 @@ RequestContext contains requestId, verified Actor (unless public), abort signal 
 raw request/cookies are never stored globally. Import shared DTOs/validation, db transaction helpers,
 Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serialization.
 
-- `getMyProfile` (GET /api/v1/me/profile): Read own auth.users email/confirmation and public.profiles, user_roles, moderator_scopes; absence of profile returns onboarding state, never creates a row on GET. Return 200 MyProfile. Jobs: none.
+- `getMyProfile` (GET /api/v1/me/profile) reads the actor's email and confirmation via app_private.auth_user(actor.id), plus public.profiles, user_roles and moderator_scopes. An absent profile returns onboarding state without creating a row. Return 200 MyProfile. Jobs: none.
 - `upsertMyProfile` (PUT /api/v1/me/profile): Upsert own public.profiles after hierarchy/active programme validation. Programme and admission_year required at initial completion. Do not accept roles, suspensions or batch_self_changes. Existing admission_year changes use change_own_batch, never overwrite through upsert. Return 200 MyProfile. Jobs: none.
 - `changeOwnBatch` (POST /api/v1/me/batch): Call app_private.change_own_batch(actor_id,new_year); one self-change, repeat same value is idempotent, further corrections use support. Return 200 MyProfile. Jobs: none.
 - `getPublicProfile` (GET /api/v1/users/{id}): Select public.profile_directory with published upload/helpful aggregates; section/residence follow visibility; never expose email. Published uploads are listed by GET /api/v1/users/{id}/resources. Return 200 PublicProfile. Jobs: none.

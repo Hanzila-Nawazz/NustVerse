@@ -78,7 +78,7 @@ const eligibleUser = `p.suspended_at IS NULL AND p.programme_id IS NOT NULL AND 
 
 func (r *DeliveryRepo) LoadResourceContext(ctx context.Context, id uuid.UUID) (res ResourceContext, found bool, err error) {
 	err = r.pool.WithReadTx(ctx, func(tx pgx.Tx) error {
-		e := tx.QueryRow(ctx, `SELECT r.id,r.status,r.current_revision_id,coalesce(r.title,''),r.uploader_id,p.display_name,u.email,coalesce(np.email_enabled,true),o.course_id,c.code,c.title,r.offering_id,(SELECT a.reason FROM public.audit_log a WHERE a.entity_type='resource' AND a.entity_id=r.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) FROM public.resources r JOIN public.profiles p ON p.id=r.uploader_id JOIN auth.users u ON u.id=p.id LEFT JOIN public.notification_preferences np ON np.user_id=p.id JOIN public.course_offerings o ON o.id=r.offering_id JOIN public.courses c ON c.id=o.course_id WHERE r.id=$1 AND `+eligibleUser, id).Scan(&res.ResourceID, &res.Status, &res.RevisionID, &res.Title, &res.UploaderID, &res.UploaderName, &res.UploaderEmail, &res.UploaderEmailEnabled, &res.CourseID, &res.CourseCode, &res.CourseTitle, &res.OfferingID, &res.LatestReason)
+		e := tx.QueryRow(ctx, `SELECT r.id,r.status,r.current_revision_id,coalesce(r.title,''),r.uploader_id,p.display_name,u.email,coalesce(np.email_enabled,true),o.course_id,c.code,c.title,r.offering_id,(SELECT a.reason FROM public.audit_log a WHERE a.entity_type='resource' AND a.entity_id=r.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) FROM public.resources r JOIN public.profiles p ON p.id=r.uploader_id CROSS JOIN LATERAL app_private.auth_user(p.id) u LEFT JOIN public.notification_preferences np ON np.user_id=p.id JOIN public.course_offerings o ON o.id=r.offering_id JOIN public.courses c ON c.id=o.course_id WHERE r.id=$1 AND `+eligibleUser, id).Scan(&res.ResourceID, &res.Status, &res.RevisionID, &res.Title, &res.UploaderID, &res.UploaderName, &res.UploaderEmail, &res.UploaderEmailEnabled, &res.CourseID, &res.CourseCode, &res.CourseTitle, &res.OfferingID, &res.LatestReason)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
 		}
@@ -92,7 +92,7 @@ func (r *DeliveryRepo) CreateInboxNotifications(ctx context.Context, event uuid.
 		return 0, nil
 	}
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, `INSERT INTO public.notifications(user_id,event_id,kind) SELECT DISTINCT uid,$2::uuid,$3::text FROM unnest($1::uuid[]) uid JOIN public.profiles p ON p.id=uid JOIN auth.users u ON u.id=p.id WHERE `+eligibleUser+` ON CONFLICT(user_id,event_id,kind) DO NOTHING`, users, event, kind)
+		tag, e := tx.Exec(ctx, `INSERT INTO public.notifications(user_id,event_id,kind) SELECT DISTINCT uid,$2::uuid,$3::text FROM unnest($1::uuid[]) uid JOIN public.profiles p ON p.id=uid CROSS JOIN LATERAL app_private.auth_user(p.id) u WHERE `+eligibleUser+` ON CONFLICT(user_id,event_id,kind) DO NOTHING`, users, event, kind)
 		count = tag.RowsAffected()
 		return e
 	})
@@ -118,14 +118,14 @@ func (r *DeliveryRepo) listIDs(ctx context.Context, q string, course, exclude uu
 	return ids, mapped(err)
 }
 func (r *DeliveryRepo) ListScopedModeratorIDs(ctx context.Context, course, exclude uuid.UUID) ([]uuid.UUID, error) {
-	return r.listIDs(ctx, `SELECT DISTINCT s.user_id FROM public.moderator_scopes s JOIN public.programme_courses pc ON pc.programme_id=s.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id JOIN auth.users u ON u.id=p.id WHERE pc.course_id=$1 AND s.user_id<>$2 AND `+eligibleUser, course, exclude)
+	return r.listIDs(ctx, `SELECT DISTINCT s.user_id FROM public.moderator_scopes s JOIN public.programme_courses pc ON pc.programme_id=s.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u WHERE pc.course_id=$1 AND s.user_id<>$2 AND `+eligibleUser, course, exclude)
 }
 func (r *DeliveryRepo) ListCourseFollowerIDs(ctx context.Context, course, exclude uuid.UUID) ([]uuid.UUID, error) {
-	return r.listIDs(ctx, `SELECT cf.user_id FROM public.course_follows cf JOIN public.profiles p ON p.id=cf.user_id JOIN auth.users u ON u.id=p.id WHERE cf.course_id=$1 AND cf.user_id<>$2 AND `+eligibleUser, course, exclude)
+	return r.listIDs(ctx, `SELECT cf.user_id FROM public.course_follows cf JOIN public.profiles p ON p.id=cf.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u WHERE cf.course_id=$1 AND cf.user_id<>$2 AND `+eligibleUser, course, exclude)
 }
 
 const emailColumns = `d.id,d.user_id,coalesce(u.email,''),p.display_name,(` + eligibleUser + ` AND coalesce(np.email_enabled,true)) AS email_enabled,d.event_id,d.kind,d.digest_date,d.attempts,r.id,r.title,c.code,al.reason,CASE WHEN e.payload->>'revision_id' IS NOT NULL THEN (e.payload->>'revision_id')::uuid END`
-const emailJoins = ` JOIN public.profiles p ON p.id=d.user_id JOIN auth.users u ON u.id=p.id LEFT JOIN public.notification_preferences np ON np.user_id=d.user_id LEFT JOIN public.event_outbox e ON e.id=d.event_id LEFT JOIN public.resources r ON r.id=e.entity_id AND e.topic='resource.status_changed' LEFT JOIN public.course_offerings o ON o.id=r.offering_id LEFT JOIN public.courses c ON c.id=o.course_id LEFT JOIN LATERAL(SELECT a.reason FROM public.audit_log a WHERE a.entity_type='resource' AND a.entity_id=r.id AND a.action=e.payload->>'to' AND a.created_at<=e.created_at ORDER BY a.created_at DESC,a.id DESC LIMIT 1) al ON r.id IS NOT NULL `
+const emailJoins = ` JOIN public.profiles p ON p.id=d.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u LEFT JOIN public.notification_preferences np ON np.user_id=d.user_id LEFT JOIN public.event_outbox e ON e.id=d.event_id LEFT JOIN public.resources r ON r.id=e.entity_id AND e.topic='resource.status_changed' LEFT JOIN public.course_offerings o ON o.id=r.offering_id LEFT JOIN public.courses c ON c.id=o.course_id LEFT JOIN LATERAL(SELECT a.reason FROM public.audit_log a WHERE a.entity_type='resource' AND a.entity_id=r.id AND a.action=e.payload->>'to' AND a.created_at<=e.created_at ORDER BY a.created_at DESC,a.id DESC LIMIT 1) al ON r.id IS NOT NULL `
 
 type rowScanner interface{ Scan(...any) error }
 
@@ -139,7 +139,7 @@ func (r *DeliveryRepo) EnqueueEmailDelivery(ctx context.Context, user, event uui
 	}
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		var id uuid.UUID
-		e := tx.QueryRow(ctx, `INSERT INTO public.email_deliveries(user_id,event_id,kind,attempts,available_at) SELECT p.id,$2,$3,1,now()+interval '60 seconds' FROM public.profiles p JOIN auth.users u ON u.id=p.id LEFT JOIN public.notification_preferences np ON np.user_id=p.id WHERE p.id=$1 AND `+eligibleUser+` AND coalesce(np.email_enabled,true) ON CONFLICT(user_id,kind,event_id,digest_date) DO NOTHING RETURNING id`, user, event, kind).Scan(&id)
+		e := tx.QueryRow(ctx, `INSERT INTO public.email_deliveries(user_id,event_id,kind,attempts,available_at) SELECT p.id,$2,$3,1,now()+interval '60 seconds' FROM public.profiles p CROSS JOIN LATERAL app_private.auth_user(p.id) u LEFT JOIN public.notification_preferences np ON np.user_id=p.id WHERE p.id=$1 AND `+eligibleUser+` AND coalesce(np.email_enabled,true) ON CONFLICT(user_id,kind,event_id,digest_date) DO NOTHING RETURNING id`, user, event, kind).Scan(&id)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
 		}
@@ -216,7 +216,7 @@ func (r *DeliveryRepo) MarkEmailTerminalFailure(ctx context.Context, id uuid.UUI
 }
 func (r *DeliveryRepo) EnqueueDailyModeratorDigests(ctx context.Context, date time.Time) (count int, err error) {
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, `INSERT INTO public.email_deliveries(user_id,event_id,kind,digest_date) SELECT DISTINCT s.user_id,NULL::uuid,'moderator_digest',$1::date FROM public.moderation_queue q JOIN public.resources r ON r.id=q.resource_id JOIN public.programme_courses pc ON pc.course_id=q.course_id JOIN public.moderator_scopes s ON s.programme_id=pc.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id JOIN auth.users u ON u.id=p.id LEFT JOIN public.notification_preferences np ON np.user_id=s.user_id WHERE r.uploader_id<>s.user_id AND `+eligibleUser+` AND coalesce(np.email_enabled,true) ON CONFLICT(user_id,kind,event_id,digest_date) DO NOTHING`, date)
+		tag, e := tx.Exec(ctx, `INSERT INTO public.email_deliveries(user_id,event_id,kind,digest_date) SELECT DISTINCT s.user_id,NULL::uuid,'moderator_digest',$1::date FROM public.moderation_queue q JOIN public.resources r ON r.id=q.resource_id JOIN public.programme_courses pc ON pc.course_id=q.course_id JOIN public.moderator_scopes s ON s.programme_id=pc.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u LEFT JOIN public.notification_preferences np ON np.user_id=s.user_id WHERE r.uploader_id<>s.user_id AND `+eligibleUser+` AND coalesce(np.email_enabled,true) ON CONFLICT(user_id,kind,event_id,digest_date) DO NOTHING`, date)
 		count = int(tag.RowsAffected())
 		return e
 	})
@@ -224,7 +224,7 @@ func (r *DeliveryRepo) EnqueueDailyModeratorDigests(ctx context.Context, date ti
 }
 func (r *DeliveryRepo) LoadModeratorDigestCounts(ctx context.Context, user uuid.UUID) (pending, escalated int, err error) {
 	err = r.pool.WithReadTx(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT count(DISTINCT q.resource_id),count(DISTINCT q.resource_id) FILTER(WHERE q.escalation_at<=now()) FROM public.moderation_queue q JOIN public.resources r ON r.id=q.resource_id JOIN public.programme_courses pc ON pc.course_id=q.course_id JOIN public.moderator_scopes s ON s.programme_id=pc.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id JOIN auth.users u ON u.id=p.id LEFT JOIN public.notification_preferences np ON np.user_id=p.id WHERE s.user_id=$1 AND r.uploader_id<>$1 AND `+eligibleUser+` AND coalesce(np.email_enabled,true)`, user).Scan(&pending, &escalated)
+		return tx.QueryRow(ctx, `SELECT count(DISTINCT q.resource_id),count(DISTINCT q.resource_id) FILTER(WHERE q.escalation_at<=now()) FROM public.moderation_queue q JOIN public.resources r ON r.id=q.resource_id JOIN public.programme_courses pc ON pc.course_id=q.course_id JOIN public.moderator_scopes s ON s.programme_id=pc.programme_id JOIN public.user_roles ur ON ur.user_id=s.user_id AND ur.role_code='moderator' JOIN public.profiles p ON p.id=s.user_id CROSS JOIN LATERAL app_private.auth_user(p.id) u LEFT JOIN public.notification_preferences np ON np.user_id=p.id WHERE s.user_id=$1 AND r.uploader_id<>$1 AND `+eligibleUser+` AND coalesce(np.email_enabled,true)`, user).Scan(&pending, &escalated)
 	})
 	return pending, escalated, mapped(err)
 }

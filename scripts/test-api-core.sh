@@ -21,6 +21,7 @@ CREATE SCHEMA extensions;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz, confirmation_token text, confirmation_sent_at timestamptz);
 SQL
 docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'
+docker exec "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -c 'REVOKE USAGE ON SCHEMA auth FROM nustverse_api,nustverse_scanner,nustverse_notification,nustverse_content_check;'
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/domain_school_lock.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/private_signup_hook.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-core.sql" >/dev/null

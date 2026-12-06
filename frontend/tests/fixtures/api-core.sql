@@ -1,8 +1,7 @@
 -- Disposable integration fixture only. These grants are not approved runtime grants.
 CREATE ROLE api_fixture LOGIN;
 CREATE ROLE api_denied LOGIN;
-GRANT USAGE ON SCHEMA public,app_private,auth TO api_fixture,api_denied;
-GRANT SELECT(id,email,email_confirmed_at) ON auth.users TO api_fixture;
+GRANT USAGE ON SCHEMA public,app_private TO api_fixture,api_denied;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO api_fixture;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private TO api_fixture;
 DO $$ DECLARE t text; BEGIN

@@ -94,5 +94,6 @@ It runs PostgreSQL17.12, official Supabase Auth and local Mailpit alongside Kong
 Use that runbook for application integration. Its named database volume is separate from this CLI-managed stack;
 never point it at a hosted DSN or reuse CLI volumes. It replays the same immutable migration files and records
 compatible Supabase migration history with exact-source checks. Do not run both stacks as a prerequisite.
-Migrations20261129000100-20261129000300 supply restricted runtime roles and Auth visibility for this phase. Missing roles
-intentionally stop application startup; runtime processes never use owner credentials.
+The Compose stack uses restricted runtime roles. Migration `20261206000400` gives the API and notification
+worker a private identity lookup that works with Auth schema usage revoked. Runtime connections use their
+own credentials. Run `python3 infra/tests/migration_smoke.py` for disposable GoTrue migration and permission checks.

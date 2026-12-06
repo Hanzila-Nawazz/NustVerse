@@ -3,7 +3,7 @@ A student-built platform for the NUST community. The first release focuses on sh
 
 ## Development status
 
-The backend has 19 forward SQL migrations through `20261206000300`. Local Compose acceptance covers Auth, the domain school lock, live runtime settings, signed uploads, file and content checks, reviewer decisions and notifications. The AKS manifests and deployment runbook are ready for a first rollout. Production DNS/TLS, hosted Auth and mail, representative load, and backup/restore remain release checks. See the [database progress](DATABASE_PROGRESS.md).
+The backend has 20 forward SQL migrations through `20261206000400`. Local Compose acceptance covers Auth, the domain school lock, live runtime settings, signed uploads, file and content checks, reviewer decisions and notifications. The AKS manifests and deployment runbook are ready for a first rollout. Production DNS/TLS, hosted Auth and mail, representative load, and backup/restore remain release checks. See the [database progress](DATABASE_PROGRESS.md).
 
 ## Start here
 

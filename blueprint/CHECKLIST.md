@@ -6,6 +6,8 @@ Sources: AGENTS.md, PROJECT_CONTEXT.md, README.md, DATABASE_PROGRESS.md, docs/re
 docs/database/*.md and the immutable supabase/migrations/*.sql history.
 See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md).
 
+Runtime identity access follows [the private Auth lookup migration](../supabase/migrations/20261206000400_add_runtime_auth_lookup.sql.md).
+
 ## Design review
 - [x] 114 HTTP method contracts, 106 route-handler files, all paths /api/v1.
 - [x] Go workspace only pkg + file-check-worker + notification-worker.

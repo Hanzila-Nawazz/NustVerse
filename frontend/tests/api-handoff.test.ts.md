@@ -14,5 +14,9 @@ collection as a destructive automated suite. Generate endpoint method/path/guard
 
 Refresh: createSupport Postman defaults to school_change with requested_school_id={{schoolId}}.
 Validate every named Swagger body example against the runtime schema; do not emit example alongside
-examples on a media object. Preserve the 112-request inventory and validate the served school contract
+examples on a media object. Preserve the canonical requests and validate the served school contract
 in standalone smoke, including private profile fields and the shared live OpenAPI URL in Swagger.
+
+The current inventory has 116 collection requests (114 canonical operations, Swagger alias and
+direct PUT). Use the OpenAPI daily quota example for the Postman PATCH, and save named successful
+settings and queue responses in Postman. Validate those responses with the runtime output schemas.

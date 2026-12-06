@@ -41,3 +41,11 @@ in the live document so offline Swagger and generated YAML present the same alte
 ## Content checks
 
 Document private reviewer scores, metadata rechecks and approve/reject behavior for held content. Regenerate the static OpenAPI and Postman handoff.
+
+## Runtime settings and reviewer handoff
+
+Document all 114 canonical operations. Publish named settings PATCH examples for the daily quota,
+text threshold and hold action, plus moderation approval and rejection. Include synthetic successful
+responses for the settings update and both queues. Explain oldest-first ordering, live scope and
+escalation, score visibility, and the state error for requesting changes on a hold. Swagger uses
+the live registry so these descriptions and examples are shared with the YAML.

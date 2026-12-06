@@ -17,17 +17,48 @@ const guardNotes: Record<string,string> = {
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
 const operationNotes: Record<string,string> = {
+  listSettings:'Returns the full runtime registry in key order. Use value_type, default_value, and any min_value, max_value or allowed_values to build an administrator form.',
+  patchSetting:'Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values.',
+  allowedDomains:'Lists active exact email domains eligible for registration. Private school constraints are returned by GET /me/profile after verification.',
+  adminDomains:'Lists active and inactive allowed domains, with school_id when mapped.',
+  createAdminAllowedDomain:'Create an exact institution domain with an optional school mapping and a required audit reason.',
+  updateAdminAllowedDomain:'Update the school mapping or registration eligibility with a required audit reason. Use clear_school to remove the mapping. Deactivation blocks new signup and retains the school lock for existing verified accounts.',
+  submitResource:'Accepts asynchronous processing. File checks run before content screening, then the resource enters pending_review. Search and student downloads require publication.',
   editMetadata:'Editing published title or description returns the resource to processing for content checks and review. Tag-only edits stay published.',
-  moderationQueue:'Content check scores are optional and visible to eligible reviewers. A flagged item is held in pending_review with action hold until a reviewer approves or rejects it.',
-  escalated:'Includes the same content check result as the moderator queue, for administrators reviewing escalated items.',
+  moderationQueue:'Oldest pending items first, excluding your own uploads. Optional course_id and school_id filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review with action hold until approval or rejection.',
+  escalated:'Administrator-only queue of items past escalation_at. Supports the same filters and content_check result as the moderator queue.',
   moderationDetail:'Includes the current revision’s content check result when available. Missing modality scores mean no input was scored for that modality.',
-  reviewResource:'Content flags require approval or rejection. Approval publishes the held resource; rejection does not delete its files.',
+  reviewResource:'Review a held item with published or rejected. Rejection requires a reason and retains private files. A changes_requested decision on a held item returns 409 invalid_state.',
+  search:'Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. Use pagination.has_more to continue.',
+  suggestions:'Returns course and instructor suggestions using the current search.suggestion_min_chars and search.suggestion_limit settings.',
   getMyProfile:'Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id.',
   upsertMyProfile:'With a mapped verified domain, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id.',
   createSupport:'Requires an existing profile, including for suspended students. Use category school_change with requested_school_id (active school/campus) and a nonblank reason of at most 2000 characters; omit requested_year. Other categories forbid requested_school_id. One pending school request per student; duplicate intake returns 409 conflict. Requester identity is server-bound. Request details cannot be edited.',
   listMySupport:'Lists only requests owned by the current user, including requested_school_id for school_change; captured email domain and override records remain private to the server.',
   adminSupport:'Administrator queue supports category=school_change and status=pending filters; includes requested_school_id, requester_name and requester_email.',
   reviewSupport:'School approval grants a domain-bound audited override; the student then selects a programme in that school through PUT /me/profile. Approval does not change the profile, campus, programme or admission year. Rejection grants no override. Already reviewed requests return 409 invalid_state. Changed requester domain on approval returns 409 school_change_domain_changed; reject the stale pending request before submitting another. Decision reason is required for either outcome.',
+};
+const exampleId = 'eeeeeeee-1111-4111-8111-111111111111';
+const exampleTime = '2026-12-06T12:00:00Z';
+const settingExample = {
+  id:exampleId,key:'uploads.daily_limit',value_type:'integer',value:12,default_value:15,
+  min_value:1,max_value:500,description:'Daily first submissions per student',updated_by:exampleId,
+  updated_at:exampleTime,
+};
+const heldQueueItem = {
+  resource_id:exampleId,title:'Synthetic calculus notes',status:'pending_review',uploader_id:exampleId,
+  uploader_name:'Synthetic Student',course_id:exampleId,course_code:'MA101',course_title:'Calculus',
+  school_abbreviation:'TEST',resource_type_name:'Notes',content_kind:'files',file_count:1,duplicate_count:0,
+  content_check:{provider:'local',text_score:0.92,flagged:true,text_threshold:0.85,image_threshold:0.85,
+    action:'hold',checked_at:exampleTime},
+  pending_since:exampleTime,escalation_at:'2026-12-09T12:00:00Z',is_escalated:false,is_own_upload:false,
+};
+const queuePage = {page:1,per_page:20,has_more:false};
+const successExamples: Record<string, {summary:string;value:unknown}> = {
+  patchSetting:{summary:'Updated daily upload quota',value:settingExample},
+  moderationQueue:{summary:'Pending resource with a text content flag',value:{items:[heldQueueItem],pagination:queuePage}},
+  escalated:{summary:'Escalated resource with a text content flag',
+    value:{items:[{...heldQueueItem,is_escalated:true}],pagination:queuePage}},
 };
 const hookError = z.object({error:z.object({http_code:z.number().int(),message:z.string()})});
 registry.registerComponent('securitySchemes','bearerAuth',{type:'http',scheme:'bearer',bearerFormat:'JWT'});
@@ -38,8 +69,9 @@ for (const endpoint of endpoints) {
   const responseSchema = endpoint.guard === 'Hook' ? z.union([schema.responses[endpoint.status],hookError]) : schema.responses[endpoint.status];
   const body = !schema.body.safeParse(undefined).success;
   const contentType = endpoint.operationId === 'swagger' ? 'text/html' : 'application/json';
-  const responses: Record<string, { description: string; headers?: z.ZodObject; content?: Record<string,{schema: z.ZodType}> }> = {
-    [endpoint.status]: { description: endpoint.guard === 'Hook' ? 'Accepted or policy denial in error.http_code' : 'Success', ...(endpoint.status === 204 ? {} : { content:{[contentType]:{schema:responseSchema}} }) },
+  const example = successExamples[endpoint.operationId];
+  const responses: Record<string, { description: string; headers?: z.ZodObject; content?: Record<string,{schema: z.ZodType; examples?: Record<string,{summary:string;value:unknown}>}> }> = {
+    [endpoint.status]: { description: endpoint.guard === 'Hook' ? 'Accepted or policy denial in error.http_code' : 'Success', ...(endpoint.status === 204 ? {} : { content:{[contentType]:{schema:responseSchema,...(example ? {examples:{synthetic:example}} : {})}} }) },
   };
   for (const status of [400,401,403,404,405,409,413,415,422,429,500,503]) responses[status] = { description: status === 429 ? 'Rate limited; Retry-After gives seconds' : 'API error envelope; Kong may instead return {message} before the handler', content:{'application/json':{schema:endpoint.guard === 'Hook' ? hookError : endpoint.operationId === 'readyz' && status === 503 ? z.object({status:z.literal('unready')}) : ['Hook','Internal'].includes(endpoint.guard) ? apiError : publicError}} };
   responses[405].headers = z.object({Allow:z.string()});
@@ -51,6 +83,13 @@ for (const endpoint of endpoints) {
   } : endpoint.operationId === 'reviewSupport' ? {
     approve:{summary:'Grant the requested school override',value:{approve:true,reason:'School transfer verified'}},
     reject:{summary:'Reject without granting access',value:{approve:false,reason:'Transfer could not be verified'}},
+  } : endpoint.operationId === 'patchSetting' ? {
+    daily_limit:{summary:'Set uploads.daily_limit',value:{value:12,reason:'Adjust the local pilot quota'}},
+    text_threshold:{summary:'Set content_checks.text_threshold',value:{value:0.85,reason:'Use the baseline text threshold'}},
+    hold_action:{summary:'Set content_checks.action',value:{value:['hold'],reason:'Verify the configured hold policy'}},
+  } : endpoint.operationId === 'reviewResource' ? {
+    publish:{summary:'Approve and publish a pending resource',value:{decision:'published'}},
+    reject:{summary:'Reject a pending resource',value:{decision:'rejected',reason:'Content does not meet the contribution policy'}},
   } : undefined;
   registry.registerPath({
     method:endpoint.method.toLowerCase() as 'get' | 'post' | 'put', path:endpoint.path, operationId:endpoint.operationId,

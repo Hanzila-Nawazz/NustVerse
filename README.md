@@ -3,7 +3,7 @@ A student-built platform for the NUST community. The first release focuses on sh
 
 ## Development status
 
-The database schema is applied locally and privately hosted in the team's Supabase organization. The database baseline contains 12 immutable migrations; three forward runtime-access migrations wire the local backend; a fourth adds the institutional school lock and audited transfer approvals. The local deployment tests also replay later runtime, content-check and signup-hook migrations. The project owner confirmed 42 public tables, migration history, and the access checks for resources and profiles on hosted Supabase. The local backend and Auth integration now pass acceptance; hosted student signup and deployment remain separate release steps. See [database progress](DATABASE_PROGRESS.md) for the handoff.
+The backend has 19 forward SQL migrations through `20261206000300`. Local Compose acceptance covers Auth, the domain school lock, live runtime settings, signed uploads, file and content checks, reviewer decisions and notifications. The AKS manifests and deployment runbook are ready for a first rollout. Production DNS/TLS, hosted Auth and mail, representative load, and backup/restore remain release checks. See the [database progress](DATABASE_PROGRESS.md).
 
 ## Start here
 
@@ -30,7 +30,11 @@ curl --fail http://127.0.0.1:8000/api/v1/healthz
 
 Build one image at a time and keep at least 2.5 GiB free for runtime storage writes. For an existing `infra/.env.local`, run `python3 infra/init-local.py --add-content-check` to add the new worker entries. The first startup pulls missing images, initializes local Auth, replays immutable migrations, and creates private storage credentials/policies. See the [infra runbook](infra/README.md) for exact services, setup failures and disk requirements. To stop while preserving data, run `docker compose --env-file infra/.env.local -f infra/docker-compose.yml stop`. Never prune volumes.
 
-Open [Swagger UI](http://127.0.0.1:8000/api/docs), read the [API guide](docs/api/API_GUIDE.md), or import the [Postman collection](docs/api/NustVerse.postman_collection.json). The [OpenAPI YAML](docs/api/openapi.yaml) describes all 114 canonical operations. Mailpit captures local verification messages at `http://127.0.0.1:8025`. There is no application UI or client confirmation page yet. The separate [CLI database setup](docs/database/local-development.md) is for database work, not this Compose backend.
+## Frontend developer handoff
+
+- Browse the API in [local Swagger](http://127.0.0.1:8000/api/docs) or use the [OpenAPI YAML](docs/api/openapi.yaml). The contract covers 114 canonical operations. Two server-only operations return 404 at Kong.
+- Use the [API guide](docs/api/API_GUIDE.md) and import the [Postman collection](docs/api/NustVerse.postman_collection.json) for registration, profile onboarding, signed uploads, runtime settings and moderator review. Mailpit captures local confirmation messages at `http://127.0.0.1:8025`. The future client supplies the confirmation page and calls `POST /api/v1/auth/verify`.
+- Students see processing, review and publication states. Reviewers see content flags and scores in their queue. Administrators manage registration domains and typed settings, including content thresholds. A held submission needs approval or rejection. A published title or description edit returns through content screening and review.
 
 For a fresh development stack, `python3 infra/tests/smoke.py` creates synthetic catalogue/accounts, bootstraps an audited test reviewer and exercises Auth plus a real upload lifecycle. It retains synthetic data and takes over ten minutes at the normal upload expiry. It is a development acceptance command, not a production seed. Without it, provision approved local catalogue/domain records before signing up. Source-only API checks need no running services:
 
@@ -69,14 +73,10 @@ npm run test:smoke
 
 Work on a feature branch and open a pull request for a teammate to review before merging into `main`. Keep each change focused and describe its purpose and verification. Never commit secrets or real student data.
 
-Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory contains the complete API-only Next.js backend and retained blueprints. The services/ directory contains the NATS workers and [shared Go library](services/pkg/README.md). See the [worker runbook](services/README.md). The [API runbook](frontend/README.md) documents the implemented backend and local verification and its local checks.
+Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory contains the complete API-only Next.js backend and retained blueprints. The services/ directory contains the NATS workers and [shared Go library](services/pkg/README.md). See the [worker runbook](services/README.md). The [API runbook](frontend/README.md) documents server setup and local checks.
 
-## Approved API architecture
-Backend only: Kong -> Next.js route handlers in frontend/src/app/api/v1 -> Supabase PostgreSQL/Auth,
-with Redis, private MinIO and NATS-fed Go file-check and notification workers plus a Python content-check worker. No UI. Older NestJS/Go HTTP
-blueprints are superseded by the owner decision of 28 November 2026.
-See [endpoint inventory](blueprint/ENDPOINTS.md), [implementation checklist](blueprint/CHECKLIST.md)
-and [architecture reconciliation](blueprint/CONSISTENCY.md). Markdown sibling files define future code;
-checked blueprint targets are design coverage, not passing runtime implementation.
+## Backend architecture
 
-Local backend containers and offline infrastructure checks: [infra runbook](infra/README.md).
+Kong verifies protected requests and applies IP limits. Next.js serves all application HTTP routes from `frontend/src/app/api/v1`, checks database roles, and signs MinIO transfers. Supabase supplies Auth and PostgreSQL, with Redis for shared rate limits and cached settings. The Go file-check worker, Python content-check worker and Go notification worker consume durable work over NATS JetStream. Students can download published files through expiring clean-object URLs. Scoped reviewers can preview checked files before publication. The backend ships without an application UI.
+
+The [AKS deployment runbook](docs/deploy/AZURE_AKS.md) covers separate API and signed-files HTTPS hosts, persistent in-cluster MinIO, private services and nightly Blob snapshots. For local containers and offline checks, use the [infra runbook](infra/README.md). See the [endpoint inventory](blueprint/ENDPOINTS.md) and [implementation checklist](blueprint/CHECKLIST.md) for scope and evidence.

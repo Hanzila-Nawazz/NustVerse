@@ -54,7 +54,8 @@ paths:
       tags:
         - auth
       summary: allowedDomains
-      description: "AUTH1.  Guard: Public. "
+      description: "AUTH1. Lists active exact email domains eligible for registration. Private school constraints are returned
+        by GET /me/profile after verification. Guard: Public. "
       security: []
       responses:
         "200":
@@ -8493,7 +8494,9 @@ paths:
       tags:
         - resources
       summary: submitResource
-      description: "UPL1-8 CHK1-7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL1-8 CHK1-7. Accepts asynchronous processing. File checks run before content screening, then the
+        resource enters pending_review. Search and student downloads require publication. Guard: Owner. Student
+        requirements plus ownership and resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -10422,7 +10425,9 @@ paths:
       tags:
         - search
       summary: search
-      description: "SRCH1-9 PER1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in
+        pagination.per_page. Use pagination.has_more to continue. Guard: Student. Verified email, active account,
+        complete academic profile and student role."
       security:
         - bearerAuth: []
       parameters:
@@ -10732,7 +10737,9 @@ paths:
       tags:
         - search
       summary: suggestions
-      description: "SRCH7.  Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "SRCH7. Returns course and instructor suggestions using the current search.suggestion_min_chars and
+        search.suggestion_limit settings. Guard: Student. Verified email, active account, complete academic profile and
+        student role."
       security:
         - bearerAuth: []
       parameters:
@@ -11984,10 +11991,10 @@ paths:
       tags:
         - moderation
       summary: moderationQueue
-      description: "MOD1-2 MOD7. Content check scores are optional and visible to eligible reviewers. A flagged item is held
-        in pending_review with action hold until a reviewer approves or rejects it. Guard: Reviewer. Student
-        requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per
-        operation; self-approval is forbidden."
+      description: "MOD1-2 MOD7. Oldest pending items first, excluding your own uploads. Optional course_id and school_id
+        filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review
+        with action hold until approval or rejection. Guard: Reviewer. Student requirements plus administrator role or a
+        current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -12022,6 +12029,40 @@ paths:
           description: Success
           content:
             application/json:
+              examples:
+                synthetic:
+                  summary: Pending resource with a text content flag
+                  value:
+                    items:
+                      - resource_id: eeeeeeee-1111-4111-8111-111111111111
+                        title: Synthetic calculus notes
+                        status: pending_review
+                        uploader_id: eeeeeeee-1111-4111-8111-111111111111
+                        uploader_name: Synthetic Student
+                        course_id: eeeeeeee-1111-4111-8111-111111111111
+                        course_code: MA101
+                        course_title: Calculus
+                        school_abbreviation: TEST
+                        resource_type_name: Notes
+                        content_kind: files
+                        file_count: 1
+                        duplicate_count: 0
+                        content_check: &a1
+                          provider: local
+                          text_score: 0.92
+                          flagged: true
+                          text_threshold: 0.85
+                          image_threshold: 0.85
+                          action: hold
+                          checked_at: 2026-12-06T12:00:00Z
+                        pending_since: 2026-12-06T12:00:00Z
+                        escalation_at: 2026-12-09T12:00:00Z
+                        is_escalated: false
+                        is_own_upload: false
+                    pagination: &a2
+                      page: 1
+                      per_page: 20
+                      has_more: false
               schema:
                 type: object
                 properties:
@@ -12792,9 +12833,10 @@ paths:
       tags:
         - moderation
       summary: reviewResource
-      description: "MOD3-7 ADM4. Content flags require approval or rejection. Approval publishes the held resource; rejection
-        does not delete its files. Guard: Reviewer. Student requirements plus administrator role or a current scoped
-        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD3-7 ADM4. Review a held item with published or rejected. Rejection requires a reason and retains
+        private files. A changes_requested decision on a held item returns 409 invalid_state. Guard: Reviewer. Student
+        requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per
+        operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -12808,6 +12850,16 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              publish:
+                summary: Approve and publish a pending resource
+                value:
+                  decision: published
+              reject:
+                summary: Reject a pending resource
+                value:
+                  decision: rejected
+                  reason: Content does not meet the contribution policy
             schema:
               type: object
               properties:
@@ -12826,9 +12878,6 @@ paths:
               required:
                 - decision
               additionalProperties: false
-            example:
-              decision: published
-              reason: Synthetic example for local development
       responses:
         "200":
           description: Success
@@ -13117,8 +13166,8 @@ paths:
       tags:
         - admin
       summary: escalated
-      description: "MOD7. Includes the same content check result as the moderator queue, for administrators reviewing
-        escalated items. Guard: Admin. Student requirements plus administrator role."
+      description: "MOD7. Administrator-only queue of items past escalation_at. Supports the same filters and content_check
+        result as the moderator queue. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13153,6 +13202,30 @@ paths:
           description: Success
           content:
             application/json:
+              examples:
+                synthetic:
+                  summary: Escalated resource with a text content flag
+                  value:
+                    items:
+                      - resource_id: eeeeeeee-1111-4111-8111-111111111111
+                        title: Synthetic calculus notes
+                        status: pending_review
+                        uploader_id: eeeeeeee-1111-4111-8111-111111111111
+                        uploader_name: Synthetic Student
+                        course_id: eeeeeeee-1111-4111-8111-111111111111
+                        course_code: MA101
+                        course_title: Calculus
+                        school_abbreviation: TEST
+                        resource_type_name: Notes
+                        content_kind: files
+                        file_count: 1
+                        duplicate_count: 0
+                        content_check: *a1
+                        pending_since: 2026-12-06T12:00:00Z
+                        escalation_at: 2026-12-09T12:00:00Z
+                        is_escalated: true
+                        is_own_upload: false
+                    pagination: *a2
               schema:
                 type: object
                 properties:
@@ -15726,7 +15799,8 @@ paths:
       tags:
         - admin
       summary: createAdminAllowedDomain
-      description: "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1 ADM4. Create an exact institution domain with an optional school mapping and a required audit
+        reason. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       requestBody:
@@ -15869,7 +15943,8 @@ paths:
       tags:
         - admin
       summary: adminDomains
-      description: "AUTH1 ADM1.  Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1. Lists active and inactive allowed domains, with school_id when mapped. Guard: Admin. Student
+        requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16024,7 +16099,9 @@ paths:
       tags:
         - admin
       summary: updateAdminAllowedDomain
-      description: "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH1 ADM1 ADM4. Update the school mapping or registration eligibility with a required audit reason. Use
+        clear_school to remove the mapping. Deactivation blocks new signup and retains the school lock for existing
+        verified accounts. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16453,7 +16530,9 @@ paths:
       tags:
         - admin
       summary: listSettings
-      description: "ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "ADM4. Returns the full runtime registry in key order. Use value_type, default_value, and any min_value,
+        max_value or allowed_values to build an administrator form. Guard: Admin. Student requirements plus
+        administrator role."
       security:
         - bearerAuth: []
       responses:
@@ -16623,7 +16702,9 @@ paths:
       tags:
         - admin
       summary: patchSetting
-      description: "ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "ADM4. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys
+        return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current
+        bounds and allowed values. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -16639,6 +16720,23 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              daily_limit:
+                summary: Set uploads.daily_limit
+                value:
+                  value: 12
+                  reason: Adjust the local pilot quota
+              text_threshold:
+                summary: Set content_checks.text_threshold
+                value:
+                  value: 0.85
+                  reason: Use the baseline text threshold
+              hold_action:
+                summary: Set content_checks.action
+                value:
+                  value:
+                    - hold
+                  reason: Verify the configured hold policy
             schema:
               type: object
               properties:
@@ -16661,14 +16759,25 @@ paths:
                 - value
                 - reason
               additionalProperties: false
-            example:
-              value: 15
-              reason: Synthetic example for local development
       responses:
         "200":
           description: Success
           content:
             application/json:
+              examples:
+                synthetic:
+                  summary: Updated daily upload quota
+                  value:
+                    id: eeeeeeee-1111-4111-8111-111111111111
+                    key: uploads.daily_limit
+                    value_type: integer
+                    value: 12
+                    default_value: 15
+                    min_value: 1
+                    max_value: 500
+                    description: Daily first submissions per student
+                    updated_by: eeeeeeee-1111-4111-8111-111111111111
+                    updated_at: 2026-12-06T12:00:00Z
               schema:
                 type: object
                 properties:

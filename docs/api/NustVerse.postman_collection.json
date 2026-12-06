@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 114 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.",
+    "description": "Local development examples for all 114 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -121,7 +121,7 @@
               ],
               "query": []
             },
-            "description": "AUTH1.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1. Lists active exact email domains eligible for registration. Private school constraints are returned by GET /me/profile after verification. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2361,7 +2361,7 @@
                 }
               }
             },
-            "description": "UPL1-8 CHK1-7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1-8 CHK1-7. Accepts asynchronous processing. File checks run before content screening, then the resource enters pending_review. Search and student downloads require publication. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2761,7 +2761,7 @@
                 }
               ]
             },
-            "description": "SRCH1-9 PER1 PER4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. Use pagination.has_more to continue. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2800,7 +2800,7 @@
                 }
               ]
             },
-            "description": "SRCH7.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH7. Returns course and instructor suggestions using the current search.suggestion_min_chars and search.suggestion_limit settings. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2932,10 +2932,72 @@
                 }
               ]
             },
-            "description": "MOD1-2 MOD7. Content check scores are optional and visible to eligible reviewers. A flagged item is held in pending_review with action hold until a reviewer approves or rejects it. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1-2 MOD7. Oldest pending items first, excluding your own uploads. Optional course_id and school_id filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review with action hold until approval or rejection. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
-          "response": []
+          "response": [
+            {
+              "name": "Pending resource with a text content flag",
+              "originalRequest": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/moderation/queue?",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moderation",
+                    "queue"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "course_id",
+                      "value": "eeeeeeee-1111-4111-8111-111111111111",
+                      "disabled": true
+                    },
+                    {
+                      "key": "school_id",
+                      "value": "eeeeeeee-1111-4111-8111-111111111111",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "MOD1-2 MOD7. Oldest pending items first, excluding your own uploads. Optional course_id and school_id filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review with action hold until approval or rejection. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"resource_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"title\": \"Synthetic calculus notes\",\n      \"status\": \"pending_review\",\n      \"uploader_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"uploader_name\": \"Synthetic Student\",\n      \"course_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"course_code\": \"MA101\",\n      \"course_title\": \"Calculus\",\n      \"school_abbreviation\": \"TEST\",\n      \"resource_type_name\": \"Notes\",\n      \"content_kind\": \"files\",\n      \"file_count\": 1,\n      \"duplicate_count\": 0,\n      \"content_check\": {\n        \"provider\": \"local\",\n        \"text_score\": 0.92,\n        \"flagged\": true,\n        \"text_threshold\": 0.85,\n        \"image_threshold\": 0.85,\n        \"action\": \"hold\",\n        \"checked_at\": \"2026-12-06T12:00:00Z\"\n      },\n      \"pending_since\": \"2026-12-06T12:00:00Z\",\n      \"escalation_at\": \"2026-12-09T12:00:00Z\",\n      \"is_escalated\": false,\n      \"is_own_upload\": false\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"per_page\": 20,\n    \"has_more\": false\n  }\n}"
+            }
+          ]
         },
         {
           "name": "moderationDetail",
@@ -3052,7 +3114,7 @@
                 }
               }
             },
-            "description": "MOD3-7 ADM4. Content flags require approval or rejection. Approval publishes the held resource; rejection does not delete its files. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD3-7 ADM4. Review a held item with published or rejected. Rejection requires a reason and retains private files. A changes_requested decision on a held item returns 409 invalid_state. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3158,10 +3220,73 @@
                 }
               ]
             },
-            "description": "MOD7. Includes the same content check result as the moderator queue, for administrators reviewing escalated items. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD7. Administrator-only queue of items past escalation_at. Supports the same filters and content_check result as the moderator queue. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
-          "response": []
+          "response": [
+            {
+              "name": "Escalated resource with a text content flag",
+              "originalRequest": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/moderation/escalated?",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "moderation",
+                    "escalated"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "course_id",
+                      "value": "eeeeeeee-1111-4111-8111-111111111111",
+                      "disabled": true
+                    },
+                    {
+                      "key": "school_id",
+                      "value": "eeeeeeee-1111-4111-8111-111111111111",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "MOD7. Administrator-only queue of items past escalation_at. Supports the same filters and content_check result as the moderator queue. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"resource_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"title\": \"Synthetic calculus notes\",\n      \"status\": \"pending_review\",\n      \"uploader_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"uploader_name\": \"Synthetic Student\",\n      \"course_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"course_code\": \"MA101\",\n      \"course_title\": \"Calculus\",\n      \"school_abbreviation\": \"TEST\",\n      \"resource_type_name\": \"Notes\",\n      \"content_kind\": \"files\",\n      \"file_count\": 1,\n      \"duplicate_count\": 0,\n      \"content_check\": {\n        \"provider\": \"local\",\n        \"text_score\": 0.92,\n        \"flagged\": true,\n        \"text_threshold\": 0.85,\n        \"image_threshold\": 0.85,\n        \"action\": \"hold\",\n        \"checked_at\": \"2026-12-06T12:00:00Z\"\n      },\n      \"pending_since\": \"2026-12-06T12:00:00Z\",\n      \"escalation_at\": \"2026-12-09T12:00:00Z\",\n      \"is_escalated\": true,\n      \"is_own_upload\": false\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"per_page\": 20,\n    \"has_more\": false\n  }\n}"
+            }
+          ]
         },
         {
           "name": "hiddenResources",
@@ -3912,7 +4037,7 @@
                 }
               }
             },
-            "description": "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1 ADM4. Create an exact institution domain with an optional school mapping and a required audit reason. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3960,7 +4085,7 @@
                 }
               }
             },
-            "description": "AUTH1 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1 ADM4. Update the school mapping or registration eligibility with a required audit reason. Use clear_school to remove the mapping. Deactivation blocks new signup and retains the school lock for existing verified accounts. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4099,7 +4224,7 @@
                 }
               ]
             },
-            "description": "AUTH1 ADM1.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 ADM1. Lists active and inactive allowed domains, with school_id when mapped. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4132,7 +4257,7 @@
               ],
               "query": []
             },
-            "description": "ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM4. Returns the full runtime registry in key order. Use value_type, default_value, and any min_value, max_value or allowed_values to build an administrator form. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4173,17 +4298,73 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"value\": 15,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"value\": 12,\n  \"reason\": \"Adjust the local pilot quota\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM4. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
-          "response": []
+          "response": [
+            {
+              "name": "Updated daily upload quota",
+              "originalRequest": {
+                "method": "PATCH",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/settings/{{key}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "settings",
+                    "{{key}}"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"value\": 12,\n  \"reason\": \"Adjust the local pilot quota\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "ADM4. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"key\": \"uploads.daily_limit\",\n  \"value_type\": \"integer\",\n  \"value\": 12,\n  \"default_value\": 15,\n  \"min_value\": 1,\n  \"max_value\": 500,\n  \"description\": \"Daily first submissions per student\",\n  \"updated_by\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"updated_at\": \"2026-12-06T12:00:00Z\"\n}"
+            }
+          ]
         },
         {
           "name": "updateTerm",

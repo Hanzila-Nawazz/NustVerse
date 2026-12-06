@@ -43,7 +43,9 @@ function artifacts() {
     const operationSchema = schemas[endpoint.operationId as OperationId];
     const media = op.requestBody && 'content' in op.requestBody ? op.requestBody.content['application/json'] : undefined;
     let body = media ? sample(media.schema as Shape) as Record<string,unknown> : undefined;
-    if (endpoint.operationId === 'patchSetting') body = {value:15,reason:values.reason};
+    if (endpoint.operationId === 'patchSetting' && media?.examples?.daily_limit && 'value' in media.examples.daily_limit) {
+      body = media.examples.daily_limit.value as Record<string,unknown>;
+    }
     if (endpoint.operationId === 'reviewCatalogueRequest') body = {decision:'pending_admin',reason:values.reason};
     if (endpoint.operationId === 'updateAdminAllowedDomain') body = {is_active:true,reason:values.reason};
     if (endpoint.operationId === 'createSupport') body = {category:'school_change',requested_school_id:'{{schoolId}}',reason:'Transferred to the requested school'};
@@ -73,12 +75,24 @@ function artifacts() {
     const event = ['login','verifyEmail','refreshSession'].includes(endpoint.operationId)?[{listen:'test',script:{type:'text/javascript',exec:[`if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); }`]}}]:[];
     const group=privateRoute?'Private server operations':endpoint.path.split('/')[3];
     if(!groups.has(group))groups.set(group,[]);
-    groups.get(group)!.push({name:endpoint.operationId,request,event,response:[]});
+    const serverResponse = op.responses?.[endpoint.status];
+    if (!serverResponse) throw new Error(`Missing success response for ${endpoint.operationId}`);
+    const responseMedia = 'content' in serverResponse ? serverResponse.content?.['application/json'] : undefined;
+    const response = Object.values(responseMedia?.examples ?? {}).flatMap(example => {
+      if (!example || typeof example !== 'object' || !('value' in example)) return [];
+      expect(operationSchema.responses[endpoint.status].safeParse(example.value).success, `${endpoint.operationId} response example`).toBe(true);
+      return [{
+        name:'summary' in example ? example.summary : 'Synthetic response',
+        originalRequest:request,status:'OK',code:endpoint.status,
+        header:[{key:'Content-Type',value:'application/json'}],body:JSON.stringify(example.value,null,2),
+      }];
+    });
+    groups.get(group)!.push({name:endpoint.operationId,request,event,response});
   }
   groups.get('docs')!.push({name:'Swagger short alias',request:{method:'GET',auth:{type:'noauth'},url:'{{base_url}}/api/docs'},response:[]});
   for (const key of ['webhook_id','webhook_timestamp','webhook_signature','upload_url']) variables.set(key,'');
   groups.set('Direct signed storage upload',[{name:'PUT file bytes to signed URL',request:{method:'PUT',auth:{type:'noauth'},header:[{key:'Content-Type',value:'application/pdf'}],url:'{{upload_url}}',body:{mode:'file',file:{src:''}},description:'Copy upload.url from uploadURL into upload_url. Select the actual sample.pdf file (1024 bytes if using the example metadata), and replace headers with exactly upload.headers. Never send the API bearer token to storage. Perform before expiry; call completeUpload after expiry plus one second.'},response:[]}]);
-  const collection={info:{name:'NustVerse API',description:'Local development examples for all 114 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.',schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},variable:[...variables].map(([key,value])=>({key,value,type:'string'})),item:[...groups].map(([name,item])=>({name,item}))};
+  const collection={info:{name:'NustVerse API',description:`Local development examples for all ${endpoints.length} canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.`,schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},variable:[...variables].map(([key,value])=>({key,value,type:'string'})),item:[...groups].map(([name,item])=>({name,item}))};
   return {document,collection};
 }
 describe('frontend handoff artifacts',()=>{

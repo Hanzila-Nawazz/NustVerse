@@ -233,3 +233,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - The focused school-lock and gateway checks passed, including Redis outage and recovery. The shared Go integration runner now covers its database outbox and broker tests with the race detector. All three modules passed build, vet, unit and integration tests. Integration statement coverage was 90.3% shared, 81.1% file check and 79.3% notification.
 - The combined API suite passed all 412 tests with restricted-role PostgreSQL and live Redis, NATS and MinIO. Coverage reached 93.83% statements, 89.32% branches, 88.27% functions and 94.73% lines. Lint, typecheck, production build and standalone smoke passed.
 - Verified all seven temporarily changed settings returned to their original defaults. Production image score calibration and representative load remain open verification items.
+
+## Frontend developer handoff refresh - 6 December 2026
+
+- Regenerated OpenAPI 3.1 and Postman for 114 canonical operations and 116 collection requests. Live Swagger shares the settings, held-content and review examples. The guide documents typed settings, domain administration, content rechecks, reviewer scope and escalation, and configurable search.
+- Updated the root README and regenerated the standalone architecture document with five inline diagrams and the 114-operation index. Offline Chromium verified navigation, mobile overflow, and light/dark selection and persistence.
+- API validation, lint, typecheck, production build and standalone Swagger smoke passed. Coverage was 77.29% statements, 66.32% branches, 73.20% functions and 82.27% lines, with 383 passing tests and 29 opt-in integration tests skipped.
+- Scope uses the verified schema through 20261206000300. The documentation refresh requires no database change. The rebuilt Compose acceptance evidence above still applies to the business flows. First AKS rollout, production threshold calibration, representative load and recovery verification remain open.
+- Sequential Go build, vet and unit tests passed in the shared package, file-check worker and notification worker. Dangling image pruning reclaimed 0 bytes. Compose acceptance was not repeated in this phase. Next: teammate review of the handoff before the first AKS rollout.

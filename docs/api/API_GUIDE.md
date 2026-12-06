@@ -1,6 +1,6 @@
 # NustVerse API handoff
 
-The backend is API only. A separate client consumes Next.js through Kong. Go workers process checks and notifications over NATS. PostgreSQL, Auth, Redis, NATS, Next and worker probes stay private.
+The backend is API only. A separate client consumes Next.js through Kong. NATS JetStream connects the Go file-check and notification workers and the Python content-check worker. Application requests use Kong, and binary transfers use the signed object origin returned by the API.
 
 ## Addresses and contracts
 
@@ -14,9 +14,9 @@ The backend is API only. A separate client consumes Next.js through Kong. Go wor
 | Local confirmation mailbox | `http://127.0.0.1:8025` |
 | Signed object URLs | `http://127.0.0.1:9000/...` |
 
-[openapi.yaml](openapi.yaml) covers all 114 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. Production origins require HTTPS; this guide describes local Docker only.
+[openapi.yaml](openapi.yaml) covers all 114 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. For the AKS target, set the same collection variable to the HTTPS API origin. Signed URLs use a separate HTTPS files origin. See the [AKS runbook](../deploy/AZURE_AKS.md).
 
-Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, and a direct signed PUT example. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
+Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, a direct signed PUT example, and saved synthetic settings and reviewer queue responses. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
 
 Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthetic account on an active allowed domain, and set `password` locally (8-128 characters, including a letter and digit). Credentials and token variables ship empty. Set `id`, `revisionId`, `fileId`, `programmeId`, `schoolId`, `aliasId` and body UUIDs from actual local responses for the operation you are testing. Synthetic UUIDs illustrate shape; use records from your local catalogue rather than assuming those IDs exist. Optional query parameters are disabled initially. DELETE requests for administrative unlink/revoke/removal operations can require a JSON reason body.
 
@@ -41,7 +41,9 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
 
 ## Domain school lock and school-change requests
 
-This refresh covers the changes since handoff commit `425c6fd`, implemented in `a9c9f8a` and forward migration `20261129000400`. School transfer uses the existing profile and support routes.
+Registration checks exact active email domains. Administrators list all mappings with `GET /admin/domains`; `POST /admin/domains` takes `domain`, optional `school_id`, and `reason`. Use `PATCH /admin/domains/{id}` with a reason and `is_active`, `school_id` or `clear_school:true`. Deactivating a domain blocks new signup. Explicitly clearing the mapping removes its school restriction. A remap that would leave an existing profile outside its allowed schools returns `422 school_locked_to_email_domain`. Domain edits are audited.
+
+School transfer uses the existing profile and support routes.
 
 `GET /me/profile` returns private onboarding fields:
 
@@ -68,41 +70,72 @@ A mismatch returns `422 school_locked_to_email_domain` with `details.next_action
 
 Most operations require verified email, an active account, a complete academic profile and the Student role. `Token` guards allow onboarding reads/logout; `Verified` guards allow initial catalogue/profile setup. `Owner` additionally checks contribution ownership and file lineage. `Reviewer` requires a current moderator scope or administrator role; each resource and review stage has further checks. `Admin` requires administrator. Scoped moderation follows programme-course membership; batch is stored but does not filter papers. No self-approval. Catalogue requests pass moderator then administrator stages, so administrator status alone cannot complete the first stage. Suspended users with existing profiles can use their own support endpoints (`Appeal`). Roles are checked freshly by the server, not trusted from client state.
 
-The signed `POST /auth/hooks/before-user-created` callback and `GET /readyz` are server-only. Kong returns 404 for both. Hook examples require real Standard Webhooks signatures and private server access; placeholder headers are deliberately invalid. Never expose hook keys or direct Next access in the client.
+The signed `POST /auth/hooks/before-user-created` callback and `GET /readyz` are server-only. Kong returns 404 for both. Hook examples require real Standard Webhooks signatures and private server access; placeholder headers are deliberately invalid. Keep hook keys and direct Next access server-side. Compose uses the signed HTTP hook. Under the AKS setup, Supabase Auth uses the native PostgreSQL hook `public.nustverse_before_user_created` for the same registration rule.
 
 ## Runtime settings and reference lists
 
-Administrators can read all registered settings with `GET /admin/settings`. Each item includes its current and default JSON values, type, description, bounds or allowed choices where applicable, and update information. The list is bounded by the registered keys.
+`GET /admin/settings` returns the full registry in key order as `{"items":[...]}` without pagination. Build the settings form from each row's `key`, `value_type`, `value`, `default_value`, `description`, and optional `min_value`, `max_value` and `allowed_values`. `updated_at` and optional `updated_by` show the last write. These routes require an administrator session.
 
-Use `PATCH /admin/settings/{key}` with a typed value and a nonblank reason of up to 2,000 characters. For example, send `{"value":12,"reason":"Adjust the pilot upload quota"}` to `/admin/settings/uploads.daily_limit`. Unknown keys return 404 and invalid values return 422. A value change records the previous value, new value, actor and reason under `entity_type=app_setting` in admin audit logs. Retrying the same value leaves the audit record unchanged.
+Send `PATCH /admin/settings/{key}` with a native JSON `value` and a nonblank `reason` (up to 2,000 characters). Change Postman's `key` variable together with the request body when switching settings. Swagger includes examples for these keys:
 
-Settings cover daily upload quota/timezone, file size/count/formats, tags and link submissions, signed URL and verification windows, actor and operation rates, pagination, search rank and suggestions, report hiding and escalation, scan attempts and title flags, academic rollover, and notification schedule, switches, attempts and templates. Content thresholds and the hold action are administered through `content_checks.*`. Core scanner and role checks are mandatory. Each signed URL records its expiry at issuance using the current lifetime. Verification requires a currently valid token and the native Auth ceiling also applies.
+| Key | Example value | Validation |
+| --- | --- | --- |
+| `uploads.daily_limit` | `12` | Integer from 1 to 500. Default 15. |
+| `content_checks.text_threshold`, `content_checks.image_threshold` | `0.85` | Number from 0 to 1 inclusive. Default 0.85 for each. |
+| `content_checks.action` | `["hold"]` | Nonempty enum list. `hold` is the only supported choice. |
+
+For example, send `{"value":12,"reason":"Adjust the local pilot quota"}` with `key=uploads.daily_limit`. A successful PATCH returns the updated setting as HTTP 200. A well-formed unknown key returns `404 not_found`; a malformed key returns 400 and invalid values return `422 validation_error`. A changed value records `setting_updated` under `entity_type=app_setting` with the key, previous and new values, actor and reason. Repeating the same value returns the current setting without another audit entry. Use `default_value` in a normal PATCH to restore the default.
+
+The registry also controls uploads, URL lifetimes, verification age, role and operation rates, pagination, search ranking and suggestions, report hiding and escalation, scan policy, academic rollover, and notification switches and templates. Some API and Go worker callers use snapshots with a ten-second refresh bound. Previously issued signed URLs retain their original deadlines. The native Auth expiry still caps verification. Content scores store the thresholds used when the job completed, so use the values on the result when explaining an earlier decision. Password, file signature, malware, exact-hash, role and clean-download checks are mandatory.
 
 Notification templates use plain text. The setting metadata lists supported placeholders such as `{{title}}` and `{{pending}}`. The worker escapes inserted content before producing HTML. The digest runs once per recipient and local date at or after the configured hour and minute. Turning off email suppresses dispatch for that category while the switch is off. Turning off an inbox setting skips new items of that category.
 
-Use `/admin/domains` for email domains. Administrators create and edit campuses, schools, programmes, courses, instructors, resource types and tags through their existing admin routes. Terms and offerings can be created and corrected through `PATCH /admin/terms/{id}` and `PATCH /admin/offerings/{id}`. Supply a reason with each correction. Terms accept season and year. Offerings accept term and instructor, including explicit null to clear either field, while retaining the course. Merge duplicate offerings in the same course using the merge operation. For historical catalogue entries, use `include_inactive=true` where supported, including the offerings list.
+Administrators create and edit campuses, schools, programmes, courses, instructors, resource types and tags through their existing admin routes. Create terms and offerings through the admin collection routes. Correct them through `PATCH /admin/terms/{id}` and `PATCH /admin/offerings/{id}`. Supply a reason with each correction. Terms accept season and year. Offerings accept term and instructor, including explicit null to clear either field, while retaining the course. Merge duplicate offerings in the same course using the merge operation. For historical catalogue entries, use `include_inactive=true` where supported, including the offerings list.
 
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
 
-1. `GET /me/upload-quota` shows today's quota. `POST /resources/drafts` saves metadata (`title`, `offering_id`, `resource_type_id`, optional `description`, up to five distinct `tag_ids`). Draft fields may be incomplete. Keep the returned resource `id`. Use `PATCH /resources/{id}/draft` for corrections. Submission requires a 5-120 character title and resolved required catalogue options.
+1. `GET /me/upload-quota` shows today's quota. `POST /resources/drafts` saves metadata (`title`, `offering_id`, `resource_type_id`, optional `description`, up to five distinct `tag_ids` by default). Draft fields may be incomplete. Keep the returned resource `id`. Use `PATCH /resources/{id}/draft` for corrections. Submission requires a 5-120 character title and resolved required catalogue options.
 2. `POST /resources/{id}/revisions` creates a revision. A file revision uses `{"content_kind":"files","confirm_sharing_rights":true}`. A link revision uses `{"content_kind":"link","link_url":"https://example.test/notes","confirm_sharing_rights":true}`. Keep its revision `id`. A revision is either files or one HTTP(S) link without embedded credentials. Link checks do not fetch external URLs.
-3. For files, call `POST /resources/{id}/revisions/{revisionId}/upload-urls` once per slot (1-5) with `slot`, `original_name`, `byte_size`, optional `content_type`. Supported extensions: PDF, DOCX, PPTX, XLSX, JPG/JPEG, PNG and ZIP; each file is 1-26,214,400 bytes (25 MiB). Signatures are checked later, so renaming a file cannot bypass validation. Save `file_id`, `session_id`, `upload.url`, `upload.headers`, `upload.method` and `expires_at` from each response.
+3. With default upload policy, for files call `POST /resources/{id}/revisions/{revisionId}/upload-urls` once per slot (1-5) with `slot`, `original_name`, `byte_size`, optional `content_type`. Supported extensions: PDF, DOCX, PPTX, XLSX, JPG/JPEG, PNG and ZIP; each file is 1-26,214,400 bytes (25 MiB). Signatures are checked later, so renaming a file cannot bypass validation. Save `file_id`, `session_id`, `upload.url`, `upload.headers`, `upload.method` and `expires_at` from each response.
 4. PUT raw bytes directly to `upload.url` before expiry, using exactly `upload.headers`. Do not use multipart/form-data or send the API bearer token to MinIO. Default signed PUT lifetime is 10 minutes. The collection includes a binary PUT example: choose your local file, update the headers, and copy the returned URL into `upload_url`. A browser client uses the returned URL and headers directly; MinIO CORS allows configured exact client origins.
 5. Wait until the returned `expires_at` **plus one second**, then `POST /resources/{id}/revisions/{revisionId}/files/{fileId}/complete` with `{"session_id":"<session UUID>"}`. Earlier calls return `409 upload_not_finalized`. This is intentional: completion pins immutable bytes after the signed source window closes. Retry completion after that deadline. It verifies size/time/ETag and copies to a server-only quarantine key; it does not scan synchronously. Do not generate a new signed URL just to retry completion. Deleting a draft/file with a live upload session also returns 409.
-6. After every file completes, `POST /resources/{id}/submit` with `{"idempotency_key":"<new UUID>","revision_id":"<revision UUID>"}` returns 202 and a submission ID. Keep and reuse the same key for retries of that submission. Optional `Idempotency-Key` header must match the body. Reusing a key for different work returns `409 idempotency_conflict`. Drafts and replacements do not consume quota; first submissions allow 15 new resources per day in `Asia/Karachi`.
-7. Poll `GET /resources/{id}/manage` or `/me/resources` at a modest interval, backing off on 429/503. The file worker verifies signatures, antivirus, exact hashes and title similarity, and extracts text. A second worker scores toxicity and visual content before the upload enters the moderation queue. States are `draft`, `processing`, `pending_review`, `published`, `changes_requested`, `rejected`, `hidden`, `archived`, `check_failed`. Scanning has an initial attempt plus up to three retries. A failure needs a new revision. Use the returned review or check state to guide the user. Quarantine bytes are never signed for a client.
-8. Scoped reviewers use `/moderation/queue`, resource detail, clean-file `/preview-url` and `/review`. Approving uses `decision:"published"`; requesting changes or rejecting requires a reason. Publication makes the resource visible in search and read APIs. Missing catalogue choices can be requested against the owned draft via `/catalogue/requests`; unresolved choices block submission.
+6. After every file completes, `POST /resources/{id}/submit` with `{"idempotency_key":"<new UUID>","revision_id":"<revision UUID>"}` returns 202 and a submission ID. Keep and reuse the same key for retries of that submission. Optional `Idempotency-Key` header must match the body. Reusing a key for different work returns `409 idempotency_conflict`. Drafts and replacements do not consume quota; by default first submissions allow 15 new resources per day in `Asia/Karachi`.
+7. Poll `GET /resources/{id}/manage` or `/me/resources` at a modest interval and back off on 429/503. Render `processing` for either automated check and `pending_review` while a reviewer decision is outstanding. See [Content checks and moderation](#content-checks-and-moderation).
+8. Missing catalogue choices can be requested against the owned draft through `/catalogue/requests`. Resolve those choices before submission.
 9. `GET /resources/{id}` reads a published resource. `POST /resources/{id}/files/{fileId}/download-url` with `{"disposition":"attachment"}` returns a clean signed URL valid for five minutes by default. Use `inline` for PDF/image preview. Fetch that URL directly without API authorization headers; obtain a new URL after expiry. Reviewers have a separate scoped clean-preview operation. A metadata read contains file metadata, never raw storage credentials.
 
-`PATCH /resources/{id}/metadata` edits published title/description/tags without a new file check. File or link replacement creates a new revision and temporarily removes public visibility until reapproval. Owners cannot edit another student's contribution. Three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for the exact report categories and operation schemas.
+`PATCH /resources/{id}/metadata` takes the title, optional nullable description and tag IDs. Preserve the current title and description when editing only tags, since omitting the description clears it. A changed title or description on a published resource sends it back to `processing` and temporarily removes it from public reads and search. Content screening runs again on the existing checked revision. Tag-only edits stay published. Submitting a file or link replacement uses a new revision and also takes the resource out of public views until review.
+
+By default, three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for report categories and operation schemas.
+
+## Content checks and moderation
+
+| Status | Client behavior |
+| --- | --- |
+| `draft` | Owner can complete the catalogue and revision details and submit. |
+| `processing` | File verification and content screening run asynchronously. A published text edit resumes here. |
+| `pending_review` | Automated checks completed. All submissions require reviewer approval, including those below the content thresholds. |
+| `published` | Eligible students can view the resource, find it in search and request clean signed downloads. |
+| `changes_requested`, `rejected` | Review the outcome and reason when available. |
+| `check_failed` | The check exhausted its retry policy. Create and submit a new revision to retry. |
+| `hidden`, `archived` | Removed from student visibility. |
+
+The Go file worker verifies signatures, runs ClamAV and exact-hash checks, checks for similar titles, and extracts bounded text. The Python worker scores title, description, extracted text, supported images and rendered PDF pages. Links are screened using text supplied with the resource. The workers do not fetch the linked page. Each automated stage uses up to four attempts by default. The packaged text model is strongest on English and may miss abusive Roman Urdu.
+
+1. Call `GET /moderation/queue` with a reviewer token. Use `page`, `per_page`, and optional `course_id` and `school_id`. The items that have been pending longest appear first. The server excludes your own uploads, applies the current moderator course scope, and routes escalated items to administrators. Administrators can use `GET /admin/moderation/escalated` for escalated items only. Show `pending_since`, `escalation_at`, `is_escalated` and `duplicate_count` from each row.
+2. Open `GET /moderation/resources/{id}` using the queue item's `resource_id`. Both queues and the detail may include `content_check`. The response contains `provider` (`local` or `azure`), `text_threshold`, `image_threshold`, `flagged`, and `checked_at`. Missing `text_score` or `image_score` means that modality had no scored input. A score at or above its recorded threshold sets `flagged:true` and `action:"hold"`. Missing `content_check` means there is no recorded result, for example for an older revision. Student and owner responses contain no scores.
+3. To view a checked PDF or image while the item is pending, call `POST /moderation/resources/{id}/files/{fileId}/preview-url` with the file ID from detail and use the returned clean URL before expiry. The detail also exposes duplicate candidates, reports and recent audit history. Quarantine objects cannot be previewed.
+4. Send `POST /moderation/resources/{id}/review` with `{"decision":"published"}` to approve, or `{"decision":"rejected","reason":"Content does not meet the contribution policy"}` to reject. Use only these actions for a flagged item. Attempting `changes_requested` on a hold returns `409 invalid_state`. Unflagged pending items can also receive `changes_requested` with a reason. Rejection of held content retains the private objects. Refresh the queue and detail after a decision or stale-state error.
+
+In Postman, `moderationQueue` and `escalated` include saved examples of a text hold. A live call needs an eligible reviewer and an actual pending resource. Use `moderationDetail` and `reviewResource` with that resource's ID.
 
 ## Pagination and search
 
-Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_more":false}}`. `total` may be absent; always use `has_more` to decide whether another page exists. Ordinary list inputs use decimal strings and the active admin policy. With the defaults, `page` defaults 1 (maximum 500); `per_page` defaults 20 (maximum 100). Do not send duplicate or unknown query keys. Optional response fields are usually omitted rather than null; only send null where the request schema allows clearing a field.
+Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_more":false}}`. `total` may be absent; always use `has_more` to decide whether another page exists. Ordinary list inputs use decimal strings and the active admin policy. Under the baseline policy, `page` defaults to 1 (maximum 500) and `per_page` defaults to 20 (maximum 100). Do not send duplicate or unknown query keys. Optional response fields are usually omitted rather than null; only send null where the request schema allows clearing a field.
 
-`GET /search?q=calculus&page=1&sort=relevance` always returns 20 per page and **does not accept `per_page`**. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Configurable ranking weights remain a release gate. `/search/suggestions?q=ca` returns at most ten suggestions after two characters. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
+`GET /search?q=calculus&page=1&sort=relevance` uses `search.page_size` (default 20, returned in `pagination.per_page`) and accepts only `page` for pagination. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Administrators can tune ranking and fallback at query time. `/search/suggestions?q=ca` returns at most ten suggestions after two characters by default, subject to the live suggestion settings. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
 
 ## Errors and retries
 
@@ -131,7 +164,7 @@ Kong may reject a request before Next with `{"message":"..."}` (JWT rejection, r
 
 ## Rate limits and browser integration
 
-Next uses Redis for the following per-minute business limits. These defaults are editable in admin settings. Kong enforces its own IP safety ceiling, which defaults to 1,200 per minute for the proxied API.
+Next uses Redis for the following per-minute business limits. These defaults are editable in admin settings. Kong enforces its own IP safety ceiling of 1,200 per minute by default on API/auth traffic. Documentation has a separate 120/minute gateway limit.
 
 | Traffic | Default Next limit |
 | --- | --- |
@@ -148,19 +181,13 @@ Default exact allowed client origin is `http://127.0.0.1:3001`; the local Swagge
 
 ## Contract maintenance and verification
 
-From `frontend/`, run `npm run docs:generate` after route/schema changes, then `npm run docs:validate`. Generation reads local source only. Validation uses Swagger Parser for OpenAPI 3.1 structure and references with external resolution disabled, parses YAML, checks artifact parity and validates all request-body examples plus enabled query examples against the runtime Zod schemas. Runtime references, guard exceptions, statuses and source inventory also have contract tests. Run `npm run build` and `npm run test:smoke` to verify the standalone Swagger alias and CSP without credentials or services. The generated artifacts contain synthetic examples only.
+From `frontend/`, run `npm run docs:generate` after route/schema changes, then `npm run docs:validate`. Generation reads local source only. Validation uses Swagger Parser for OpenAPI 3.1 structure and references with external resolution disabled, parses YAML, checks artifact parity and validates request and response examples plus enabled query examples against the runtime Zod schemas. Runtime references, guard exceptions, statuses and source inventory also have contract tests. Run `npm run build` and `npm run test:smoke` to verify the standalone Swagger alias and CSP without credentials or services. The generated artifacts contain synthetic examples only.
 
 The submitted SRS originals are not in this repository; [the requirements index](../requirements/SRS.md), approved [project context](../../PROJECT_CONTEXT.md), migrations and endpoint contracts supply the traceability below. It maps implemented operations, not a claim that all production capacity/recovery requirements are complete. Remaining release gates are recorded in [database progress](../../DATABASE_PROGRESS.md).
 
 ## Endpoint to SRS feature table
 
 All paths below are relative to the gateway origin. Guard names are defined in the onboarding section. The table is generated from the implemented inventory.
-
-### Content checks and review
-
-Reviewer queue, escalated queue and resource detail optionally return `content_check` with provider, thresholds, `flagged`, and `checked_at`. `text_score` and `image_score` are omitted when no input was scored for that modality. `action: "hold"` marks flagged items. Scores are private to reviewers. Held resources use `pending_review`, with student access available after approval. A moderator can approve or reject a flagged resource. Rejection keeps the files private and preserves them.
-
-Editing the title or description of a published contribution moves it to `processing` for a fresh content check and review. Tag-only edits stay published. The default text model is strongest on English and may miss abusive Roman Urdu.
 
 <!-- ENDPOINT_TABLE -->
 | Method | Endpoint | Operation | Guard | SRS features |

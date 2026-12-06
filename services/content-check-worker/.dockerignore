@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!requirements.txt
+!fetch_models.py
+!worker.py
+!screening.py
+!test_worker.py
+!APACHE-2.0
+!MODEL-NOTICES

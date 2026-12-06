@@ -115,7 +115,7 @@ func retryBackoff(attempt int16) time.Duration
 - **Link Revision Path (`processLinkRevision`)**:
   - Parses `job.LinkURL` (`url.ParseRequestURI`) verifying `http` or `https` scheme, non-empty hostname, and no whitespace (matching `public.resource_revisions` check constraint).
   - On invalid URL: calls `repo.RejectRevision` (`reason: "Invalid resource link URL"`, `audit_log` recorded).
-  - On valid URL: calls `repo.MarkRevisionPassed` (`Files: nil`, `SimilarityMin: cfg.SimilarityMin`) which inserts same-course `resource_duplicate_flags` (`>= 0.60`), sets `resource_revisions.check_status = 'passed'`, transitions `resources.status = 'pending_review'`, and marks `file_check_jobs.state = 'succeeded'`.
+  - On valid URL: calls `repo.MarkRevisionPassed` (`Files: nil`, `SimilarityMin: cfg.SimilarityMin`) which inserts same-course `resource_duplicate_flags` (`>= 0.60`), sets `resource_revisions.check_status = 'passed'`, queues the content check while `resources.status = 'processing'`, and marks `file_check_jobs.state = 'succeeded'`.
 - **File Revision Pipeline (`processFilesRevision` & `checkSingleFile`, `CHK1-7`)**:
   - Verifies `1 <= len(job.Files) <= 5` and every file has `UploadCompletedAt != nil` (if empty/incomplete, rejects deterministically).
   - Phase 1 ; Verify every file in `BucketQuarantine` before promoting any file to `BucketClean`:
@@ -151,12 +151,12 @@ func retryBackoff(attempt int16) time.Duration
 
 ## Test Notes
 - Unit tests (`job_runner_test.go`) with mock `CheckRepository`, mock `storage.Client`, mock `scanner.Scanner`, mock `scanner.Inspector`, and mock `extractor.Extractor`:
-  - Happy path (2 clean PDFs): verifies magic-byte inspection, SHA-256 computation, ClamAV scan, 50-page text extraction, `PromoteToClean`, and `MarkRevisionPassed` (`pending_review`).
+  - Happy path (2 clean PDFs): verifies magic-byte inspection, SHA-256 computation, ClamAV scan, 50-page text extraction, `PromoteToClean`, and `MarkRevisionPassed` (queues content scoring).
   - Infected file (`CHK2`): verifies deletion of all quarantine objects, zero `PromoteToClean` calls, `antivirus_result = 'infected'`, `RejectRevision` (`rejected`), and zero retries.
   - Spoofed file (`CHK1`, e.g. `.pdf` with ELF header): verifies `DetectedFormat == nil` in `RejectedFileUpdate`, immediate `rejected` transition, and quarantine deletion.
   - Intra-revision duplicate & concurrent `*HashDuplicateError` (`CHK3`): verifies `duplicate_of_file_id` linkage, cleanup of any promoted clean + quarantine blobs, and `rejected` transition.
   - Transient ClamAV outage (`CHK6`): verifies `RequeueJob` on attempts 1..3 (`15s`, `45s`, `120s`) and `MarkCheckFailed` (`status = 'check_failed'`) on attempt 4 while preserving resource metadata.
-  - Link-only revision: validates `http(s)` URL, skips storage/ClamAV, computes title similarity, and transitions to `pending_review` (or `rejected` on `ftp://`).
+  - Link-only revision: validates `http(s)` URL, skips storage/ClamAV, computes title similarity, and queues content scoring (or transitions to `rejected` on `ftp://`).
 
 ## Merged worker details
 Bound each claimed execution by min(parent deadline, 110s), leaving AckWait/lease

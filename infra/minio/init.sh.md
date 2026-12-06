@@ -14,3 +14,7 @@ PUT replay/expiry tests before accepting upload immutability contract. Failed in
 
 API bucketExists and scanner missing-key probes require private ListBucket/GetBucketLocation grants.
 These credentials are server-only; anonymous bucket and object access remains denied. No public list route exists.
+
+## Content checks
+
+Provision the content-check identity with s3:GetObject on the clean bucket only and a username distinct from bootstrap, API and scanner.

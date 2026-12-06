@@ -2126,7 +2126,7 @@
                 }
               }
             },
-            "description": "UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL7. Editing published title or description returns the resource to processing for content checks and review. Tag-only edits stay published. Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2932,7 +2932,7 @@
                 }
               ]
             },
-            "description": "MOD1-2 MOD7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1-2 MOD7. Content check scores are optional and visible to eligible reviewers. A flagged item is held in pending_review with action hold until a reviewer approves or rejects it. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2966,7 +2966,7 @@
               ],
               "query": []
             },
-            "description": "MOD1-7 CHK3-7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD1-7 CHK3-7. Includes the current revision’s content check result when available. Missing modality scores mean no input was scored for that modality. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3052,7 +3052,7 @@
                 }
               }
             },
-            "description": "MOD3-7 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD3-7 ADM4. Content flags require approval or rejection. Approval publishes the held resource; rejection does not delete its files. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3158,7 +3158,7 @@
                 }
               ]
             },
-            "description": "MOD7.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD7. Includes the same content check result as the moderator queue, for administrators reviewing escalated items. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

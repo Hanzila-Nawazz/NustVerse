@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Disposable Docker namespace only; verifies actual GoTrue schema and migration replay."""
+import importlib.util
 import hashlib
 import os
 from pathlib import Path
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'infra'))
 from preflight import load, validate
 
-values = load(ROOT / 'infra/.env.local')
+spec = importlib.util.spec_from_file_location('initializer', ROOT / 'infra/init-local.py')
+initializer = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(initializer)
+with tempfile.TemporaryDirectory() as directory:
+    config = Path(directory)
+    (config / '.env.example').write_bytes((ROOT / 'infra/.env.example').read_bytes())
+    values = load(initializer.generate(config))
 validate(values)
 name = 'nustverse-infra-migration-' + secrets.token_hex(4)
 
@@ -24,7 +32,11 @@ def docker(args, **kw):
 def checked(args, **kw):
     result = docker(args, **kw)
     if result.returncode:
-        raise AssertionError('Local Docker operation failed: ' + args[0])
+        details = next((line for line in result.stderr.splitlines() if line.startswith('ERROR:')), '')
+        for value in values.values():
+            if len(value) >= 8:
+                details = details.replace(value, '[redacted]')
+        raise AssertionError('Local Docker operation failed: ' + args[0] + (' ' + details if details else ''))
     return result.stdout
 
 
@@ -43,9 +55,9 @@ try:
         raise AssertionError('Disposable PostgreSQL startup failed')
     auth_env = dict(os.environ, GOTRUE_DB_DATABASE_URL=values['AUTH_DATABASE_URL'].replace('@postgres:', '@127.0.0.1:'), GOTRUE_JWT_SECRET=values['SUPABASE_JWT_SECRET'])
     checked(['run', '--rm', '--pull=never', '--memory', '128m', '--network', 'container:' + name, '-e', 'GOTRUE_DB_DATABASE_URL', '-e', 'GOTRUE_DB_DRIVER=postgres', '-e', 'GOTRUE_JWT_SECRET', '-e', 'API_EXTERNAL_URL=http://127.0.0.1', '-e', 'GOTRUE_SITE_URL=http://127.0.0.1', 'public.ecr.aws/supabase/gotrue:v2.198.0', 'auth', 'migrate'], env=auth_env)
-    run_env = dict(os.environ, PGHOST='postgres', PGDATABASE='postgres', PGUSER='postgres', PGPASSWORD=values['POSTGRES_PASSWORD'], **{k: values[k] for k in ['NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD']})
+    run_env = dict(os.environ, PGHOST='postgres', PGDATABASE='postgres', PGUSER='postgres', PGPASSWORD=values['POSTGRES_PASSWORD'], **{k: values[k] for k in ['NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'CONTENT_CHECK_DB_PASSWORD']})
     args = ['exec', '-i']
-    for key in ['PGHOST', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD']:
+    for key in ['PGHOST', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'CONTENT_CHECK_DB_PASSWORD']:
         args += ['-e', key]
     args += [name, 'sh', '/migrate.sh']
     first = docker(args, env=run_env)
@@ -68,13 +80,15 @@ try:
         checksum = query(f"SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='{version}';")
         assert checksum == hashlib.sha256(migration.read_bytes()).hexdigest(), 'Stored migration checksum mismatch'
     second = docker(args, env=run_env)
-    roles = query("SELECT count(*) FROM pg_roles WHERE rolname IN ('nustverse_api','nustverse_scanner','nustverse_notification');")
+    roles = query("SELECT count(*) FROM pg_roles WHERE rolname IN ('nustverse_api','nustverse_scanner','nustverse_notification','nustverse_content_check');")
     if roles == '0':
         assert first.returncode and second.returncode, 'Missing runtime roles must fail closed'
     else:
         assert first.returncode == second.returncode == 0, 'Approved runtime bootstrap failed'
     query((ROOT / 'infra/tests/runtime-access.sql').read_text())
     query((ROOT / 'supabase/tests/domain_school_lock.sql').read_text())
+    query((ROOT / 'supabase/tests/content_checks.sql').read_text())
+    query((ROOT / 'supabase/tests/resource_workflow.sql').read_text())
     assert query("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema='public';") == '0'
     print(f'PASS: official Auth schema, {len(migrations)} atomic migrations/checksums, idempotent replay, closed browser grants and runtime-role gate')
 except Exception as error:

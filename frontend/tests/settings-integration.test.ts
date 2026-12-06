@@ -67,7 +67,7 @@ describe.skipIf(!local)('settings on disposable PostgreSQL, Redis and NATS', () 
     for (const [key,value] of [
       ['uploads.daily_limit',0],['uploads.daily_limit',1.25],['uploads.daily_limit','15'],
       ['uploads.formats',['pdf','pdf']],['uploads.formats',['exe']],['uploads.formats',[]],
-      ['moderation.auto_hide',1],['checks.title_similarity',1.1],['notifications.digest_hour',24],
+      ['moderation.auto_hide',1],['content_checks.text_threshold',1.01],['content_checks.action',['delete']],['checks.title_similarity',1.1],['notifications.digest_hour',24],
       ['notifications.digest_timezone','Unknown/Zone'],['notifications.rejected_subject','Unsafe\r\nheader'],
       ['notifications.rejected_body','Invalid {{token}}'],['notifications.rejected_body','Broken {{name}'],
     ]) {
@@ -147,7 +147,9 @@ describe.skipIf(!local)('settings on disposable PostgreSQL, Redis and NATS', () 
         VALUES($1,$2,1,'link','https://example.test/synthetic',now())`,[revision,resource]);
       await tx.query('SELECT app_private.submit_resource($1,$2,$3,$4)',[student,resource,randomUUID(),revision]);
       await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[revision]);
-      await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resource]);
+      await tx.query('SELECT app_private.queue_content_check($1)',[revision]);
+      const {rows:[job]} = await tx.query('SELECT app_private.claim_content_check(NULL,$1) AS payload',[revision]);
+      await tx.query("SELECT app_private.complete_content_check($1,1,'local',0.1,NULL)",[job.payload.id]);
       await tx.query("SELECT app_private.review_resource($1,$2,'published')",[administrator,resource]);
       const score = async () => (await tx.query('SELECT score FROM app_private.search_resources($1,$2) WHERE resource_id=$3',
         [query,student,resource])).rows[0]?.score;

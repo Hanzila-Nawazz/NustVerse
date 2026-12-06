@@ -135,6 +135,13 @@ func TestPostgresChecksConcurrencyAndRecovery(t *testing.T) {
 	if e := pass(resource, revision, job, file); e != nil {
 		t.Fatal(e)
 	}
+	f.assertStatus(t, resource, "processing")
+	var contentJob uuid.UUID
+	if e := f.pool.Raw.QueryRow(ctx, `SELECT entity_id FROM public.event_outbox WHERE topic='resource.content_check_requested' AND payload->>'revision_id'=$1`, revision.String()).Scan(&contentJob); e != nil {
+		t.Fatal(e)
+	}
+	f.exec(t, `SELECT app_private.claim_content_check($1,$2)`, contentJob, revision)
+	f.exec(t, `SELECT app_private.complete_content_check($1,1,'local',0.1,NULL)`, contentJob)
 	f.assertStatus(t, resource, "pending_review")
 	var container string
 	if e := f.pool.Raw.QueryRow(ctx, `SELECT storage_container FROM public.resource_files WHERE id=$1`, file).Scan(&container); e != nil || container != "resources" {

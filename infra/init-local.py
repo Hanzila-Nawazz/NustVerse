@@ -7,7 +7,20 @@ import json
 import os
 from pathlib import Path
 import secrets
+import sys
 import time
+
+
+def content_check_entries(password, storage_secret):
+    return {
+        'CONTENT_CHECK_DB_PASSWORD': password,
+        'CONTENT_CHECK_DATABASE_URL': f'postgresql://nustverse_content_check:{password}@postgres:5432/postgres?sslmode=disable',
+        'MINIO_CONTENT_ACCESS_KEY': 'content-check-local',
+        'MINIO_CONTENT_SECRET_KEY': storage_secret,
+        'CONTENT_CHECK_PROVIDER': 'local',
+        'AZURE_CONTENT_SAFETY_ENDPOINT': '',
+        'AZURE_CONTENT_SAFETY_KEY': '',
+    }
 
 
 def generate(directory):
@@ -20,6 +33,7 @@ def generate(directory):
     for key in ('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'SUPABASE_JWT_SECRET', 'TRUSTED_PROXY_SECRET', 'REDIS_PASSWORD', 'NATS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'MINIO_API_SECRET_KEY', 'MINIO_SCAN_SECRET_KEY'):
         values[key] = secrets.token_hex(24)
     values.update(MINIO_ROOT_USER='local-bootstrap', MINIO_API_ACCESS_KEY='next-api-local', MINIO_SCAN_ACCESS_KEY='scanner-local')
+    values.update(content_check_entries(secrets.token_hex(24), secrets.token_hex(24)))
     for key, role, password in [('NEXT_DATABASE_URL', 'nustverse_api', 'NEXT_DB_PASSWORD'), ('FILE_CHECK_DATABASE_URL', 'nustverse_scanner', 'FILE_CHECK_DB_PASSWORD'), ('NOTIFICATION_DATABASE_URL', 'nustverse_notification', 'NOTIFICATION_DB_PASSWORD'), ('AUTH_DATABASE_URL', 'supabase_auth_admin', 'AUTH_DB_PASSWORD')]:
         values[key] = f'postgresql://{role}:{values[password]}@postgres:5432/postgres?sslmode=disable'
     values['REDIS_URL'] = f'redis://:{values["REDIS_PASSWORD"]}@redis:6379/0'
@@ -41,9 +55,32 @@ def generate(directory):
     return target
 
 
+def add_content_check(directory):
+    target = directory / '.env.local'
+    original = target.read_text()
+    values = dict(line.split('=', 1) for line in original.splitlines() if line and not line.startswith('#'))
+    entries = content_check_entries(
+        values.get('CONTENT_CHECK_DB_PASSWORD') or secrets.token_hex(24),
+        values.get('MINIO_CONTENT_SECRET_KEY') or secrets.token_hex(24),
+    )
+    missing = [f'{key}={value}' for key, value in entries.items() if key not in values]
+    if missing:
+        with target.open('a') as handle:
+            handle.write(("" if original.endswith('\n') else '\n') + '\n'.join(missing) + '\n')
+
+
 if __name__ == '__main__':
+    directory = Path(__file__).resolve().parent
     try:
-        generate(Path(__file__).resolve().parent)
-        print('Created infra/.env.local with private random local credentials')
+        if sys.argv[1:] == ['--add-content-check']:
+            add_content_check(directory)
+            print('Content-check environment entries are ready')
+        elif not sys.argv[1:]:
+            generate(directory)
+            print('Created infra/.env.local with private random credentials')
+        else:
+            raise SystemExit('Usage: init-local.py [--add-content-check]')
     except FileExistsError:
-        raise SystemExit('infra/.env.local already exists; credentials were preserved')
+        raise SystemExit('infra/.env.local already exists. Credentials were preserved.')
+    except FileNotFoundError:
+        raise SystemExit('Generate infra/.env.local before adding content-check credentials')

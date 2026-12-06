@@ -43,7 +43,9 @@ BEGIN
         ELSE
             UPDATE public.resources SET status = 'processing' WHERE id = resource;
             UPDATE public.resource_revisions SET check_status = 'passed' WHERE id = revision;
-            UPDATE public.resources SET status = 'pending_review' WHERE id = resource;
+            PERFORM app_private.queue_content_check(revision);
+            PERFORM app_private.complete_content_check(
+                (app_private.claim_content_check(NULL,revision)->>'id')::uuid,1,'local',0.1,NULL);
             UPDATE public.resources SET status = 'published' WHERE id = resource;
         END IF;
     END LOOP;

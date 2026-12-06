@@ -41,6 +41,10 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     const parsed=schema.responses[Number(Object.keys(schema.responses)[0])].safeParse(wire);
     expect(parsed.error?.message).toBeUndefined();return value as Record<string,unknown>;
   }
+  async function finishContentCheck(tx: PoolClient, revision: string, textScore: number) {
+    const {rows:[job]} = await tx.query('SELECT app_private.claim_content_check(NULL,$1) AS payload',[revision]);
+    await tx.query("SELECT app_private.complete_content_check($1,1,'local',$2,0.05)", [job.payload.id,textScore]);
+  }
   let resourceId:string,revisionId:string,fileId:string,sessionId:string;
   it('creates incomplete drafts, revisions and private management projections with owner/state boundaries',async()=>{
     const empty=await call('createDraft',{body:{}});expect(empty.status).toBe('draft');
@@ -79,18 +83,27 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     expect((await getPool().query("SELECT id FROM public.event_outbox WHERE entity_id=$1 AND topic='resource.status_changed'",[resourceId])).rows).toHaveLength(1);
     await expect(call('removeDraftFile',{params:{id:resourceId,revisionId,fileId}})).rejects.toMatchObject({status:409});
     await expect(call('updateDraft',{params:{id:resourceId},body:{title:'Should reject'}})).rejects.toMatchObject({status:409});
-    // Simulate the separately tested Go worker's checked-state transaction; no fake serving path.
+    // Simulate the scanner's checked-file transaction, then finish the content job.
     await fixtureTx(async tx=>{
       await tx.query("UPDATE public.resource_files SET storage_state='clean',storage_container='resources',detected_format='pdf',sha256=$2,antivirus_result='clean',check_status='passed' WHERE id=$1",[fileId,'b'.repeat(64)]);
       await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[revisionId]);
-      await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resourceId]);
+      await tx.query('SELECT app_private.queue_content_check($1)', [revisionId]);
+      await tx.query("UPDATE public.file_check_jobs SET state='succeeded',completed_at=now() WHERE revision_id=$1", [revisionId]);
     });
+    expect((await call('manageContribution',{params:{id:resourceId}})).status).toBe('processing');
+    await fixtureTx(tx => finishContentCheck(tx, revisionId, 0.98));
   });
   it('checks nonself moderation previews, scope, queues, history and legal publication',async()=>{
-    expect((await call('moderationQueue',{},adminId)).items).toHaveLength(1);
+    const queue = (await call('moderationQueue',{},adminId)).items;
+    expect(queue).toMatchObject([{content_check:{flagged:true,action:'hold',text_score:0.98,image_score:0.05}}]);
+    await expect(call('getResource',{params:{id:resourceId}},fifth)).rejects.toMatchObject({status:404});
+    await expect(call('moderationDetail',{params:{id:resourceId}},fifth)).rejects.toMatchObject({status:403});
+    expect(await call('manageContribution',{params:{id:resourceId}})).not.toHaveProperty('content_check');
     expect((await call('moderationQueue')).items).toHaveLength(0);
     await expect(call('moderationDetail',{params:{id:resourceId}},fourth)).rejects.toMatchObject({status:403});
     const detail=await call('moderationDetail',{params:{id:resourceId}},adminId);expect(JSON.stringify(detail)).not.toContain('object_key');
+    expect(detail.content_check).toMatchObject({flagged:true,action:'hold',text_score:0.98});
+    await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'changes_requested',reason}},adminId)).rejects.toHaveProperty('code','P0001');
     await expect(call('moderationPreview',{params:{id:resourceId,fileId}})).rejects.toMatchObject({status:403});
     vi.spyOn(storage,'signCleanGet').mockResolvedValue('http://127.0.0.1/synthetic-clean-get');
     await call('moderationPreview',{params:{id:resourceId,fileId}},adminId);
@@ -108,7 +121,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'rejected',reason}},adminId)).rejects.toHaveProperty('code','P0001');
   });
   it('hydrates published resources, search/suggestions and combined filters without storage disclosures',async()=>{
-    await call('getResource',{params:{id:resourceId}});
+    expect(await call('getResource',{params:{id:resourceId}})).not.toHaveProperty('content_check');
     await call('relatedResources',{params:{id:resourceId}});
     for(const query of [{q:'Synthetic'},{q:'cs 101',programme_id:id,course_id:id,type_id:id,format:'pdf'},{},{sort:'helpful'},{sort:'newest'},{q:'nohits'},{q:'Synthetic',page:'2'}])await call('search',{query});
     expect((await call('search',{query:{q:'Synthetic'}})).items).toHaveLength(1);
@@ -124,7 +137,8 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
         const r=(await tx.query("INSERT INTO public.resources(uploader_id,offering_id,resource_type_id,title) VALUES($1,$2,$2,'Paginationcasezz notes') RETURNING id",[fifth,id])).rows[0];ids.push(r.id);
         const v=(await tx.query("INSERT INTO public.resource_revisions(resource_id,revision_number,content_kind,link_url,sharing_rights_confirmed_at,check_status) VALUES($1,1,'link','https://example.test/notes',now(),'passed') RETURNING id",[r.id])).rows[0];
         await tx.query("UPDATE public.resources SET current_revision_id=$2,status='processing' WHERE id=$1",[r.id,v.id]);
-        await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[r.id]);
+        await tx.query('SELECT app_private.queue_content_check($1)', [v.id]);
+        await finishContentCheck(tx, v.id, 0.05);
         await tx.query("UPDATE public.resources SET status='published' WHERE id=$1",[r.id]);
       }
     });
@@ -209,10 +223,14 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
     const next=await call('createRevision',{params:{id:resourceId},body:{content_kind:'link',link_url:'https://example.test/replacement',confirm_sharing_rights:true}});
     const before=await call('manageContribution',{params:{id:resourceId}});expect(before.current_revision_id).toBe(revisionId);expect(before.status).toBe('published');
-    await call('editMetadata',{params:{id:resourceId},body:{title:'Synthetic replacement notes',tag_ids:[]}});
+    const edited=await call('editMetadata',{params:{id:resourceId},body:{title:'Synthetic replacement notes',tag_ids:[]}});
+    expect(edited.status).toBe('processing');
+    await expect(call('getResource',{params:{id:resourceId}})).rejects.toMatchObject({status:404});
+    await fixtureTx(tx => finishContentCheck(tx, revisionId, 0.05));
+    await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
     const quota=(await call('getQuota')).used_today;
     await call('submitResource',{params:{id:resourceId},body:{idempotency_key:crypto.randomUUID(),revision_id:next.id}});expect((await call('getQuota')).used_today).toBe(quota);
-    await fixtureTx(async tx=>{await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[next.id]);await tx.query("UPDATE public.resources SET status='pending_review' WHERE id=$1",[resourceId]);});
+    await fixtureTx(async tx=>{await tx.query("UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1",[next.id]);await tx.query('SELECT app_private.queue_content_check($1)', [next.id]);await finishContentCheck(tx, next.id as string, 0.05);});
     await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
     await expect(call('downloadURL',{params:{id:resourceId,fileId},body:{}})).rejects.toMatchObject({status:404});
     const published=await call('getResource',{params:{id:resourceId}});expect(published.content_kind).toBe('link');expect(published.files).toEqual([]);

@@ -274,6 +274,8 @@ class Flows:
         resource = self.primary
         self.api(f'/resources/{resource}/manage', token=self.other, status=404, code='not_found')
         self.api(f'/resources/{resource}/metadata', 'PATCH', {'title': 'Discoverable ' + self.run, 'description': self.reason, 'tag_ids': [self.tag]})
+        self.wait_state(resource)
+        self.review(resource, 'published')
         self.contains('/search?q=' + self.run, resource)
         filters = urlencode({'q': 'srs330', 'programme_id': self.programme, 'school_id': self.school, 'course_id': self.course,
                              'instructor_id': self.instructor, 'term_id': self.term, 'type_id': self.rtype})

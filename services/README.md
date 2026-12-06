@@ -44,3 +44,14 @@ Run with `--read-only --tmpfs /tmp:rw,noexec,nosuid,size=160m` and a 30-second s
 The scratch limit allows up to four concurrent bounded files; production capacity needs measurement.
 No probes need public port publishing. Secrets are runtime environment values, never build arguments.
 The Go CI workflow runs the same sequential unit gates; local Docker integration is a manual option.
+
+
+## Content check worker
+
+The Python content worker follows the file worker over JetStream. It uses packaged, checksum-verified ONNX exports of Detoxify BERT (Apache-2.0 upstream) and Falconsai ViT NSFW (Apache-2.0 model package). It checks all text supplied by bounded extraction, uploaded JPEG/PNG frames and rendered PDF pages. The highest score for each modality is compared with the administrator-managed thresholds. The local text model can miss Roman Urdu abuse. Thresholds are provider-specific in practice and have not been calibrated on student uploads. Image and PDF rendering are resource bounded. Inputs that exceed the bounds retry and then require a replacement revision.
+
+```sh
+docker build --target test -t nustverse/content-check-test services/content-check-worker
+docker image prune -f
+docker run --rm --network none nustverse/content-check-test
+```

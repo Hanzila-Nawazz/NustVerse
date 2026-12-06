@@ -104,7 +104,9 @@ func TestPostgresDeliveryFanoutClaimsAndDigests(t *testing.T) {
 	ctx := context.Background()
 	res, rev, job, _ := f.resource(t, false)
 	f.exec(t, `UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1`, rev)
-	f.exec(t, `UPDATE public.resources SET status='pending_review' WHERE id=$1`, res)
+	f.exec(t, `SELECT app_private.queue_content_check($1)`, rev)
+	f.exec(t, `SELECT app_private.complete_content_check(
+		(app_private.claim_content_check(NULL,$1)->>'id')::uuid,1,'local',0.1,NULL)`, rev)
 	f.exec(t, `UPDATE public.file_check_jobs SET state='succeeded',completed_at=now() WHERE id=$1`, job)
 	var event uuid.UUID
 	if e := f.pool.Raw.QueryRow(ctx, `SELECT id FROM public.event_outbox WHERE entity_id=$1 AND payload->>'to'='pending_review'`, res).Scan(&event); e != nil {

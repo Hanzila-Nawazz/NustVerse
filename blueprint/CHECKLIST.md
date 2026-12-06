@@ -1,13 +1,13 @@
 # NustVerse API-only blueprint checklist
 
 Checked means the sibling Markdown contract exists, not that code/build/tests are complete.
-Owner final architecture dated28 November 2026: Next HTTP API only, NATS Go workers, no UI.
+Owner-approved architecture: Next HTTP API only, NATS background workers, no UI. The Python content worker was approved on 6 December 2026.
 Sources: AGENTS.md, PROJECT_CONTEXT.md, README.md, DATABASE_PROGRESS.md, docs/requirements/SRS.md,
-docs/database/*.md and all 12 immutable supabase/migrations/*.sql.
+docs/database/*.md and the immutable supabase/migrations/*.sql history.
 See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md).
 
 ## Design review
-- [x] 110 HTTP method contracts,102 route-handler files, all paths /api/v1.
+- [x] 114 HTTP method contracts, 106 route-handler files, all paths /api/v1.
 - [x] Go workspace only pkg + file-check-worker + notification-worker.
 - [x] Kong -> next-api:3000, private worker health/metrics only.
 - [x] SRS traceability, explicit wire DTOs, guards, errors, env vars, jobs and negative tests.
@@ -338,3 +338,9 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 - [x] Runtime policy applied in Next, SQL and both Go workers. Audited term and offering corrections complete the requested catalogue list.
 - [x] Official Auth schema and forward migration replay, restricted API integration, real Redis/NATS and MinIO tests, production Next build and all Go gates.
 - [ ] Rebuilt Compose acceptance and representative performance/recovery checks.
+
+## Content checks
+
+- [x] services/content-check-worker/Dockerfile and worker, screening, model-fetching, dependency and test contracts.
+- [x] supabase/migrations/20261206000200_add_content_checks.sql and supabase/tests/content_checks.sql.
+- [x] Reviewer response schema, asynchronous handoff, scoped Compose configuration and offline inference CI.

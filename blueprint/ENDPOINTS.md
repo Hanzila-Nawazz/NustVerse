@@ -86,12 +86,12 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | manageContribution | GET | /api/v1/resources/{id}/manage | Owner | path id:uuid | 200 ContributionDetail | UPL5-7 CHK3-6 | none |
 | updateDraft | PATCH | /api/v1/resources/{id}/draft | Owner | UpdateDraftInput | 200 ContributionDetail | UPL5-6 | none |
 | deleteDraft | DELETE | /api/v1/resources/{id}/draft | Owner | path id:uuid | 204 | UPL5 | none |
-| editMetadata | PATCH | /api/v1/resources/{id}/metadata | Owner | EditMetadataInput | 200 ContributionDetail | UPL7 | none |
+| editMetadata | PATCH | /api/v1/resources/{id}/metadata | Owner | EditMetadataInput | 200 ContributionDetail | UPL7 | content-check-worker on published text edits |
 | createRevision | POST | /api/v1/resources/{id}/revisions | Owner | CreateRevisionInput | 201 ResourceRevisionView | UPL2-3 UPL7 | none |
 | uploadURL | POST | /api/v1/resources/{id}/revisions/{revisionId}/upload-urls | Owner | CreateUploadSessionInput | 201 UploadSessionResponse | UPL2 UPL4 | none |
 | completeUpload | POST | /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId}/complete | Owner | {session_id:uuid} | 200 ResourceFileView | UPL4 CHK7 | none |
 | removeDraftFile | DELETE | /api/v1/resources/{id}/revisions/{revisionId}/files/{fileId} | Owner | path UUIDs | 204 | UPL2 UPL5 | none |
-| submitResource | POST | /api/v1/resources/{id}/submit | Owner | SubmitInput; optional Idempotency-Key must equal idempotency_key | 202 SubmitResult | UPL1-8 CHK1-7 | file-check-worker via resource.check_requested; notification-worker via resource.status_changed |
+| submitResource | POST | /api/v1/resources/{id}/submit | Owner | SubmitInput with optional Idempotency-Key matching idempotency_key | 202 SubmitResult | UPL1-8 CHK1-7 | file-check-worker via resource.check_requested, then content-check-worker, plus notification-worker via resource.status_changed |
 | getResource | GET | /api/v1/resources/{id} | Student | path id:uuid | 200 ResourceDetail | RES1-3 CHK7 | none |
 | relatedResources | GET | /api/v1/resources/{id}/related | Student | path id:uuid; Page | 200 ListResponse<RelatedResource> | RES7 PER4 | none |
 | downloadURL | POST | /api/v1/resources/{id}/files/{fileId}/download-url | Student | DownloadURLInput | 201 DownloadURLResponse | RES2-3 CHK7 | none |
@@ -201,3 +201,7 @@ Next business route targets and do not add any public application method to the 
 - Own/admin support GET responses include requested_school_id; admin category filtering accepts school_change.
 - POST /api/v1/admin/support-requests/{id}/review keeps {approve:boolean,reason:string}. Approval records one immutable domain-bound school_change_overrides row and an audit entry atomically; rejection grants nothing. Approval authorizes only the requested school, then the student chooses its programme using PUT /me/profile. Repeated reviews return 409 invalid_state. Changed verified domain returns 409 school_change_domain_changed; reject the old request and submit a fresh one.
 - The database also enforces the lock on direct profile changes, Auth email/confirmation updates, programme school reassignment and domain remapping. These academic statements share a transaction fence to avoid concurrent bypass. Approved grants remain historical and apply only to their recorded user/domain/school. Deactivating a domain stops signup but retains its mapped school lock.
+
+## Content check extension
+
+The moderator queue, escalated queue and reviewer detail include an optional current-revision `content_check` object with provider, available modality scores, thresholds, flag, hold action and check time. A held item remains in `pending_review` and requires approval or rejection. Published title or description edits enqueue a fresh content check.

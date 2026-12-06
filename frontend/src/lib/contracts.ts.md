@@ -1086,3 +1086,7 @@ checks request/response/OpenAPI drift including enum literal parity with all 12 
 
 ## School change DTO extension
 SupportRequestCategory adds school_change. SupportRequest and CreateSupportRequestInput add requested_school_id?:string. It is required only for school_change, which forbids requested_year. MyProfile adds locked_school_id?:string and approved_school_ids?:string[] for the verified domain; the public profile does not disclose these constraints.
+
+## Content checks
+
+`ContentCheckResult` exposes provider, optional modality scores in [0, 1], thresholds, flag, optional hold action and check time only through the reviewer queue/detail contracts.

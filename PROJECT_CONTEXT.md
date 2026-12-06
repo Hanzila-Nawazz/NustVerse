@@ -6,6 +6,10 @@ Owner decision, 28 November 2026, final: BACKEND ONLY. Client consumers -> Kong 
 
 This supersedes earlier NestJS modular monolith and Go HTTP-service plans, plus UI/Tailwind blueprint instructions. Submitted originals remain unchanged. Historical cloud proposal (AKS/Azure Blob) is context, not the current implementation target; local Docker/MinIO is the authorized phase environment. Keep storage provider metadata separate from relational data. No remote DB/service access during implementation phases without explicit authorization; package/image registries permitted. Catalogue/support/profile and moderation approved refinements remain in force. Endpoint scope and schemas: blueprint/ENDPOINTS.md. Cloud backup operations remain coordinated with Danyal before any deployment.
 
+## Content checking - 6 December 2026
+
+Owner-approved Python `content-check-worker` follows the Go file worker. It scores title, description, extracted text, uploaded images and rendered PDF pages using packaged pretrained ONNX models or Azure Content Safety. PostgreSQL settings choose score thresholds and the hold action. New uploads stay private through both checks and remain private in `pending_review` until a reviewer approves. Flagged resources can be approved or rejected, with no automatic content deletion. Published text edits go through content checking and review. The local toxicity model is primarily English and can miss Roman Urdu abuse. Existing production boundaries and the signed-URL gate remain in force.
+
 ## Requirements to preserve
 - AUTH1–5: admin-managed official email domains; password >=8 with letter and number; verification link 24h; verified upload/download/vote; default Student role, admin grants privileged roles. Never store passwords in application tables.
 - PROF1–6: campus/school/programme/batch required; section/residence optional and visibility controlled; computed year tag based on programme duration, batch self-change once; public published uploads and helpful total. Clarify intermediate year for 5-year programmes and academic year boundary.

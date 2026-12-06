@@ -17,13 +17,15 @@ Redis addresses. Do not print `docker compose config` or inspect container envir
 
 Build **one image at a time**, checking free disk before each. The laptop needs at least 1.5 GiB of free
 space before each build, plus space for the running database/object/signature volumes. Use the classic
-builder when temporary multi-stage BuildKit cache would consume the remaining disk. Both Dockerfiles
+builder when temporary multi-stage BuildKit cache would consume the remaining disk. The Dockerfiles
 are multi-stage and runtime images contain only the standalone API or worker binary/runtime libraries.
 
 ```sh
 DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build next-api
 docker image prune -f
 DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build file-check-worker
+docker image prune -f
+docker compose --env-file infra/.env.local -f infra/docker-compose.yml build content-check-worker
 docker image prune -f
 DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build notification-worker
 docker image prune -f
@@ -67,7 +69,7 @@ Build `minio-init` sequentially before startup with the same Compose build comma
 The pinned ClamAV image supplies its bundled signature database to a persistent volume. Freshclam is
 disabled and no updates go over the network. Missing signatures prevent readiness. Bundled signatures
 are for offline development acceptance only; freshness is a deployment gate, never a reason to skip scans.
-Private MinIO buckets use separate API/scanner credentials; only bootstrap receives root credentials.
+Private MinIO buckets use separate API, file scanner and read-only content worker credentials. Only bootstrap receives root credentials.
 API metadata probes require private ListBucket permission; this does not allow anonymous listing.
 CORS uses exact local consumer origins at the MinIO server rather than unsupported per-bucket settings.
 
@@ -127,3 +129,12 @@ it does not require database resets. See [the API guide](../docs/api/API_GUIDE.m
 
 ## Domain school lock acceptance
 After applying forward migrations with the local db-migrate service and rebuilding/recreating next-api, run `python3 infra/tests/domain_lock.py`. It exercises real local Auth confirmation and the locked-profile/request/rejection/approval flow through Kong, including NULL domain mappings and private audited overrides. It creates and retains unique synthetic local accounts/catalogue records only; no hosted service is used. Source regressions run with `API_TEST_ROLE=nustverse_api bash scripts/test-api-core.sh` on Node 24.
+
+
+## Content checks
+
+For an existing local configuration, run `python3 infra/init-local.py --add-content-check` to fill the new environment entries. Build the updated file worker, content worker and Next API before rollout. Stop the file worker during the migration, rerun `db-migrate` and `minio-init` with the new credentials, then recreate the workers and API. The content check gate requires migration `20261206000200`.
+
+The offline Docker image downloads pinned model packages only during construction. Compose defaults to `CONTENT_CHECK_PROVIDER=local` and has no runtime egress. An Azure-enabled deployment needs explicit outbound HTTPS connectivity, `CONTENT_CHECK_PROVIDER=azure`, `AZURE_CONTENT_SAFETY_ENDPOINT` and `AZURE_CONTENT_SAFETY_KEY`. That provider transmits checked text and rendered images to the configured endpoint. Release access and threshold calibration should use the same provider as the intended deployment.
+
+Probe the content worker inside Docker at `/healthz`, `/readyz` or `/metrics` on port 8080. Readiness tracks PostgreSQL and JetStream. Checked-object failures consume the retry budget. The phase’s offline tests run using the service Dockerfile’s `test` target.

@@ -186,7 +186,7 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
          AND extensions.similarity(cand.title, $2) >= $4
        ON CONFLICT (resource_id, candidate_resource_id) DO UPDATE SET similarity = excluded.similarity
        ```
-    4. Updates `public.resources SET status = 'pending_review' WHERE id = $1 AND status = 'processing'` (satisfies `app_private.resource_state_guard`, sets `pending_since = now()`, and fires `resources_outbox` -> `public.event_outbox` topic `'resource.status_changed'`).
+    4. Calls `app_private.queue_content_check(revision_id)` to record a content job and its outbox event. The resource stays in `processing` until the content worker records a result and moves it to `pending_review`.
     5. Marks `public.file_check_jobs SET state = 'succeeded', lease_until = NULL, last_error = NULL, completed_at = now() WHERE id = $1`.
 - **Deterministic Rejection (`RejectRevision`, `CHK1`, `CHK2`, `CHK3`)**:
   - Lock and validate the running job's attempt, unexpired lease and current processing revision.
@@ -226,7 +226,7 @@ func insertSimilarTitleFlags(ctx context.Context, tx pgx.Tx, resourceID, courseI
 ## Test Notes
 - Integration tests (`check_repo_test.go`) against disposable PostgreSQL 17.12 (`supabase/migrations/20261125000100`–`20261125001200`):
   - Concurrent `ClaimJob` calls on the same `jobID` allow exactly one worker to claim (`attempts == 1`, `claimed == true`) and return `claimed == false` to the second caller.
-  - `MarkRevisionPassed` passes `resources_state_guard` (requires `upload_completed_at IS NOT NULL`), creates `resource_duplicate_flags` for same-course titles `>= 0.60`, inserts `file_hash_claims`, writes `event_outbox`, and transitions resource to `pending_review`.
+  - `MarkRevisionPassed` passes `resources_state_guard` (requires `upload_completed_at IS NOT NULL`), creates `resource_duplicate_flags` for same-course titles `>= 0.60`, inserts `file_hash_claims`, writes the content-check outbox event and leaves the resource in `processing` until content scoring completes.
   - Concurrent `MarkRevisionPassed` with identical SHA-256 across two different resources succeeds for the first and returns `*HashDuplicateError` for the second (`CHK3`).
   - `RejectRevision` with infected/spoofed/duplicate files records `audit_log` (`actor_id IS NULL`), sets `storage_state = 'deleted'`, leaves `detected_format = NULL` when unverified, and transitions resource to `rejected`.
   - `MarkCheckFailed` and `FailExpiredExhaustedJobs` transition to `check_failed` while preserving `resources` and `resource_revisions` metadata (`CHK6`, `REL3`).

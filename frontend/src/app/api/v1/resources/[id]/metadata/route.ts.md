@@ -14,8 +14,8 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `editMetadata`, guard `Owner`, schema `editMetadataSchema`.
 - Input: `EditMetadataInput`. Output: `200 ContributionDetail`. SRS: UPL7.
 - Domain call: `operations.editMetadata(ctx,input)` from `@/lib/domain/resources`.
-- Logic: Call app_private.edit_contribution(actor,resource_uuid,new_title,new_description,new_tags); preserve publication and current revision, honor helper states.
-- Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
+- Call app_private.edit_contribution(actor,resource_uuid,new_title,new_description,new_tags) to preserve the current revision and enforce helper states. Published title or description changes return the resource to processing. Tag-only changes preserve publication.
+- Background job: content-check-worker via resource.content_check_requested on published text changes. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract
 Use ENDPOINTS.md shared errors/limits and lib/http standardized translation; never leak internals.

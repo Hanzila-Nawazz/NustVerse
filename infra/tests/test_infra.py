@@ -37,17 +37,31 @@ class InfrastructureTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             initializer.generate(self.path)
         preflight.validate(self.env)
-        secrets = [self.env[k] for k in ['NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD']]
-        self.assertEqual(len(set(secrets)), 3)
+        secrets = [self.env[k] for k in ['NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'CONTENT_CHECK_DB_PASSWORD']]
+        self.assertEqual(len(set(secrets)), 4)
+
+    def test_upgrade_adds_only_content_check_entries(self):
+        target = self.path / '.env.local'
+        keys = initializer.content_check_entries('', '').keys()
+        original = {key: value for key, value in self.env.items() if key not in keys}
+        target.write_text('\n'.join(f'{key}={value}' for key, value in original.items()))
+        initializer.add_content_check(self.path)
+        updated = preflight.load(target)
+        self.assertEqual({key: updated[key] for key in original}, original)
+        preflight.validate(updated)
+        initializer.add_content_check(self.path)
+        self.assertEqual(preflight.load(target), updated)
 
     def test_local_guard_rejects_remote_and_owner_connections(self):
-        for key in ['NEXT_DATABASE_URL', 'FILE_CHECK_DATABASE_URL', 'AUTH_DATABASE_URL', 'SUPABASE_URL', 'NATS_URL', 'REDIS_URL', 'STORAGE_PUBLIC_ENDPOINT']:
+        for key in ['NEXT_DATABASE_URL', 'FILE_CHECK_DATABASE_URL', 'CONTENT_CHECK_DATABASE_URL', 'AUTH_DATABASE_URL', 'SUPABASE_URL', 'NATS_URL', 'REDIS_URL', 'STORAGE_PUBLIC_ENDPOINT']:
             values = dict(self.env)
             values[key] = 'postgresql://postgres:secret@remote.example:5432/postgres'
             with self.subTest(key=key), self.assertRaises(ValueError):
                 preflight.validate(values)
         with self.assertRaises(ValueError):
             preflight.validate(dict(self.env, SMTP_HOST='smtp.example'))
+        with self.assertRaises(ValueError):
+            preflight.validate(dict(self.env, CONTENT_CHECK_PROVIDER='azure'))
 
     def test_renderer_is_offline_and_escapes_secrets(self):
         env = dict(self.env, SUPABASE_JWT_SECRET='a' * 32 + '"\n\\', REDIS_PASSWORD='quotes"and\nnewlines')

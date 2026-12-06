@@ -183,6 +183,7 @@
         "NEXT_DB_PASSWORD": "${NEXT_DB_PASSWORD}",
         "FILE_CHECK_DB_PASSWORD": "${FILE_CHECK_DB_PASSWORD}",
         "NOTIFICATION_DB_PASSWORD": "${NOTIFICATION_DB_PASSWORD}",
+        "CONTENT_CHECK_DB_PASSWORD": "${CONTENT_CHECK_DB_PASSWORD}",
         "PGHOST": "postgres",
         "PGUSER": "postgres",
         "PGDATABASE": "postgres",
@@ -349,6 +350,8 @@
         "MINIO_API_SECRET_KEY": "${MINIO_API_SECRET_KEY}",
         "MINIO_SCAN_ACCESS_KEY": "${MINIO_SCAN_ACCESS_KEY}",
         "MINIO_SCAN_SECRET_KEY": "${MINIO_SCAN_SECRET_KEY}",
+        "MINIO_CONTENT_ACCESS_KEY": "${MINIO_CONTENT_ACCESS_KEY}",
+        "MINIO_CONTENT_SECRET_KEY": "${MINIO_CONTENT_SECRET_KEY}",
         "STORAGE_QUARANTINE_BUCKET": "${STORAGE_QUARANTINE_BUCKET}",
         "STORAGE_CLEAN_BUCKET": "${STORAGE_CLEAN_BUCKET}",
         "GOMEMLIMIT": "192MiB",
@@ -628,6 +631,67 @@
         "start_period": "15s"
       },
       "image": "nustverse/file-check-worker:local"
+    },
+    "content-check-worker": {
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "2"
+        }
+      },
+      "networks": [
+        "private"
+      ],
+      "mem_limit": "640m",
+      "cpus": 2,
+      "build": {
+        "context": "../services/content-check-worker"
+      },
+      "image": "nustverse/content-check-worker:local",
+      "environment": {
+        "DATABASE_URL": "${CONTENT_CHECK_DATABASE_URL}",
+        "DB_REQUIRE_TLS": "${DB_REQUIRE_TLS}",
+        "NATS_URL": "${NATS_URL}",
+        "NATS_STREAM_NAME": "${NATS_STREAM_NAME}",
+        "NATS_SUBJECT_PREFIX": "${NATS_SUBJECT_PREFIX}",
+        "STORAGE_ENDPOINT": "${STORAGE_ENDPOINT}",
+        "STORAGE_REGION": "${STORAGE_REGION}",
+        "STORAGE_USE_SSL": "${STORAGE_USE_SSL}",
+        "STORAGE_CLEAN_BUCKET": "${STORAGE_CLEAN_BUCKET}",
+        "STORAGE_ACCESS_KEY": "${MINIO_CONTENT_ACCESS_KEY}",
+        "STORAGE_SECRET_KEY": "${MINIO_CONTENT_SECRET_KEY}",
+        "CONTENT_CHECK_PROVIDER": "${CONTENT_CHECK_PROVIDER:-local}",
+        "AZURE_CONTENT_SAFETY_ENDPOINT": "${AZURE_CONTENT_SAFETY_ENDPOINT:-}",
+        "AZURE_CONTENT_SAFETY_KEY": "${AZURE_CONTENT_SAFETY_KEY:-}",
+        "OPENBLAS_NUM_THREADS": "1"
+      },
+      "depends_on": {
+        "nats": {
+          "condition": "service_healthy"
+        },
+        "db-migrate": {
+          "condition": "service_completed_successfully"
+        },
+        "minio-init": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "read_only": true,
+      "stop_grace_period": "120s",
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "worker.py",
+          "--healthcheck"
+        ],
+        "interval": "15s",
+        "timeout": "4s",
+        "retries": 8,
+        "start_period": "20s"
+      }
     },
     "notification-worker": {
       "restart": "unless-stopped",

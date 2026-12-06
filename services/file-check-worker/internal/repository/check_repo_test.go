@@ -182,7 +182,7 @@ func TestAtomicTransitionsAndDuplicateRollback(t *testing.T) {
 		t.Fatal("pass not atomic")
 	}
 	joined := strings.Join(s.tx.statements, "\n")
-	if !strings.Contains(joined, "resource_duplicate_flags") || !strings.Contains(joined, "pending_review") {
+	if !strings.Contains(joined, "resource_duplicate_flags") || !strings.Contains(joined, "queue_content_check") {
 		t.Fatal("missing pass effects")
 	}
 	repo, s = guardedRepo(job, res, rev)

@@ -31,3 +31,7 @@ Use the school_change category in intake/response/admin filter schemas. Enforce 
 ## Runtime settings
 
 Settings PATCH accepts exactly value and reason. SQL validates the value type, bounds and choices against the registered key. Settings list returns item metadata and current/default values.
+
+## Content checks
+
+Reviewer queue, escalated queue and detail optionally serialize `content_check`. Validate normalized scores and thresholds, provider, hold action and check timestamp.

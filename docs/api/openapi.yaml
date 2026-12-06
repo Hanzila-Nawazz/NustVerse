@@ -7215,7 +7215,9 @@ paths:
       tags:
         - resources
       summary: editMetadata
-      description: "UPL7.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL7. Editing published title or description returns the resource to processing for content checks and
+        review. Tag-only edits stay published. Guard: Owner. Student requirements plus ownership and
+        resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -11982,8 +11984,10 @@ paths:
       tags:
         - moderation
       summary: moderationQueue
-      description: "MOD1-2 MOD7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
-        appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD1-2 MOD7. Content check scores are optional and visible to eligible reviewers. A flagged item is held
+        in pending_review with action hold until a reviewer approves or rejects it. Guard: Reviewer. Student
+        requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per
+        operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -12081,6 +12085,45 @@ paths:
                           type: integer
                         duplicate_count:
                           type: integer
+                        content_check:
+                          type: object
+                          properties:
+                            provider:
+                              type: string
+                              enum:
+                                - local
+                                - azure
+                            text_score:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            image_score:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            flagged:
+                              type: boolean
+                            text_threshold:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            image_threshold:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            action:
+                              type: string
+                              enum:
+                                - hold
+                            checked_at:
+                              type: string
+                              format: date-time
+                          required:
+                            - provider
+                            - flagged
+                            - text_threshold
+                            - image_threshold
+                            - checked_at
                         pending_since:
                           type: string
                           format: date-time
@@ -12215,8 +12258,9 @@ paths:
       tags:
         - moderation
       summary: moderationDetail
-      description: "MOD1-7 CHK3-7.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
-        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD1-7 CHK3-7. Includes the current revision’s content check result when available. Missing modality
+        scores mean no input was scored for that modality. Guard: Reviewer. Student requirements plus administrator role
+        or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -12376,6 +12420,45 @@ paths:
                         - antivirus_result
                         - check_status
                         - extracted_pages
+                  content_check:
+                    type: object
+                    properties:
+                      provider:
+                        type: string
+                        enum:
+                          - local
+                          - azure
+                      text_score:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      image_score:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      flagged:
+                        type: boolean
+                      text_threshold:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      image_threshold:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      action:
+                        type: string
+                        enum:
+                          - hold
+                      checked_at:
+                        type: string
+                        format: date-time
+                    required:
+                      - provider
+                      - flagged
+                      - text_threshold
+                      - image_threshold
+                      - checked_at
                   duplicate_flags:
                     type: array
                     items:
@@ -12709,8 +12792,9 @@ paths:
       tags:
         - moderation
       summary: reviewResource
-      description: "MOD3-7 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
-        appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD3-7 ADM4. Content flags require approval or rejection. Approval publishes the held resource; rejection
+        does not delete its files. Guard: Reviewer. Student requirements plus administrator role or a current scoped
+        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -13033,7 +13117,8 @@ paths:
       tags:
         - admin
       summary: escalated
-      description: "MOD7.  Guard: Admin. Student requirements plus administrator role."
+      description: "MOD7. Includes the same content check result as the moderator queue, for administrators reviewing
+        escalated items. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -13131,6 +13216,45 @@ paths:
                           type: integer
                         duplicate_count:
                           type: integer
+                        content_check:
+                          type: object
+                          properties:
+                            provider:
+                              type: string
+                              enum:
+                                - local
+                                - azure
+                            text_score:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            image_score:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            flagged:
+                              type: boolean
+                            text_threshold:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            image_threshold:
+                              type: number
+                              minimum: 0
+                              maximum: 1
+                            action:
+                              type: string
+                              enum:
+                                - hold
+                            checked_at:
+                              type: string
+                              format: date-time
+                          required:
+                            - provider
+                            - flagged
+                            - text_threshold
+                            - image_threshold
+                            - checked_at
                         pending_since:
                           type: string
                           format: date-time

@@ -278,7 +278,7 @@ func (r *CheckRepo) MarkRevisionPassed(ctx context.Context, p MarkPassedParams) 
 				return e
 			}
 		}
-		if _, e := tx.Exec(ctx, `UPDATE public.resources SET status='pending_review' WHERE id=$1 AND status='processing' AND current_revision_id=$2`, p.ResourceID, p.RevisionID); e != nil {
+		if _, e := tx.Exec(ctx, `SELECT app_private.queue_content_check($1)`, p.RevisionID); e != nil {
 			return e
 		}
 		return finishJob(ctx, tx, p.JobID)

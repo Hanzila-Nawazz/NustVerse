@@ -64,3 +64,7 @@ GoTrue GET path; its template is delivered to Auth only by the loopback sidecar.
 ## Runtime settings
 
 The gateway receives KONG_API_IP_CEILING and Auth receives AUTH_PROVIDER_OTP_MAX_SECONDS. Runtime upload, scanner and digest policies come from PostgreSQL after migration 20261206000100.
+
+## Content checks
+
+Run content-check-worker on the private network using the worker Dockerfile. Wait for migrate, MinIO bootstrap and NATS. Use the dedicated PostgreSQL function-only account and clean-bucket read-only MinIO account. Do not publish worker ports.

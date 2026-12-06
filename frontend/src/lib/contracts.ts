@@ -648,6 +648,17 @@ export interface ModerationQueueQuery extends PaginationQuery {
   school_id?: string;
 }
 
+export interface ContentCheckResult {
+  provider: 'local' | 'azure';
+  text_score?: number;
+  image_score?: number;
+  flagged: boolean;
+  text_threshold: number;
+  image_threshold: number;
+  action?: 'hold';
+  checked_at: string;
+}
+
 export interface ModerationQueueItem {
   resource_id: string;
   title: string;
@@ -666,6 +677,7 @@ export interface ModerationQueueItem {
   content_kind: ContentKind;
   file_count: number;
   duplicate_count: number;
+  content_check?: ContentCheckResult;
   pending_since: string;
   escalation_at: string;
   is_escalated: boolean;
@@ -738,6 +750,7 @@ export interface ModerationResourceDetail {
   tags: string[];
   files: ModerationFileDetail[];
   duplicate_flags: ModerationDuplicateFlag[];
+  content_check?: ContentCheckResult;
   reports: ModerationReportItem[];
   audit_history: ModerationAuditItem[];
   pending_since?: string;

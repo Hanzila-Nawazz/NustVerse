@@ -1,0 +1,13 @@
+Packaged pretrained models and tokenizer
+
+Toxic BERT by Unitary, part of Detoxify
+Original model: https://huggingface.co/unitary/toxic-bert
+ONNX export and tokenizer: https://huggingface.co/Xenova/toxic-bert/tree/65cbc2607cb7fad64f98d1e8a5a3d1f8577895fd
+License: Apache-2.0
+
+NSFW image detection ViT by Falconsai
+Original model: https://huggingface.co/Falconsai/nsfw_image_detection
+ONNX export: https://huggingface.co/onnx-community/nsfw_image_detection-ONNX/tree/1ceb3c7fe1e9f3f2507e6df577437f23a9149fd5
+License: Apache-2.0
+
+The model files are bundled as distributed by the above registries. See APACHE-2.0.

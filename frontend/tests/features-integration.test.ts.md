@@ -5,3 +5,7 @@ Opt-in LOCAL_INTEGRATION suite against only the runner-created loopback PostgreS
 Catalogue administration must permit an explicitly authorized course/programme link across schools.
 Verify that the programme's moderator gains course authority immediately and loses it after unlinking.
 Still reject missing records, enforce the administrator guard, preserve each parent school, and audit changes.
+
+## Content checks
+
+Exercise flagged and clean content results in PostgreSQL, reviewer-only score visibility, private state before approval, and published metadata rechecks.

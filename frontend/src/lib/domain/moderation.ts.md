@@ -37,3 +37,7 @@ reviewer's own course scope. Audit details are allowlisted; raw scanner or stora
 ## Runtime settings
 
 Escalation uses the platform settings projection updated by app_settings. Clean preview URLs use downloads.url_seconds. Self-approval remains forbidden.
+
+## Content checks
+
+Queue and detail return the current revision’s optional `content_check` after existing reviewer scope checks. Held items use `pending_review` and accept publication or rejection. Public resource and owner endpoints omit these scores.

@@ -37,3 +37,7 @@ Document private/omitted school constraints, NULL/inactive mappings, existing-pr
 admin filtering, exact-domain grants, follow-up profile selection and duplicate/stale review errors.
 Expose named synthetic school_change/batch_correction/feedback and approve/reject body examples
 in the live document so offline Swagger and generated YAML present the same alternatives.
+
+## Content checks
+
+Document private reviewer scores, metadata rechecks and approve/reject behavior for held content. Regenerate the static OpenAPI and Postman handoff.

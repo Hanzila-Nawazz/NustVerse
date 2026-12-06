@@ -18,12 +18,12 @@ def load(path):
 
 
 def validate(values):
-    exact = {'NEXT_DATABASE_URL': ('postgres', 'nustverse_api', 'postgresql'), 'FILE_CHECK_DATABASE_URL': ('postgres', 'nustverse_scanner', 'postgresql'), 'NOTIFICATION_DATABASE_URL': ('postgres', 'nustverse_notification', 'postgresql'), 'AUTH_DATABASE_URL': ('postgres', 'supabase_auth_admin', 'postgresql'), 'SUPABASE_URL': ('auth-proxy', None, 'http'), 'REDIS_URL': ('redis', None, 'redis'), 'NATS_URL': ('nats', None, 'nats'), 'MINIO_ENDPOINT_URL': ('minio', None, 'http'), 'STORAGE_PUBLIC_ENDPOINT': ('127.0.0.1', None, 'http'), 'SUPABASE_JWT_ISSUER': ('127.0.0.1', None, 'http'), 'AUTH_CONFIRM_REDIRECT_URL': ('127.0.0.1', None, 'http')}
+    exact = {'NEXT_DATABASE_URL': ('postgres', 'nustverse_api', 'postgresql'), 'FILE_CHECK_DATABASE_URL': ('postgres', 'nustverse_scanner', 'postgresql'), 'NOTIFICATION_DATABASE_URL': ('postgres', 'nustverse_notification', 'postgresql'), 'CONTENT_CHECK_DATABASE_URL': ('postgres', 'nustverse_content_check', 'postgresql'), 'AUTH_DATABASE_URL': ('postgres', 'supabase_auth_admin', 'postgresql'), 'SUPABASE_URL': ('auth-proxy', None, 'http'), 'REDIS_URL': ('redis', None, 'redis'), 'NATS_URL': ('nats', None, 'nats'), 'MINIO_ENDPOINT_URL': ('minio', None, 'http'), 'STORAGE_PUBLIC_ENDPOINT': ('127.0.0.1', None, 'http'), 'SUPABASE_JWT_ISSUER': ('127.0.0.1', None, 'http'), 'AUTH_CONFIRM_REDIRECT_URL': ('127.0.0.1', None, 'http')}
     for key, (host, user, scheme) in exact.items():
         url = urlsplit(values.get(key, ''))
         if url.hostname != host or url.scheme != scheme or (user and url.username != user):
             raise ValueError(key)
-    for key, wanted in {'APP_ENV': 'local', 'SMTP_HOST': 'mailpit', 'SMTP_PORT': '1025', 'SMTP_USE_TLS': 'false', 'DB_REQUIRE_TLS': 'false', 'STORAGE_ENDPOINT': 'minio:9000', 'CLAMAV_ADDR': 'clamav:3310', 'REDIS_HOST': 'redis', 'KONG_JWT_ALGORITHM': 'HS256', 'SUPABASE_JWKS_URL': ''}.items():
+    for key, wanted in {'APP_ENV': 'local', 'CONTENT_CHECK_PROVIDER': 'local', 'SMTP_HOST': 'mailpit', 'SMTP_PORT': '1025', 'SMTP_USE_TLS': 'false', 'DB_REQUIRE_TLS': 'false', 'STORAGE_ENDPOINT': 'minio:9000', 'CLAMAV_ADDR': 'clamav:3310', 'REDIS_HOST': 'redis', 'KONG_JWT_ALGORITHM': 'HS256', 'SUPABASE_JWKS_URL': ''}.items():
         if values.get(key) != wanted:
             raise ValueError(key)
     for origin in values['CORS_ALLOWED_ORIGINS'].split(','):
@@ -35,9 +35,11 @@ def validate(values):
     for key in ('STORAGE_QUARANTINE_BUCKET', 'STORAGE_CLEAN_BUCKET'):
         if not re.fullmatch('[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', values[key]):
             raise ValueError(key)
-    for key in ('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'REDIS_PASSWORD', 'NATS_PASSWORD'):
+    for key in ('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'CONTENT_CHECK_DB_PASSWORD', 'REDIS_PASSWORD', 'NATS_PASSWORD'):
         if not re.fullmatch('[a-zA-Z0-9_-]{32,128}', values[key]):
             raise ValueError(key)
+    if not values.get('MINIO_CONTENT_ACCESS_KEY') or not re.fullmatch('[a-zA-Z0-9_-]{32,128}', values.get('MINIO_CONTENT_SECRET_KEY', '')):
+        raise ValueError('MINIO content check credentials')
     if values['STORAGE_QUARANTINE_BUCKET'] == values['STORAGE_CLEAN_BUCKET']:
         raise ValueError('bucket collision')
 

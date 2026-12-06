@@ -1,0 +1,22 @@
+name: Content check worker
+on:
+  pull_request:
+    paths:
+      - 'services/content-check-worker/**'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/content_checks.sql'
+      - 'infra/**'
+      - '.github/workflows/content-check-worker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: docker build --target test --tag nustverse/content-check-test services/content-check-worker
+      - run: docker run --rm --network none nustverse/content-check-test
+      - if: always()
+        run: docker image prune -f

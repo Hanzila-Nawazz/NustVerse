@@ -17,6 +17,11 @@ const guardNotes: Record<string,string> = {
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
 const operationNotes: Record<string,string> = {
+  editMetadata:'Editing published title or description returns the resource to processing for content checks and review. Tag-only edits stay published.',
+  moderationQueue:'Content check scores are optional and visible to eligible reviewers. A flagged item is held in pending_review with action hold until a reviewer approves or rejects it.',
+  escalated:'Includes the same content check result as the moderator queue, for administrators reviewing escalated items.',
+  moderationDetail:'Includes the current revision’s content check result when available. Missing modality scores mean no input was scored for that modality.',
+  reviewResource:'Content flags require approval or rejection. Approval publishes the held resource; rejection does not delete its files.',
   getMyProfile:'Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id.',
   upsertMyProfile:'With a mapped verified domain, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id.',
   createSupport:'Requires an existing profile, including for suspended students. Use category school_change with requested_school_id (active school/campus) and a nonblank reason of at most 2000 characters; omit requested_year. Other categories forbid requested_school_id. One pending school request per student; duplicate intake returns 409 conflict. Requester identity is server-bound. Request details cannot be edited.',

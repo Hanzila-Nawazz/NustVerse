@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
+: "${CONTENT_CHECK_DB_PASSWORD:?}"
 [ "$PGHOST" = postgres ] && [ "$PGDATABASE" = postgres ]
 plan=$(mktemp)
 trap 'rm -f "$plan"' EXIT
@@ -41,7 +42,7 @@ done
 cat >> "$plan" <<'SQL'
 -- Check existence before constructing password statements, so an absent role cannot log a secret.
 DO $$ BEGIN
- IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('nustverse_api','nustverse_scanner','nustverse_notification')) <> 3 THEN
+ IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('nustverse_api','nustverse_scanner','nustverse_notification','nustverse_content_check')) <> 4 THEN
   RAISE EXCEPTION 'Runtime role migration required';
  END IF;
 END $$;
@@ -50,9 +51,11 @@ SET log_min_error_statement='panic';
 \getenv api_password NEXT_DB_PASSWORD
 \getenv scan_password FILE_CHECK_DB_PASSWORD
 \getenv notification_password NOTIFICATION_DB_PASSWORD
+\getenv content_password CONTENT_CHECK_DB_PASSWORD
 SELECT format('ALTER ROLE nustverse_api PASSWORD %L', :'api_password') \gexec
 SELECT format('ALTER ROLE nustverse_scanner PASSWORD %L', :'scan_password') \gexec
 SELECT format('ALTER ROLE nustverse_notification PASSWORD %L', :'notification_password') \gexec
+SELECT format('ALTER ROLE nustverse_content_check PASSWORD %L', :'content_password') \gexec
 SELECT pg_advisory_unlock(689731246);
 SQL
 psql -X -q -v ON_ERROR_STOP=1 -f "$plan"

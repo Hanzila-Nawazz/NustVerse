@@ -201,7 +201,7 @@ CREATE OR REPLACE FUNCTION app_private.search_resources(
     term_filter uuid DEFAULT NULL, format_filter text DEFAULT NULL, sort_by text DEFAULT 'relevance',
     page_number integer DEFAULT 1
 ) RETURNS TABLE(resource_id uuid, score double precision, helpful bigint, published_at timestamptz)
-LANGUAGE sql STABLE SET search_path = '' SET pg_trgm.similarity_threshold = '0.3' AS $$
+LANGUAGE sql STABLE SET search_path = '' AS $$
     WITH q AS (
         SELECT websearch_to_tsquery('simple',
             regexp_replace(btrim(left(query_text, 200)), U&'\\m([A-Za-z]{2,})[ -]+([0-9]{2,})\\M', '\1\2', 'g')

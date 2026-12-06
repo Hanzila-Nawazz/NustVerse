@@ -18,4 +18,8 @@ for _ in {1..60}; do
   sleep 0.2
 done
 cd "$repo_dir/frontend"
-npm exec -- vitest run tests/storage-live.test.ts
+if [[ "${API_TEST_COVERAGE:-false}" == true ]]; then
+  bash "$repo_dir/scripts/test-api-core.sh"
+else
+  npm exec -- vitest run tests/storage-live.test.ts
+fi

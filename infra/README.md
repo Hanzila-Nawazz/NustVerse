@@ -73,7 +73,9 @@ Private MinIO buckets use separate API, file scanner and read-only content worke
 API metadata probes require private ListBucket permission; this does not allow anonymous listing.
 CORS uses exact local consumer origins at the MinIO server rather than unsupported per-bucket settings.
 
-For a bounded file acceptance run, use the administrator settings endpoint to temporarily set uploads.url_seconds to 5, then restore its previous value. The default is 600 seconds. The test waits for actual URL expiry before completing an upload.
+For a bounded acceptance run, pass `--short-upload-ttl` to `srs_flows.py`. It sets `uploads.url_seconds`
+to 15 through the administrator API for the file cases and restores the previous value. The default is
+600 seconds. Both paths wait for actual URL expiry before completing an upload.
 
 Apply 20261206000100 before upgrading the API and workers. The settings outbox uses the existing NATS stream, Next caches settings in Redis, and the workers refresh their snapshots on changes. Keep AUTH_PROVIDER_OTP_MAX_SECONDS at least 86400 if the full admin verification range should be available. Kong keeps KONG_API_IP_CEILING as the independent ingress guard.
 
@@ -91,11 +93,17 @@ search/filter/alias refresh, reports/hiding/restoration, preferences/follows/inb
 appeals and quota rollback. Real file cases cover all seven supported formats, first-50-page extraction,
 spoofed signatures, EICAR and exact duplicates. It retains uniquely named synthetic fixtures and uses
 only one audited admin bootstrap plus a synthetic timestamp fixture for the 72h boundary.
+Content cases verify live policy changes, scoped queue scores, clean PDF publication, a hold for toxic
+extracted text, and a hold for a synthetic PNG at a temporary image threshold. The administrator API
+restores each temporary policy after the cases.
 Expect at least ten minutes at the normal PUT TTL, plus genuine rate-limit waits and about three minutes
 for the scanner-outage retry budget. That case restores ClamAV in `finally` and preserves its signatures.
 The rejected-file probes verify physical ingress/checked object removal. Keep this separate
 from `gateway.py`, which deliberately stops/restarts Redis to prove fail-closed behavior. No result from
 these functional checks proves the separate production TLS, capacity or recovery requirements.
+
+For a single API coverage run that includes both restricted-role SQL and live storage cases, run
+`API_TEST_COVERAGE=true API_TEST_ROLE=nustverse_api npm run test:storage` from `frontend/`.
 
 For a bounded rerun of explicit cross-school course sharing and immediate moderator authority changes,
 use `python3 infra/tests/srs_flows.py --catalogue-sharing-only`. It creates fresh synthetic accounts and

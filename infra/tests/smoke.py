@@ -125,7 +125,7 @@ def assert_stack_healthy():
         assert time.monotonic() < deadline, 'Containers not healthy: ' + ','.join(waiting)
         time.sleep(1)
     private_ready()
-    for worker in ['file-check-worker', 'notification-worker']:
+    for worker in ['file-check-worker', 'content-check-worker', 'notification-worker']:
         code = f"fetch('http://{worker}:8080/readyz').then(r=>{{if(r.status!==200)process.exit(1)}}).catch(()=>process.exit(1))"
         subprocess.run(COMPOSE + ['exec', '-T', 'next-api', 'node', '-e', code], capture_output=True, check=True)
     print(f'{len(rows)} containers healthy or successful init jobs', flush=True)

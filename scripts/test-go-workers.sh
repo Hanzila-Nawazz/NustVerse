@@ -28,7 +28,15 @@ export LOCAL_INTEGRATION=true
 export WORKER_TEST_DATABASE_URL="postgresql://postgres@${pg_port}/nustverse_workers_test?sslmode=disable"
 export WORKER_TEST_NATS_URL="nats://${nats_port}"
 export PKG_TEST_NATS_URL="$WORKER_TEST_NATS_URL"
-(cd "$repo_dir/services/pkg" && GOWORK=off go test -run TestLocalSettingsSignal ./events)
+docker exec "$pg_name" createdb -U postgres pkg_test
+export PKG_TEST_DATABASE_URL="postgresql://postgres@${pg_port}/pkg_test?sslmode=disable"
+(
+ cd "$repo_dir/services/pkg"
+ profile=$(mktemp /tmp/nustverse-pkg-integration-XXXXXX.cover)
+ trap 'rm -f "$profile"' EXIT
+ GOWORK=off go test -race -count=1 -coverprofile="$profile" ./...
+ GOWORK=off go tool cover -func="$profile" | tail -1
+)
 for worker in file-check-worker notification-worker; do
  if [[ "$worker" == notification-worker ]]; then
   docker exec "$pg_name" dropdb -U postgres nustverse_workers_test

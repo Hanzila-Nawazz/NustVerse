@@ -8,9 +8,10 @@ Every application operation goes through Kong on 127.0.0.1:8000. Real Supabase A
 decision mail use Mailpit; signed bytes use local MinIO. Real NATS workers, ClamAV, SQL grants/RLS and
 search triggers remain enabled. Do not mint success responses, forge passed checks, disable limits,
 clear security counters, or alter signed PUT expiry in the database. Normal 10m PUT expiry makes this
-suite take at least ten minutes plus real rate-limit waits. Each individual wait is bounded to 30s.
+suite take at least ten minutes plus real rate-limit waits. `--short-upload-ttl` temporarily changes the PUT
+lifetime to 15 seconds through the audited settings API, still waits for expiry, then restores its value.
 `--catalogue-sharing-only` runs just real Auth/onboarding/catalogue setup and the explicit cross-school
-sharing/scope-revocation regression. Its report names that scope and must never claim all 108 operations.
+sharing/scope-revocation regression. Its report names that scope.
 
 Bootstrap SQL is limited to the synthetic initial catalogue, one audited synthetic administrator grant,
 and a timestamp adjustment on one synthetic pending resource to exercise the 72h escalation boundary.
@@ -20,7 +21,7 @@ Keep synthetic records and all existing volumes. Never log credentials, provider
 
 Acceptance contracts:
 
-- Count successful executions by matching the live OpenAPI operation IDs; fail if any of 108 public
+- Count successful executions by matching the live OpenAPI operation IDs; fail if any public
   operations is missing. Both private HTTP operations must be blocked by Kong. This count measures
   operation execution, not source coverage or proof of every possible input permutation.
 - AUTH1-5: provider password/domain enforcement, denied unconfirmed login, mail confirmation, real
@@ -35,14 +36,18 @@ Acceptance contracts:
   Rejecting malware/spoofs/duplicates must physically remove both ingress and checked copies. A real
   ClamAV outage must exhaust four attempts, preserve metadata in Check failed, and allow a new revision
   after daemon recovery. Stop only that local daemon, preserve its volume and restore it in `finally`.
+- Change upload lifetime, scanner extraction pages, content thresholds and rejection email subject through the audited admin API.
+  Observe the new policies with the services still running. Upload a clean PDF, a PDF with toxic text and
+  a synthetic figure that exceeds the temporary image threshold. Verify consistent scores in the scoped
+  queue and detail, private search and downloads while pending, scoped approval and rejection, audit
+  history and the new email subject in Mailpit. Restore each setting after the cases.
 - MOD1-7/RES1-7/SRCH1-9: scoped/no-self moderation, >72h escalation, changes/rejection retries,
   title similarity flags, search/filter/alias refresh, previews/downloads, related resources, reversible
   bookmarks/votes, distinct-report auto-hide, admin restoration/archive/removal and immutable audit reads.
 - NOTF1-6/ADM1-5: course follows, actual inbox delivery, owner-only reads, unread count/read-all,
   real changes/rejection mail, preferences, account appeal, roles/scopes/suspensions, catalogue operations
-  and admin summary lists. Run a temporary notification worker with a due digest hour to exercise the
-  real scheduler, check one delivery despite repeated ticks, then remove only that test container in
-  `finally`. Preserve the persistent worker/environment configuration. Exercise the actual 15/day cap
+  and admin summary lists. Set a due digest hour and minute via the admin API, check one delivery from
+  the running scheduler, then restore both settings. Exercise the actual 15/day cap
   and rollback after the rejected 16th submission.
 
 The optional report contains sanitized aggregate results only. A failed run exits nonzero and never claims

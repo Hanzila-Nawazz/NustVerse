@@ -1,7 +1,9 @@
 """Small synthetic documents for the real scanner/extractor acceptance. Standard library only."""
 import base64
 import io
+import struct
 import zipfile
+import zlib
 
 
 def archive(parts):
@@ -57,3 +59,10 @@ def infected_archive(marker):
     # Standard harmless antivirus test string inside a valid supported container.
     eicar = b'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
     return archive({'eicar.com': eicar, 'marker.txt': marker})
+
+
+def marked_png(data, marker):
+    # An ancillary chunk keeps runs distinct without changing the decoded pixels.
+    assert data.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR')
+    chunk = b'tEXt' + b'Run\x00' + marker.encode('ascii')
+    return data[:33] + struct.pack('>I', len(chunk) - 4) + chunk + struct.pack('>I', zlib.crc32(chunk)) + data[33:]

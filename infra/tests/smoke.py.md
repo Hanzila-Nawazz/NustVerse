@@ -18,6 +18,7 @@ Use at most 30s per sleep. Check real ClamAV/SHA256, private reviewer preview, a
 download, publication and exact downloaded bytes, then audited hide/removal and inaccessible clean bytes.
 
 Retain existing gateway denial inventory, JWT tamper/expiry, CORS, readiness and anonymous storage checks.
+Verify private readiness for the Next API and all three workers.
 Keep all existing and synthetic data volumes. The default expiry is 10m; retries respect real limits.
 
 The reusable confirmed_account(label, domain="example.test") helper accepts an optional synthetic domain for focused domain-school lock acceptance. Its default and real local Mailpit confirmation/login behavior stay the same.

@@ -2,6 +2,7 @@
 """Repeatable SRS flows against the local Kong stack. No hosted services or mocked workers."""
 import argparse
 import base64
+from contextlib import ExitStack, contextmanager, nullcontext
 import datetime
 import hashlib
 import hmac
@@ -11,12 +12,13 @@ import re
 import secrets
 import subprocess
 import time
+import traceback
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request
 import uuid
 
 import smoke
-from file_fixtures import documents, infected_archive, pdf
+from file_fixtures import documents, infected_archive, marked_png, pdf
 
 
 class Flows:
@@ -73,6 +75,16 @@ class Flows:
 
     def patch(self, kind, identity, body):
         return self.api(f'/admin/{kind}/{identity}', 'PATCH', {**body, 'reason': self.reason}, self.admin)
+
+    @contextmanager
+    def temporary_settings(self, changes):
+        saved = {row['key']: row['value'] for row in self.api('/admin/settings', token=self.admin)['items']}
+        with ExitStack() as restore:
+            for key, value in changes.items():
+                updated = self.patch('settings', key, {'value': value})
+                restore.callback(self.patch, 'settings', key, {'value': saved[key]})
+                assert updated['key'] == key and updated['value'] == value
+            yield
 
     def draft(self, title=None, offering=None):
         return self.api('/resources/drafts', 'POST', {'title': title or 'Synthetic notes ' + self.run,
@@ -153,9 +165,6 @@ class Flows:
         # The only privileged bootstrap. All later role/catalogue changes use HTTP and are audited.
         identity = str(uuid.UUID(admin['user']['id']))
         smoke.sql(f"BEGIN; INSERT INTO public.user_roles(user_id,role_code,granted_by) VALUES ('{identity}','administrator','{identity}'); INSERT INTO public.audit_log(actor_id,entity_type,entity_id,action,reason) VALUES ('{identity}','user','{identity}','local_bootstrap','Synthetic SRS HTTP bootstrap'); COMMIT;")
-        settings = self.api('/admin/settings', token=self.admin)['items']
-        daily = next(setting['value'] for setting in settings if setting['key'] == 'uploads.daily_limit')
-        self.patch('settings', 'uploads.daily_limit', {'value': daily})
         self.campus = self.create('campuses', {'code': 'SRS-' + self.run.upper(), 'name': 'Synthetic campus ' + self.run, 'city': 'Synthetic city'})
         self.school = self.create('schools', {'campus_id': self.campus, 'name': 'Synthetic school ' + self.run, 'abbreviation': 'SRS'})
         self.programme = self.create('programmes', {'school_id': self.school, 'name': 'Synthetic programme ' + self.run, 'duration_years': 4})
@@ -406,7 +415,34 @@ class Flows:
         self.api('/admin/stats', token=self.admin)
         print('PASS NOTF/MOD/ADM: follower inbox ownership/read state, preferences, duplicate reports/auto-hide, admin restoration, suspension/appeal and audits', flush=True)
 
-    def stage_files(self):
+    def stage_upload(self, title, payloads, url_seconds=None):
+        resource = self.draft(title)
+        revision = self.api(f'/resources/{resource}/revisions', 'POST', {'content_kind': 'files', 'confirm_sharing_rights': True}, status=201)['id']
+        uploads = []
+        for slot, (name, payload) in enumerate(payloads, 1):
+            upload = self.api(f'/resources/{resource}/revisions/{revision}/upload-urls', 'POST',
+                              {'slot': slot, 'original_name': name, 'byte_size': len(payload)}, status=201)
+            url = urlsplit(upload['upload']['url'])
+            assert url.scheme == 'http' and url.hostname == '127.0.0.1' and url.port == 9000
+            if url_seconds is not None:
+                assert 0 < self.upload_expiry(upload) - time.time() <= url_seconds, 'API did not adopt the live upload lifetime'
+            with smoke.HTTP.open(Request(upload['upload']['url'], data=payload, method='PUT', headers=upload['upload']['headers']), timeout=15) as response:
+                assert response.status == 200
+            uploads.append((upload, payload, name))
+        return resource, revision, uploads
+
+    @staticmethod
+    def upload_expiry(upload):
+        return datetime.datetime.fromisoformat(upload['expires_at'].replace('Z', '+00:00')).timestamp()
+
+    def finalize_upload(self, resource, revision, uploads):
+        for upload, _, _ in uploads:
+            assert time.time() > self.upload_expiry(upload) + 1
+            path = f"/resources/{resource}/revisions/{revision}/files/{upload['file_id']}/complete"
+            self.api(path, 'POST', {'session_id': upload['session_id']})
+            self.api(path, 'POST', {'session_id': upload['session_id']})
+
+    def stage_files(self, url_seconds=None):
         self.file_cases = []
         files = documents(self.run)
         cases = [('documents', files[:5], 'pending_review'), ('archive', files[5:], 'pending_review'),
@@ -415,17 +451,7 @@ class Flows:
                  ('duplicate', [files[0]], 'rejected'),
                  ('outage', [('outage.pdf', pdf(self.run + 'outage', pages=1))], 'check_failed')]
         for label, payloads, state in cases:
-            resource = self.draft('File case ' + label + ' ' + self.run)
-            revision = self.api(f'/resources/{resource}/revisions', 'POST', {'content_kind': 'files', 'confirm_sharing_rights': True}, status=201)['id']
-            uploads = []
-            for slot, (name, payload) in enumerate(payloads, 1):
-                upload = self.api(f'/resources/{resource}/revisions/{revision}/upload-urls', 'POST',
-                                  {'slot': slot, 'original_name': name, 'byte_size': len(payload)}, status=201)
-                url = urlsplit(upload['upload']['url'])
-                assert url.scheme == 'http' and url.hostname == '127.0.0.1' and url.port == 9000
-                with smoke.HTTP.open(Request(upload['upload']['url'], data=payload, method='PUT', headers=upload['upload']['headers']), timeout=15) as response:
-                    assert response.status == 200
-                uploads.append((upload, payload, name))
+            resource, revision, uploads = self.stage_upload('File case ' + label + ' ' + self.run, payloads, url_seconds)
             if label == 'documents':
                 self.api(f'/resources/{resource}/revisions/{revision}/upload-urls', 'POST',
                          {'slot': 6, 'original_name': 'sixth.pdf', 'byte_size': 42}, status=422, code='validation_error')
@@ -439,12 +465,7 @@ class Flows:
     def finish_files(self):
         for label, resource, revision, uploads, state in self.file_cases:
             # The PNG workflow waited for a later URL, so these URLs must have expired too.
-            for upload, payload, name in uploads:
-                expiry = datetime.datetime.fromisoformat(upload['expires_at'].replace('Z', '+00:00')).timestamp()
-                assert time.time() > expiry + 1
-                path = f"/resources/{resource}/revisions/{revision}/files/{upload['file_id']}/complete"
-                self.api(path, 'POST', {'session_id': upload['session_id']})
-                self.api(path, 'POST', {'session_id': upload['session_id']})
+            self.finalize_upload(resource, revision, uploads)
             if label == 'outage':
                 self.check_failure_recovery(resource, revision)
                 continue
@@ -475,6 +496,83 @@ class Flows:
                 self.api(f'/resources/{resource}', status=404, code='not_found')
                 self.assert_rejected_bytes_removed(resource, revision, uploads)
             print('PASS CHK file case: ' + label, flush=True)
+
+    def check_content(self):
+        image = (Path(__file__).with_name('fixtures') / 'synthetic-figure.png').read_bytes()
+        url_seconds = 15
+        text_threshold = 0.80
+        image_threshold = 0.20
+        rejection_subject = 'Synthetic content review ' + self.run
+        policy = {'uploads.url_seconds': url_seconds, 'checks.extract_pages': 2,
+                  'content_checks.text_threshold': text_threshold, 'content_checks.image_threshold': image_threshold,
+                  'notifications.rejected_subject': rejection_subject}
+        self.api('/admin/settings', status=403, code='forbidden')
+        self.api('/admin/settings/content_checks.text_threshold', 'PATCH',
+                 {'value': text_threshold, 'reason': self.reason}, status=403, code='forbidden')
+        self.content_results = []
+        with self.temporary_settings(policy):
+            clean = self.stage_upload('Calculus lecture notes ' + self.run,
+                                      [('calculus.pdf', pdf('Differential equations ' + self.run, pages=3))], url_seconds)
+            toxic = self.stage_upload('Algebra study guide ' + self.run,
+                                      [('algebra.pdf', pdf('You are a stupid idiot. ' + self.run, pages=1))], url_seconds)
+            visual = self.stage_upload('Image review sample ' + self.run,
+                                       [('figure.png', marked_png(image, self.run))], url_seconds)
+            expiry = max(self.upload_expiry(upload) for _, _, uploads in (clean, toxic, visual)
+                         for upload, _, _ in uploads)
+            time.sleep(max(0, expiry + 1.5 - time.time()))
+
+            for case, score_source, decision in ((clean, None, 'published'), (toxic, 'text_score', 'published'),
+                                                  (visual, 'image_score', 'rejected')):
+                resource, revision, _ = case
+                self.finalize_upload(*case)
+                result = self.submit(resource, revision)
+                file = result['current_revision']['files'][0]
+                assert file['check_status'] == 'passed' and file['storage_state'] == 'clean'
+                if score_source is None:
+                    assert file['extracted_pages'] == 2, 'Scanner did not adopt the live extraction limit'
+
+                queue = self.items('/moderation/queue?course_id=' + self.course, self.mod)
+                scores = next((row.get('content_check') for row in queue if row['resource_id'] == resource), None)
+                assert scores is not None, 'Scoped queue is missing content scores'
+                detail = self.api('/moderation/resources/' + resource, token=self.mod)
+                assert detail['content_check'] == scores and scores['provider'] == 'local'
+                assert scores['text_threshold'] == text_threshold and scores['image_threshold'] == image_threshold
+                assert 0 <= scores['text_score'] <= 1 and 0 <= scores['image_score'] <= 1
+                assert (scores['text_score'] >= text_threshold) == (score_source == 'text_score')
+                assert (scores['image_score'] >= image_threshold) == (score_source == 'image_score')
+                assert scores['flagged'] is (score_source is not None)
+                if score_source:
+                    assert scores['action'] == 'hold'
+                    self.api(f'/moderation/resources/{resource}/review', 'POST',
+                             {'decision': 'changes_requested', 'reason': self.reason}, self.mod, 409, 'invalid_state')
+                else:
+                    assert 'action' not in scores
+
+                self.api(f'/resources/{resource}', token=self.other, status=404, code='not_found')
+                self.api(f"/resources/{resource}/files/{file['id']}/download-url", 'POST', {},
+                         self.other, 404, 'not_found')
+                assert not any(row['id'] == resource for row in self.items('/search?course_id=' + self.course, self.other))
+                self.review(resource, decision)
+                history = self.items(f'/moderation/resources/{resource}/history', self.mod)
+                assert any(row['action'] == decision and row['reason'] == self.reason for row in history)
+                if decision == 'published':
+                    self.api(f'/resources/{resource}', token=self.other)
+                    self.contains('/search?course_id=' + self.course, resource, self.other)
+                else:
+                    assert self.api(f'/resources/{resource}/manage')['status'] == 'rejected'
+                    self.api(f'/resources/{resource}', token=self.other, status=404, code='not_found')
+                    assert not any(row['id'] == resource for row in self.items('/search?course_id=' + self.course, self.other))
+                    self.wait_mail(resource, rejection_subject)
+                self.content_results.append({'flagged_by': score_source, 'decision': decision,
+                                             'text_score': round(scores['text_score'], 4),
+                                             'image_score': round(scores['image_score'], 4)})
+            admin_id = self.api('/me/profile', token=self.admin)['id']
+            audit = self.items(f'/admin/audit-logs?actor_id={admin_id}&entity_type=app_setting&action=setting_updated', self.admin)
+            for key in ('checks.extract_pages', 'content_checks.text_threshold', 'content_checks.image_threshold',
+                        'notifications.rejected_subject'):
+                assert any(row['reason'] == self.reason and row['details']['setting_key'] == key
+                           and row['details']['value'] == policy[key] for row in audit)
+        print('PASS live settings and content review: API expiry, scanner extraction, scores, privacy, approval and rejection email', flush=True)
 
     def check_failure_recovery(self, resource, revision):
         # No other file cases are outstanding. Preserve the daemon volume and restore even on failure.
@@ -567,12 +665,8 @@ const client=new Client({endPoint:endpoint.hostname,port:Number(endpoint.port),u
         self.submit(resource, self.revision(resource))
         self.review(resource, 'published')
         # Make the running scheduler due through the same audited API used by administrators.
-        keys = ('notifications.digest_hour', 'notifications.digest_minute')
-        existing = {row['key']: row['value'] for row in self.api('/admin/settings', token=self.admin)['items']}
         mod_email = self.api('/me/profile', token=self.mod)['email']
-        try:
-            for key in keys:
-                self.patch('settings', key, {'value': 0})
+        with self.temporary_settings({'notifications.digest_hour': 0, 'notifications.digest_minute': 0}):
             deadline = time.monotonic() + 90
             while time.monotonic() < deadline:
                 messages, _ = self.request('/api/v1/messages', base='http://127.0.0.1:8025')
@@ -585,10 +679,7 @@ const client=new Client({endPoint:endpoint.hostname,port:Number(endpoint.port),u
             mod_id = str(uuid.UUID(self.mod_id))
             count = smoke.sql(f"SELECT count(*) FROM public.email_deliveries WHERE user_id='{mod_id}' AND kind='moderator_digest' AND sent_at IS NOT NULL;", scalar=True)
             assert count.strip() == '1', 'Daily summary was not idempotent'
-        finally:
-            for key in keys:
-                self.patch('settings', key, {'value': existing[key]})
-        print('PASS NOTF: email opt-out preserves inbox, real daily moderator summary and repeated-schedule idempotency', flush=True)
+        print('PASS NOTF: email opt-out preserves inbox and one real daily moderator summary reached Mailpit', flush=True)
 
     def finish(self):
         # Exercise reversible catalogue relationship removal and offering merge with a real draft.
@@ -609,7 +700,7 @@ const client=new Client({endPoint:endpoint.hostname,port:Number(endpoint.port),u
         assert not missing, 'Untested public operations: ' + ', '.join(missing)
         result = {'public_operations': len(self.seen), 'private_operations_blocked': 2,
                   'http_checks': self.checks, 'elapsed_seconds': round(time.monotonic() - self.started, 1),
-                  'missing_operations': missing, 'result': 'passed'}
+                  'missing_operations': missing, 'content_checks': self.content_results, 'result': 'passed'}
         print(json.dumps(result, sort_keys=True), flush=True)
         return result
 
@@ -618,6 +709,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path, help='Write sanitized aggregate JSON results')
     parser.add_argument('--catalogue-sharing-only', action='store_true', help='Run the bounded shared-course regression without file/outage cases')
+    parser.add_argument('--short-upload-ttl', action='store_true', help='Set a 15-second PUT lifetime through the admin API and restore it after the file cases')
     args = parser.parse_args()
     flows = Flows()
     if args.catalogue_sharing_only:
@@ -634,10 +726,13 @@ def main():
     flows.support_and_requests()
     flows.contributions_and_search()
     flows.notifications_and_reports()
-    flows.stage_files()
-    # Existing real signed PNG acceptance covers private storage, ClamAV/hash and object deletion.
-    smoke.file_workflow(flows.actor, flows.admin)
+    url_seconds = 15 if args.short_upload_ttl else None
+    stage_settings = flows.temporary_settings({'uploads.url_seconds': url_seconds}) if url_seconds else nullcontext()
+    with stage_settings:
+        flows.stage_files(url_seconds)
+        smoke.file_workflow(flows.actor, flows.admin)
     flows.finish_files()
+    flows.check_content()
     flows.quota_and_token_boundaries()
     flows.email_opt_out_and_digest()
     result = flows.finish()
@@ -650,5 +745,7 @@ if __name__ == '__main__':
         main()
     except Exception as error:
         # Never print provider bodies, credentials, signed URLs or tokens.
-        print('FAIL: ' + (str(error) if isinstance(error, AssertionError) else type(error).__name__), flush=True)
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        reason = str(error) if isinstance(error, AssertionError) and str(error) else type(error).__name__
+        print(f'FAIL {Path(frame.filename).name}:{frame.lineno}: {reason}', flush=True)
         raise SystemExit(1)

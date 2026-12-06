@@ -1,0 +1,106 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minio-backup
+spec:
+  schedule: 0 21 * * *
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        metadata:
+          labels:
+            app: minio-backup
+        spec:
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: backup
+            image: rclone/rclone:1.70.3
+            imagePullPolicy: IfNotPresent
+            resources:
+              requests:
+                cpu: 75m
+                memory: 96Mi
+              limits:
+                cpu: 400m
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+            command:
+            - /bin/sh
+            - /backup/run.sh
+            envFrom:
+            - configMapRef:
+                name: storage-config
+            env:
+            - name: HOME
+              value: /tmp
+            - name: RCLONE_CONFIG
+              value: /dev/null
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/trust
+            - name: RCLONE_CONFIG_SOURCE_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_SOURCE_PROVIDER
+              value: Minio
+            - name: RCLONE_CONFIG_SOURCE_ENDPOINT
+              value: https://minio:9000
+            - name: RCLONE_CONFIG_SOURCE_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-backup-auth
+                  key: MINIO_BACKUP_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-backup-auth
+                  key: MINIO_BACKUP_SECRET_KEY
+            - name: RCLONE_CONFIG_BLOB_TYPE
+              value: azureblob
+            - name: RCLONE_CONFIG_BLOB_NO_CHECK_CONTAINER
+              value: 'true'
+            - name: RCLONE_CONFIG_BLOB_SAS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: azure-blob-backup
+                  key: AZURE_BLOB_SAS_URL
+            volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+              readOnly: false
+            - name: trust
+              mountPath: /trust
+              readOnly: true
+            - name: backup-script
+              mountPath: /backup
+              readOnly: true
+          volumes:
+          - name: tmp
+            emptyDir:
+              sizeLimit: 256Mi
+          - name: trust
+            configMap:
+              name: nustverse-internal-ca
+          - name: backup-script
+            configMap:
+              name: backup-script
+          restartPolicy: Never

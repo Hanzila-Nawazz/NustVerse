@@ -1,0 +1,114 @@
+name: Deploy NustVerse to AKS
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: nustverse-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version: '1.24.13'
+          cache-dependency-path: services/*/go.sum
+      - run: npm ci --prefix frontend
+      - run: npm run docs:validate --prefix frontend
+      - run: npm run lint --prefix frontend
+      - run: npm run typecheck --prefix frontend
+      - run: npm run test:coverage --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: node frontend/tests/smoke.mjs
+      - run: scripts/check-go-workers.sh
+      - run: python3 -m unittest discover -s infra/tests -v
+      - run: |
+          docker pull postgres:17.12-alpine
+          docker pull public.ecr.aws/supabase/gotrue:v2.198.0
+          python3 infra/tests/migration_smoke.py
+      - run: docker build --target test --tag nustverse/content-check-test services/content-check-worker
+      - run: docker run --rm --network none nustverse/content-check-test
+      - name: Render Kubernetes overlays
+        run: |
+          kubectl kustomize infra/k8s/overlays/local >/dev/null
+          kubectl kustomize infra/k8s/overlays/aks >/dev/null
+      - if: always()
+        run: docker image prune -f
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      AKS_RESOURCE_GROUP: ${{ vars.AKS_RESOURCE_GROUP }}
+      AKS_CLUSTER_NAME: ${{ vars.AKS_CLUSTER_NAME }}
+      NV_API_HOST: ${{ vars.NV_API_HOST }}
+      NV_STORAGE_HOST: ${{ vars.NV_STORAGE_HOST }}
+      NV_CLIENT_HOST: ${{ vars.NV_CLIENT_HOST }}
+      SUPABASE_PROJECT_HOST: ${{ vars.SUPABASE_PROJECT_HOST }}
+      LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
+      RELEASE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Prepare deployment
+        run: |
+          AKS_VERSION=$(az aks show --resource-group "$AKS_RESOURCE_GROUP" --name "$AKS_CLUSTER_NAME" --query currentKubernetesVersion -o tsv)
+          az aks install-cli --client-version "$AKS_VERSION"
+          az aks get-credentials --resource-group "$AKS_RESOURCE_GROUP" --name "$AKS_CLUSTER_NAME" --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+          ACR_LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --resource-group "$AKS_RESOURCE_GROUP" --query loginServer -o tsv)
+          export ACR_LOGIN_SERVER
+          infra/k8s/scripts/render-aks.sh > "$RUNNER_TEMP/nustverse-aks.yml"
+          printf 'ACR_LOGIN_SERVER=%s\n' "$ACR_LOGIN_SERVER" >> "$GITHUB_ENV"
+          kubectl apply --server-side --dry-run=server --field-manager=nustverse-release \
+            -l 'nustverse.io/bootstrap!=true' -f "$RUNNER_TEMP/nustverse-aks.yml"
+
+      - name: Build and push release images
+        run: |
+          az acr login --name "$ACR_NAME"
+          NV_IMAGE_PREFIX="$ACR_LOGIN_SERVER/nustverse" NV_IMAGE_TAG="$RELEASE_SHA" \
+            NV_PUSH_IMAGES=true infra/k8s/scripts/build-images.sh
+
+      - name: Apply and verify the release
+        run: |
+          kubectl apply --server-side --field-manager=nustverse-release \
+            -l 'nustverse.io/bootstrap!=true' -f "$RUNNER_TEMP/nustverse-aks.yml"
+          kubectl -n nustverse wait --for=condition=complete "job/minio-init-$RELEASE_SHA" --timeout=10m
+          for service in nats redis minio; do
+            kubectl -n nustverse rollout status "statefulset/$service" --timeout=8m
+          done
+          for service in clamav next-api kong file-check-worker notification-worker content-check-worker; do
+            kubectl -n nustverse rollout status "deployment/$service" --timeout=8m
+          done
+          kubectl -n nustverse wait --for=condition=ready certificate/nustverse-api-public-tls \
+            certificate/nustverse-storage-public-tls --timeout=10m
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 \
+            --max-time 15 "https://$NV_API_HOST/api/v1/healthz"
+          for path in /api/v1/readyz /api/v1/auth/hooks/before-user-created; do
+            test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "https://$NV_API_HOST$path")" = 404
+          done

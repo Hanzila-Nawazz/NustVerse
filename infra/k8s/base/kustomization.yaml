@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nustverse
+resources:
+  - namespace.yml
+  - settings.yml
+  - applications.yml
+  - stateful.yml
+  - clamav.yml
+  - kong.yml
+  - minio-init.yml
+  - network-policies.yml
+configMapGenerator:
+  - name: nats-config
+    files:
+      - config/nats.conf
+  - name: redis-config
+    files:
+      - config/redis.conf
+  - name: clamav-config
+    files:
+      - config/clamd.conf
+      - config/freshclam.conf

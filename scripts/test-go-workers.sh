@@ -12,7 +12,7 @@ for _ in {1..60}; do
  if docker exec "$pg_name" pg_isready -h 127.0.0.1 -U postgres -d nustverse_workers_test >/dev/null 2>&1; then break; fi
  sleep 0.2
 done
-docker exec "$pg_name" psql -U postgres -d nustverse_workers_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;' >/dev/null
+docker exec "$pg_name" psql -U postgres -d nustverse_workers_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE supabase_auth_admin NOLOGIN;' >/dev/null
 prepare_database() {
 docker exec -i "$pg_name" psql -U postgres -d nustverse_workers_test -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 CREATE SCHEMA auth;

@@ -1,0 +1,160 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clamav-signatures
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+spec:
+  selector:
+    matchLabels:
+      app: clamav
+  template:
+    metadata:
+      labels:
+        app: clamav
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: clamav
+        image: clamav/clamav:1.4.3
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 275m
+            memory: 1250Mi
+          limits:
+            cpu: 850m
+            memory: 2150Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - clamd
+        - --config-file=/etc/nustverse/clamd.conf
+        ports:
+        - name: scan
+          containerPort: 3310
+        volumeMounts: &id002
+        - name: config
+          mountPath: /etc/nustverse
+          readOnly: true
+        - name: signatures
+          mountPath: /signatures
+          readOnly: false
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        startupProbe:
+          exec: &id001
+            command:
+            - sh
+            - -ec
+            - 'printf ''nPING
+
+              '' | nc -w 2 127.0.0.1 3310 | grep -qx PONG'
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 60
+        readinessProbe:
+          exec: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          exec: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      - name: freshclam
+        image: clamav/clamav:1.4.3
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 40m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - freshclam
+        - --daemon
+        - --foreground
+        - --stdout
+        - --config-file=/etc/nustverse/freshclam.conf
+        volumeMounts: *id002
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: config
+        configMap:
+          name: clamav-config
+      - name: signatures
+        persistentVolumeClaim:
+          claimName: clamav-signatures
+      initContainers:
+      - name: seed-signatures
+        image: clamav/clamav:1.4.3
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - sh
+        - -ec
+        - for file in /var/lib/clamav/*.cvd; do name=${file##*/}; [ -e "/signatures/$name" ] || [ -e "/signatures/${name%.cvd}.cld"
+          ] || cp "$file" "/signatures/$name"; done
+        volumeMounts:
+        - name: signatures
+          mountPath: /signatures
+          readOnly: false
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+spec:
+  type: ClusterIP
+  selector:
+    app: clamav
+  ports:
+  - name: scan
+    port: 3310
+    targetPort: scan

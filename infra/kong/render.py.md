@@ -16,3 +16,11 @@ sharing docs' 120/minute IP limit without JWT. Do not allow /api/docs/extra or a
 ## Runtime settings
 
 The gateway applies KONG_API_IP_CEILING to proxied API routes. Next applies admin-configured business limits after JWT validation. Public documentation keeps its separate fixed gateway ceiling.
+
+## Kubernetes storage host
+
+If `KONG_STORAGE_HOST` is set, require a distinct `KONG_API_HOST`,
+`KONG_STORAGE_UPSTREAM=https://minio:9000` and a PEM `KONG_STORAGE_CA_FILE`.
+Bind API routes and API plugins to the API host/service. The storage service forwards
+only object-key-shaped quarantine PUT, clean GET and corresponding preflight paths.
+Preserve Host and the request path for SigV4 and verify the MinIO upstream certificate.

@@ -18,3 +18,7 @@ These credentials are server-only; anonymous bucket and object access remains de
 ## Content checks
 
 Provision the content-check identity with s3:GetObject on the clean bucket only and a username distinct from bootstrap, API and scanner.
+
+On Kubernetes both `MINIO_BACKUP_ACCESS_KEY` and `MINIO_BACKUP_SECRET_KEY` provision
+a separate get/list identity for the two private buckets. The backup identity cannot
+modify objects or use administrative operations.

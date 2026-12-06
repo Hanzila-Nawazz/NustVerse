@@ -222,7 +222,7 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [x] infra/docker/frontend.Dockerfile
 - [x] infra/docker/service.Dockerfile
 - [x] infra/docker-compose.yml
-- [x] infra/k8s/keda-and-hpa.yml
+- [x] infra/k8s/overlays/aks/keda-and-hpa.yml
 - [x] infra/kong/kong.yml
 - [x] infra/kong/plugins/jwt.yml
 - [x] infra/kong/plugins/rate-limiting.yml
@@ -344,3 +344,9 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 - [x] services/content-check-worker/Dockerfile and worker, screening, model-fetching, dependency and test contracts.
 - [x] supabase/migrations/20261206000200_add_content_checks.sql and supabase/tests/content_checks.sql.
 - [x] Reviewer response schema, asynchronous handoff, scoped Compose configuration and offline inference CI.
+
+## Azure AKS
+
+- [x] Kustomize base, AKS and local overlays, deployment runbook and protected release workflow.
+- [x] Forward migration for the Supabase PostgreSQL signup hook, with private HTTP route isolation preserved.
+- [ ] First AKS deployment, live certificate and hosted Auth checks, and backup/restore rehearsal.

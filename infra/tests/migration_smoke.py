@@ -87,6 +87,7 @@ try:
         assert first.returncode == second.returncode == 0, 'Approved runtime bootstrap failed'
     query((ROOT / 'infra/tests/runtime-access.sql').read_text())
     query((ROOT / 'supabase/tests/domain_school_lock.sql').read_text())
+    query((ROOT / 'supabase/tests/private_signup_hook.sql').read_text())
     query((ROOT / 'supabase/tests/content_checks.sql').read_text())
     query((ROOT / 'supabase/tests/resource_workflow.sql').read_text())
     assert query("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema='public';") == '0'

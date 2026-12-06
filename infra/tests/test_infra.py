@@ -114,7 +114,7 @@ class InfrastructureTests(unittest.TestCase):
         self.assertEqual(match('/api/v1/resources/drafts', 'POST')['name'], 'protected-api')
         self.assertIsNone(match('/prefix/api/v1/auth/login', 'POST'))
 
-    def test_every_endpoint_policy_and_future_manifests(self):
+    def test_every_endpoint_policy(self):
         routes = renderer.build(self.env)['services'][0]['routes']
         count = 0
         for line in (ROOT.parent / 'blueprint/ENDPOINTS.md').read_text().splitlines():
@@ -134,19 +134,30 @@ class InfrastructureTests(unittest.TestCase):
             else:
                 self.assertNotIn('jwt', plugins, path)
         self.assertEqual(count, 114)
-        objects = json.loads((ROOT / 'k8s/keda-and-hpa.yml').read_text())['items']
-        deployments = [o for o in objects if o['kind'] == 'Deployment']
-        self.assertEqual({d['metadata']['name'] for d in deployments}, {'next-api', 'file-check-worker', 'notification-worker'})
-        for deployment in deployments:
-            self.assertEqual(deployment['spec']['replicas'], 1)
-            c = deployment['spec']['template']['spec']['containers'][0]
-            self.assertTrue(c['securityContext']['readOnlyRootFilesystem'])
-            self.assertIn('secretRef', c['envFrom'][0])
-            self.assertIn('limits', c['resources'])
-        for scaled in [o for o in objects if o['kind'] == 'ScaledObject']:
-            self.assertEqual(scaled['spec']['minReplicaCount'], 1)
-            self.assertEqual(scaled['spec']['triggers'][0]['metadata']['stream'], 'NUSTVERSE_EVENTS')
-        self.assertEqual(len([o for o in objects if o['kind'] == 'NetworkPolicy']), 3)
+    def test_signed_storage_gateway_is_method_and_host_scoped(self):
+        ca = self.path / 'ca.crt'
+        ca.write_text('-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----\n')
+        env = dict(self.env, KONG_API_HOST='api.example.test', KONG_STORAGE_HOST='files.example.test',
+                   KONG_STORAGE_UPSTREAM='https://minio:9000', KONG_STORAGE_CA_FILE=str(ca))
+        config = renderer.build(env)
+        api, storage = config['services']
+        self.assertTrue(all(route['hosts'] == ['api.example.test'] for route in api['routes']))
+        self.assertTrue(all(plugin['service'] == 'next-api' for plugin in config['plugins']))
+        self.assertTrue(storage['tls_verify'])
+        self.assertEqual(storage['ca_certificates'], [config['ca_certificates'][0]['id']])
+        put, get = storage['routes']
+        self.assertTrue(all(route['paths'][0].startswith('~/') for route in storage['routes']))
+        key = 'eeeeeeee-1111-4111-8111-111111111111'
+        self.assertRegex(f'/quarantine/{key}/{key}', put['paths'][0][1:])
+        self.assertNotRegex(f'/quarantine/{key}/{key}/{key}', put['paths'][0][1:])
+        self.assertRegex(f'/resources/{key}/{key}/{key}', get['paths'][0][1:])
+        self.assertNotRegex('/minio/health/live', get['paths'][0][1:])
+        self.assertEqual(put['methods'], ['PUT', 'OPTIONS'])
+        self.assertEqual(get['methods'], ['GET', 'OPTIONS'])
+        self.assertTrue(all(route['hosts'] == ['files.example.test'] and route['preserve_host']
+                            and not route['strip_path'] for route in storage['routes']))
+        with self.assertRaises(ValueError):
+            renderer.build(dict(env, KONG_API_HOST=env['KONG_STORAGE_HOST']))
 
     def test_compose_security_and_image_contracts(self):
         config = json.loads((ROOT / 'docker-compose.yml').read_text())

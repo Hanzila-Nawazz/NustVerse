@@ -114,6 +114,48 @@ def build(env, directory=None):
         ], "header_filter": ['if kong.response.get_status() == 500 and kong.response.get_source() ~= "service" then kong.response.set_status(503) end']}},
         {"name": "response-transformer", "config": {"remove": {"headers": ["Server", "Via", "X-Kong-Upstream-Latency", "X-Kong-Proxy-Latency"]}, "add": {"headers": ["Cache-Control:no-store", "X-Content-Type-Options:nosniff"]}}},
     ]
+    if env.get("KONG_STORAGE_HOST"):
+        api_host = required(env, "KONG_API_HOST")
+        storage_host = required(env, "KONG_STORAGE_HOST")
+        if api_host == storage_host or any(
+            not re.fullmatch(r"[a-z0-9]+(?:[a-z0-9.-]*[a-z0-9])?", host)
+            for host in (api_host, storage_host)
+        ):
+            raise ValueError("Kong API and storage hosts must be distinct")
+        for api_route in routes:
+            api_route["hosts"] = [api_host]
+        for plugin in config["plugins"]:
+            plugin["service"] = "next-api"
+        storage_url = required(env, "KONG_STORAGE_UPSTREAM")
+        if storage_url != "https://minio:9000":
+            raise ValueError("KONG_STORAGE_UPSTREAM")
+        # A SigV4 URL binds the incoming Host, object path and method.
+        storage_routes = []
+        object_key = r"[a-f0-9-]{36}/[a-f0-9-]{36}"
+        for name, bucket, key, methods in (
+            ("storage-put", "quarantine", object_key, ["PUT", "OPTIONS"]),
+            ("storage-get", "resources", object_key + r"(?:/[a-f0-9-]{36})?", ["GET", "OPTIONS"]),
+        ):
+            storage_routes.append({
+                "name": name,
+                "hosts": [storage_host],
+                "paths": [f"~/{bucket}/{key}$"],
+                "methods": methods,
+                "strip_path": False,
+                "preserve_host": True,
+                "request_buffering": False,
+                "response_buffering": False,
+            })
+        ca_certificate = Path(required(env, "KONG_STORAGE_CA_FILE")).read_text()
+        if not re.fullmatch(r"-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\s*", ca_certificate):
+            raise ValueError("KONG_STORAGE_CA_FILE")
+        ca_id = "571f2ebe-f92b-4dcb-8d94-c7cdc185593d"
+        config["ca_certificates"] = [{"id": ca_id, "cert": ca_certificate}]
+        config["services"].append({
+            "name": "signed-storage", "url": storage_url, "tls_verify": True, "ca_certificates": [ca_id],
+            "connect_timeout": 5000, "read_timeout": 30000, "write_timeout": 30000,
+            "retries": 0, "routes": storage_routes,
+        })
     return config
 
 

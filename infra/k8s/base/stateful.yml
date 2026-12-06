@@ -1,0 +1,407 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nats
+spec:
+  serviceName: nats-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nats
+  template:
+    metadata:
+      labels:
+        app: nats
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: nats
+        image: nats:2.10.26-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 75m
+            memory: 96Mi
+          limits:
+            cpu: 300m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        args:
+        - -c
+        - /etc/nustverse/nats.conf
+        ports:
+        - name: client
+          containerPort: 4222
+        - name: monitor
+          containerPort: 8222
+        env:
+        - name: NATS_USER
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_USER
+        - name: NATS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_PASSWORD
+        volumeMounts:
+        - name: nats-config
+          mountPath: /etc/nustverse
+          readOnly: true
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+        - name: data
+          mountPath: /data
+          readOnly: false
+        startupProbe:
+          httpGet: &id001
+            path: /healthz?js-enabled-only=true
+            port: monitor
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tls
+        secret:
+          secretName: nats-tls
+          defaultMode: 288
+      - name: nats-config
+        configMap:
+          name: nats-config
+      terminationGracePeriodSeconds: 45
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nats
+spec:
+  type: ClusterIP
+  selector:
+    app: nats
+  ports:
+  - name: client
+    port: 4222
+    targetPort: client
+  - name: monitor
+    port: 8222
+    targetPort: monitor
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nats-headless
+spec:
+  clusterIP: None
+  selector:
+    app: nats
+  ports:
+  - name: client
+    port: 4222
+    targetPort: client
+  - name: monitor
+    port: 8222
+    targetPort: monitor
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+spec:
+  serviceName: redis-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: redis
+        image: redis:7.4.2-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - sh
+        - -ec
+        args:
+        - exec redis-server /etc/nustverse/redis.conf --requirepass "$REDIS_PASSWORD"
+        ports:
+        - name: redis
+          containerPort: 6379
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: redis-auth
+              key: REDIS_PASSWORD
+        volumeMounts:
+        - name: redis-config
+          mountPath: /etc/nustverse
+          readOnly: true
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+        - name: data
+          mountPath: /data
+          readOnly: false
+        startupProbe:
+          exec: &id001
+            command:
+            - sh
+            - -ec
+            - REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --tls --cacert /trust/ca.crt -h 127.0.0.1 ping | grep -qx PONG
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          exec: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          exec: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tls
+        secret:
+          secretName: redis-tls
+          defaultMode: 288
+      - name: redis-config
+        configMap:
+          name: redis-config
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      terminationGracePeriodSeconds: 45
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+spec:
+  serviceName: minio-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: minio
+        image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 125m
+            memory: 256Mi
+          limits:
+            cpu: 650m
+            memory: 768Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        args:
+        - server
+        - /data
+        - --address
+        - :9000
+        - --certs-dir
+        - /tls
+        ports:
+        - name: https
+          containerPort: 9000
+        envFrom:
+        - configMapRef:
+            name: storage-config
+        - secretRef:
+            name: minio-root
+        env:
+        - name: MINIO_BROWSER
+          value: 'off'
+        - name: HOME
+          value: /tmp
+        volumeMounts:
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+        - name: data
+          mountPath: /data
+          readOnly: false
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        startupProbe:
+          httpGet: &id001
+            path: /minio/health/live
+            port: https
+            scheme: HTTPS
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet:
+            path: /minio/health/ready
+            port: https
+            scheme: HTTPS
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tls
+        secret:
+          secretName: minio-tls
+          defaultMode: 288
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      terminationGracePeriodSeconds: 45
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 16Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  type: ClusterIP
+  selector:
+    app: minio
+  ports:
+  - name: https
+    port: 9000
+    targetPort: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio-headless
+spec:
+  clusterIP: None
+  selector:
+    app: minio
+  ports:
+  - name: https
+    port: 9000
+    targetPort: https

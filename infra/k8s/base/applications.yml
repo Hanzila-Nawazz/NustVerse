@@ -1,0 +1,441 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: next-api
+spec:
+  selector:
+    matchLabels:
+      app: next-api
+  template:
+    metadata:
+      labels:
+        app: next-api
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: next-api
+        image: nustverse/next-api:local
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 150m
+            memory: 256Mi
+          limits:
+            cpu: 750m
+            memory: 640Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - name: http
+          containerPort: 3000
+        envFrom:
+        - secretRef:
+            name: nustverse-next-api
+        - configMapRef:
+            name: app-config
+        - configMapRef:
+            name: api-config
+        env:
+        - name: NATS_URL
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: redis-auth
+              key: REDIS_URL
+        - name: TRUSTED_PROXY_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: proxy-auth
+              key: TRUSTED_PROXY_SECRET
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+        startupProbe:
+          httpGet: &id001
+            path: /api/v1/healthz
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet:
+            path: /api/v1/readyz
+            port: http
+            scheme: HTTP
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      terminationGracePeriodSeconds: 40
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: next-api
+spec:
+  type: ClusterIP
+  selector:
+    app: next-api
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: file-check-worker
+spec:
+  selector:
+    matchLabels:
+      app: file-check-worker
+  template:
+    metadata:
+      labels:
+        app: file-check-worker
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: file-check-worker
+        image: nustverse/file-check-worker:local
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - secretRef:
+            name: nustverse-file-check-worker
+        - configMapRef:
+            name: app-config
+        env:
+        - name: NATS_URL
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_URL
+        - name: CLAMAV_ADDR
+          value: clamav:3310
+        - name: WORKER_CONCURRENCY
+          value: '1'
+        - name: HEALTH_ADDR
+          value: :8080
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+        startupProbe:
+          httpGet: &id001
+            path: /healthz
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+            scheme: HTTP
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: file-check-worker
+spec:
+  type: ClusterIP
+  selector:
+    app: file-check-worker
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-worker
+spec:
+  selector:
+    matchLabels:
+      app: notification-worker
+  template:
+    metadata:
+      labels:
+        app: notification-worker
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: notification-worker
+        image: nustverse/notification-worker:local
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 75m
+            memory: 64Mi
+          limits:
+            cpu: 300m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - secretRef:
+            name: nustverse-notification-worker
+        - configMapRef:
+            name: app-config
+        - configMapRef:
+            name: smtp-config
+        - secretRef:
+            name: smtp-auth
+        env:
+        - name: NATS_URL
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_URL
+        - name: WORKER_CONCURRENCY
+          value: '1'
+        - name: HEALTH_ADDR
+          value: :8080
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+        startupProbe:
+          httpGet: &id001
+            path: /healthz
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+            scheme: HTTP
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      terminationGracePeriodSeconds: 40
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-worker
+spec:
+  type: ClusterIP
+  selector:
+    app: notification-worker
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: content-check-worker
+spec:
+  selector:
+    matchLabels:
+      app: content-check-worker
+  template:
+    metadata:
+      labels:
+        app: content-check-worker
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: content-check-worker
+        image: nustverse/content-check-worker:local
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 200m
+            memory: 384Mi
+          limits:
+            cpu: 750m
+            memory: 920Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - secretRef:
+            name: nustverse-content-check-worker
+        - configMapRef:
+            name: app-config
+        env:
+        - name: NATS_URL
+          valueFrom:
+            secretKeyRef:
+              name: nats-auth
+              key: NATS_URL
+        - name: SSL_CERT_FILE
+          value: /trust/ca.crt
+        - name: CONTENT_CHECK_PROVIDER
+          value: local
+        - name: OPENBLAS_NUM_THREADS
+          value: '1'
+        - name: OMP_NUM_THREADS
+          value: '1'
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+        startupProbe:
+          httpGet: &id001
+            path: /healthz
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+            scheme: HTTP
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: content-check-worker
+spec:
+  type: ClusterIP
+  selector:
+    app: content-check-worker
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http

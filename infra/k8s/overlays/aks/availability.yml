@@ -1,0 +1,19 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: kong
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: next-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: next-api

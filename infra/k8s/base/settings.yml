@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  APP_ENV: production
+  DB_REQUIRE_TLS: 'true'
+  DB_MAX_CONNS: '4'
+  DB_MIN_CONNS: '0'
+  NATS_STREAM_NAME: NUSTVERSE_EVENTS
+  NATS_SUBJECT_PREFIX: nustverse
+  STORAGE_ENDPOINT: minio:9000
+  STORAGE_USE_SSL: 'true'
+  STORAGE_REGION: us-east-1
+  STORAGE_QUARANTINE_BUCKET: quarantine
+  STORAGE_CLEAN_BUCKET: resources
+  SSL_CERT_DIR: /etc/ssl/certs:/trust
+  NODE_EXTRA_CA_CERTS: /trust/ca.crt
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  SUPABASE_URL: https://project.example.invalid
+  SUPABASE_JWT_ISSUER: https://project.example.invalid/auth/v1
+  SUPABASE_JWKS_URL: https://project.example.invalid/auth/v1/.well-known/jwks.json
+  AUTH_CONFIRM_REDIRECT_URL: https://app.example.invalid/verify
+  STORAGE_PUBLIC_ENDPOINT: https://files.example.invalid
+  CORS_ALLOWED_ORIGINS: https://app.example.invalid
+  API_PRIVATE_ROUTES_ENABLED: 'true'
+  HOSTNAME: 0.0.0.0
+  PORT: '3000'
+  NEXT_TELEMETRY_DISABLED: '1'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kong-config
+data:
+  APP_ENV: production
+  KONG_JWT_ALGORITHM: RS256
+  SUPABASE_JWT_ISSUER: https://project.example.invalid/auth/v1
+  CORS_ALLOWED_ORIGINS: https://app.example.invalid
+  REDIS_HOST: redis
+  REDIS_PORT: '6379'
+  REDIS_TLS: 'true'
+  KONG_API_HOST: api.example.invalid
+  KONG_STORAGE_HOST: files.example.invalid
+  KONG_STORAGE_UPSTREAM: https://minio:9000
+  KONG_TRUSTED_IPS: 10.244.0.0/16
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smtp-config
+data:
+  SMTP_HOST: smtp.gmail.com
+  SMTP_PORT: '465'
+  SMTP_USE_TLS: 'true'
+  SMTP_FROM_NAME: NustVerse
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storage-config
+data:
+  MINIO_ENDPOINT_URL: https://minio:9000
+  MINIO_API_CORS_ALLOW_ORIGIN: https://app.example.invalid
+  STORAGE_QUARANTINE_BUCKET: quarantine
+  STORAGE_CLEAN_BUCKET: resources

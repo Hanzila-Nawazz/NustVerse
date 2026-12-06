@@ -1,3 +1,12 @@
 *
 !docker/
 !docker/minio-init.Dockerfile
+!docker/kong-config.Dockerfile
+!kong/
+!kong/kong.yml
+!kong/render.py
+!kong/plugins/
+!kong/plugins/jwt.yml
+!kong/plugins/rate-limiting.yml
+!minio/
+!minio/init.sh

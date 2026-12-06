@@ -4,11 +4,15 @@ package scheduler
 import (
 	"context"
 	"errors"
+	"html/template"
 	"log/slog"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nustverse/nustverse/services/notification-worker/internal/mailer"
 	"github.com/nustverse/nustverse/services/notification-worker/internal/repository"
+	"github.com/nustverse/nustverse/services/pkg/settings"
 )
 
 type SchedulerConfig struct {
@@ -19,11 +23,12 @@ type SchedulerConfig struct {
 	ClaimLease                        time.Duration
 }
 type DigestScheduler struct {
-	repo   repository.DeliveryRepository
-	mailer mailer.Mailer
-	cfg    SchedulerConfig
-	loc    *time.Location
-	logger *slog.Logger
+	repo     repository.DeliveryRepository
+	mailer   mailer.Mailer
+	cfg      SchedulerConfig
+	loc      *time.Location
+	logger   *slog.Logger
+	Policies *settings.Cache[settings.NotificationPolicy]
 }
 
 const (
@@ -72,7 +77,7 @@ func NewDigestScheduler(repo repository.DeliveryRepository, mail mailer.Mailer, 
 	if l == nil {
 		l = slog.Default()
 	}
-	return &DigestScheduler{repo, mail, c, loc, l}, nil
+	return &DigestScheduler{repo: repo, mailer: mail, cfg: c, loc: loc, logger: l}, nil
 }
 func (s *DigestScheduler) Run(ctx context.Context) error {
 	if ctx.Err() != nil {
@@ -107,8 +112,20 @@ func (s *DigestScheduler) Run(ctx context.Context) error {
 	}
 }
 func (s *DigestScheduler) TriggerDailyDigestIfDue(ctx context.Context, now time.Time) (int, error) {
-	local := now.In(s.loc)
-	if local.Hour() < s.cfg.DigestHourLocal {
+	location, hour, minute := s.loc, s.cfg.DigestHourLocal, 0
+	if s.Policies != nil {
+		policy, err := s.Policies.Get(ctx)
+		if err != nil || !policy.DigestEmail {
+			return 0, err
+		}
+		location, err = time.LoadLocation(policy.DigestTimezone)
+		if err != nil {
+			return 0, err
+		}
+		hour, minute = policy.DigestHour, policy.DigestMinute
+	}
+	local := now.In(location)
+	if local.Hour()*60+local.Minute() < hour*60+minute {
 		return 0, nil
 	}
 	date := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
@@ -147,7 +164,20 @@ func str(v *string) string {
 	}
 	return *v
 }
-func (s *DigestScheduler) renderJobMessage(ctx context.Context, j repository.EmailJob) (mailer.EmailMessage, string, error) {
+
+// Admin templates are plain text. Substitution is single-pass, and HTML gets escaped.
+func applyTemplate(msg mailer.EmailMessage, subject, body string, fields ...string) mailer.EmailMessage {
+	replacer := strings.NewReplacer(fields...)
+	msg.Subject = strings.Join(strings.Fields(replacer.Replace(subject)), " ")
+	if msg.Subject == "" {
+		msg.Subject = "NustVerse notification"
+	}
+	msg.TextBody = replacer.Replace(body)
+	msg.HTMLBody = "<p>" + strings.ReplaceAll(template.HTMLEscapeString(msg.TextBody), "\n", "<br>") + "</p>"
+	return msg
+}
+
+func (s *DigestScheduler) renderJobMessage(ctx context.Context, j repository.EmailJob, policy *settings.NotificationPolicy) (mailer.EmailMessage, string, error) {
 	switch j.Kind {
 	case "changes_requested", "rejected":
 		if j.ResourceID == nil {
@@ -161,11 +191,19 @@ func (s *DigestScheduler) renderJobMessage(ctx context.Context, j repository.Ema
 			return mailer.EmailMessage{}, "suppressed: decision or recipient no longer current", errSuppressDelivery
 		}
 		d := mailer.ResourceDecisionEmailData{RecipientEmail: live.UploaderEmail, RecipientName: live.UploaderName, ResourceID: live.ResourceID, ResourceTitle: live.Title, CourseCode: live.CourseCode, Reason: str(j.Reason)}
+		render := s.mailer.RenderChangesRequested
 		if j.Kind == "rejected" {
-			m, e := s.mailer.RenderRejected(d)
-			return m, "", e
+			render = s.mailer.RenderRejected
 		}
-		m, e := s.mailer.RenderChangesRequested(d)
+		m, e := render(d)
+		if e == nil && policy != nil {
+			subject, body := policy.ChangesSubject, policy.ChangesBody
+			if j.Kind == "rejected" {
+				subject, body = policy.RejectedSubject, policy.RejectedBody
+			}
+			m = applyTemplate(m, subject, body, "{{name}}", d.RecipientName, "{{title}}", d.ResourceTitle,
+				"{{resource_id}}", d.ResourceID.String(), "{{course}}", d.CourseCode, "{{reason}}", d.Reason)
+		}
 		return m, "", e
 	case "moderator_digest":
 		pending, escalated, e := s.repo.LoadModeratorDigestCounts(ctx, j.UserID)
@@ -180,6 +218,10 @@ func (s *DigestScheduler) renderJobMessage(ctx context.Context, j repository.Ema
 			date = *j.DigestDate
 		}
 		m, e := s.mailer.RenderModeratorDigest(mailer.ModeratorDigestEmailData{RecipientEmail: j.Email, RecipientName: j.DisplayName, DigestDate: date, PendingCount: pending, EscalatedCount: escalated})
+		if e == nil && policy != nil {
+			m = applyTemplate(m, policy.DigestSubject, policy.DigestBody, "{{name}}", j.DisplayName,
+				"{{date}}", date.Format(time.DateOnly), "{{pending}}", strconv.Itoa(pending), "{{escalated}}", strconv.Itoa(escalated))
+		}
 		return m, "", e
 	default:
 		return mailer.EmailMessage{}, "", mailer.ErrInvalidEmail
@@ -190,7 +232,24 @@ func (s *DigestScheduler) dispatchEmailJob(ctx context.Context, j repository.Ema
 }
 func (s *DigestScheduler) dispatch(ctx context.Context, j repository.EmailJob, initialBackoff time.Duration) (bool, error) {
 	ctx = repository.WithAttempt(ctx, j.Attempts)
-	if j.Attempts > s.cfg.MaxEmailAttempts {
+	maxAttempts := s.cfg.MaxEmailAttempts
+	var policy *settings.NotificationPolicy
+	if s.Policies != nil {
+		current, err := s.Policies.Get(ctx)
+		if err != nil {
+			return false, err
+		}
+		policy = &current
+		maxAttempts = policy.EmailAttempts
+		enabled := policy.DecisionEmail
+		if j.Kind == "moderator_digest" {
+			enabled = policy.DigestEmail
+		}
+		if !enabled {
+			return false, s.repo.SuppressEmailDelivery(ctx, j.ID, "suppressed: disabled by platform settings")
+		}
+	}
+	if j.Attempts > maxAttempts {
 		return false, s.repo.MarkEmailTerminalFailure(ctx, j.ID, "Email delivery attempt limit reached")
 	}
 	if !j.EmailEnabled {
@@ -198,7 +257,7 @@ func (s *DigestScheduler) dispatch(ctx context.Context, j repository.EmailJob, i
 	}
 	work, cancel := context.WithTimeout(ctx, defaultSMTPDispatchTimeout)
 	defer cancel()
-	msg, reason, e := s.renderJobMessage(work, j)
+	msg, reason, e := s.renderJobMessage(work, j, policy)
 	if errors.Is(e, errSuppressDelivery) {
 		return false, s.repo.SuppressEmailDelivery(ctx, j.ID, reason)
 	}
@@ -211,7 +270,7 @@ func (s *DigestScheduler) dispatch(ctx context.Context, j repository.EmailJob, i
 	if e == nil {
 		return true, s.repo.MarkEmailSent(record, j.ID)
 	}
-	if errors.Is(e, mailer.ErrPermanentSMTP) || errors.Is(e, mailer.ErrInvalidEmail) || j.Attempts >= s.cfg.MaxEmailAttempts {
+	if errors.Is(e, mailer.ErrPermanentSMTP) || errors.Is(e, mailer.ErrInvalidEmail) || j.Attempts >= maxAttempts {
 		return false, s.repo.MarkEmailTerminalFailure(record, j.ID, "Email delivery failed permanently")
 	}
 	backoff := emailRetryBackoff(j.Attempts)

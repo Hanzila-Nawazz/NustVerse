@@ -12,8 +12,8 @@ status-change NATS consumption and digest/email retry scheduler. Dependencies po
 SMTP errors persist delivery for retries, never crash on each failed email.
 Runtime settings: WORKER_CONCURRENCY(default1 local), NOTIFICATION_ACK_WAIT(30s),
 NOTIFICATION_MAX_DELIVER(5), NOTIFICATION_MAX_ACK_PENDING(32), NOTIFICATION_FETCH_BATCH(16),
-NOTIFICATION_FETCH_MAX_WAIT(5s), EMAIL_SWEEP_INTERVAL(30s), DIGEST_HOUR_LOCAL(9),
-DIGEST_CHECK_INTERVAL(1m), DIGEST_TIMEZONE(Asia/Karachi), MAX_EMAIL_ATTEMPTS(5), SWEEP_BATCH_SIZE(50),
+NOTIFICATION_FETCH_MAX_WAIT(5s), EMAIL_SWEEP_INTERVAL(30s), notifications.digest_hour(9),
+DIGEST_CHECK_INTERVAL(1m), notifications.digest_timezone(Asia/Karachi), notifications.email_attempts(5), SWEEP_BATCH_SIZE(50),
 EMAIL_CLAIM_LEASE(60s). Validate positive bounds/hour0..23/timezone; digest/email recovery timers are local
 background scheduling, not HTTP entrypoints. No alternate DB-to-notification bypass consumer.
 

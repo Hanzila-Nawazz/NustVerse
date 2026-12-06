@@ -13,3 +13,5 @@ Reproduce a real Next upload with both `resource_id/file_id` and
 `resource_id/revision_id/file_id` quarantine objects. Infection must remove both, preserve unrelated
 objects, and record rejection. A failure deleting the original ingress key must schedule retry without
 claiming successful rejection or deleting the pinned bytes needed by that retry.
+
+Verify format restrictions, extraction disablement, the configured similarity threshold and title-flag switch, and a reduced attempt budget.

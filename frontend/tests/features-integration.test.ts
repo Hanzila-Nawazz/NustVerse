@@ -1,3 +1,4 @@
+import { settingDefaults } from '@/lib/settings';
 import { describe,it,expect,beforeAll,afterAll,vi } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 import { getPool,withTx,closePool } from '@/lib/db';
@@ -112,7 +113,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     for(const query of [{q:'Synthetic'},{q:'cs 101',programme_id:id,course_id:id,type_id:id,format:'pdf'},{},{sort:'helpful'},{sort:'newest'},{q:'nohits'},{q:'Synthetic',page:'2'}])await call('search',{query});
     expect((await call('search',{query:{q:'Synthetic'}})).items).toHaveLength(1);
     await call('suggestions',{query:{q:'Sy'}});expect((await call('suggestions',{query:{q:'S'}})).items).toEqual([]);
-    const logCtx=await ctx();const original=logCtx.deps.config;logCtx.deps.config=()=>({...original(),SEARCH_LOG_NO_RESULTS:true});
+    const logCtx=await ctx();logCtx.settings={...settingDefaults,'search.log_empty':true};
     await search.search(logCtx,{params:{},query:{q:'zzzzxxxxqqqq',page:1,sort:'relevance'},body:undefined});
     expect((await getPool().query("SELECT query FROM public.search_no_results WHERE query='zzzzxxxxqqqq'")).rows).toHaveLength(1);
   });

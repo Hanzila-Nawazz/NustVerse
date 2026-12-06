@@ -15,7 +15,13 @@ export const operations = {
   async login(ctx: RequestContext, input: OperationInput<'login'>) { return ctx.deps.auth.login(input.body); },
   async refreshSession(ctx: RequestContext, input: OperationInput<'refreshSession'>) { return ctx.deps.auth.refresh(input.body); },
   async logout(ctx: RequestContext) { if (!ctx.accessToken) throw new AppError(401, 'unauthorized'); await ctx.deps.auth.logout(ctx.accessToken); },
-  async verifyEmail(ctx: RequestContext, input: OperationInput<'verifyEmail'>) { return ctx.deps.auth.verifyEmail(input.body); },
+  async verifyEmail(ctx: RequestContext, input: OperationInput<'verifyEmail'>) {
+    if (ctx.deps.settings) {
+      const { rows } = await ctx.deps.db.query('SELECT app_private.signup_token_current($1) AS current', [input.body.token_hash]);
+      if (rows[0]?.current !== true) throw new AppError(401, 'unauthorized');
+    }
+    return ctx.deps.auth.verifyEmail(input.body);
+  },
   async resendVerification(ctx: RequestContext, input: OperationInput<'resendVerification'>) {
     if (await allowed(ctx, input.body.email)) await ctx.deps.auth.resend(input.body);
     return { verification_required: true as const };

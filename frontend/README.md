@@ -1,7 +1,7 @@
 # NustVerse API core
 
 This directory is the HTTP backend. It has no application pages, layouts, components or browser session.
-All 110 operations across 102 route files are implemented: auth, profiles, catalogue and requests,
+All 114 operations across 106 route files are implemented: auth, profiles, catalogue and requests,
 contributions and signed uploads/downloads, interactions, scoped moderation, search, notifications,
 and catalogue/account/support administration. Contracts remain in `../blueprint/ENDPOINTS.md`
 and each source file's Markdown sibling. Runtime release gates remain explicit below.
@@ -50,7 +50,7 @@ signatures, timestamp age and allowed email domains. GoTrue must independently e
 24-hour verification expiry, password policy and the Before User Created hook before signup is opened.
 An environment assertion does not configure GoTrue or prove network isolation.
 
-The OpenAPI document covers all 110 business and operational methods. Every documented business response
+The OpenAPI document covers all 114 business and operational methods. Every documented business response
 passes its Zod output projection before serialization. Swagger includes local traced assets and a CSP nonce,
 with external validation disabled. Auth/error responses are never cached. Unknown API paths return JSON 404;
 HEAD and unsupported methods return JSON 405 with Allow. CORS permits exact configured origins.

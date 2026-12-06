@@ -274,3 +274,16 @@ func (c *Client) ConsumeLoop(ctx context.Context, consumer jetstream.Consumer, c
 	}
 	return nil
 }
+
+// ObserveSettings subscribes to the durably published settings-change signal.
+// Each replica listens independently and refreshes its next policy snapshot.
+func (c *Client) ObserveSettings(ctx context.Context, invalidate func()) error {
+	subject, err := c.SubjectForTopic("settings.changed")
+	if err != nil {
+		return err
+	}
+	if _, err = c.conn.Subscribe(subject, func(*nats.Msg) { invalidate() }); err != nil {
+		return err
+	}
+	return c.conn.FlushWithContext(ctx)
+}

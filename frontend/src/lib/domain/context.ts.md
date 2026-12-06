@@ -8,3 +8,7 @@ Export audit, auditFields and safeAuditDetails for explicit append-only writes a
 
 ## Academic mutation fence
 actorTx has optional final academicWrite:boolean=false. When true, acquire pg_advisory_xact_lock(689731247) before subject/profile row locks (after the existing admin-writes lock). Profile upsert, support review, domain and programme catalogue writes use it. Safe audit details also include requested_school_id and school_override_granted.
+
+## Runtime settings
+
+Admin audit projections include setting_key, previous_value and value for app_setting updates.

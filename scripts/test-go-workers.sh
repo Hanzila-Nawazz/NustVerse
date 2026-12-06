@@ -17,16 +17,18 @@ prepare_database() {
 docker exec -i "$pg_name" psql -U postgres -d nustverse_workers_test -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 CREATE SCHEMA auth;
 CREATE SCHEMA extensions;
-CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz);
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz, confirmation_token text, confirmation_sent_at timestamptz);
 SQL
 docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_workers_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'
 }
-docker run -d --name "$nats_name" -p 127.0.0.1::4222 nats:2.10-alpine -js -sd /tmp/jetstream >/dev/null
+docker run -d --name "$nats_name" -p 127.0.0.1::4222 nats:2.10.26-alpine -js -sd /tmp/jetstream >/dev/null
 pg_port=$(docker port "$pg_name" 5432/tcp)
 nats_port=$(docker port "$nats_name" 4222/tcp)
 export LOCAL_INTEGRATION=true
 export WORKER_TEST_DATABASE_URL="postgresql://postgres@${pg_port}/nustverse_workers_test?sslmode=disable"
 export WORKER_TEST_NATS_URL="nats://${nats_port}"
+export PKG_TEST_NATS_URL="$WORKER_TEST_NATS_URL"
+(cd "$repo_dir/services/pkg" && GOWORK=off go test -run TestLocalSettingsSignal ./events)
 for worker in file-check-worker notification-worker; do
  if [[ "$worker" == notification-worker ]]; then
   docker exec "$pg_name" dropdb -U postgres nustverse_workers_test

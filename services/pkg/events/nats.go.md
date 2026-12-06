@@ -166,3 +166,7 @@ argument, so each fetch wait is capped at 250ms for prompt cancellation. Do not 
 handlers after cancellation; unhandled fetched messages remain unacked for redelivery.
 Consumer filters are exact subjects for the two retained worker pipelines. Reject negative
 limits and topic/subject mismatches. Transport errors use safe static messages.
+
+## Runtime settings
+
+ObserveSettings subscribes each replica to the prefix settings.changed signal and flushes subscription registration. The notification outbox relay publishes the committed signal through JetStream.

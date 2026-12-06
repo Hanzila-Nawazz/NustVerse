@@ -98,7 +98,7 @@ func sanitizeExtractedText(raw string, maxBytes int) string
 - Unknown format strings return `ErrUnsupportedExtractFormat`.
 
 ## Config / Env Vars
-- Receives `maxPages` (`50`) from `RunnerConfig.MaxExtractPages` (`MAX_EXTRACT_PAGES`, default `50` in `services/file-check-worker/cmd/worker/main.go` and `infra/.env.example`).
+- Receives `maxPages` (`50`) from `RunnerConfig.MaxExtractPages` (`checks.extract_pages`, default `50` in `services/file-check-worker/cmd/worker/main.go` and `infra/.env.example`).
 
 ## Test Notes
 - **Unit tests (`text_test.go`)**:

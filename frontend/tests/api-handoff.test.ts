@@ -43,6 +43,7 @@ function artifacts() {
     const operationSchema = schemas[endpoint.operationId as OperationId];
     const media = op.requestBody && 'content' in op.requestBody ? op.requestBody.content['application/json'] : undefined;
     let body = media ? sample(media.schema as Shape) as Record<string,unknown> : undefined;
+    if (endpoint.operationId === 'patchSetting') body = {value:15,reason:values.reason};
     if (endpoint.operationId === 'reviewCatalogueRequest') body = {decision:'pending_admin',reason:values.reason};
     if (endpoint.operationId === 'updateAdminAllowedDomain') body = {is_active:true,reason:values.reason};
     if (endpoint.operationId === 'createSupport') body = {category:'school_change',requested_school_id:'{{schoolId}}',reason:'Transferred to the requested school'};
@@ -59,7 +60,7 @@ function artifacts() {
       return {key:p.name,value,disabled:!p.required};
     });
     expect(operationSchema.query.safeParse(Object.fromEntries(query.filter(q=>!q.disabled).map(q=>[q.key,q.value]))).success, `${endpoint.operationId} query`).toBe(true);
-    const urlPath = endpoint.path.replace(/\{(\w+)\}/g,(_,name)=>{ variables.set(name,name==='role'?'moderator':uuid);return `{{${name}}}`; });
+    const urlPath = endpoint.path.replace(/\{(\w+)\}/g,(_,name)=>{ variables.set(name,name==='role'?'moderator':name==='key'?'uploads.daily_limit':uuid);return `{{${name}}}`; });
     const privateRoute = ['Hook','Internal'].includes(endpoint.guard);
     const request = {
       method:endpoint.method,
@@ -77,7 +78,7 @@ function artifacts() {
   groups.get('docs')!.push({name:'Swagger short alias',request:{method:'GET',auth:{type:'noauth'},url:'{{base_url}}/api/docs'},response:[]});
   for (const key of ['webhook_id','webhook_timestamp','webhook_signature','upload_url']) variables.set(key,'');
   groups.set('Direct signed storage upload',[{name:'PUT file bytes to signed URL',request:{method:'PUT',auth:{type:'noauth'},header:[{key:'Content-Type',value:'application/pdf'}],url:'{{upload_url}}',body:{mode:'file',file:{src:''}},description:'Copy upload.url from uploadURL into upload_url. Select the actual sample.pdf file (1024 bytes if using the example metadata), and replace headers with exactly upload.headers. Never send the API bearer token to storage. Perform before expiry; call completeUpload after expiry plus one second.'},response:[]}]);
-  const collection={info:{name:'NustVerse API',description:'Local development examples for all 110 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.',schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},variable:[...variables].map(([key,value])=>({key,value,type:'string'})),item:[...groups].map(([name,item])=>({name,item}))};
+  const collection={info:{name:'NustVerse API',description:'Local development examples for all 114 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.',schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},variable:[...variables].map(([key,value])=>({key,value,type:'string'})),item:[...groups].map(([name,item])=>({name,item}))};
   return {document,collection};
 }
 describe('frontend handoff artifacts',()=>{
@@ -95,6 +96,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(112);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(116);
   });
 });

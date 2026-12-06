@@ -153,6 +153,9 @@ class Flows:
         # The only privileged bootstrap. All later role/catalogue changes use HTTP and are audited.
         identity = str(uuid.UUID(admin['user']['id']))
         smoke.sql(f"BEGIN; INSERT INTO public.user_roles(user_id,role_code,granted_by) VALUES ('{identity}','administrator','{identity}'); INSERT INTO public.audit_log(actor_id,entity_type,entity_id,action,reason) VALUES ('{identity}','user','{identity}','local_bootstrap','Synthetic SRS HTTP bootstrap'); COMMIT;")
+        settings = self.api('/admin/settings', token=self.admin)['items']
+        daily = next(setting['value'] for setting in settings if setting['key'] == 'uploads.daily_limit')
+        self.patch('settings', 'uploads.daily_limit', {'value': daily})
         self.campus = self.create('campuses', {'code': 'SRS-' + self.run.upper(), 'name': 'Synthetic campus ' + self.run, 'city': 'Synthetic city'})
         self.school = self.create('schools', {'campus_id': self.campus, 'name': 'Synthetic school ' + self.run, 'abbreviation': 'SRS'})
         self.programme = self.create('programmes', {'school_id': self.school, 'name': 'Synthetic programme ' + self.run, 'duration_years': 4})
@@ -166,6 +169,8 @@ class Flows:
         year = next(y for y in range(7000, 9999) if not any(t['season'] == 'Fall' and t['year'] == y for t in terms))
         self.term = self.create('terms', {'season': 'Fall', 'year': year})
         self.offering = self.create('offerings', {'course_id': self.course, 'term_id': self.term, 'instructor_id': self.instructor})
+        self.patch('terms', self.term, {'year': year})
+        self.patch('offerings', self.offering, {'instructor_id': self.instructor})
         self.api(f'/admin/courses/{self.course}/programmes', 'POST', {'programme_id': self.programme, 'reason': self.reason}, self.admin, 204)
         alias = self.api(f'/admin/courses/{self.course}/aliases', 'POST', {'alias': 'Alias ' + self.run, 'reason': self.reason}, self.admin, 201)['id']
         self.alias = alias
@@ -559,13 +564,14 @@ const client=new Client({endPoint:endpoint.hostname,port:Number(endpoint.port),u
         self.api('/me/notification-preferences', 'PUT', {'email_enabled': True})
         self.submit(resource, self.revision(resource))
         self.review(resource, 'published')
-        # Run the real scheduler with a due local hour, without changing the persistent configuration.
-        name = 'nustverse-srs-digest-' + self.run
+        # Make the running scheduler due through the same audited API used by administrators.
+        keys = ('notifications.digest_hour', 'notifications.digest_minute')
+        existing = {row['key']: row['value'] for row in self.api('/admin/settings', token=self.admin)['items']}
         mod_email = self.api('/me/profile', token=self.mod)['email']
         try:
-            subprocess.run(smoke.COMPOSE + ['run', '--no-deps', '-d', '--name', name, '-e', 'DIGEST_HOUR_LOCAL=0',
-                           '-e', 'DIGEST_CHECK_INTERVAL=1s', 'notification-worker'], check=True, capture_output=True, timeout=40)
-            deadline = time.monotonic() + 45
+            for key in keys:
+                self.patch('settings', key, {'value': 0})
+            deadline = time.monotonic() + 90
             while time.monotonic() < deadline:
                 messages, _ = self.request('/api/v1/messages', base='http://127.0.0.1:8025')
                 if any(m.get('Subject') == 'NustVerse moderator summary' and any(t.get('Address') == mod_email for t in m.get('To', [])) for m in messages.get('messages', [])):
@@ -578,7 +584,8 @@ const client=new Client({endPoint:endpoint.hostname,port:Number(endpoint.port),u
             count = smoke.sql(f"SELECT count(*) FROM public.email_deliveries WHERE user_id='{mod_id}' AND kind='moderator_digest' AND sent_at IS NOT NULL;", scalar=True)
             assert count.strip() == '1', 'Daily summary was not idempotent'
         finally:
-            subprocess.run(['docker', 'rm', '-f', name], capture_output=True, timeout=40)
+            for key in keys:
+                self.patch('settings', key, {'value': existing[key]})
         print('PASS NOTF: email opt-out preserves inbox, real daily moderator summary and repeated-schedule idempotency', flush=True)
 
     def finish(self):

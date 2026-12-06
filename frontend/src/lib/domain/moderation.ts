@@ -1,4 +1,5 @@
 import 'server-only';
+import { settingDefaults } from '../settings';
 import type { PoolClient } from 'pg';
 import type { Actor } from '../auth';
 import type { RequestContext } from '../http';
@@ -41,7 +42,7 @@ export const operations = {
       const r=await reviewerResource(tx,actor,input.params.id,true);
       if(r.status!=='pending_review'||r.uploader_id===actor.id)throw new AppError(403,'forbidden');
       const f=await cleanFile(tx,input.params.fileId,r.current_revision_id);if(!['pdf','jpg','png'].includes(f.detected_format))throw new AppError(422,'validation_error');
-      const expires=new Date(Date.now()+ctx.deps.config().DOWNLOAD_URL_TTL),url=await signCleanGet({key:f.object_key,originalName:f.original_name,format:f.detected_format,disposition:'inline',expiresAt:expires});
+      const expires=new Date(Date.now()+(ctx.settings ?? settingDefaults)['downloads.url_seconds'] * 1000),url=await signCleanGet({key:f.object_key,originalName:f.original_name,format:f.detected_format,disposition:'inline',expiresAt:expires});
       await audit(tx,actor.id,'resource',r.id,'previewed',undefined,{file_id:f.id});return {file_id:f.id,url,expires_at:expires.toISOString()};
     });
   },

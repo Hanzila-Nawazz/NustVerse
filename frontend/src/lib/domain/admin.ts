@@ -1,4 +1,5 @@
 import 'server-only';
+import { invalidateSettings } from '../settings';
 import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
@@ -53,7 +54,51 @@ async function accountWrite<T>(ctx: RequestContext,id: string,fn:(tx:PoolClient,
 }
 const supportFields='q.id,q.user_id,q.category,q.requested_year,q.requested_school_id,q.reason,q.status,q.reviewed_by,q.review_reason,q.reviewed_at,q.created_at';
 const noResultSql='SELECT query,count(*)::int AS hit_count,max(created_at) AS last_seen FROM public.search_no_results GROUP BY query ORDER BY hit_count DESC,last_seen DESC,query';
+const settingFields = 'id,key,value_type,value,default_value,min_value::float8 AS min_value,max_value::float8 AS max_value,allowed_values,description,updated_by,updated_at';
+async function offering(tx: PoolClient,id: string) {
+  const { rows } = await tx.query(`SELECT o.id,o.course_id,c.code AS course_code,c.title AS course_title,o.term_id,
+    t.season AS term_season,t.year AS term_year,o.instructor_id,i.name AS instructor_name,o.created_at
+    FROM public.course_offerings o JOIN public.courses c ON c.id=o.course_id
+    LEFT JOIN public.terms t ON t.id=o.term_id LEFT JOIN public.instructors i ON i.id=o.instructor_id WHERE o.id=$1`,[id]);
+  return omitNulls(rows[0]);
+}
 export const operations = {
+  async listSettings(ctx: RequestContext) {
+    return actorTx(ctx,'Admin',true,async tx => ({items:omitNulls((await tx.query(
+      `SELECT ${settingFields} FROM public.app_settings ORDER BY key`,
+    )).rows)}));
+  },
+  async patchSetting(ctx: RequestContext,input: OperationInput<'patchSetting'>) {
+    const result = await actorTx(ctx,'Admin',false,async (tx,actor) => omitNulls((await tx.query(
+      `SELECT ${settingFields} FROM app_private.patch_app_setting($1,$2,$3::jsonb,$4)`,
+      [actor.id,input.params.key,JSON.stringify(input.body.value),input.body.reason],
+    )).rows[0]));
+    if (ctx.deps.settings) await invalidateSettings();
+    return result;
+  },
+  async updateTerm(ctx: RequestContext,input: OperationInput<'updateTerm'>) {
+    return actorTx(ctx,'Admin',false,async (tx,actor) => {
+      const { rows } = await tx.query(`UPDATE public.terms SET season=coalesce($2,season),year=coalesce($3,year)
+        WHERE id=$1 RETURNING id,season,year,created_at`, [input.params.id,input.body.season ?? null,input.body.year ?? null]);
+      if (!rows.length) throw new AppError(404,'not_found');
+      await audit(tx,actor.id,'term',input.params.id,'updated',input.body.reason);
+      return rows[0];
+    },true);
+  },
+  async updateOffering(ctx: RequestContext,input: OperationInput<'updateOffering'>) {
+    return actorTx(ctx,'Admin',false,async (tx,actor) => {
+      const id = input.params.id, body = input.body;
+      await tx.query('SELECT id FROM public.resources WHERE offering_id=$1 ORDER BY id FOR UPDATE',[id]);
+      const { rowCount } = await tx.query(`UPDATE public.course_offerings SET
+        term_id=CASE WHEN $2 THEN $3 ELSE term_id END,
+        instructor_id=CASE WHEN $4 THEN $5 ELSE instructor_id END WHERE id=$1`,
+      [id,body.term_id !== undefined,body.term_id ?? null,body.instructor_id !== undefined,body.instructor_id ?? null]);
+      if (!rowCount) throw new AppError(404,'not_found');
+      await activeChoices(tx,id);
+      await audit(tx,actor.id,'course_offering',id,'updated',body.reason);
+      return offering(tx,id);
+    },true);
+  },
   async createAdminCampus(ctx: RequestContext,input: OperationInput<'createAdminCampus'>){return writeCatalogue(ctx,'Campus',input.body);},
   async updateAdminCampus(ctx: RequestContext,input: OperationInput<'updateAdminCampus'>){return writeCatalogue(ctx,'Campus',input.body,input.params.id);},
   async createAdminSchool(ctx: RequestContext,input: OperationInput<'createAdminSchool'>){return writeCatalogue(ctx,'School',input.body);},
@@ -75,7 +120,7 @@ export const operations = {
   async createOffering(ctx: RequestContext,input: OperationInput<'createOffering'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{
     const b=input.body,row=(await tx.query('INSERT INTO public.course_offerings(course_id,term_id,instructor_id) VALUES($1,$2,$3) RETURNING id',[b.course_id,b.term_id??null,b.instructor_id??null])).rows[0];await activeChoices(tx,row.id);
     await audit(tx,actor.id,'course_offering',row.id,'created',b.reason);
-    return omitNulls((await tx.query(`SELECT o.id,o.course_id,c.code AS course_code,c.title AS course_title,o.term_id,t.season AS term_season,t.year AS term_year,o.instructor_id,i.name AS instructor_name,o.created_at FROM public.course_offerings o JOIN public.courses c ON c.id=o.course_id LEFT JOIN public.terms t ON t.id=o.term_id LEFT JOIN public.instructors i ON i.id=o.instructor_id WHERE o.id=$1`,[row.id])).rows[0]);
+    return offering(tx,row.id);
   });},
   async mergeOfferings(ctx: RequestContext,input: OperationInput<'mergeOfferings'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{
     const b=input.body;

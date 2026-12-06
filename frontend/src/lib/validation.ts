@@ -74,7 +74,7 @@ export const listCoursesSchema = op(listSchema(courseSchema), 200, z.strictObjec
 export const listInstructorsSchema = op(listSchema(instructorSchema), 200, z.strictObject({ ...activePage, school_id: uuid.optional(), q: text(200).optional() }));
 export const listTermsSchema = op(listSchema(termSchema), 200, z.strictObject(page));
 export const listResourceTypesSchema = op(listSchema(resourceTypeSchema), 200, z.strictObject(activePage));
-export const listOfferingsSchema = op(listSchema(offeringSchema), 200, z.strictObject({ ...page, course_id: uuid.optional(), term_id: uuid.optional(), instructor_id: uuid.optional() }));
+export const listOfferingsSchema = op(listSchema(offeringSchema), 200, z.strictObject({ ...activePage, course_id: uuid.optional(), term_id: uuid.optional(), instructor_id: uuid.optional() }));
 export const listTagsSchema = op(listSchema(tagSchema), 200, z.strictObject({ ...activePage, q: text(200).optional() }));
 export const getCourseSchema = op(courseDetailSchema, 200, empty, noBody, z.strictObject({ id: uuid }));
 export const createCatalogueRequestSchema = op(catalogueRequestSchema, 201, empty, z.strictObject({ resource_id: uuid.optional(), kind, proposed_name: text(200), proposed_code: text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/).optional(), details: text(10000).optional() }));
@@ -126,7 +126,7 @@ export const removeHelpfulSchema = addHelpfulSchema;
 export const reportResourceSchema = op(z.object({resource_id:uuid,reported:z.boolean(),auto_hidden:z.boolean()}),201,empty,z.strictObject({category:z.enum(['wrong_course','duplicate','broken_file_or_link','copyright','inappropriate','other']),details:text(10000).optional()}).refine(v=>v.category!=='other'||!!v.details),idParams);
 const searchCard = z.object({...resourceFields,file_formats:z.array(format),file_count:z.number().int(),total_bytes:z.number().int(),tags:z.array(z.string()),score:z.number(),published_at:timestamp}).omit({status:true,offering_id:true,link_url:true}) satisfies z.ZodType<DTO.SearchResultItem>;
 export const searchSchema = op(listSchema(searchCard),200,z.strictObject({q:z.string().trim().max(200).optional(),school_id:uuid.optional(),programme_id:uuid.optional(),course_id:uuid.optional(),instructor_id:uuid.optional(),type_id:uuid.optional(),term_id:uuid.optional(),format:format.optional(),sort:z.enum(['relevance','newest','helpful']).default('relevance'),page:page.page}));
-export const suggestionsSchema = op(z.object({items:z.array(z.object({kind:z.enum(['course','instructor']),id:uuid,label:z.string()})).max(10)}),200,z.strictObject({q:z.string().trim().max(200)}));
+export const suggestionsSchema = op(z.object({items:z.array(z.object({kind:z.enum(['course','instructor']),id:uuid,label:z.string()})).max(50)}),200,z.strictObject({q:z.string().trim().max(200)}));
 const auditSchema = z.object({...base,actor_id:uuid.optional(),actor_name:optText,entity_type:z.string(),entity_id:uuid,action:z.string(),reason:optText,details:z.record(z.string(),z.unknown())}) satisfies z.ZodType<DTO.AuditLogEntry>;
 const queueItem = z.object({resource_id:uuid,title:z.string(),status:resourceStatus,uploader_id:uuid,uploader_name:z.string(),uploader_year_tag:optText,course_id:uuid,course_code:z.string(),course_title:z.string(),school_abbreviation:z.string(),term_season:season.optional(),term_year:z.number().int().optional(),instructor_name:optText,resource_type_name:z.string(),content_kind:contentKind,file_count:z.number().int(),duplicate_count:z.number().int(),pending_since:timestamp,escalation_at:timestamp,is_escalated:z.boolean(),is_own_upload:z.boolean()}) satisfies z.ZodType<DTO.ModerationQueueItem>;
 const moderationQuery = z.strictObject({...page,course_id:uuid.optional(),school_id:uuid.optional()});
@@ -175,6 +175,21 @@ export const updateAdminAllowedDomainSchema = op(domainSchema,200,empty,patch({s
 export const createAdminTagSchema = op(tagSchema,201,empty,z.strictObject({name:text(60),...reason}));
 export const updateAdminTagSchema = op(tagSchema,200,empty,patch({name:text(60).optional(),is_active:z.boolean().optional()}),idParams);
 export const adminDomainsSchema = op(listSchema(domainSchema),200,pageQuery);
+const settingKey = z.string().max(100).regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/).openapi({ example: 'uploads.daily_limit' });
+const settingValue = z.union([z.number(), z.boolean(), z.string().max(4000), z.array(z.string().max(100)).max(20)]);
+const settingSchema = z.object({
+  id: uuid, key: settingKey, value_type: z.enum(['integer','number','boolean','enum_list','timezone','subject','template']),
+  value: settingValue, default_value: settingValue, min_value: z.number().optional(), max_value: z.number().optional(),
+  allowed_values: z.array(z.string()).optional(), description: z.string(), updated_by: uuid.optional(), updated_at: timestamp,
+});
+export const listSettingsSchema = op(z.object({items: z.array(settingSchema)}));
+export const patchSettingSchema = op(settingSchema,200,empty,z.strictObject({value:settingValue,...reason}),z.strictObject({key:settingKey}));
+export const updateTermSchema = op(termSchema,200,empty,z.strictObject({
+  season:season.optional(),year:z.number().int().min(1).max(9999).optional(),...reason,
+}).refine(b => b.season !== undefined || b.year !== undefined),idParams);
+export const updateOfferingSchema = op(offeringSchema,200,empty,z.strictObject({
+  term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),...reason,
+}).refine(b => b.term_id !== undefined || b.instructor_id !== undefined),idParams);
 export const createTermSchema = op(termSchema,201,empty,z.strictObject({season,year:z.number().int().min(1).max(9999),...reason}));
 export const createOfferingSchema = op(offeringSchema,201,empty,z.strictObject({course_id:uuid,term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),...reason}));
 export const mergeOfferingsSchema = op(z.object({reassigned_resources:z.number().int()}),200,empty,z.strictObject({source_offering_id:uuid,target_offering_id:uuid,...reason}).refine(v=>v.source_offering_id!==v.target_offering_id));
@@ -201,6 +216,10 @@ export const auditLogsSchema = op(listSchema(auditSchema),200,z.strictObject({..
 export const statsSchema = op(z.object({total_users:z.number().int(),verified_active_users:z.number().int(),suspended_users:z.number().int(),published_resources:z.number().int(),pending_review_resources:z.number().int(),hidden_resources:z.number().int(),check_failed_resources:z.number().int(),pending_support_requests:z.number().int(),pending_catalogue_moderator:z.number().int(),pending_catalogue_admin:z.number().int(),top_no_result_searches:z.array(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp}))}));
 
 export const schemas = {
+  listSettings: listSettingsSchema,
+  patchSetting: patchSettingSchema,
+  updateTerm: updateTermSchema,
+  updateOffering: updateOfferingSchema,
   getQuota: getQuotaSchema,
   listMyResources: listMyResourcesSchema,
   createDraft: createDraftSchema,

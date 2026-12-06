@@ -4,12 +4,13 @@ import { operations as resources } from '@/lib/domain/resources';
 import { operations as moderation } from '@/lib/domain/moderation';
 import { operations as interactions } from '@/lib/domain/interactions';
 import { operations as notifications } from '@/lib/domain/notifications';
+import { settingDefaults } from '@/lib/settings';
 import { operations as search } from '@/lib/domain/search';
 import { operations as admin } from '@/lib/domain/admin';
 import { schemas } from '@/lib/validation';
 import { apiRoute } from '@/lib/http';
 import { toAppError } from '@/lib/errors';
-import { actor,context,id,otherId,makeDeps,config } from './helpers';
+import { actor,context,id,otherId,makeDeps } from './helpers';
 const page={page:1,per_page:20};
 const input={params:{id},query:{},body:undefined};
 describe('feature security boundaries',()=>{
@@ -51,9 +52,9 @@ describe('feature security boundaries',()=>{
     expect(response.status).toBe(409);expect(operation).not.toHaveBeenCalled();
     const download=apiRoute('downloadURL','Student',schemas.downloadURL,async()=>{throw new Error();},deps);
     await download(new NextRequest(`http://local/api/v1/resources/${id}/files/${id}/download-url`,{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{params:Promise.resolve({id,fileId:id})});
-    expect(deps.rateLimit).toHaveBeenLastCalledWith(`download:${id}`,60,60);
+    expect(deps.rateLimit).toHaveBeenLastCalledWith(`signing:${id}`,60,60);
     const searchHandler=apiRoute('search','Student',schemas.search,async()=>({items:[],pagination:{page:1,per_page:20,has_more:false}}),deps);
-    await searchHandler(new NextRequest('http://local/api/v1/search'),{params:Promise.resolve({})});expect(deps.rateLimit).toHaveBeenLastCalledWith('search:direct',60,60);
+    await searchHandler(new NextRequest('http://local/api/v1/search'),{params:Promise.resolve({})});expect(deps.rateLimit).toHaveBeenLastCalledWith(`search:${id}`,60,60);
   });
   it('rejects mass assignment, invalid links, duplicate slots/tags/scopes, missing reasons and unsafe filenames',()=>{
     for(const[name,body]of [
@@ -67,7 +68,7 @@ describe('feature security boundaries',()=>{
     expect(toAppError({code:'P0001',message:'postgres://private'},'submitResource').code).toBe('internal_error');
   });
   it('checks an absent actor before optional search logging',async()=>{
-    const deps=makeDeps();deps.config=()=>({...config(),SEARCH_LOG_NO_RESULTS:true});
-    await expect(search.search({...context(deps),actor:undefined},{params:{},query:{page:1,sort:'relevance'},body:undefined})).rejects.toMatchObject({status:401});
+    const deps=makeDeps();deps.settings=async()=>({...settingDefaults,'search.log_empty':true});
+    await expect(search.search({...context(deps),actor:undefined,settings:await deps.settings()},{params:{},query:{page:1,sort:'relevance'},body:undefined})).rejects.toMatchObject({status:401});
   });
 });

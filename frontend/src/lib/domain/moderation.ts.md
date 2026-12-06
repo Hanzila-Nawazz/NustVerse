@@ -33,3 +33,7 @@ validate exact output schemas. This module participates in >=60% API coverage ac
 Unsubmitted drafts are unavailable to reviewers. Detail history is bounded to the latest 100 audit entries;
 the dedicated history endpoint paginates all entries. Duplicate candidates require publication or the
 reviewer's own course scope. Audit details are allowlisted; raw scanner or storage diagnostics stay private.
+
+## Runtime settings
+
+Escalation uses the platform settings projection updated by app_settings. Clean preview URLs use downloads.url_seconds. Self-approval remains forbidden.

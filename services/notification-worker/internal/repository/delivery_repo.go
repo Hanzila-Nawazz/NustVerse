@@ -160,11 +160,11 @@ func (r *DeliveryRepo) ClaimDueEmailDeliveries(ctx context.Context, limit int, l
 		return jobs, errors.New("invalid email claim limits")
 	}
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
-		// A crash during attempt five must terminate instead of stranding a due row forever.
-		if _, e := tx.Exec(ctx, `UPDATE public.email_deliveries SET available_at='infinity'::timestamptz,last_error='Delivery attempts exhausted after interruption' WHERE sent_at IS NULL AND available_at<=now() AND attempts>=5`); e != nil {
+		// A crash during the final attempt must terminate instead of stranding a due row forever.
+		if _, e := tx.Exec(ctx, `UPDATE public.email_deliveries SET available_at='infinity'::timestamptz,last_error='Delivery attempts exhausted after interruption' WHERE sent_at IS NULL AND available_at<=now() AND attempts >= (SELECT app_private.setting('notifications.email_attempts')::integer)`); e != nil {
 			return e
 		}
-		rows, e := tx.Query(ctx, `WITH claimed AS(SELECT id FROM public.email_deliveries WHERE sent_at IS NULL AND available_at<=now() AND attempts<5 ORDER BY available_at,id LIMIT $1 FOR UPDATE SKIP LOCKED),updated AS(UPDATE public.email_deliveries d SET attempts=d.attempts+1,available_at=now()+$2::interval FROM claimed WHERE d.id=claimed.id RETURNING d.*) SELECT `+emailColumns+` FROM updated d `+emailJoins+` ORDER BY d.id`, limit, pgtype.Interval{Microseconds: lease.Microseconds(), Valid: true})
+		rows, e := tx.Query(ctx, `WITH claimed AS(SELECT id FROM public.email_deliveries WHERE sent_at IS NULL AND available_at<=now() AND attempts < (SELECT app_private.setting('notifications.email_attempts')::integer) ORDER BY available_at,id LIMIT $1 FOR UPDATE SKIP LOCKED),updated AS(UPDATE public.email_deliveries d SET attempts=d.attempts+1,available_at=now()+$2::interval FROM claimed WHERE d.id=claimed.id RETURNING d.*) SELECT `+emailColumns+` FROM updated d `+emailJoins+` ORDER BY d.id`, limit, pgtype.Interval{Microseconds: lease.Microseconds(), Valid: true})
 		if e != nil {
 			return e
 		}

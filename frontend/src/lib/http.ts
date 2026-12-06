@@ -8,6 +8,7 @@ import * as redis from './redis';
 import { getConfig, type Config } from './config';
 import { AppError, errorResponse, toAppError } from './errors';
 import type { OperationSchema } from './validation';
+import { getSettings, settingDefaults, type Settings } from './settings';
 import { endpoints } from './endpoint-manifest';
 export type RouteContext = { params: Promise<Record<string, string>> };
 export interface Dependencies {
@@ -18,9 +19,10 @@ export interface Dependencies {
   invalidateActor: typeof redis.invalidateActor;
   auth: typeof supabase;
   config: () => Config;
+  settings?: typeof getSettings;
 }
-export const dependencies: Dependencies = { db: { query: (text, values) => db.getPool().query(text, values) }, withTx: db.withTx, authenticate: auth.authenticate, rateLimit: redis.enforceRateLimit, invalidateActor: redis.invalidateActor, auth: supabase, config: getConfig };
-export type RequestContext = { requestId: string; actor?: auth.Actor; signal: AbortSignal; deps: Dependencies; accessToken?: string };
+export const dependencies: Dependencies = { db: { query: (text, values) => db.getPool().query(text, values) }, withTx: db.withTx, authenticate: auth.authenticate, rateLimit: redis.enforceRateLimit, invalidateActor: redis.invalidateActor, auth: supabase, config: getConfig, settings: getSettings };
+export type RequestContext = { requestId: string; actor?: auth.Actor; signal: AbortSignal; deps: Dependencies; accessToken?: string; settings?: Settings };
 export function jsonResponse(value: unknown, status: number, requestId: string): Response {
   const headers = { 'X-Request-ID': requestId, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   return status === 204 ? new Response(null, { status, headers }) : Response.json(value, { status, headers });
@@ -94,15 +96,36 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
           ctx.accessToken = request.headers.get('authorization')?.slice(7);
         }
         if (!processOnly && guard !== 'Internal') {
-          const signing=operationId==='downloadURL'||operationId==='moderationPreview';
-          const search=operationId==='search'||operationId==='suggestions';
-          const authPath=request.nextUrl.pathname.startsWith('/api/v1/auth/') && operationId!=='allowedDomains';
-          await deps.rateLimit(`${signing?'download':search?'search':authPath?'auth':'default'}:${signing?ctx.actor!.id:rateIdentity(request,config!)}`,signing||search?60:authPath?10:120,60);
+          const settings = ctx.settings = deps.settings ? await deps.settings() : settingDefaults;
+          const signing = operationId === 'downloadURL' || operationId === 'moderationPreview';
+          const search = operationId === 'search' || operationId === 'suggestions';
+          const authPath = request.nextUrl.pathname.startsWith('/api/v1/auth/') && operationId !== 'allowedDomains';
+          const role = ctx.actor?.roles.includes('administrator') ? 'administrator'
+            : ctx.actor?.roles.includes('moderator') ? 'moderator' : 'student';
+          const bucket = ctx.actor ? role : authPath ? 'auth' : 'public';
+          const identity = ctx.actor?.id ?? rateIdentity(request, config!);
+          await deps.rateLimit(`${bucket}:${identity}`, settings[`rate.${bucket}`], 60);
+          if (ctx.actor && authPath) {
+            await deps.rateLimit(`auth:${rateIdentity(request, config!)}`, settings['rate.auth'], 60);
+          }
+          if (signing || search) {
+            const category = signing ? 'signing' : 'search';
+            await deps.rateLimit(`${category}:${identity}`, settings[`rate.${category}`], 60);
+          }
         }
         const params = parse(schema.params, (await route.params) ?? {}, 400);
         const query: Record<string, string> = Object.create(null);
         for (const [key, value] of request.nextUrl.searchParams) { if (Object.hasOwn(query, key)) throw new AppError(400, 'bad_request'); query[key] = value; }
         const parsedQuery = parse(schema.query, query, 400);
+        if (ctx.settings && typeof parsedQuery === 'object' && parsedQuery !== null && 'page' in parsedQuery) {
+          const { settings } = ctx;
+          if (Number(parsedQuery.page) > settings['pagination.max_page']) throw new AppError(400, 'bad_request');
+          if ('per_page' in parsedQuery) {
+            const maxSize = settings['pagination.max_size'];
+            if (query.per_page === undefined) parsedQuery.per_page = Math.min(settings['pagination.default'], maxSize);
+            else if (Number(parsedQuery.per_page) > maxSize) throw new AppError(400, 'bad_request');
+          }
+        }
         const raw = await readBody(request, config?.API_JSON_MAX_BYTES ?? 65536, signal);
         if (raw && request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new AppError(415, 'unsupported_media_type');
         let body: unknown;

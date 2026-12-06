@@ -14,7 +14,7 @@ The backend is API only. A separate client consumes Next.js through Kong. Go wor
 | Local confirmation mailbox | `http://127.0.0.1:8025` |
 | Signed object URLs | `http://127.0.0.1:9000/...` |
 
-[openapi.yaml](openapi.yaml) covers all 110 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. Production origins require HTTPS; this guide describes local Docker only.
+[openapi.yaml](openapi.yaml) covers all 114 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. Production origins require HTTPS; this guide describes local Docker only.
 
 Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, and a direct signed PUT example. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
 
@@ -24,7 +24,7 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
 
 1. `GET /auth/allowed-domains` returns active exact domains. The local smoke suite provisions synthetic fixtures; do not use real student data. A domain school mapping constrains profile programme selection after email verification; it never grants roles.
 2. `POST /auth/register` with `{"email":"student@example.test","password":"<local password>"}` returns `202 {"verification_required":true}`. Duplicate signup deliberately has the same accepted response. Disallowed domains return 422. Registration does not return a session.
-3. Open the confirmation message in Mailpit. The link targets `AUTH_CONFIRM_REDIRECT_URL` (default future client `http://127.0.0.1:3001/verify`) with `token_hash` and `type=signup`. No client page is included. Copy the hash into Postman's `token_hash`, then `POST /auth/verify` with `{"token_hash":"{{token_hash}}","type":"signup"}`. Confirmation expires after 24 hours. `POST /auth/resend` requests another message without revealing account existence.
+3. Open the confirmation message in Mailpit. The link targets `AUTH_CONFIRM_REDIRECT_URL` (default future client `http://127.0.0.1:3001/verify`) with `token_hash` and `type=signup`. No client page is included. Copy the hash into Postman's `token_hash`, then `POST /auth/verify` with `{"token_hash":"{{token_hash}}","type":"signup"}`. Confirmation expires after 24 hours by default. `POST /auth/resend` requests another message without revealing account existence.
 4. Verify, login and refresh return `access_token`, `refresh_token`, `expires_in`, `token_type:"bearer"` and `user:{id,email_verified}`. Their Postman test scripts save both tokens only after HTTP 200. Use `POST /auth/login` for subsequent password login and `POST /auth/refresh` with the latest refresh token. Refresh replaces both saved tokens. Keep real credentials out of shared exports and source control.
 5. Send `Authorization: Bearer <access_token>` to protected API calls. Sessions are explicit JSON tokens, not application cookies. The client should refresh before expiration using `expires_in` and handle refresh failure by signing in again. `POST /auth/logout` returns 204 and revokes the current refresh session. An issued access JWT may remain valid until expiry; clear client tokens on logout.
 6. `GET /me/profile` works before profile completion. Fetch `/catalogue/campuses`, `/catalogue/schools?campus_id=...` and `/catalogue/programmes?school_id=...` using the verified token. `PUT /me/profile` with display name, programme UUID, admission year and both visibility booleans completes onboarding. Campus and school derive from the programme. Use the school constraints below to select the programme. Do not send roles, school/campus IDs or password fields.
@@ -41,7 +41,7 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
 
 ## Domain school lock and school-change requests
 
-This refresh covers the changes since handoff commit `425c6fd`, implemented in `a9c9f8a` and forward migration `20261129000400`. The API still has 110 canonical operations; school transfer uses the existing profile and support routes. There are no new environment variables.
+This refresh covers the changes since handoff commit `425c6fd`, implemented in `a9c9f8a` and forward migration `20261129000400`. School transfer uses the existing profile and support routes.
 
 `GET /me/profile` returns private onboarding fields:
 
@@ -70,6 +70,18 @@ Most operations require verified email, an active account, a complete academic p
 
 The signed `POST /auth/hooks/before-user-created` callback and `GET /readyz` are server-only. Kong returns 404 for both. Hook examples require real Standard Webhooks signatures and private server access; placeholder headers are deliberately invalid. Never expose hook keys or direct Next access in the client.
 
+## Runtime settings and reference lists
+
+Administrators can read all registered settings with `GET /admin/settings`. Each item includes its current and default JSON values, type, description, bounds or allowed choices where applicable, and update information. The list is bounded by the registered keys.
+
+Use `PATCH /admin/settings/{key}` with a typed value and a nonblank reason of up to 2,000 characters. For example, send `{"value":12,"reason":"Adjust the pilot upload quota"}` to `/admin/settings/uploads.daily_limit`. Unknown keys return 404 and invalid values return 422. A value change records the previous value, new value, actor and reason under `entity_type=app_setting` in admin audit logs. Retrying the same value leaves the audit record unchanged.
+
+Settings cover daily upload quota/timezone, file size/count/formats, tags and link submissions, signed URL and verification windows, actor and operation rates, pagination, search rank and suggestions, report hiding and escalation, scan attempts and title flags, academic rollover, and notification schedule, switches, attempts and templates. Core scanner and role checks are mandatory. Each signed URL records its expiry at issuance using the current lifetime. Verification requires a currently valid token and the native Auth ceiling also applies.
+
+Notification templates use plain text. The setting metadata lists supported placeholders such as `{{title}}` and `{{pending}}`. The worker escapes inserted content before producing HTML. The digest runs once per recipient and local date at or after the configured hour and minute. Turning off email suppresses dispatch for that category while the switch is off. Turning off an inbox setting skips new items of that category.
+
+Use `/admin/domains` for email domains. Administrators create and edit campuses, schools, programmes, courses, instructors, resource types and tags through their existing admin routes. Terms and offerings can be created and corrected through `PATCH /admin/terms/{id}` and `PATCH /admin/offerings/{id}`. Supply a reason with each correction. Terms accept season and year. Offerings accept term and instructor, including explicit null to clear either field, while retaining the course. Merge duplicate offerings in the same course using the merge operation. For historical catalogue entries, use `include_inactive=true` where supported, including the offerings list.
+
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
@@ -82,13 +94,13 @@ Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and relate
 6. After every file completes, `POST /resources/{id}/submit` with `{"idempotency_key":"<new UUID>","revision_id":"<revision UUID>"}` returns 202 and a submission ID. Keep and reuse the same key for retries of that submission. Optional `Idempotency-Key` header must match the body. Reusing a key for different work returns `409 idempotency_conflict`. Drafts and replacements do not consume quota; first submissions allow 15 new resources per day in `Asia/Karachi`.
 7. Poll `GET /resources/{id}/manage` or `/me/resources` at a modest interval, backing off on 429/503. NATS workers run signature, antivirus, exact hash, title similarity and bounded text checks. States are `draft`, `processing`, `pending_review`, `published`, `changes_requested`, `rejected`, `hidden`, `archived`, `check_failed`. Scanning has an initial attempt plus up to three retries. A failure needs a new revision; use returned review/check state to guide the user. Quarantine bytes are never signed for a client.
 8. Scoped reviewers use `/moderation/queue`, resource detail, clean-file `/preview-url` and `/review`. Approving uses `decision:"published"`; requesting changes or rejecting requires a reason. Publication makes the resource visible in search and read APIs. Missing catalogue choices can be requested against the owned draft via `/catalogue/requests`; unresolved choices block submission.
-9. `GET /resources/{id}` reads a published resource. `POST /resources/{id}/files/{fileId}/download-url` with `{"disposition":"attachment"}` returns a clean signed URL valid for five minutes. Use `inline` for PDF/image preview. Fetch that URL directly without API authorization headers; obtain a new URL after expiry. Reviewers have a separate scoped clean-preview operation. A metadata read contains file metadata, never raw storage credentials.
+9. `GET /resources/{id}` reads a published resource. `POST /resources/{id}/files/{fileId}/download-url` with `{"disposition":"attachment"}` returns a clean signed URL valid for five minutes by default. Use `inline` for PDF/image preview. Fetch that URL directly without API authorization headers; obtain a new URL after expiry. Reviewers have a separate scoped clean-preview operation. A metadata read contains file metadata, never raw storage credentials.
 
 `PATCH /resources/{id}/metadata` edits published title/description/tags without a new file check. File or link replacement creates a new revision and temporarily removes public visibility until reapproval. Owners cannot edit another student's contribution. Three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for the exact report categories and operation schemas.
 
 ## Pagination and search
 
-Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_more":false}}`. `total` may be absent; always use `has_more` to decide whether another page exists. Ordinary list inputs use decimal strings: `page` defaults 1 (maximum 500); `per_page` defaults 20 (maximum 100). Do not send duplicate or unknown query keys. Optional response fields are usually omitted rather than null; only send null where the request schema allows clearing a field.
+Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_more":false}}`. `total` may be absent; always use `has_more` to decide whether another page exists. Ordinary list inputs use decimal strings and the active admin policy. With the defaults, `page` defaults 1 (maximum 500); `per_page` defaults 20 (maximum 100). Do not send duplicate or unknown query keys. Optional response fields are usually omitted rather than null; only send null where the request schema allows clearing a field.
 
 `GET /search?q=calculus&page=1&sort=relevance` always returns 20 per page and **does not accept `per_page`**. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Configurable ranking weights remain a release gate. `/search/suggestions?q=ca` returns at most ten suggestions after two characters. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
 
@@ -119,18 +131,16 @@ Kong may reject a request before Next with `{"message":"..."}` (JWT rejection, r
 
 ## Rate limits and browser integration
 
-Limits are fixed 60-second windows and can apply at both Kong and Next. Counters persist in Redis and fail closed on an outage.
+Next uses Redis for the following per-minute business limits. These defaults are editable in admin settings. Kong enforces its own IP safety ceiling, which defaults to 1,200 per minute for the proxied API.
 
-| Traffic | Limit |
+| Traffic | Default Next limit |
 | --- | --- |
-| Public register/login/refresh/verify/resend | Shared 10/minute per IP at gateway and API |
-| Auth logout | API auth bucket 10/minute; protected gateway bucket also applies |
-| Allowed domains | 120/minute per IP |
-| Search + suggestions | Shared 60/minute per IP at each layer |
-| Download + moderation preview signing | Shared API 60/minute per actor; gateway protected limit also applies |
-| Other protected operations | Shared 120/minute per IP at each layer |
-| Swagger, OpenAPI and Swagger alias | Shared gateway 120/minute per IP; no dependency-based Next limiter |
-| Process health | No application rate limit |
+| Public Auth mutations and logout | 10 per IP |
+| Public catalogue hints | 120 per IP |
+| Authenticated requests | 120 per actor in the actor's highest role bucket |
+| Search and suggestions | 60 per actor, in addition to the role bucket |
+| Clean download and preview signing | 60 per actor, in addition to the role bucket |
+| Process health and documentation | Independent of Next business limits |
 
 Honor `Retry-After` when supplied; gateway may also expose `RateLimit-*` headers. A gateway and API window can expire at different times, so retry with backoff. The daily upload quota is independent. Do not clear counters to retry a request.
 
@@ -236,6 +246,10 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/admin/tags` | createAdminTag | Admin | UPL1 ADM1 ADM4 |
 | PATCH | `/api/v1/admin/tags/{id}` | updateAdminTag | Admin | UPL1 ADM1 ADM4 |
 | GET | `/api/v1/admin/domains` | adminDomains | Admin | AUTH1 ADM1 |
+| GET | `/api/v1/admin/settings` | listSettings | Admin | ADM4 |
+| PATCH | `/api/v1/admin/settings/{key}` | patchSetting | Admin | ADM4 |
+| PATCH | `/api/v1/admin/terms/{id}` | updateTerm | Admin | CAT3 ADM1 ADM4 |
+| PATCH | `/api/v1/admin/offerings/{id}` | updateOffering | Admin | CAT3 ADM1 ADM4 |
 | POST | `/api/v1/admin/terms` | createTerm | Admin | CAT3 ADM1 ADM4 |
 | POST | `/api/v1/admin/offerings` | createOffering | Admin | CAT3 ADM1 ADM4 |
 | POST | `/api/v1/admin/offerings/merge` | mergeOfferings | Admin | CAT3 ADM1 ADM4 |

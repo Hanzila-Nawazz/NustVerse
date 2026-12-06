@@ -28,8 +28,7 @@ uncompressed Response bodies because the pinned sender strips Content-Encoding r
 RequestContext has optional accessToken:string for the logout operation only. It is request-local and never
 logged or cached. OpenAPI 405 and 429 responses declare Allow and Retry-After headers through Zod schemas.
 
-Infrastructure acceptance correction: allowedDomains is a public catalogue hint read and uses the
-default120/min IP bucket; Auth mutations retain10/min. Kong and Next enforce these independently.
+Fetch the cached settings snapshot before applying the public or authenticated role bucket. Search and signed file URLs have additional actor limits. Public Auth uses its IP bucket. Pagination defaults and maxima are applied after Zod validates the query shape.
 
 Live GoTrue correction: a signature-validated domain policy denial returns HTTP200 with HookError.error.
 http_code403; GoTrue converts it to a rejected signup. Transport403 produced unexpected_failure500.

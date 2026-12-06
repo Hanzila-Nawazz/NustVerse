@@ -296,3 +296,39 @@ func TestLocalJetStreamDeduplicationAndRedelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLocalSettingsSignal(t *testing.T) {
+	raw := localIntegrationURL(t, "PKG_TEST_NATS_URL")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	prefix := "pkgtest_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	cfg := config.NATSConfig{URL: raw, StreamName: strings.ToUpper(prefix), SubjectPrefix: prefix}
+	publisher, err := NewClient(ctx, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer publisher.Close()
+	if _, err = publisher.EnsureStream(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = publisher.js.DeleteStream(context.Background(), cfg.StreamName) }()
+	peer, err := NewClient(ctx, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	signals := make(chan struct{}, 1)
+	if err = peer.ObserveSettings(ctx, func() { signals <- struct{}{} }); err != nil {
+		t.Fatal(err)
+	}
+	err = publisher.Publish(ctx, EventEnvelope{EventID: uuid.New(), EntityID: uuid.New(),
+		Topic: "settings.changed", Payload: json.RawMessage(`{"key":"checks.attempts"}`), CreatedAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-signals:
+	case <-ctx.Done():
+		t.Fatal("settings subscriber missed JetStream publish")
+	}
+}

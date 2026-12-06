@@ -28,7 +28,7 @@ func TestConfigAndDependencyFailure(t *testing.T) {
 	if run(context.Background()) == nil {
 		t.Fatal("unavailable database accepted")
 	}
-	for _, kv := range [][2]string{{"WORKER_CONCURRENCY", "0"}, {"WORKER_CONCURRENCY", "bad"}, {"DIGEST_HOUR_LOCAL", "24"}, {"DIGEST_TIMEZONE", "Mars/Olympus"}, {"EMAIL_CLAIM_LEASE", "1s"}} {
+	for _, kv := range [][2]string{{"WORKER_CONCURRENCY", "0"}, {"WORKER_CONCURRENCY", "bad"}, {"EMAIL_CLAIM_LEASE", "1s"}} {
 		t.Run(kv[0]+kv[1], func(t *testing.T) {
 			t.Setenv(kv[0], kv[1])
 			if run(context.Background()) == nil {
@@ -47,11 +47,6 @@ func TestConfigAndDependencyFailure(t *testing.T) {
 	s.duration("BAD_DURATION", time.Second)
 	if s.err == nil {
 		t.Fatal("duration error lost")
-	}
-	t.Setenv("BAD_FLOAT", "x")
-	s.decimal("BAD_FLOAT", 0.6)
-	if s.err == nil {
-		t.Fatal("decimal error lost")
 	}
 }
 func freeAddr(t *testing.T) string {

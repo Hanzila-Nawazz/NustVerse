@@ -41,11 +41,11 @@ def main():
     assert edge('/api/v1/me/profile')[0] == 401
     for _ in range(12):
         assert edge('/api/v1/auth/allowed-domains')[0] == 200, 'Domain hints incorrectly share the Auth mutation bucket'
-    # Exhaust any existing window, then wait for both gateway and Next counters to reset.
+    # Exhaust the application auth window, then wait for it to reset.
     for _ in range(12):
         status, headers = edge('/api/v1/auth/register', 'POST', body={})
         if status == 429:
-            wait = 60  # Kong's fixed minute and Next's rolling TTL must both expire.
+            wait = 60  # Next's rolling TTL must expire.
             print(f'Waiting {wait}s for a clean real rate-limit window', flush=True)
             time.sleep(wait)
             break

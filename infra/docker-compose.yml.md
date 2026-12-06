@@ -60,3 +60,7 @@ Pinned mc source is built through the Go registry because upstream mc container 
 The source-built mc init job uses384MiB with GOMEMLIMIT192MiB/GOMAXPROCS2;128MiB caused a real OOM.
 Auth confirmation mail targets the configured future consumer with token_hash/type, not a dead public
 GoTrue GET path; its template is delivered to Auth only by the loopback sidecar.
+
+## Runtime settings
+
+The gateway receives KONG_API_IP_CEILING and Auth receives AUTH_PROVIDER_OTP_MAX_SECONDS. Runtime upload, scanner and digest policies come from PostgreSQL after migration 20261206000100.

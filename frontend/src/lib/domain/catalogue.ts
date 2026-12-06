@@ -55,12 +55,12 @@ export const operations = {
   },
   async listOfferings(ctx: RequestContext, input: OperationInput<'listOfferings'>) {
     const q = input.query;
-    return actorTx(ctx, 'Student', true, tx => listRows<CourseOffering>(tx, `SELECT o.id,o.course_id,c.code AS course_code,c.title AS course_title,o.term_id,t.season AS term_season,t.year AS term_year,o.instructor_id,i.name AS instructor_name,o.created_at
+    return actorTx(ctx, 'Student', true, (tx, actor) => listRows<CourseOffering>(tx, `SELECT o.id,o.course_id,c.code AS course_code,c.title AS course_title,o.term_id,t.season AS term_season,t.year AS term_year,o.instructor_id,i.name AS instructor_name,o.created_at
       FROM public.course_offerings o JOIN public.courses c ON c.id=o.course_id JOIN public.schools s ON s.id=c.school_id JOIN public.campuses a ON a.id=s.campus_id
       LEFT JOIN public.terms t ON t.id=o.term_id LEFT JOIN public.instructors i ON i.id=o.instructor_id
-      WHERE c.is_active AND s.is_active AND a.is_active AND (o.instructor_id IS NULL OR i.is_active)
+      WHERE (NOT $4 OR (c.is_active AND s.is_active AND a.is_active AND (o.instructor_id IS NULL OR i.is_active)))
       AND ($1::uuid IS NULL OR o.course_id=$1) AND ($2::uuid IS NULL OR o.term_id=$2) AND ($3::uuid IS NULL OR o.instructor_id=$3)
-      ORDER BY t.year DESC NULLS LAST,t.season NULLS LAST,c.code,i.name NULLS LAST,o.id`, [q.course_id ?? null,q.term_id ?? null,q.instructor_id ?? null],q));
+      ORDER BY t.year DESC NULLS LAST,t.season NULLS LAST,c.code,i.name NULLS LAST,o.id`, [q.course_id ?? null,q.term_id ?? null,q.instructor_id ?? null,active({ ...ctx, actor },q.include_inactive)],q));
   },
   async listTags(ctx: RequestContext, input: OperationInput<'listTags'>) {
     return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null],input.query));

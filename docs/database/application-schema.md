@@ -18,6 +18,7 @@ The local database holds the academic catalogue and the records that support the
 | 20261125001200 | Disambiguates the request and decision reasons during support review |
 | 20261129000100-20261129000300 | Restricted runtime grants, catalogue locks and managed Auth RLS reads |
 | 20261129000400 | Verified email-domain school lock, typed school requests and audited overrides |
+| 20261206000100 | Typed runtime settings, restricted patch function, audit/outbox and SQL policy integration |
 
 ## How the records connect
 
@@ -77,3 +78,10 @@ school_change_overrides is an append-only RLS table: request_id PK/FK support_re
 assert_profile_school(actor,programme) compares the programme's school to the verified Auth domain mapping, permitting an exact user/domain/school override or a NULL domain school_id. The profile trigger enforces the check even for trusted direct SQL. Additional triggers recheck affected profiles on Auth email/confirmation changes, programme school reassignment and domain insertion/remapping. Academic statements share advisory lock 689731247 before row writes; API academic mutations acquire the same fence before actor/profile locks. Mismatches raise SQLSTATE 23514, constraint profiles_email_domain_school_lock, mapped to HTTP 422 school_locked_to_email_domain. A stale requester domain at review raises 409 school_change_domain_changed.
 
 No duplicate campus/school columns are added to profiles. Existing rows are not silently rewritten. Domains remain exact and case-normalized; an inactive mapped domain retains its profile lock. NULL mappings impose no school restriction. Overrides remain historical and do not follow email-domain changes. Run scripts/test-api-core.sh for SQL and Vitest regressions; infra/tests/domain_lock.py verifies real local Auth and Kong HTTP flows.
+
+
+## Runtime settings
+
+`public.app_settings` holds one registered row per policy key. Runtime roles can read it. Only the administrator-checked patch function can write through the application. A change updates the legacy `platform_settings` projection when existing quota, moderation or profile SQL uses that row, records the previous and current values in the immutable audit log, and queues `settings.changed` in the same transaction. Existing schemas and data remain in place.
+
+Search weights are applied at query time to the existing indexed vectors. The upload quota and report threshold remain transactionally enforced in PostgreSQL. The private verification function returns a boolean so the API role needs no access to Auth token columns. The native Auth ceiling, password floor, upload byte/slot ceilings and enforced clean-file rules remain deployment or protocol safety limits.

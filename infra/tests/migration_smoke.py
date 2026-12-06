@@ -62,7 +62,7 @@ try:
                     error = error.replace(value, '[redacted]')
             print(error, file=sys.stderr)
         raise AssertionError('Migration history count mismatch')
-    assert query("SELECT count(*) FROM pg_tables WHERE schemaname='public';") == '43'
+    assert query("SELECT count(*) FROM pg_tables WHERE schemaname='public';") == '44'
     for migration in migrations:
         version = migration.name.split('_')[0]
         checksum = query(f"SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='{version}';")

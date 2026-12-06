@@ -31,3 +31,7 @@ to 503. Destination is deterministic and has no client PUT URL. Resource complet
 only after this copy succeeds. Keep original upload objects private for retries; resource/file removal
 cleans both key forms. Production lifecycle must collect abandoned and late in-flight upload sources.
 The live disposable MinIO test proves source overwrite after pinning cannot change pinned bytes.
+
+## Runtime settings
+
+The signing functions retain the existing maximum lifetimes as safety ceilings. Caller-selected expiry reflects the latest policy for newly issued URLs.

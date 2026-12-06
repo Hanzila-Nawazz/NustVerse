@@ -16,6 +16,7 @@ import (
 	"github.com/nustverse/nustverse/services/file-check-worker/internal/repository"
 	"github.com/nustverse/nustverse/services/file-check-worker/internal/scanner"
 	"github.com/nustverse/nustverse/services/pkg/events"
+	"github.com/nustverse/nustverse/services/pkg/settings"
 	"github.com/nustverse/nustverse/services/pkg/storage"
 )
 
@@ -312,5 +313,27 @@ func TestLinksEventsCancellationAndRecovery(t *testing.T) {
 	r.cfg.Concurrency = 5
 	if r.Validate() == nil {
 		t.Fatal("invalid concurrency")
+	}
+}
+
+func TestFilePolicyEnforcesFormatAndControlsTitleFlags(t *testing.T) {
+	policy := settings.FilePolicy{Attempts: 1, ExtractPages: 0, MaxBytes: 100, MaxFiles: 1,
+		Formats: []string{"png"}, Similarity: 0.35, TitleFlags: false}
+	ctx := context.WithValue(context.Background(), filePolicyKey{}, policy)
+	runner, repo, _ := setup(t)
+	if err := runner.ProcessJobByID(ctx, repo.job.JobID); err != nil || repo.rejected == nil || repo.passed != nil {
+		t.Fatalf("PDF should be rejected under a PNG-only policy: %v", err)
+	}
+	policy.Formats = []string{"pdf"}
+	ctx = context.WithValue(context.Background(), filePolicyKey{}, policy)
+	runner, repo, _ = setup(t)
+	if err := runner.ProcessJobByID(ctx, repo.job.JobID); err != nil || repo.passed == nil ||
+		!repo.passed.SkipTitleFlags || repo.passed.SimilarityMin != 0.35 || repo.passed.Files[0].ExtractedPages != 0 {
+		t.Fatalf("policy was not applied to the checked PDF: %#v, %v", repo.passed, err)
+	}
+	runner, repo, store := setup(t)
+	store.openErr = errors.New("storage unavailable")
+	if err := runner.ProcessJobByID(ctx, repo.job.JobID); err != nil || !repo.failed || repo.backoff != 0 {
+		t.Fatalf("single-attempt policy did not finish the failed job: %v", err)
 	}
 }

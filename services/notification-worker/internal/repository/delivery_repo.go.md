@@ -241,3 +241,7 @@ ClaimDueEmailDeliveries terminates expired attempts >=5 with infinity availabili
 WithAttempt fences completion/retry/suppression against a later claim. Mutable delivery writes use the claimed
 attempt where supplied. Internal transactionStore permits unit injection without changing public constructors.
 Tagged integration uses fresh full-migration disposable databases and synthetic Auth fixture columns only.
+
+## Runtime settings
+
+Read notifications.email_attempts when leasing and recovering due deliveries.

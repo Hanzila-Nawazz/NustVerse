@@ -15,3 +15,7 @@ Tests: concurrent threshold, TTL first hit only, window reset, spoofed headers, 
 Trusted rate identity uses the constant-time-checked server-only TRUSTED_PROXY_SECRET and Kong-overwritten x-real-ip. Without ingress authentication use one conservative direct bucket. Cache invalidation failure is harmless because actor authorization always reads PostgreSQL. The unit suite uses an atomic-boundary fake, not a real Redis concurrency claim.
 
 A Redis client in terminal end state is replaced on a later request, allowing recovery after the bounded retry budget.
+
+## Runtime settings
+
+Export redisClient for the shared settings snapshot, which uses its own namespace and an invalidation generation.

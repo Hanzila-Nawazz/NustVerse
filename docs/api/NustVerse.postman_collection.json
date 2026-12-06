@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 110 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.",
+    "description": "Local development examples for all 114 canonical operations plus /api/docs. Run individual requests in the flow described in API_GUIDE.md. Private operations are intentionally blocked at Kong. Set password locally; never export saved tokens.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -48,6 +48,11 @@
     {
       "key": "fileId",
       "value": "eeeeeeee-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "key",
+      "value": "uploads.daily_limit",
       "type": "string"
     },
     {
@@ -1637,6 +1642,11 @@
                 {
                   "key": "per_page",
                   "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "include_inactive",
+                  "value": "true",
                   "disabled": true
                 },
                 {
@@ -4090,6 +4100,183 @@
               ]
             },
             "description": "AUTH1 ADM1.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "listSettings",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "settings"
+              ],
+              "query": []
+            },
+            "description": "ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "patchSetting",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/settings/{{key}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "settings",
+                "{{key}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 15,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "updateTerm",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/terms/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "terms",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"season\": \"Spring\",\n  \"year\": 2026,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "updateOffering",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/offerings/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "offerings",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"term_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"instructor_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "CAT3 ADM1 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

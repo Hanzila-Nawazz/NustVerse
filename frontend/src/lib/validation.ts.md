@@ -27,3 +27,7 @@ Permanent administrative resource removal requires ReasonRequest for its immutab
 
 ## School change validation
 Use the school_change category in intake/response/admin filter schemas. Enforce requested_school_id exactly for school_change and requested_year exactly for batch_correction. Strict bodies reject actor, status and override mass assignment. Own profile output includes locked_school_id and approved_school_ids.
+
+## Runtime settings
+
+Settings PATCH accepts exactly value and reason. SQL validates the value type, bounds and choices against the registered key. Settings list returns item metadata and current/default values.

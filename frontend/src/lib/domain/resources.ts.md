@@ -46,3 +46,7 @@ All operations above are implemented by the API features phase. Completion uses 
 Infra correction: completion uses SQL greatest(created_at, storageLastModified) and copies that exact
 completed_at into resource_files. JS Date loses PostgreSQL microseconds, causing same-second uploads
 to violate the existing session CHECK. Validation/pinning still waits for real signed PUT expiry.
+
+## Runtime settings
+
+Upload URL issuance enforces the current format, byte and slot settings. Submission rechecks policy in PostgreSQL before charging quota. Use settings for new signed URL lifetimes and keep issued URLs valid until their recorded expiry.

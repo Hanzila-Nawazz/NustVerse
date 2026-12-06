@@ -82,7 +82,7 @@ func extensionMatchesFormat(ext string, format FileFormat) bool
   - `services/file-check-worker/internal/scanner/clamav.go` (after `Inspect` rewinds `r` to offset `0`)
   - `services/file-check-worker/internal/extractor/text.go` (`extractor.Extractor.Extract`)
   - `services/file-check-worker/internal/repository/check_repo.go` (`MarkRevisionPassed` / `RejectRevision`).
-- Byte cap (`26214400`) matches `storage.MaxFileBytes` in `services/pkg/storage/storage.go` and `MAX_FILE_SIZE_MB=25` in `infra/.env.example`.
+- Byte cap (`26214400`) matches `storage.MaxFileBytes` in `services/pkg/storage/storage.go` and `uploads.max_bytes=25` in `infra/.env.example`.
 
 ## Endpoints / Logic Owned
 *(Internal worker package ; exposes no HTTP routes directly.)*
@@ -118,7 +118,7 @@ func extensionMatchesFormat(ext string, format FileFormat) bool
 - Underlying `io.ReadSeeker` read/seek I/O failures are wrapped (`fmt.Errorf("inspect %s: %w", ...)`) distinctly from sentinel classification errors so genuine local temp-file I/O issues are distinguishable.
 
 ## Config / Env Vars
-- Uses package defaults (`defaultMaxZipEntries = 4096`, `defaultMaxZipUncompressedBytes = 256 << 20`, `maxInspectFileBytes = 26214400`) aligned with `storage.MaxFileBytes` (`services/pkg/storage/storage.go`) and `MAX_FILE_SIZE_MB=25` (`infra/.env.example`).
+- Uses package defaults (`defaultMaxZipEntries = 4096`, `defaultMaxZipUncompressedBytes = 256 << 20`, `maxInspectFileBytes = 26214400`) aligned with `storage.MaxFileBytes` (`services/pkg/storage/storage.go`) and `uploads.max_bytes=25` (`infra/.env.example`).
 
 ## Test Notes
 - Unit tests (`signature_test.go`):

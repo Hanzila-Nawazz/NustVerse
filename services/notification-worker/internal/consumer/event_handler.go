@@ -15,6 +15,7 @@ import (
 	"github.com/nustverse/nustverse/services/notification-worker/internal/repository"
 	"github.com/nustverse/nustverse/services/notification-worker/internal/scheduler"
 	"github.com/nustverse/nustverse/services/pkg/events"
+	"github.com/nustverse/nustverse/services/pkg/settings"
 	"github.com/nustverse/nustverse/services/pkg/telemetry"
 )
 
@@ -25,12 +26,13 @@ type HandlerConfig struct {
 	FetchMaxWait                          time.Duration
 }
 type EventHandler struct {
-	repo    repository.DeliveryRepository
-	mailer  mailer.Mailer
-	nats    *events.Client
-	cfg     HandlerConfig
-	logger  *slog.Logger
-	Metrics *telemetry.Metrics
+	repo     repository.DeliveryRepository
+	mailer   mailer.Mailer
+	nats     *events.Client
+	cfg      HandlerConfig
+	logger   *slog.Logger
+	Metrics  *telemetry.Metrics
+	Policies *settings.Cache[settings.NotificationPolicy]
 }
 
 func applyHandlerDefaults(c HandlerConfig) HandlerConfig {
@@ -58,7 +60,7 @@ func NewEventHandler(repo repository.DeliveryRepository, mail mailer.Mailer, nat
 	if l == nil {
 		l = slog.Default()
 	}
-	return &EventHandler{repo, mail, nats, applyHandlerDefaults(c), l, telemetry.NewMetrics("notification-worker")}
+	return &EventHandler{repo: repo, mailer: mail, nats: nats, cfg: applyHandlerDefaults(c), logger: l, Metrics: telemetry.NewMetrics("notification-worker")}
 }
 func (h *EventHandler) Validate() error {
 	c := h.cfg
@@ -120,6 +122,14 @@ func (h *EventHandler) HandleEvent(ctx context.Context, env events.EventEnvelope
 	return h.processStatusChanged(ctx, env, p)
 }
 func (h *EventHandler) processStatusChanged(ctx context.Context, env events.EventEnvelope, p events.ResourceStatusChangedPayload) error {
+	policy := settings.NotificationPolicy{UploaderInbox: true, ModeratorInbox: true, CourseInbox: true, DecisionEmail: true}
+	if h.Policies != nil {
+		var err error
+		policy, err = h.Policies.Get(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	res, found, e := h.repo.LoadResourceContext(ctx, env.EntityID)
 	if e != nil {
 		return e
@@ -130,13 +140,13 @@ func (h *EventHandler) processStatusChanged(ctx context.Context, env events.Even
 	if res.UploaderID != p.UploaderID {
 		return events.ErrPoisonMessage
 	}
-	if kind, ok := uploaderInboxKind(p.To); ok {
+	if kind, ok := uploaderInboxKind(p.To); ok && policy.UploaderInbox {
 		if _, e = h.repo.CreateInboxNotifications(ctx, env.EventID, []uuid.UUID{res.UploaderID}, kind); e != nil {
 			return e
 		}
 	}
 	current := res.Status == p.To && (p.RevisionID == nil || res.RevisionID != nil && *res.RevisionID == *p.RevisionID)
-	if current && p.To == "pending_review" {
+	if policy.ModeratorInbox && current && p.To == "pending_review" {
 		ids, e := h.repo.ListScopedModeratorIDs(ctx, res.CourseID, res.UploaderID)
 		if e != nil {
 			return e
@@ -145,7 +155,7 @@ func (h *EventHandler) processStatusChanged(ctx context.Context, env events.Even
 			return e
 		}
 	}
-	if current && p.To == "published" && p.From != "published" {
+	if policy.CourseInbox && current && p.To == "published" && p.From != "published" {
 		ids, e := h.repo.ListCourseFollowerIDs(ctx, res.CourseID, res.UploaderID)
 		if e != nil {
 			return e
@@ -154,7 +164,7 @@ func (h *EventHandler) processStatusChanged(ctx context.Context, env events.Even
 			return e
 		}
 	}
-	if kind, ok := emailKindForStatus(p.To); ok && current && res.UploaderEmailEnabled {
+	if kind, ok := emailKindForStatus(p.To); ok && policy.DecisionEmail && current && res.UploaderEmailEnabled {
 		job, e := h.repo.EnqueueEmailDelivery(ctx, res.UploaderID, env.EventID, kind)
 		if e != nil {
 			return e
@@ -168,6 +178,7 @@ func (h *EventHandler) processStatusChanged(ctx context.Context, env events.Even
 func (h *EventHandler) sendImmediateEmail(ctx context.Context, _ repository.ResourceContext, j repository.EmailJob) {
 	s, e := scheduler.NewDigestScheduler(h.repo, h.mailer, scheduler.SchedulerConfig{}, h.logger)
 	if e == nil {
+		s.Policies = h.Policies
 		_, e = s.DispatchEmailJob(ctx, j)
 	}
 	if e != nil {

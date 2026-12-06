@@ -30,7 +30,7 @@ describe('configuration',()=>{
     vi.stubEnv('DATABASE_URL','postgresql://postgres:do-not-expose@127.0.0.1/test');resetConfigForTest();
     try{getConfig();expect.fail();}catch(e){expect(String(e)).toContain('DATABASE_URL');expect(String(e)).not.toContain('do-not-expose');}
   });
-  it.each([['UPLOAD_URL_TTL','11m'],['STORAGE_PROVIDER','blob'],['DB_MAX_CONNS','21'],['AUTH_CONFIRM_EXPIRY_SECONDS','100'],['STATUS_CACHE_TTL','16s'],['API_REQUEST_TIMEOUT','NaN'],['CORS_ALLOWED_ORIGINS','https://good.test/path'],['DATABASE_URL','redis://bad']])('rejects %s constraints',(key,value)=>{
+  it.each([['STORAGE_PROVIDER','blob'],['DB_MAX_CONNS','21'],['STATUS_CACHE_TTL','16s'],['API_REQUEST_TIMEOUT','NaN'],['CORS_ALLOWED_ORIGINS','https://good.test/path'],['DATABASE_URL','redis://bad']])('rejects %s constraints',(key,value)=>{
     vi.stubEnv(key,value);resetConfigForTest();expect(()=>getConfig()).toThrow(key);
   });
   it('requires verified TLS and asymmetric issuer configuration outside local',()=>{

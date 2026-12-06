@@ -137,9 +137,9 @@ Delegates all SQL operations to `repository.DeliveryRepository` (`services/notif
 Receives `SchedulerConfig` populated in `services/notification-worker/cmd/worker/main.go` (`infra/.env.example`):
 - `EMAIL_SWEEP_INTERVAL` (default `30s`)
 - `DIGEST_CHECK_INTERVAL` (default `1m`)
-- `DIGEST_HOUR_LOCAL` (default `9`, valid `0..23`)
-- `DIGEST_TIMEZONE` (default `"Asia/Karachi"`)
-- `MAX_EMAIL_ATTEMPTS` (default `5`)
+- `notifications.digest_hour` (default `9`, valid `0..23`)
+- `notifications.digest_timezone` (default `"Asia/Karachi"`)
+- `notifications.email_attempts` (default `5`)
 - `SWEEP_BATCH_SIZE` (default `50`)
 - `EMAIL_CLAIM_LEASE` (default `60s`).
 
@@ -163,3 +163,7 @@ ClaimLease must exceed the 15s send plus 5s outcome budget. MaxEmailAttempts is 
 renderJobMessage reloads current recipient preference, status, ownership and revision before decision mail.
 DispatchEmailJob(ctx, job) exposes the same path for first attempts, with 30s initial retry; scheduled retries
 use the documented 1m/5m/15m/45m backoff. All sends set DeliveryID, and outcome updates carry WithAttempt.
+
+## Runtime settings
+
+The runtime policy supplies digest hour, minute, timezone, switches, retry limits and templates. Templates allow only documented placeholders. Substitute once, sanitize subjects and escape HTML. Each digest keeps its existing per-recipient local-date deduplication key.

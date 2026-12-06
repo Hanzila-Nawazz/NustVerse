@@ -698,6 +698,10 @@ export const endpoints = [
     "status": 200,
     "srs": "AUTH1 ADM1"
   },
+  {"operationId": "listSettings", "method": "GET", "path": "/api/v1/admin/settings", "guard": "Admin", "status": 200, "srs": "ADM4"},
+  {"operationId": "patchSetting", "method": "PATCH", "path": "/api/v1/admin/settings/{key}", "guard": "Admin", "status": 200, "srs": "ADM4"},
+  {"operationId": "updateTerm", "method": "PATCH", "path": "/api/v1/admin/terms/{id}", "guard": "Admin", "status": 200, "srs": "CAT3 ADM1 ADM4"},
+  {"operationId": "updateOffering", "method": "PATCH", "path": "/api/v1/admin/offerings/{id}", "guard": "Admin", "status": 200, "srs": "CAT3 ADM1 ADM4"},
   {
     "operationId": "createTerm",
     "method": "POST",

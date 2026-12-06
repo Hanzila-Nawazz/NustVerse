@@ -240,7 +240,7 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 - [x] Local real Auth hook/domain/password/24h configuration and HS256 Kong/Next checks.
 - [ ] Production asymmetric key rotation and deployment Auth/client integration.
 - [x] Prove MinIO signed PUT finalization immutability/expiry and clean-only signing locally.
-- [ ] Resolve configurable search-weight gap through separately approved schema work.
+- [x] Configure search weights at query time through migration 20261206000100.
 - [x] API npm lint/typecheck/test:coverage and npm run build, offline services during build.
 - [x] Each Go module go build ./... && go vet ./... && go test ./..., sequentially.
 - [x] Local lint/tests and >=60% coverage for Next API and each Go worker independently.
@@ -330,3 +330,11 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 - [x] Compared implementation changes since425c6fd and refreshed OpenAPI YAML, live Swagger examples/descriptions, Postman and consumer guide for the domain school lock and school_change flow.
 - [x] Local schema/artifact/example validation, API lint/typecheck/coverage/build/standalone smoke and all three sequential Go build/vet/test gates passed. See DATABASE_PROGRESS.md for exact results and skipped integration checks.
 - [x] Sibling contracts preserved; no migrations, dependencies, environment keys or running services changed. Production and load/recovery release gates remain separate.
+
+
+## Admin runtime settings verification - 6 December 2026
+
+- [x] Typed registry, administrator settings routes, immutable audit, durable NATS invalidation and bounded snapshots.
+- [x] Runtime policy applied in Next, SQL and both Go workers. Audited term and offering corrections complete the requested catalogue list.
+- [x] Official Auth schema and forward migration replay, restricted API integration, real Redis/NATS and MinIO tests, production Next build and all Go gates.
+- [ ] Rebuilt Compose acceptance and representative performance/recovery checks.

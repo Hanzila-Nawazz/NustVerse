@@ -22,6 +22,7 @@ import (
 	"github.com/nustverse/nustverse/services/pkg/db"
 	"github.com/nustverse/nustverse/services/pkg/events"
 	"github.com/nustverse/nustverse/services/pkg/middleware"
+	appsettings "github.com/nustverse/nustverse/services/pkg/settings"
 	"github.com/nustverse/nustverse/services/pkg/storage"
 	"github.com/nustverse/nustverse/services/pkg/telemetry"
 )
@@ -101,13 +102,6 @@ func (s *settings) duration(key string, def time.Duration) time.Duration {
 	}
 	return v
 }
-func (s *settings) decimal(key string, def float64) float64 {
-	v, e := strconv.ParseFloat(s.text(key, strconv.FormatFloat(def, 'f', -1, 64)), 32)
-	if e != nil {
-		s.err = fmt.Errorf("invalid %s", key)
-	}
-	return v
-}
 func run(ctx context.Context) error {
 	cfg, e := config.Load(serviceName)
 	if e != nil {
@@ -115,12 +109,12 @@ func run(ctx context.Context) error {
 	}
 	l := middleware.NewLogger(serviceName, cfg.Server.Env, cfg.Server.LogLevel)
 	settings := &settings{}
-	workerCfg := consumer.RunnerConfig{Concurrency: settings.integer("WORKER_CONCURRENCY", 1), JobLease: settings.duration("FILE_CHECK_JOB_LEASE", 3*time.Minute), SweepInterval: settings.duration("FILE_CHECK_SWEEP_INTERVAL", 30*time.Second), AckWait: settings.duration("FILE_CHECK_ACK_WAIT", 3*time.Minute), MaxDeliver: settings.integer("FILE_CHECK_MAX_DELIVER", 5), MaxFileBytes: int64(settings.integer("MAX_FILE_SIZE_MB", 25)) * (1 << 20), MaxExtractPages: settings.integer("MAX_EXTRACT_PAGES", 50), SimilarityMin: float32(settings.decimal("TITLE_SIMILARITY_MIN", 0.6))}
+	workerCfg := consumer.RunnerConfig{Concurrency: settings.integer("WORKER_CONCURRENCY", 1), JobLease: settings.duration("FILE_CHECK_JOB_LEASE", 3*time.Minute), SweepInterval: settings.duration("FILE_CHECK_SWEEP_INTERVAL", 30*time.Second), AckWait: settings.duration("FILE_CHECK_ACK_WAIT", 3*time.Minute), MaxDeliver: settings.integer("FILE_CHECK_MAX_DELIVER", 5)}
 	if settings.err != nil {
 		return settings.err
 	}
 	// Validate runtime settings before opening any connection.
-	if workerCfg.Concurrency < 1 || workerCfg.Concurrency > 4 || workerCfg.JobLease <= 110*time.Second || workerCfg.AckWait <= 110*time.Second || workerCfg.SweepInterval <= 0 || workerCfg.MaxDeliver < 1 || workerCfg.MaxFileBytes < 1 || workerCfg.MaxFileBytes > storage.MaxFileBytes || workerCfg.MaxExtractPages < 1 || workerCfg.MaxExtractPages > 50 || !(workerCfg.SimilarityMin >= 0.6 && workerCfg.SimilarityMin <= 1) {
+	if workerCfg.Concurrency < 1 || workerCfg.Concurrency > 4 || workerCfg.JobLease <= 110*time.Second || workerCfg.AckWait <= 110*time.Second || workerCfg.SweepInterval <= 0 || workerCfg.MaxDeliver < 1 {
 		return errors.New("invalid file worker settings")
 	}
 	start, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -158,6 +152,14 @@ func run(ctx context.Context) error {
 	if e = runner.Validate(); e != nil {
 		return e
 	}
+	policies := appsettings.NewCache[appsettings.FilePolicy](pool.Querier(), "checks", "uploads")
+	if _, e = policies.Get(start); e != nil {
+		return e
+	}
+	if e = broker.ObserveSettings(start, policies.Invalidate); e != nil {
+		return e
+	}
+	runner.Policies = policies
 	metrics := runner.Metrics
 	ready, _ := checker.CheckReady(start)
 	if !ready {

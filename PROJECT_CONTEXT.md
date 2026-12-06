@@ -111,3 +111,7 @@ gates remain separate. Current runtime has no database-owner fallback or browser
 
 ## Approved institutional school lock - 29 November 2026
 The verified institutional email domain locks the student's school when allowed_email_domains.school_id is non-NULL. Profiles continue to store only programme_id; school/campus derive from the programme. Different-school study requires a school_change support request with requested_school_id and typed reason, followed by administrator approval. Approval atomically records an immutable domain-bound override plus decision audit; the student then selects a programme in that school. Rejection grants no override. NULL domain school_id is unrestricted. Changing email domain does not transfer an override. Next profile/support/admin contracts and forward migration 20261129000400 implement this rule, including direct SQL enforcement and concurrent identity-change fencing. No new HTTP route or Go job is required.
+
+## Admin runtime policy - owner decision 6 December 2026
+
+Administrators manage backend business policy through the typed settings registry. PostgreSQL enforces policy used by transactional workflows. Next applies cached request policy, and both workers receive live invalidation through NATS. The original SRS values provide defaults. Security gates and deployment infrastructure have separate safety limits. See the current verification checkpoint in DATABASE_PROGRESS.md.

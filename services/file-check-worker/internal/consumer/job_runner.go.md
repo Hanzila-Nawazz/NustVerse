@@ -36,7 +36,7 @@ type RunnerConfig struct {
 	MaxDeliver      int
 	MaxFileBytes    int64
 	MaxExtractPages int
-	SimilarityMin   float32 // [0.60, 1.00] per CHK4 / resource_duplicate_flags CHECK
+	SimilarityMin   float32 // default 0.60, runtime policy accepts 0..1
 }
 
 type JobRunner struct {
@@ -147,7 +147,7 @@ func retryBackoff(attempt int16) time.Duration
 - Always removes temp files (`os.Remove`) in `defer` and stops the lease heartbeat goroutine on exit.
 
 ## Config / Env Vars
-- Receives `RunnerConfig` built in `services/file-check-worker/cmd/worker/main.go` from `WORKER_CONCURRENCY`, `FILE_CHECK_JOB_LEASE`, `FILE_CHECK_SWEEP_INTERVAL`, `FILE_CHECK_ACK_WAIT`, `FILE_CHECK_MAX_DELIVER`, `MAX_FILE_SIZE_MB` (`25`), `MAX_EXTRACT_PAGES` (`50`), and `TITLE_SIMILARITY_MIN` (`0.60`).
+- Receives `RunnerConfig` built in `services/file-check-worker/cmd/worker/main.go` from `WORKER_CONCURRENCY`, `FILE_CHECK_JOB_LEASE`, `FILE_CHECK_SWEEP_INTERVAL`, `FILE_CHECK_ACK_WAIT`, `FILE_CHECK_MAX_DELIVER`, `uploads.max_bytes` (`25`), `checks.extract_pages` (`50`), and `checks.title_similarity` (`0.60`).
 
 ## Test Notes
 - Unit tests (`job_runner_test.go`) with mock `CheckRepository`, mock `storage.Client`, mock `scanner.Scanner`, mock `scanner.Inspector`, and mock `extractor.Extractor`:
@@ -194,3 +194,7 @@ ingress sources before the checked copies, so a source-delete outage retries wit
 Do not record successful rejection/deletion until storage cleanup succeeds. Never delete the winning
 duplicate's bytes or another resource's key. Late in-flight PUTs and abandoned sessions still require a
 separate quarantine lifecycle policy; this cleanup covers copies present during deterministic rejection.
+
+## Runtime settings
+
+Load FilePolicy before claiming each job. Apply file count, slots, verified formats, byte limits, extraction pages, attempt budget and optional title flags per attempt. Signature checks, malware rejection and exact-hash rejection are mandatory.

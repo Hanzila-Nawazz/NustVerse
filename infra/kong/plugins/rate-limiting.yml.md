@@ -11,3 +11,7 @@ Tests concurrent thresholds, reset, outage503, untrusted forwarded-IP spoof, per
 
 Kong OSS emits a gateway500 when Redis fails closed. The global post-function header filter maps
 gateway-generated500 to503 while preserving upstream statuses; verify this with a local Redis outage.
+
+## Runtime settings
+
+Kong provides the ingress IP ceiling. Next enforces per-role and operation settings with distinct Redis counters.

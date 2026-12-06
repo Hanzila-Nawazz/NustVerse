@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -20,6 +21,7 @@ import (
 	"github.com/nustverse/nustverse/services/file-check-worker/internal/repository"
 	"github.com/nustverse/nustverse/services/file-check-worker/internal/scanner"
 	"github.com/nustverse/nustverse/services/pkg/events"
+	"github.com/nustverse/nustverse/services/pkg/settings"
 	"github.com/nustverse/nustverse/services/pkg/storage"
 	"github.com/nustverse/nustverse/services/pkg/telemetry"
 )
@@ -43,6 +45,7 @@ type JobRunner struct {
 	logger    *slog.Logger
 	slots     chan struct{}
 	Metrics   *telemetry.Metrics
+	Policies  *settings.Cache[settings.FilePolicy]
 }
 
 func NewJobRunner(repo repository.CheckRepository, store storage.Client, av scanner.Scanner, ins scanner.Inspector, ext extractor.Extractor, nats *events.Client, cfg RunnerConfig, l *slog.Logger) *JobRunner {
@@ -73,7 +76,7 @@ func NewJobRunner(repo repository.CheckRepository, store storage.Client, av scan
 	if cfg.SimilarityMin == 0 {
 		cfg.SimilarityMin = 0.6
 	}
-	return &JobRunner{repo, store, av, ins, ext, nats, cfg, l, make(chan struct{}, max(1, min(cfg.Concurrency, 4))), telemetry.NewMetrics("file-check-worker")}
+	return &JobRunner{repo, store, av, ins, ext, nats, cfg, l, make(chan struct{}, max(1, min(cfg.Concurrency, 4))), telemetry.NewMetrics("file-check-worker"), nil}
 }
 func (r *JobRunner) Validate() error {
 	c := r.cfg
@@ -163,6 +166,17 @@ func (r *JobRunner) handleEvent(ctx context.Context, env events.EventEnvelope) e
 	}
 	return events.ErrPoisonMessage
 }
+
+type filePolicyKey struct{}
+
+func (r *JobRunner) filePolicy(ctx context.Context) settings.FilePolicy {
+	if p, ok := ctx.Value(filePolicyKey{}).(settings.FilePolicy); ok {
+		return p
+	}
+	return settings.FilePolicy{Attempts: 4, MaxBytes: r.cfg.MaxFileBytes, MaxFiles: 5,
+		ExtractPages: r.cfg.MaxExtractPages, Similarity: r.cfg.SimilarityMin, TitleFlags: true}
+}
+
 func (r *JobRunner) process(ctx context.Context, id uuid.UUID, byRevision bool) error {
 	if e := r.Validate(); e != nil {
 		return e
@@ -175,6 +189,13 @@ func (r *JobRunner) process(ctx context.Context, id uuid.UUID, byRevision bool) 
 		defer func() { <-r.slots }()
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+	if r.Policies != nil {
+		policy, err := r.Policies.Get(ctx)
+		if err != nil {
+			return err
+		}
+		ctx = context.WithValue(ctx, filePolicyKey{}, policy)
 	}
 	var job repository.ClaimedJob
 	var claimed bool
@@ -217,7 +238,7 @@ func (r *JobRunner) executeClaimedJob(ctx context.Context, job repository.Claime
 	}
 	if e != nil {
 		outcome = "transient"
-		if job.Attempts >= 4 {
+		if job.Attempts >= r.filePolicy(ctx).Attempts {
 			outcome = "failed"
 		}
 		if !errors.Is(e, repository.ErrLeaseLost) {
@@ -262,7 +283,7 @@ func (r *JobRunner) processLinkRevision(ctx context.Context, job repository.Clai
 	if !valid {
 		return r.rejectRevision(ctx, job, "Invalid resource link URL", nil, nil)
 	}
-	return r.repo.MarkRevisionPassed(ctx, repository.MarkPassedParams{JobID: job.JobID, ResourceID: job.ResourceID, RevisionID: job.RevisionID, CourseID: job.CourseID, Title: job.Title, SimilarityMin: r.cfg.SimilarityMin})
+	return r.repo.MarkRevisionPassed(ctx, repository.MarkPassedParams{JobID: job.JobID, ResourceID: job.ResourceID, RevisionID: job.RevisionID, CourseID: job.CourseID, Title: job.Title, SimilarityMin: r.filePolicy(ctx).Similarity, SkipTitleFlags: !r.filePolicy(ctx).TitleFlags})
 }
 
 type processedFileOutcome struct {
@@ -291,7 +312,8 @@ func (r *JobRunner) checkSingleFile(ctx context.Context, f repository.JobFileRec
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
-	sum, n, e := scanner.HashSHA256Reader(rc, tmp, r.cfg.MaxFileBytes)
+	policy := r.filePolicy(ctx)
+	sum, n, e := scanner.HashSHA256Reader(rc, tmp, policy.MaxBytes)
 	out.SHA256 = sum
 	if e != nil {
 		return out, nil, e
@@ -307,6 +329,9 @@ func (r *JobRunner) checkSingleFile(ctx context.Context, f repository.JobFileRec
 		return out, nil, e
 	}
 	out.DetectedFormat = string(inspection.Format)
+	if policy.Formats != nil && !slices.Contains(policy.Formats, out.DetectedFormat) {
+		return out, nil, scanner.ErrUnsupportedFormat
+	}
 	av, e := r.clamav.ScanReader(ctx, tmp, n)
 	out.AntivirusResult = string(av.Status)
 	out.AntivirusSignature = av.Signature
@@ -323,10 +348,13 @@ func (r *JobRunner) checkSingleFile(ctx context.Context, f repository.JobFileRec
 	if e != nil || conflict != nil {
 		return out, conflict, e
 	}
+	if policy.ExtractPages == 0 {
+		return out, nil, ctx.Err()
+	}
 	if _, e = tmp.Seek(0, io.SeekStart); e != nil {
 		return out, nil, e
 	}
-	text, pages, e := r.extractor.Extract(tmp, out.DetectedFormat, r.cfg.MaxExtractPages)
+	text, pages, e := r.extractor.Extract(tmp, out.DetectedFormat, policy.ExtractPages)
 	if e != nil {
 		r.logger.Warn("text extraction failed", "file_id", f.FileID, "format", out.DetectedFormat)
 	} else {
@@ -349,10 +377,14 @@ func rejectedUpdate(out processedFileOutcome) repository.RejectedFileUpdate {
 	return u
 }
 func (r *JobRunner) processFilesRevision(ctx context.Context, job repository.ClaimedJob) error {
-	if len(job.Files) < 1 || len(job.Files) > 5 {
-		return r.rejectRevision(ctx, job, "Resource must contain one to five completed files", nil, nil)
+	policy := r.filePolicy(ctx)
+	if len(job.Files) < 1 || len(job.Files) > policy.MaxFiles {
+		return r.rejectRevision(ctx, job, "Resource file count violates upload policy", nil, nil)
 	}
 	for _, f := range job.Files {
+		if f.ByteSize > policy.MaxBytes || int(f.Slot) > policy.MaxFiles {
+			return r.rejectRevision(ctx, job, "File exceeds upload policy", nil, nil)
+		}
 		if f.UploadCompletedAt == nil {
 			return r.rejectRevision(ctx, job, "File upload is incomplete", nil, nil)
 		}
@@ -392,7 +424,7 @@ func (r *JobRunner) processFilesRevision(ctx context.Context, job repository.Cla
 			return e
 		}
 	}
-	e := r.repo.MarkRevisionPassed(ctx, repository.MarkPassedParams{JobID: job.JobID, ResourceID: job.ResourceID, RevisionID: job.RevisionID, CourseID: job.CourseID, Title: job.Title, SimilarityMin: r.cfg.SimilarityMin, Files: checked})
+	e := r.repo.MarkRevisionPassed(ctx, repository.MarkPassedParams{JobID: job.JobID, ResourceID: job.ResourceID, RevisionID: job.RevisionID, CourseID: job.CourseID, Title: job.Title, SimilarityMin: r.filePolicy(ctx).Similarity, SkipTitleFlags: !r.filePolicy(ctx).TitleFlags, Files: checked})
 	var dup *repository.HashDuplicateError
 	if errors.As(e, &dup) {
 		for i := range updates {
@@ -434,8 +466,8 @@ func (r *JobRunner) rejectRevision(ctx context.Context, job repository.ClaimedJo
 func (r *JobRunner) handleTransientFailure(ctx context.Context, job repository.ClaimedJob, _ error) error {
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if job.Attempts >= 4 {
-		return r.repo.MarkCheckFailed(cleanup, job.JobID, job.ResourceID, job.RevisionID, "File verification failed after four attempts")
+	if job.Attempts >= r.filePolicy(ctx).Attempts {
+		return r.repo.MarkCheckFailed(cleanup, job.JobID, job.ResourceID, job.RevisionID, "File verification attempts exhausted")
 	}
 	r.Metrics.AddRetry()
 	return r.repo.RequeueJob(cleanup, job.JobID, retryBackoff(job.Attempts), "File verification temporarily unavailable")

@@ -15,3 +15,7 @@ loopback listeners; explicitly gated integration may use disposable local Docker
 Run with the owning module's go build/vet/test gates. Worker coverage is measured independently,>=60%;
 shared packages are included in CI coverage reports. Assert externally meaningful behavior and error/cleanup
 outcomes, not private implementation line order. No skipped tests presented as passed.
+
+## Runtime settings
+
+The disposable NATS integration includes settings.changed delivery from a JetStream publisher to a separate worker client.

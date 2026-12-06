@@ -221,7 +221,7 @@ def main():
     spec, _ = request('/api/v1/openapi.json')
     request('/api/v1/docs')
     operations = sum(1 for methods in spec['paths'].values() for m in methods if m.lower() in ['get', 'put', 'post', 'patch', 'delete'])
-    assert operations == 110
+    assert operations == 114
     request('/', expected=404)
     for path in ['/api/v1/readyz', '/api/v1/readyz/', '/api/v1/auth/hooks/before-user-created']:
         for method in ['GET', 'POST', 'OPTIONS']:

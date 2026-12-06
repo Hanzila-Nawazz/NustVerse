@@ -15,3 +15,7 @@ Tests: missing values named without values, invalid limits/provider, TLS/issuer 
 
 ## API core phase clarification
 Added DB_CA_CERT for verified private-CA TLS, API_PRIVATE_ROUTES_ENABLED (false by default), and optional TRUSTED_PROXY_SECRET (at least 32 characters) for ingress-authenticated rate identity. No header enables private routes. DB owner usernames postgres/supabase_admin are refused. API examples live in frontend/.env.example; no service-role key is accepted.
+
+## Runtime settings
+
+Business policy is read from app_settings. The process environment carries dependency credentials, connection options and deployment safety limits.

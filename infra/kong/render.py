@@ -75,6 +75,9 @@ def build(env, directory=None):
     rate["config"]["redis"] = dict(host=redis_host, port=port(env, "REDIS_PORT", "6379"), password=required(env, "REDIS_PASSWORD"), database=db, ssl=tls == "true", ssl_verify=tls == "true", timeout=2000)
     config["consumers"] = [{"username": "supabase-auth", "jwt_secrets": credentials}]
     routes = []
+    ceiling = int(env.get("KONG_API_IP_CEILING", "1200"))
+    if not 1 <= ceiling <= 60000:
+        raise ValueError("KONG_API_IP_CEILING")
 
     def route(name, paths, methods=None, priority=0, protected=False, rpm=None, plugins=None):
         obj = {"name": name, "paths": paths, "regex_priority": priority, "strip_path": False, "preserve_host": False, "plugins": plugins or []}
@@ -90,13 +93,13 @@ def build(env, directory=None):
 
     # Optional slash and suffix matching block Next's trailing-slash redirect and path variants.
     route("blocked-internal", [r"~/api/v1/(?:auth/hooks(?:/|$)|readyz(?:/|$))"], priority=100, plugins=[{"name": "cors", "config": {"origins": [], "preflight_continue": True}}, {"name": "request-termination", "config": {"status_code": 404, "message": "Not found"}}])
-    route("auth-public", [r"~/api/v1/auth/(?:register|login|refresh|verify|resend)/?$"], ["POST"], 90, rpm=10)
-    route("auth-domains", [r"~/api/v1/auth/allowed-domains/?$"], ["GET"], 90, rpm=120)
+    route("auth-public", [r"~/api/v1/auth/(?:register|login|refresh|verify|resend)/?$"], ["POST"], 90, rpm=ceiling)
+    route("auth-domains", [r"~/api/v1/auth/allowed-domains/?$"], ["GET"], 90, rpm=ceiling)
     route("public-method-fallback", [r"~/api/v1/auth/(?:register|login|refresh|verify|resend|allowed-domains)/?$", r"~/api/v1/(?:healthz|openapi\.json|docs)/?$", r"~/api/docs/?$"], priority=85, rpm=120)
     route("health-public", [r"~/api/v1/healthz/?$"], ["GET"], 90)
     route("operations-public", [r"~/api/v1/(?:openapi\.json|docs)/?$", r"~/api/docs/?$"], ["GET"], 90, rpm=120)
-    route("search-protected", [r"~/api/v1/search(?:/suggestions)?/?$"], ["GET"], 80, True, 60)
-    route("protected-api", [r"~/api/v1(?:/|$)"], priority=0, protected=True, rpm=120)
+    route("search-protected", [r"~/api/v1/search(?:/suggestions)?/?$"], ["GET"], 80, True, ceiling)
+    route("protected-api", [r"~/api/v1(?:/|$)"], priority=0, protected=True, rpm=ceiling)
     config["services"][0]["routes"] = routes
     proxy_secret = required(env, "TRUSTED_PROXY_SECRET")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", proxy_secret):

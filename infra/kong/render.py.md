@@ -12,3 +12,7 @@ paths/methods, all upstreams next-api:3000, no old Go service hosts, file mode a
 
 Developer handoff: anchored /api/docs/?$ joins operations-public GET and public-method-fallback routes,
 sharing docs' 120/minute IP limit without JWT. Do not allow /api/docs/extra or alter private-route blocks.
+
+## Runtime settings
+
+The gateway applies KONG_API_IP_CEILING to proxied API routes. Next applies admin-configured business limits after JWT validation. Public documentation keeps its separate fixed gateway ceiling.

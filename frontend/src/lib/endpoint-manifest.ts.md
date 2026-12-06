@@ -10,3 +10,7 @@ commit generated target with its spec, do not parse Markdown at production runti
 
 ## API core phase clarification
 The API features phase completes all 110 operations and 102 route files. Static routes outrank parameter routes; middleware, runtime schemas and OpenAPI share this complete inventory.
+
+## Runtime settings
+
+Include both settings operations and PATCH operations for term and offering corrections. Settings keys use a dotted slug in the path.

@@ -1,4 +1,5 @@
 import 'server-only';
+import { settingDefaults } from '../settings';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
@@ -135,10 +136,16 @@ export const operations = {
   async uploadURL(ctx: RequestContext,input: OperationInput<'uploadURL'>) {
     return actorTx(ctx,'Owner',false,async(tx,actor)=>{
       const p=input.params,b=input.body;await ownedResource(tx,actor.id,p.id);const v=await editableRevision(tx,p.id,p.revisionId);if(v.content_kind!=='files')throw new AppError(409,'invalid_state');
+      const policy = ctx.settings ?? settingDefaults;
+      const format = b.original_name.slice(b.original_name.lastIndexOf('.') + 1).toLowerCase().replace(/^jpeg$/, 'jpg');
+      if (!policy['uploads.enabled'] || b.byte_size > policy['uploads.max_bytes'] ||
+          b.slot > policy['uploads.max_files'] || !policy['uploads.formats'].includes(format)) {
+        throw new AppError(422, 'validation_error', { file: 'File exceeds the current upload policy' });
+      }
       const fileId=randomUUID(),key=`${p.id}/${fileId}`,c=ctx.deps.config();
       // Use database wall time for the session; storage signing cannot outlive this expiry.
       const session=(await tx.query(`INSERT INTO public.resource_files(id,revision_id,slot,original_name,byte_size,storage_provider,storage_container,object_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[fileId,p.revisionId,b.slot,b.original_name,b.byte_size,c.STORAGE_PROVIDER,c.STORAGE_QUARANTINE_BUCKET,key])).rows[0];
-      const s=(await tx.query(`INSERT INTO public.upload_sessions(file_id,requested_by,created_at,expires_at) SELECT $1,$2,stamp,stamp+($3::int*interval '1 millisecond') FROM (SELECT clock_timestamp() AS stamp) n RETURNING id,expires_at`,[session.id,actor.id,c.UPLOAD_URL_TTL])).rows[0];
+      const s=(await tx.query(`INSERT INTO public.upload_sessions(file_id,requested_by,created_at,expires_at) SELECT $1,$2,stamp,stamp+($3::int*interval '1 millisecond') FROM (SELECT clock_timestamp() AS stamp) n RETURNING id,expires_at`,[session.id,actor.id,policy['uploads.url_seconds'] * 1000])).rows[0];
       const expires=new Date(s.expires_at); const upload=await storage.createUpload({key,byteSize:b.byte_size,contentType:b.content_type??'application/octet-stream',expiresAt:expires});
       return {session_id:s.id,file_id:fileId,revision_id:p.revisionId,slot:b.slot,upload,expires_at:expires.toISOString()};
     });
@@ -202,7 +209,7 @@ export const operations = {
     return actorTx(ctx,'Student',false,async(tx,actor)=>{
       const r=(await tx.query("SELECT current_revision_id FROM public.resources WHERE id=$1 AND status='published' FOR SHARE",[input.params.id])).rows[0];if(!r)throw new AppError(404,'not_found');
       const f=await cleanFile(tx,input.params.fileId,r.current_revision_id),disposition=input.body.disposition??'attachment';
-      const d=(await tx.query(`INSERT INTO public.resource_downloads(user_id,file_id,created_at,expires_at) SELECT $1,$2,stamp,stamp+($3::int*interval '1 millisecond') FROM (SELECT clock_timestamp() AS stamp) n RETURNING id,expires_at`,[actor.id,f.id,ctx.deps.config().DOWNLOAD_URL_TTL])).rows[0];
+      const d=(await tx.query(`INSERT INTO public.resource_downloads(user_id,file_id,created_at,expires_at) SELECT $1,$2,stamp,stamp+($3::int*interval '1 millisecond') FROM (SELECT clock_timestamp() AS stamp) n RETURNING id,expires_at`,[actor.id,f.id,(ctx.settings ?? settingDefaults)['downloads.url_seconds'] * 1000])).rows[0];
       const expires=new Date(d.expires_at);
       const url=await storage.signCleanGet({key:f.object_key,originalName:f.original_name,format:f.detected_format,disposition,expiresAt:expires});
       return {download_id:d.id,file_id:f.id,url,expires_at:expires.toISOString(),disposition};

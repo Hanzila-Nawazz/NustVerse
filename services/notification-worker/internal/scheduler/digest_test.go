@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/nustverse/nustverse/services/notification-worker/internal/mailer"
 	"github.com/nustverse/nustverse/services/notification-worker/internal/repository"
+	"github.com/nustverse/nustverse/services/pkg/settings"
 )
 
 type fakeRepo struct {
@@ -234,5 +236,51 @@ func TestReducedEmailAttemptLimit(t *testing.T) {
 	}
 	if n, e := s.SweepPendingEmails(context.Background()); e != nil || n != 0 || mail.sends != 0 || repo.terminal != 1 {
 		t.Fatal(n, e, mail.sends, repo.terminal)
+	}
+}
+
+func TestEditableTemplateEscapesContentAndExpandsOnce(t *testing.T) {
+	msg := applyTemplate(mailer.EmailMessage{}, "Decision for {{name}}", "{{reason}} <hr>",
+		"{{name}}", "Student\r\nBcc: nobody", "{{reason}}", "Review {{name}} & <script>")
+	if msg.Subject != "Decision for Student Bcc: nobody" || msg.TextBody != "Review {{name}} & <script> <hr>" {
+		t.Fatalf("unexpected rendering: %#v", msg)
+	}
+	if msg.HTMLBody != "<p>Review {{name}} &amp; &lt;script&gt; &lt;hr&gt;</p>" {
+		t.Fatalf("unescaped HTML: %s", msg.HTMLBody)
+	}
+}
+
+type queryPolicy string
+
+func (p *queryPolicy) QueryRow(context.Context, string, ...any) pgx.Row { return p }
+func (p *queryPolicy) Scan(dest ...any) error {
+	*(dest[0].(*[]byte)) = []byte(*p)
+	return nil
+}
+
+func TestLiveDigestTimeAndEmailToggle(t *testing.T) {
+	repo, mail, job := fixture()
+	s, err := NewDigestScheduler(repo, mail, SchedulerConfig{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := queryPolicy(`{"notifications.digest_email":true,"notifications.digest_hour":16,"notifications.digest_minute":30,"notifications.digest_timezone":"Asia/Karachi","notifications.email_attempts":2}`)
+	s.Policies = settings.NewCache[settings.NotificationPolicy](&row, "notifications")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 11, 29, 0, 0, time.UTC)
+	repo.inserted = 1
+	if n, e := s.TriggerDailyDigestIfDue(ctx, now); e != nil || n != 0 || !repo.date.IsZero() {
+		t.Fatal(n, e)
+	}
+	if n, e := s.TriggerDailyDigestIfDue(ctx, now.Add(time.Minute)); e != nil || n != 1 || repo.date.Format(time.DateOnly) != "2026-12-06" {
+		t.Fatal(n, e, repo.date)
+	}
+	if sent, e := s.DispatchEmailJob(ctx, job); e != nil || sent || repo.suppressed != 1 || mail.sends != 0 {
+		t.Fatal(sent, e, repo.suppressed, mail.sends)
+	}
+	row = `{"notifications.digest_email":false,"notifications.digest_timezone":"Asia/Karachi"}`
+	s.Policies.Invalidate()
+	if n, e := s.TriggerDailyDigestIfDue(ctx, now.Add(time.Hour)); e != nil || n != 0 {
+		t.Fatal(n, e)
 	}
 }

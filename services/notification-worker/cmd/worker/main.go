@@ -22,6 +22,7 @@ import (
 	"github.com/nustverse/nustverse/services/pkg/db"
 	"github.com/nustverse/nustverse/services/pkg/events"
 	"github.com/nustverse/nustverse/services/pkg/middleware"
+	appsettings "github.com/nustverse/nustverse/services/pkg/settings"
 	"github.com/nustverse/nustverse/services/pkg/telemetry"
 )
 
@@ -100,13 +101,6 @@ func (s *settings) duration(key string, def time.Duration) time.Duration {
 	}
 	return v
 }
-func (s *settings) decimal(key string, def float64) float64 {
-	v, e := strconv.ParseFloat(s.text(key, strconv.FormatFloat(def, 'f', -1, 64)), 32)
-	if e != nil {
-		s.err = fmt.Errorf("invalid %s", key)
-	}
-	return v
-}
 func run(ctx context.Context) error {
 	cfg, e := config.Load(serviceName)
 	if e != nil {
@@ -115,16 +109,13 @@ func run(ctx context.Context) error {
 	l := middleware.NewLogger(serviceName, cfg.Server.Env, cfg.Server.LogLevel)
 	settings := &settings{}
 	handlerCfg := consumer.HandlerConfig{Concurrency: settings.integer("WORKER_CONCURRENCY", 1), AckWait: settings.duration("NOTIFICATION_ACK_WAIT", 30*time.Second), MaxDeliver: settings.integer("NOTIFICATION_MAX_DELIVER", 5), MaxAckPending: settings.integer("NOTIFICATION_MAX_ACK_PENDING", 32), FetchBatch: settings.integer("NOTIFICATION_FETCH_BATCH", 16), FetchMaxWait: settings.duration("NOTIFICATION_FETCH_MAX_WAIT", 5*time.Second)}
-	schedulerCfg := scheduler.SchedulerConfig{EmailSweepEvery: settings.duration("EMAIL_SWEEP_INTERVAL", 30*time.Second), DigestCheckEvery: settings.duration("DIGEST_CHECK_INTERVAL", time.Minute), DigestHourLocal: settings.integer("DIGEST_HOUR_LOCAL", 9), DigestTimezone: settings.text("DIGEST_TIMEZONE", "Asia/Karachi"), MaxEmailAttempts: settings.integer("MAX_EMAIL_ATTEMPTS", 5), SweepBatchSize: settings.integer("SWEEP_BATCH_SIZE", 50), ClaimLease: settings.duration("EMAIL_CLAIM_LEASE", time.Minute)}
+	schedulerCfg := scheduler.SchedulerConfig{EmailSweepEvery: settings.duration("EMAIL_SWEEP_INTERVAL", 30*time.Second), DigestCheckEvery: settings.duration("DIGEST_CHECK_INTERVAL", time.Minute), SweepBatchSize: settings.integer("SWEEP_BATCH_SIZE", 50), ClaimLease: settings.duration("EMAIL_CLAIM_LEASE", time.Minute)}
 	if settings.err != nil {
 		return settings.err
 	}
 	// Validate runtime settings before opening any connection.
-	if handlerCfg.Concurrency < 1 || handlerCfg.Concurrency > 4 || handlerCfg.AckWait <= 20*time.Second || handlerCfg.MaxDeliver < 1 || handlerCfg.MaxAckPending < 1 || handlerCfg.FetchBatch < 1 || handlerCfg.FetchBatch > handlerCfg.MaxAckPending || handlerCfg.FetchMaxWait <= 0 || schedulerCfg.EmailSweepEvery <= 0 || schedulerCfg.DigestCheckEvery <= 0 || schedulerCfg.MaxEmailAttempts < 1 || schedulerCfg.MaxEmailAttempts > 5 || schedulerCfg.SweepBatchSize < 1 || schedulerCfg.SweepBatchSize > 500 || schedulerCfg.ClaimLease <= 20*time.Second || schedulerCfg.DigestHourLocal < 0 || schedulerCfg.DigestHourLocal > 23 {
+	if handlerCfg.Concurrency < 1 || handlerCfg.Concurrency > 4 || handlerCfg.AckWait <= 20*time.Second || handlerCfg.MaxDeliver < 1 || handlerCfg.MaxAckPending < 1 || handlerCfg.FetchBatch < 1 || handlerCfg.FetchBatch > handlerCfg.MaxAckPending || handlerCfg.FetchMaxWait <= 0 || schedulerCfg.EmailSweepEvery <= 0 || schedulerCfg.DigestCheckEvery <= 0 || schedulerCfg.SweepBatchSize < 1 || schedulerCfg.SweepBatchSize > 500 || schedulerCfg.ClaimLease <= 20*time.Second {
 		return errors.New("invalid notification worker settings")
-	}
-	if _, e = time.LoadLocation(schedulerCfg.DigestTimezone); e != nil {
-		return errors.New("invalid digest timezone")
 	}
 	start, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -152,6 +143,15 @@ func run(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	policies := appsettings.NewCache[appsettings.NotificationPolicy](pool.Querier(), "notifications")
+	if _, e = policies.Get(start); e != nil {
+		return e
+	}
+	if e = broker.ObserveSettings(start, policies.Invalidate); e != nil {
+		return e
+	}
+	handler.Policies = policies
+	scheduler.Policies = policies
 	relay := events.NewOutboxRelay(pool, broker, cfg.NATS, l)
 	metrics := handler.Metrics
 	backlog := func(ctx context.Context) error {

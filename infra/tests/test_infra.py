@@ -119,7 +119,7 @@ class InfrastructureTests(unittest.TestCase):
                 self.assertIn('request-termination', plugins, path)
             else:
                 self.assertNotIn('jwt', plugins, path)
-        self.assertEqual(count, 110)
+        self.assertEqual(count, 114)
         objects = json.loads((ROOT / 'k8s/keda-and-hpa.yml').read_text())['items']
         deployments = [o for o in objects if o['kind'] == 'Deployment']
         self.assertEqual({d['metadata']['name'] for d in deployments}, {'next-api', 'file-check-worker', 'notification-worker'})

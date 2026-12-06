@@ -240,3 +240,7 @@ fixture columns, and checks claiming, duplicate rollback/rejection, title flags,
 
 Infra acceptance correction: passed files persist the adapter-provided clean storage_container in the same
 transaction as clean status/hash. Reject blank containers. This makes later removal delete actual clean bytes.
+
+## Runtime settings
+
+Read checks.attempts when claiming, listing and recovering jobs. Recovery handles due queued jobs and expired running jobs now beyond the configured attempt limit. MarkPassedParams includes SkipTitleFlags and accepts similarity from 0 to 1.

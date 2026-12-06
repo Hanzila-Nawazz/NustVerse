@@ -71,3 +71,7 @@ All administrative writes use the context advisory lock before actor/target prof
 
 ## Domain school lock
 Support projections include requested_school_id and filtering accepts school_change. School approvals use the narrowly privileged app_private.review_support_request helper, which alone inserts immutable overrides. Approval snapshots verified domain, target school, reviewer and reason and records audit details requested_school_id/school_override_granted. Academic profile writes, support reviews and programme/domain administration acquire the academic fence before profile locks; the helper locks requester then request.
+
+## Runtime settings
+
+Settings list and patch use the Admin guard and a fresh actor check. The database validates each value and writes an immutable audit entry and a settings.changed outbox event in the same transaction. Term and offering corrections preserve the referenced IDs and require a reason.

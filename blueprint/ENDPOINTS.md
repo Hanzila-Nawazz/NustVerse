@@ -6,7 +6,7 @@ The submitted SRS file is an index; IDs derive from PROJECT_CONTEXT.md and schem
 No community, chat, AI, mentorship, opportunities, mobile, Qalam/LMS or general UI endpoints.
 
 ## Conventions
-All paths below start /api/v1; braces denote UUID path segments except role.
+All paths below start /api/v1; braces denote UUID path segments except role and the dotted settings key.
 JSON snake_case. Schema names refer to [wire DTOs](../frontend/src/lib/contracts.ts.md),
 which define every named request/response and query. `Page` means page integer >=1 default 1,
 per_page 1..100 default 20. Every potentially growing list is paginated, including catalogue.
@@ -31,8 +31,7 @@ profile_incomplete/forbidden; 404 not_found (including non-owned private objects
 415 unsupported_media_type; 422 validation_error; 429 rate_limited/upload_quota_exceeded;
 500 internal_error; 503 dependency_unavailable. Never serialize raw SQL/Auth/storage errors.
 Every handler declares applicable errors in OpenAPI. 405 has Allow header; CORS OPTIONS is cross-cutting,
-not an additional business endpoint. Auth endpoints 10/min/IP, search 60/min/IP, default 120/min/IP,
-download signing 60/min/actor; Kong and Redis apply matching policies, 429 has Retry-After.
+not an additional business endpoint. Next defaults to 10/min/IP for public Auth, 120/min per authenticated actor and 60/min per actor for search and signing. The active settings may change these limits. Kong retains an independent IP ceiling. A 429 includes Retry-After.
 
 Request limits: JSON 64KiB, strings trimmed/bounded; q<=200, descriptions/details<=10000, reasons 1..2000;
 strict Zod objects reject actor_id/roles/status overrides; webhook allows extra documented provider fields.
@@ -139,6 +138,10 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | createAdminTag | POST | /api/v1/admin/tags | Admin | CreateTagInput | 201 Tag | UPL1 ADM1 ADM4 | none |
 | updateAdminTag | PATCH | /api/v1/admin/tags/{id} | Admin | UpdateTagInput | 200 Tag | UPL1 ADM1 ADM4 | none |
 | adminDomains | GET | /api/v1/admin/domains | Admin | Page | 200 ListResponse<AllowedEmailDomain> | AUTH1 ADM1 | none |
+| listSettings | GET | /api/v1/admin/settings | Admin | none | 200 SettingsResponse | ADM4 | none |
+| patchSetting | PATCH | /api/v1/admin/settings/{key} | Admin | PatchSettingInput | 200 AppSetting | ADM4 | none |
+| updateTerm | PATCH | /api/v1/admin/terms/{id} | Admin | UpdateTermInput | 200 Term | CAT3 ADM1 ADM4 | none |
+| updateOffering | PATCH | /api/v1/admin/offerings/{id} | Admin | UpdateOfferingInput | 200 CourseOffering | CAT3 ADM1 ADM4 | none |
 | createTerm | POST | /api/v1/admin/terms | Admin | CreateTermInput | 201 Term | CAT3 ADM1 ADM4 | none |
 | createOffering | POST | /api/v1/admin/offerings | Admin | CreateOfferingInput | 201 CourseOffering | CAT3 ADM1 ADM4 | none |
 | mergeOfferings | POST | /api/v1/admin/offerings/merge | Admin | MergeOfferingsInput | 200 MergeOfferingsResponse | CAT3 ADM1 ADM4 | none |
@@ -189,7 +192,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 110-method inventory.
+Next business route targets and do not add any public application method to the 114-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

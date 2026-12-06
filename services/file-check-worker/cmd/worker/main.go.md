@@ -11,8 +11,8 @@ extractor.NewTextExtractor and consumer.NewJobRunner using their sibling contrac
 intake and DB recovery sweeper only. No outbox relay here. Dependencies postgres/NATS/ClamAV/MinIO readiness.
 Runtime fields match consumer.RunnerConfig: Concurrency from WORKER_CONCURRENCY(default1 local),
 JobLease FILE_CHECK_JOB_LEASE(3m), SweepInterval FILE_CHECK_SWEEP_INTERVAL(30s), AckWait
-FILE_CHECK_ACK_WAIT(3m), MaxDeliver FILE_CHECK_MAX_DELIVER(5), MaxFileBytes MAX_FILE_SIZE_MB(25)*MiB,
-MaxExtractPages MAX_EXTRACT_PAGES(50), SimilarityMin TITLE_SIMILARITY_MIN(0.60). Enforce positive limits,
+FILE_CHECK_ACK_WAIT(3m), MaxDeliver FILE_CHECK_MAX_DELIVER(5), MaxFileBytes uploads.max_bytes(25)*MiB,
+MaxExtractPages checks.extract_pages(50), SimilarityMin checks.title_similarity(0.60). Enforce positive limits,
 concurrency1..4 local, bytes<=25MiB/pages<=50, similarity0.6..1, job deadline110s<lease/ackWait.
 DB recovery of previously NATS-triggered rows is permitted, never a public HTTP scan trigger.
 

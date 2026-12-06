@@ -71,9 +71,9 @@ Private MinIO buckets use separate API/scanner credentials; only bootstrap recei
 API metadata probes require private ListBucket permission; this does not allow anonymous listing.
 CORS uses exact local consumer origins at the MinIO server rather than unsupported per-bucket settings.
 
-For a bounded file acceptance run, temporarily set UPLOAD_URL_TTL=5s in the ignored local env before
-startup; restore10m and recreate Next after the test. The ordinary default remains10m. The test also works
-with10m by waiting for the real URL to expire. Never bypass the expiry/finalization gate.
+For a bounded file acceptance run, use the administrator settings endpoint to temporarily set uploads.url_seconds to 5, then restore its previous value. The default is 600 seconds. The test waits for actual URL expiry before completing an upload.
+
+Apply 20261206000100 before upgrading the API and workers. The settings outbox uses the existing NATS stream, Next caches settings in Redis, and the workers refresh their snapshots on changes. Keep AUTH_PROVIDER_OTP_MAX_SECONDS at least 86400 if the full admin verification range should be available. Kong keeps KONG_API_IP_CEILING as the independent ingress guard.
 
 The smoke runner creates synthetic `example.test` accounts through real Auth, confirms email using
 Mailpit, bootstraps one synthetic reviewer with an audit record, and submits a link resource through

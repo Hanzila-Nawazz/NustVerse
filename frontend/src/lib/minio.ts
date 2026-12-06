@@ -39,7 +39,7 @@ export async function createUpload(input: { key: string; byteSize: number; conte
   validKey(input.key);
   if (!Number.isInteger(input.byteSize) || input.byteSize < 1 || input.byteSize > 26214400 || !/^[\w.+-]+\/[\w.+-]+$/.test(input.contentType)) throw new AppError(422, 'validation_error');
   const c = getConfig();
-  const seconds = ttl(input.expiresAt, Math.min(600, c.UPLOAD_URL_TTL / 1000));
+  const seconds = ttl(input.expiresAt, 600);
   // SigV4 adapter: SDK presignedPutObject does not bind Content-Length/Content-Type.
   const url = new URL(c.STORAGE_PUBLIC_ENDPOINT);
   if (url.pathname !== '/' || url.search || url.username || url.password) throw new AppError(503, 'dependency_unavailable');
@@ -65,7 +65,7 @@ export async function signCleanGet(input: { key: string; originalName: string; f
   validKey(input.key);
   if (input.disposition === 'inline' && !['pdf', 'jpg', 'png'].includes(input.format)) throw new AppError(422, 'validation_error');
   const c = getConfig();
-  const seconds = ttl(input.expiresAt, Math.min(300, c.DOWNLOAD_URL_TTL / 1000));
+  const seconds = ttl(input.expiresAt, 300);
   const name = input.originalName.replace(/[\r\n\x00-\x1f\x7f"\\/]/g, '_').slice(0, 180) || 'download';
   try { return await getClients().signing.presignedGetObject(c.STORAGE_CLEAN_BUCKET, input.key, seconds, { 'response-content-type': mime[input.format], 'response-content-disposition': `${input.disposition}; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encode(name)}` }); }
   catch { throw new AppError(503, 'dependency_unavailable'); }

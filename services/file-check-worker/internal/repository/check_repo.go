@@ -73,13 +73,14 @@ type RejectedFileUpdate struct {
 }
 
 type MarkPassedParams struct {
-	JobID         uuid.UUID
-	ResourceID    uuid.UUID
-	RevisionID    uuid.UUID
-	CourseID      uuid.UUID
-	Title         string
-	SimilarityMin float32 // [0.60, 1.00] per CHK4 / resource_duplicate_flags CHECK
-	Files         []CheckedFileUpdate
+	JobID          uuid.UUID
+	ResourceID     uuid.UUID
+	RevisionID     uuid.UUID
+	CourseID       uuid.UUID
+	Title          string
+	SimilarityMin  float32
+	SkipTitleFlags bool
+	Files          []CheckedFileUpdate
 }
 
 type RejectRevisionParams struct {
@@ -129,7 +130,7 @@ func (r *CheckRepo) ListDueJobIDs(ctx context.Context, limit int) (ids []uuid.UU
 		return ids, errors.New("positive job limit required")
 	}
 	err = r.pool.WithReadTx(ctx, func(tx pgx.Tx) error {
-		rows, e := tx.Query(ctx, `SELECT id FROM public.file_check_jobs WHERE attempts < 4 AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<=now())) ORDER BY available_at,created_at LIMIT $1`, limit)
+		rows, e := tx.Query(ctx, `SELECT id FROM public.file_check_jobs WHERE attempts < (SELECT app_private.setting('checks.attempts')::integer) AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<=now())) ORDER BY available_at,created_at LIMIT $1`, limit)
 		if e != nil {
 			return e
 		}
@@ -156,7 +157,7 @@ func (r *CheckRepo) claimWhere(ctx context.Context, column string, id uuid.UUID,
 		return job, false, errors.New("invalid job claim")
 	}
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
-		e := tx.QueryRow(ctx, `UPDATE public.file_check_jobs SET state='running',attempts=attempts+1,lease_until=now()+$2::interval WHERE `+column+`=$1 AND attempts<4 AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<=now())) RETURNING id,revision_id,attempts`, id, interval(lease)).Scan(&job.JobID, &job.RevisionID, &job.Attempts)
+		e := tx.QueryRow(ctx, `UPDATE public.file_check_jobs SET state='running',attempts=attempts+1,lease_until=now()+$2::interval WHERE `+column+`=$1 AND attempts < (SELECT app_private.setting('checks.attempts')::integer) AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<=now())) RETURNING id,revision_id,attempts`, id, interval(lease)).Scan(&job.JobID, &job.RevisionID, &job.Attempts)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
 		}
@@ -248,7 +249,7 @@ func guard(ctx context.Context, tx pgx.Tx, job, resource, revision uuid.UUID) er
 	return err
 }
 func (r *CheckRepo) MarkRevisionPassed(ctx context.Context, p MarkPassedParams) error {
-	if !(p.SimilarityMin >= 0.6 && p.SimilarityMin <= 1) {
+	if !(p.SimilarityMin >= 0 && p.SimilarityMin <= 1) {
 		return errors.New("invalid title similarity")
 	}
 	for _, file := range p.Files {
@@ -272,8 +273,10 @@ func (r *CheckRepo) MarkRevisionPassed(ctx context.Context, p MarkPassedParams) 
 		if _, e := tx.Exec(ctx, `UPDATE public.resource_revisions SET check_status='passed' WHERE id=$1`, p.RevisionID); e != nil {
 			return e
 		}
-		if e := insertSimilarTitleFlags(ctx, tx, p.ResourceID, p.CourseID, p.Title, p.SimilarityMin); e != nil {
-			return e
+		if !p.SkipTitleFlags {
+			if e := insertSimilarTitleFlags(ctx, tx, p.ResourceID, p.CourseID, p.Title, p.SimilarityMin); e != nil {
+				return e
+			}
 		}
 		if _, e := tx.Exec(ctx, `UPDATE public.resources SET status='pending_review' WHERE id=$1 AND status='processing' AND current_revision_id=$2`, p.ResourceID, p.RevisionID); e != nil {
 			return e
@@ -381,7 +384,7 @@ func (r *CheckRepo) FailExpiredExhaustedJobs(ctx context.Context, limit int) (co
 		return 0, fmt.Errorf("positive recovery limit required")
 	}
 	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
-		rows, e := tx.Query(ctx, `SELECT j.id,j.revision_id,v.resource_id FROM public.file_check_jobs j JOIN public.resource_revisions v ON v.id=j.revision_id WHERE j.state='running' AND j.attempts>=4 AND j.lease_until<=now() ORDER BY j.available_at LIMIT $1 FOR UPDATE OF j SKIP LOCKED`, limit)
+		rows, e := tx.Query(ctx, `SELECT j.id,j.revision_id,v.resource_id FROM public.file_check_jobs j JOIN public.resource_revisions v ON v.id=j.revision_id WHERE j.attempts >= (SELECT app_private.setting('checks.attempts')::integer) AND ((j.state='running' AND j.lease_until<=now()) OR (j.state='queued' AND j.available_at<=now())) ORDER BY j.available_at LIMIT $1 FOR UPDATE OF j SKIP LOCKED`, limit)
 		if e != nil {
 			return e
 		}

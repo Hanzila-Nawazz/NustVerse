@@ -162,3 +162,7 @@ Uploader inbox kinds use immutable event status. Moderator/follower fanout and d
 resource still to have that status/revision. The shared scheduler dispatch method performs the immediate
 eligibility recheck, rendering, bounded send and outcome write; immediate transient backoff is 30 seconds.
 Scheduler.DispatchEmailJob is the common first-attempt entrypoint, avoiding duplicate dispatch logic.
+
+## Runtime settings
+
+Load the current inbox and email switches before processing a status event. Immediate mail uses the same policy and delivery path as the scheduled sweep.

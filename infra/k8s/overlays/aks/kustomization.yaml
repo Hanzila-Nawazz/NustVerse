@@ -15,6 +15,13 @@ configMapGenerator:
 patches:
   - path: placement.yml
   - target:
+      kind: CronJob
+      name: database-backup
+    patch: |-
+      - op: replace
+        path: /spec/suspend
+        value: false
+  - target:
       kind: Deployment
       name: file-check-worker|content-check-worker|notification-worker
     patch: |-

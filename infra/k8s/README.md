@@ -2,6 +2,8 @@
 
 `base` contains the API, three workers, Kong, NATS JetStream, Redis, MinIO, ClamAV, bucket initialization and network isolation. `overlays/aks` adds ingress-nginx, Let's Encrypt, Azure disk storage, external egress rules, autoscaling and Blob backups. `overlays/local` adds disposable PostgreSQL, Supabase Auth and Mailpit, uses fixed replica counts and keeps Kong on loopback through port forwarding.
 
+The database backup CronJob stays suspended in the base and local overlay. AKS enables it alongside the separate MinIO snapshot job. See the [database restore runbook](../../docs/deploy/RESTORE.md) for local verification and quarterly recovery drills.
+
 See [the Azure runbook](../../docs/deploy/AZURE_AKS.md) for cloud setup, secrets, release and operations. The base expects Secrets and the trust ConfigMap to exist. [The templates](templates/secrets.yml) list the AKS keys and contain empty values.
 
 AKS gives both API and Kong the project HTTPS JWKS URL and an ES256 allowlist in their ConfigMaps.

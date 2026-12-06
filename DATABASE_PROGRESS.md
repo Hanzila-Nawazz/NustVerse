@@ -268,3 +268,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - The slim renderer image built and both Kubernetes overlays rendered and passed strict schema validation. A disposable Kong 3.9.1 instance with a local HTTPS JWKS accepted ES256 and opted-in RS256. Wrong or missing key IDs, expired tokens, invalid signatures and HS256 returned 401.
 - Next passed lint, typecheck, the production build, standalone smoke and 410 unit tests at 77.82% statement coverage and 67.60% branch coverage. The 29 opt-in integration tests were skipped. All three Go modules passed build, vet and tests with race coverage of 84.5% shared, 79.2% file check and 77.3% notification. Twelve infrastructure tests passed.
 - Rebuilt the slim API image and verified local GoTrue signup, Mailpit confirmation, login, refresh, protected requests and revocation through Kong. Docker image pruning completed. The release uses the existing migration series through `20261206000500`. Hosted AKS deployment and signing-key rotation still need a rehearsal.
+
+## Scheduled database backups
+
+- REL2 now has a nightly AKS PostgreSQL backup at 20:00 UTC. One read-only snapshot covers `public`, `app_private`, durable `auth.users` rows and verification counts. The job uses the session pooler on port 5432 with hostname verification and a private `postgres-backups` Blob container with seven-day active retention.
+- The restore uses the 21 existing migrations through `20261206000500` to prepare the target, rebuilds email identities, revalidates foreign keys and compares every application and Auth user table count before committing. No migrations changed.
+- The local Compose round trip passed for 46 tables and 57 Auth users. A bad manifest count rolled back, a populated target was refused, and a TLS hostname mismatch failed while the matching hostname produced the same restored data counts and Auth export.
+- Base, AKS, local and template resources passed strict Kubernetes schema validation. All three Go modules passed build, vet and tests. Next production build passed under Node 24.
+- Azure upload, alert delivery and the first hosted restore remain to be verified at rollout. See [AKS monitoring](docs/deploy/AZURE_AKS.md#9-monitor-and-verify-backups) and the [quarterly restore runbook](docs/deploy/RESTORE.md).

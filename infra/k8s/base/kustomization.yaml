@@ -10,7 +10,12 @@ resources:
   - kong.yml
   - minio-init.yml
   - network-policies.yml
+  - db-backup.yml
 configMapGenerator:
+  - name: database-backup-scripts
+    files:
+      - db-backup/dump.sh
+      - db-backup/upload.sh
   - name: nats-config
     files:
       - config/nats.conf

@@ -356,4 +356,6 @@ See ../docs/testing/local-acceptance.md and DATABASE_PROGRESS.md for exact numbe
 
 - [x] Kustomize base, AKS and local overlays, deployment runbook and protected release workflow.
 - [x] Forward migration for the Supabase PostgreSQL signup hook, with private HTTP route isolation preserved.
-- [ ] First AKS deployment, live certificate and hosted Auth checks, and backup/restore rehearsal.
+- [x] Nightly database backup job, private Blob retention, failure alert setup and quarterly recovery runbook.
+- [x] Local Compose database restore with per-table counts, reference checks, rollback and TLS hostname rejection.
+- [ ] First AKS deployment, live certificate and hosted Auth checks, Blob upload and first hosted recovery rehearsal.

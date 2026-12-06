@@ -104,7 +104,7 @@ Once the ingress controller shows an external IPv4 address, add one DNS A record
 
 ## 4. Create Blob storage and the backup policy
 
-Create a private container in a Standard LRS account. The nightly job uses an HTTPS-only, container-scoped SAS with read, create, write and list permissions. Lifecycle deletion is handled by Azure. The SAS expires after 90 days in the example. Assign an owner to rotate it before expiry.
+Create two private containers in a dedicated Standard LRS account. Give each nightly job its own HTTPS-only, container-scoped SAS with read, create, write and list permissions. Azure handles lifecycle deletion. The example SAS URLs expire after 90 days. Assign an owner to rotate both before expiry and keep shell tracing disabled during secret setup.
 
 ```bash
 az storage account create --resource-group "$AKS_RESOURCE_GROUP" --name "$BLOB_ACCOUNT" \
@@ -114,17 +114,23 @@ az storage account create --resource-group "$AKS_RESOURCE_GROUP" --name "$BLOB_A
 BLOB_KEY=$(az storage account keys list --resource-group "$AKS_RESOURCE_GROUP" --account-name "$BLOB_ACCOUNT" --query '[0].value' -o tsv)
 export AZURE_STORAGE_KEY="$BLOB_KEY"
 az storage container create --account-name "$BLOB_ACCOUNT" --name minio-backups --public-access off
+az storage container create --account-name "$BLOB_ACCOUNT" --name postgres-backups --public-access off
 BLOB_EXPIRY=$(date -u -d '+90 days' '+%Y-%m-%dT%H:%MZ')
 BLOB_SAS=$(az storage container generate-sas --account-name "$BLOB_ACCOUNT" --name minio-backups \
   --permissions rcwl --expiry "$BLOB_EXPIRY" --https-only -o tsv)
 printf 'AZURE_BLOB_SAS_URL=https://%s.blob.core.windows.net/minio-backups?%s\n' "$BLOB_ACCOUNT" "$BLOB_SAS" > "$NV_SECRET_DIR/azure-blob-backup.env"
+BLOB_SAS=$(az storage container generate-sas --account-name "$BLOB_ACCOUNT" --name postgres-backups \
+  --permissions rcwl --expiry "$BLOB_EXPIRY" --https-only -o tsv)
+printf 'AZURE_BLOB_SAS_URL=https://%s.blob.core.windows.net/postgres-backups?%s\n' "$BLOB_ACCOUNT" "$BLOB_SAS" > "$NV_SECRET_DIR/database-backup-auth.env"
 unset BLOB_KEY BLOB_SAS AZURE_STORAGE_KEY
 
 az storage account management-policy create --resource-group "$AKS_RESOURCE_GROUP" \
   --account-name "$BLOB_ACCOUNT" --policy @infra/k8s/overlays/aks/backup-retention.json
+az storage account blob-service-properties update --resource-group "$AKS_RESOURCE_GROUP" \
+  --account-name "$BLOB_ACCOUNT" --enable-delete-retention true --delete-retention-days 7
 ```
 
-Use a dedicated backup account. The lifecycle command sets the account's complete policy. Azure processes expiry daily, so deletion can occur after the seven-day threshold. Enabling Blob soft delete or versioning can extend physical retention and cost.
+The lifecycle command sets the account's complete policy, with both nightly prefixes retained for seven days. When updating another existing policy, preserve unrelated rules. Azure evaluates eligibility daily and may delete after the seven-day threshold. The proposal's seven-day soft-delete window applies after deletion and adds physical retention and storage cost.
 
 ## 5. Create Kubernetes Secrets and internal TLS
 
@@ -142,7 +148,12 @@ Create the following files inside `$NV_SECRET_DIR` with a private editor. Each l
 | `proxy-auth.env` | `TRUSTED_PROXY_SECRET`, at least 32 URL-safe characters |
 | `redis-auth.env` | `REDIS_PASSWORD`, `REDIS_URL=rediss://:<same-password>@redis:6379/0` |
 | `nats-auth.env` | `NATS_USER`, `NATS_PASSWORD`, `NATS_URL=tls://<same-user>:<same-password>@nats:4222` |
-| `azure-blob-backup.env` | `AZURE_BLOB_SAS_URL`, generated in step 4 |
+| `azure-blob-backup.env` | `AZURE_BLOB_SAS_URL` for MinIO, generated in step 4 |
+| `database-backup-auth.env` | `AZURE_BLOB_SAS_URL` for PostgreSQL, generated in step 4, plus the `BACKUP_DATABASE_URL` below |
+
+With a private editor, add `BACKUP_DATABASE_URL=postgresql://postgres.<project-ref>:<encoded-password>@<session-pooler-host>:5432/postgres` to `database-backup-auth.env`. Copy the hostname from **Connect > Session pooler** and percent-encode the database password. Leave URL parameters out. The pod enforces `sslmode=verify-full` with the same CA bundle as the API workers. Confirm the pooler accepts a PostgreSQL 17 client before enabling the schedule. An upgrade to a newer PostgreSQL major requires a matching or newer backup client.
+
+Use the Supabase `postgres` login for this job. A restricted API login cannot dump all RLS-protected application rows or read the required fields in the Supabase-managed `auth.users` table. The dump sets transactions read-only and fails closed if RLS would filter the export. The underlying credential is privileged. Restrict access to this Secret to deployment operators, rotate the database password in coordination with its other users, and update the Secret after rotation.
 
 Use five distinct MinIO access IDs for root, API, file scanner, content worker, and backup. The bootstrap Job creates the buckets and their access policies. For the API's required hook configuration field under the database-hook deployment, fill it with an unused random Standard Webhooks key:
 
@@ -174,6 +185,7 @@ nv_secret proxy-auth
 nv_secret redis-auth
 nv_secret nats-auth
 nv_secret azure-blob-backup
+nv_secret database-backup-auth
 kubectl --context "$KUBE_CONTEXT" -n nustverse create secret generic supabase-db-ca \
   --from-file="ca.crt=$NV_PG_CA" --dry-run=client -o yaml |
   kubectl --context "$KUBE_CONTEXT" apply --server-side --field-manager=nustverse-bootstrap -f -
@@ -332,7 +344,48 @@ kubectl -n nustverse wait --for=condition=complete "job/$job" --timeout=3h
 kubectl -n nustverse logs "job/$job"
 ```
 
-In the storage account, check that both bucket directories and the marker exist under `minio-backups/nightly/<timestamp>/`. Empty buckets have no blobs. Use the Storage Blob Data Reader role for inspection. Keep separate daily PostgreSQL backups with seven-day retention on the team Supabase plan, or arrange an encrypted scheduled database backup with the database owner before launch if the plan lacks it. MinIO backup and database backup are separate operations. For recovery, select a compatible PostgreSQL restore point and a completed object snapshot, restore into a private disposable environment, and reconcile object keys and metadata before reopening uploads. Do not promote restored quarantine objects.
+In the storage account, check that both bucket directories and the marker exist under `minio-backups/nightly/<timestamp>/`. Empty buckets have no blobs. Use the Storage Blob Data Reader role for inspection.
+
+Supabase Free provides no scheduled backups for the team project. The AKS `database-backup` CronJob runs at 20:00 UTC (01:00 PKT). It uploads one compressed archive under `postgres-backups/nightly/` per successful run. Azure manages encryption at rest. Run this check with the database owner before launch and outside the scheduled job's window:
+
+```bash
+job="database-backup-check-$(date -u +%s)"
+kubectl -n nustverse create job --from=cronjob/database-backup "$job"
+kubectl -n nustverse wait --for=condition=complete "job/$job" --timeout=60m
+kubectl -n nustverse logs "job/$job" -c dump
+kubectl -n nustverse logs "job/$job" -c upload
+az storage blob list --account-name "$BLOB_ACCOUNT" --container-name postgres-backups \
+  --prefix nightly/ --auth-mode login --query '[].name' -o tsv
+```
+
+If a Job fails, use `kubectl -n nustverse describe job "$job"` and check the failing container's logs. The dump and upload containers log their status and phase with credential-free messages. The CronJob keeps three failed Jobs and forbids overlapping scheduled runs.
+
+Create an Azure Monitor log alert with an action group for the operations owner. Evaluate the query below every 15 minutes over 30 minutes and alert when the result count is greater than zero. Container Insights must collect `KubeEvents` and `ContainerLogV2` for `nustverse`.
+
+```kusto
+union
+    (KubeEvents
+     | where Namespace == "nustverse" and ObjectKind == "Job" and Name startswith "database-backup-"
+     | where Reason in ("BackoffLimitExceeded", "DeadlineExceeded")
+     | project TimeGenerated, JobOrPod = Name, Detail = Reason),
+    (ContainerLogV2
+     | where PodNamespace == "nustverse" and PodName startswith "database-backup-"
+     | extend Detail = tostring(LogMessage)
+     | where Detail contains "database-backup status=failed"
+     | project TimeGenerated, JobOrPod = PodName, Detail)
+```
+
+Create a separate missing-backup alert. Evaluate hourly and notify the same action group if the following query returns a row. The 27-hour threshold allows for the scheduling and execution deadlines.
+
+```kusto
+ContainerLogV2
+| where TimeGenerated > ago(27h) and PodNamespace == "nustverse" and PodName startswith "database-backup-"
+| where tostring(LogMessage) contains "database-backup status=complete phase=upload"
+| summarize uploads = count()
+| where uploads == 0
+```
+
+Schedule the first private recovery rehearsal before launch, then repeat quarterly. Use the [restore runbook](RESTORE.md).
 
 ## 10. Control cost and troubleshoot
 
@@ -359,6 +412,7 @@ Set an Azure budget and review spending before increasing node limits or retenti
 | SMTP fails | Check Gmail app password, sender address, account limits and TCP 465 egress. Test verification mail and notification mail separately. |
 | Signed file request is rejected | Use the exact files hostname, URL, content length and content type returned by the API. Check that ingress is preserving the Host and path, and that the clock is correct. |
 | KEDA shows Unknown | Check the KEDA operator logs and the NATS monitoring Service on 8222. Workers create their durable consumers asynchronously after JetStream is ready. |
-| Blob backup fails | Check SAS expiry, the `minio-backups` container, Azure egress and the backup reader's MinIO policies. A run without `COMPLETE` is an incomplete snapshot. |
+| MinIO backup fails | Check SAS expiry, the `minio-backups` container, Azure egress and the backup reader's MinIO policies. A run without `COMPLETE` is incomplete. |
+| Database backup fails | On the dump step, check the pooler hostname and port, CA, database password, version and free ephemeral storage. On the upload step, check SAS expiry, the `postgres-backups` container and Azure egress. |
 
 See the [Kubernetes local guide](../../infra/k8s/README.md) for an isolated Docker-backed kind deployment.

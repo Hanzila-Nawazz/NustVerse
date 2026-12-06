@@ -7,5 +7,13 @@
       "filters": { "blobTypes": ["blockBlob"], "prefixMatch": ["minio-backups/nightly/"] },
       "actions": { "baseBlob": { "delete": { "daysAfterModificationGreaterThan": 7 } } }
     }
+  }, {
+    "enabled": true,
+    "name": "expire-nightly-postgres-backups",
+    "type": "Lifecycle",
+    "definition": {
+      "filters": { "blobTypes": ["blockBlob"], "prefixMatch": ["postgres-backups/nightly/"] },
+      "actions": { "baseBlob": { "delete": { "daysAfterModificationGreaterThan": 7 } } }
+    }
   }]
 }

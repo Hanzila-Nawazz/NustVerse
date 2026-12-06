@@ -4,11 +4,12 @@
 Import server-only, jose, pg, errors, redis. Export type Guard = Public|Token|Verified|Student|Owner|Reviewer|
 Admin|Appeal|Internal|Hook; Actor {id:string;emailVerified:boolean;complete:boolean;suspended:boolean;
 roles:RoleCode[];scopes:ModeratorScope[]}; authenticate(req):Promise<Actor>; authorize(actor,guard):Promise<void>;
-loadActor(tx,sub):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
+loadActor(tx,sub,sessionId?):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
 requireReviewer(tx,actor,resourceId):Promise<void>; invalidateActor(id):Promise<void>.
-Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub and supported algorithm allowlist.
+Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub, UUID session_id and supported algorithm allowlist.
 JWKS via configured URL with jose remote key set and bounded timeout, cache rotation with unknown-kid refresh.
 Only APP_ENV=local allows explicit HS256 secret; never accept alg none or use HS secret as asymmetric key.
+For signed requests, call app_private.auth_session_active to reject revoked or expired sessions. Internal actor reloads may omit sessionId.
 Always check email_confirmed_at via app_private.auth_user(sub) and read current profile/roles from DB. No role from user_metadata or
 raw Kong consumer headers. Token allows absent profile/unverified/suspended for self state/logout only.
 Verified requires confirmed email and no suspension, even before profile completion. Student also requires

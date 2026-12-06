@@ -52,13 +52,22 @@ function op<T extends z.ZodType, Q extends z.ZodType = typeof empty, B extends z
 }
 const verification = z.object({ verification_required: z.literal(true) });
 const email = z.email().max(254).transform(v => v.toLowerCase());
+const password = z.string().min(8).max(128).regex(/^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])/);
+const tokenHash = text(4096);
 export const allowedDomainsSchema = op(z.object({ domains: z.array(z.string()) }));
-export const registerSchema = op(verification, 202, empty, z.strictObject({ email, password: z.string().min(8).max(128).regex(/[A-Za-z]/).regex(/[0-9]/) }));
+export const registerSchema = op(verification, 202, empty, z.strictObject({ email, password }));
 export const loginSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ email, password: z.string().min(1).max(128) }));
 export const refreshSessionSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ refresh_token: text(8192) }));
 export const logoutSchema = op(z.undefined(), 204);
-export const verifyEmailSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ token_hash: text(4096), type: z.literal('signup') }));
+export const verifyEmailSchema = op(z.union([sessionTokensSchema, z.object({ email_change_pending: z.boolean() })]), 200, empty, z.discriminatedUnion('type', [
+  z.strictObject({ token_hash: tokenHash, type: z.enum(['signup', 'email_change', 'invite', 'magiclink']) }),
+  z.strictObject({ token_hash: tokenHash, type: z.literal('recovery'), password }),
+]));
 export const resendVerificationSchema = op(verification, 202, empty, z.strictObject({ email }));
+export const requestPasswordResetSchema = op(z.object({ accepted: z.literal(true) }), 202, empty, z.strictObject({ email }));
+export const requestEmailChangeSchema = op(verification, 202, empty, z.strictObject({ email }));
+export const requestReauthenticationSchema = op(verification, 202);
+export const changePasswordSchema = op(noBody, 204, empty, z.strictObject({ password, nonce: z.string().regex(/^\d{6,10}$/).optional() }));
 export const beforeUserCreatedSchema = op(empty, 200, empty, hookPayloadSchema);
 export const getMyProfileSchema = op(myProfileSchema);
 export const upsertMyProfileSchema = op(myProfileSchema, 200, empty, z.strictObject({ display_name: text(120), programme_id: uuid.optional(), admission_year: year.optional(), section: text(30).nullable().optional(), residence: residence.nullable().optional(), show_section: z.boolean(), show_residence: z.boolean() }));
@@ -309,7 +318,7 @@ export const schemas = {
   auditLogs: auditLogsSchema,
   stats: statsSchema,
 
-  allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, beforeUserCreated: beforeUserCreatedSchema,
+  allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
   getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
   listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,
   createCatalogueRequest: createCatalogueRequestSchema, listMyCatalogueRequests: listMyCatalogueRequestsSchema, catalogueQueue: catalogueQueueSchema, reviewCatalogueRequest: reviewCatalogueRequestSchema,

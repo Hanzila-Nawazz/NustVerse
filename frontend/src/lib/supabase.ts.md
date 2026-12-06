@@ -3,8 +3,9 @@
 ## Exports and dependencies
 Import server-only, @supabase/supabase-js and standardwebhooks. Export createAuthClient():SupabaseClient,
 register(input):Promise<{verification_required:true}>, login(input):Promise<SessionTokens>,
-refresh(input):Promise<SessionTokens>, logout(accessToken):Promise<void>, verifyEmail(input):Promise<SessionTokens>,
-resend(input):Promise<{verification_required:true}>, verifyAuthHook(rawBody:string,headers:Headers):HookPayload.
+refresh(input):Promise<SessionTokens>, logout(accessToken):Promise<void>, verifyEmail(input):Promise<SessionTokens | {email_change_pending:boolean}>,
+resend(input):Promise<void>, requestPasswordReset(email), requestEmailChange(accessToken,email),
+requestReauthentication(accessToken) and changePassword(accessToken,{password,nonce?}), verifyAuthHook(rawBody:string,headers:Headers):HookPayload.
 Use SUPABASE_URL and server-only SUPABASE_ANON_KEY; auth persistSession=false, autoRefreshToken=false,
 detectSessionInUrl=false. New client for session-affecting calls, no shared mutable user session.
 Server injects fixed configured confirmation redirect, never trusts client redirect. Expose only token fields
@@ -16,3 +17,7 @@ signup is domain-restricted by Before User Created hook; deployment must wire pr
 No application password storage and no SUPABASE_SERVICE_ROLE_KEY. Tests mock transport with no network:
 registration enumeration protection, policy rejection, expired verification, refresh rotation/logout,
 concurrent client isolation, valid/invalid/old hook signatures, extra provider fields and fail-closed DB.
+
+Use the caller or proof-issued JWT for the authenticated provider calls. Auth updates a password and
+revokes other sessions in the same provider operation. A first email-change confirmation can succeed
+without a session. Keep Auth responses and credential-bearing fields out of logs.

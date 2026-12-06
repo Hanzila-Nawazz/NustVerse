@@ -10,14 +10,15 @@ export { invalidateActor } from './redis';
 export type Guard = 'Public' | 'Token' | 'Verified' | 'Student' | 'Owner' | 'Reviewer' | 'Admin' | 'Appeal' | 'Internal' | 'Hook';
 export interface Actor { id: string; emailVerified: boolean; complete: boolean; suspended: boolean; hasProfile: boolean; roles: RoleCode[]; scopes: ModeratorScope[] }
 let jwks: { url: string; resolver: JWTVerifyGetKey } | undefined;
-export async function loadActor(tx: Querier, sub: string): Promise<Actor> {
+export async function loadActor(tx: Querier, sub: string, sessionId?: string): Promise<Actor> {
   const { rows } = await tx.query(`SELECT u.id, u.email_confirmed_at IS NOT NULL AS verified,
     p.id IS NOT NULL AS has_profile, p.programme_id IS NOT NULL AND p.admission_year IS NOT NULL AS complete,
     p.suspended_at IS NOT NULL AS suspended,
     ARRAY(SELECT role_code FROM public.user_roles WHERE user_id=u.id ORDER BY role_code) AS roles,
     coalesce((SELECT jsonb_agg(jsonb_build_object('programme_id',s.programme_id,'programme_name',g.name,'admission_year',s.admission_year,'assigned_at',s.assigned_at) ORDER BY s.programme_id,s.admission_year)
       FROM public.moderator_scopes s JOIN public.programmes g ON g.id=s.programme_id WHERE s.user_id=u.id),'[]'::jsonb) AS scopes
-    FROM app_private.auth_user($1) u LEFT JOIN public.profiles p ON p.id=u.id`, [sub]);
+    FROM app_private.auth_user($1) u LEFT JOIN public.profiles p ON p.id=u.id
+    WHERE $2::uuid IS NULL OR app_private.auth_session_active(u.id, $2)`, [sub, sessionId ?? null]);
   const row = rows[0];
   if (!row) throw new AppError(401, 'unauthorized');
   return { id: row.id, emailVerified: row.verified, complete: row.complete, suspended: row.suspended, hasProfile: row.has_profile, roles: row.roles, scopes: row.scopes };
@@ -27,6 +28,7 @@ export async function authenticate(req: Request): Promise<Actor> {
   if (!/^Bearer [\w.-]+$/i.test(header)) throw new AppError(401, 'unauthorized');
   const c = getConfig();
   let sub: string;
+  let sessionId: string;
   try {
     let payload;
     if (c.SUPABASE_JWKS_URL) {
@@ -37,8 +39,9 @@ export async function authenticate(req: Request): Promise<Actor> {
       ({ payload } = await jwtVerify(header.slice(7), new TextEncoder().encode(c.SUPABASE_JWT_SECRET), { issuer: c.SUPABASE_JWT_ISSUER, audience: c.SUPABASE_JWT_AUDIENCE, algorithms: ['HS256'], requiredClaims: ['exp', 'sub', 'iat'] }));
     }
     sub = z.uuid().parse(payload.sub);
+    sessionId = z.uuid().parse(payload.session_id);
   } catch { throw new AppError(401, 'unauthorized'); }
-  return loadActor(getPool(), sub);
+  return loadActor(getPool(), sub, sessionId);
 }
 export async function authorize(actor: Actor | undefined, guard: Guard): Promise<void> {
   if (['Public', 'Internal', 'Hook'].includes(guard)) return;

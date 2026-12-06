@@ -11,9 +11,12 @@ Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serial
 - `register` (POST /api/v1/auth/register): Validate allowed domain using app_private.is_allowed_registration_email; password >=8 with a letter and number; call Supabase Auth signUp, confirmation required. Generic response prevents enumeration. Auth owns email delivery and default Student role is assigned when profile is created. Return 202 {verification_required:true}. Jobs: none.
 - `login` (POST /api/v1/auth/login): Supabase signInWithPassword; do not issue application access to an unverified account; generic invalid-credentials error. Return 200 SessionTokens. Jobs: none.
 - `refreshSession` (POST /api/v1/auth/refresh): Supabase refreshSession with token rotation; no tokens in logs, cookies or URLs. Return 200 SessionTokens. Jobs: none.
-- `logout` (POST /api/v1/auth/logout): Revoke supplied Supabase session through Auth API; JWT access expiry remains bounded. No global shared auth client state. Return 204. Jobs: none.
-- `verifyEmail` (POST /api/v1/auth/verify): Supabase verifyOtp; confirmation links expire at 24h in Auth configuration. Email template points to the future client which posts the hash here. No redirect/page route in this backend. Return 200 SessionTokens. Jobs: none.
-- `resendVerification` (POST /api/v1/auth/resend): Supabase resend signup confirmation with fixed configured redirect; generic response and strict IP limits. Return 202 {verification_required:true}. Jobs: none.
+- `logout` (POST /api/v1/auth/logout): Revoke the supplied Supabase session through Auth. The API rejects its access token after revocation. No global shared auth client state. Return 204. Jobs: none.
+- `verifyEmail` (POST /api/v1/auth/verify). Check the runtime signup expiry, then verify a provider proof of type signup, recovery, email_change, invite or magiclink. Recovery requires a policy-compliant password and updates it with the proof-issued session before returning tokens. Email change returns `{email_change_pending:boolean}`. Other successful flows return SessionTokens. The provider issues links to the client callback.
+- `resendVerification` (POST /api/v1/auth/resend) and `requestPasswordReset` (POST /api/v1/auth/password-reset). Return uniform 202 before attempting delivery with the fixed redirect. Check signup-domain eligibility inside the deferred resend. Provider delivery outcomes stay outside the HTTP response.
+- `requestEmailChange` (POST /api/v1/auth/email-change). Check the active allowlist and school lock via `app_private.assert_email_change`. Send current and new mailbox confirmations using caller JWT. Return 202.
+- `requestReauthentication` (POST /api/v1/auth/reauthenticate). Send the provider code to the current mailbox using the caller JWT. Return 202.
+- `changePassword` (PATCH /api/v1/auth/password). Use the caller JWT, password and optional reauthentication nonce. GoTrue revokes other sessions. Return 204.
 - `beforeUserCreated` (POST /api/v1/auth/hooks/before-user-created): Verify Standard Webhooks signature over raw body using SUPABASE_AUTH_HOOK_SECRET and webhook-id/timestamp/signature headers, timestamp tolerance 5m; allow extra Auth payload keys; fail closed on domain lookup error. No user JWT. Private Supabase-to-Next network only, blocked at public Kong. Return 200 {} or HookError. Jobs: none.
 
 ## Authorization and persistence
@@ -34,4 +37,4 @@ validate exact output schemas. This module participates in >=60% API coverage ac
 
 ## Runtime settings
 
-Before calling Auth verifyOtp, app_private.signup_token_current checks the configured age limit. The helper exposes a boolean and keeps Auth token columns private.
+Before calling Auth verifyOtp for signup, app_private.signup_token_current checks the configured age limit. The helper exposes a boolean and keeps Auth token columns private.

@@ -11,7 +11,7 @@ export function createAuthClient(): SupabaseClient {
   const c = getConfig();
   return createClient(c.SUPABASE_URL, c.SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.any([...(init?.signal ? [init.signal] : []), AbortSignal.timeout(c.AUTH_REQUEST_TIMEOUT)]) }) } });
 }
-function authError(error: AuthError | null): void {
+function authError(error: Pick<AuthError, 'status' | 'code'> | null): void {
   if (!error) return;
   if (error.status === 429) throw new AppError(429, 'rate_limited', undefined, 60);
   if (!error.status || error.status >= 500) throw new AppError(503, 'dependency_unavailable');
@@ -30,19 +30,55 @@ export async function register(input: { email: string; password: string }): Prom
 }
 export async function login(input: { email: string; password: string }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.signInWithPassword(input); authError(error); return tokens(data.session); }
 export async function refresh(input: { refresh_token: string }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.refreshSession(input); authError(error); return tokens(data.session); }
-export async function logout(accessToken: string): Promise<void> {
-  // The public Auth logout API accepts the caller JWT. No service-role/admin key is used.
+async function bearerRequest(accessToken: string, path: string, method: string, body?: object, redirect?: string): Promise<void> {
   const c = getConfig();
+  const url = new URL(`${c.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/${path}`);
+  if (redirect) url.searchParams.set('redirect_to', redirect);
   let response: Response;
-  try { response = await fetch(`${c.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: c.SUPABASE_ANON_KEY, authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(c.AUTH_REQUEST_TIMEOUT) }); }
+  try {
+    response = await fetch(url.toString(), {
+      method,
+      cache: 'no-store',
+      headers: { apikey: c.SUPABASE_ANON_KEY, authorization: `Bearer ${accessToken}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(c.AUTH_REQUEST_TIMEOUT),
+    });
+  }
   catch { throw new AppError(503, 'dependency_unavailable'); }
-  if (!response.ok) throw new AppError(response.status >= 500 ? 503 : 401, response.status >= 500 ? 'dependency_unavailable' : 'unauthorized');
+  if (response.ok) return;
+  const code = response.status < 500 ? (await response.json().catch(() => null))?.error_code : undefined;
+  if (code === 'reauthentication_needed') throw new AppError(403, 'reauthentication_required');
+  if (code === 'reauthentication_not_valid') throw new AppError(403, 'reauthentication_invalid');
+  if (code === 'weak_password' || code === 'same_password' || code === 'email_address_invalid') throw new AppError(422, 'validation_error');
+  if (code === 'email_exists' || code === 'user_already_exists') throw new AppError(409, 'email_unavailable');
+  authError({ status: response.status, code });
 }
-export async function verifyEmail(input: { token_hash: string; type: 'signup' }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.verifyOtp(input); authError(error); return tokens(data.session); }
-export async function resend(input: { email: string }): Promise<{ verification_required: true }> {
+export async function logout(accessToken: string): Promise<void> {
+  await bearerRequest(accessToken, 'logout?scope=local', 'POST');
+}
+type LinkProof = { token_hash: string; type: 'signup' | 'recovery' | 'email_change' | 'invite' | 'magiclink' };
+export async function verifyEmail(input: LinkProof): Promise<SessionTokens | { email_change_pending: boolean }> {
+  const { data, error } = await createAuthClient().auth.verifyOtp(input);
+  authError(error);
+  if (input.type === 'email_change') return { email_change_pending: !data.session };
+  return tokens(data.session);
+}
+export async function resend(input: { email: string }): Promise<void> {
   const { error } = await createAuthClient().auth.resend({ ...input, type: 'signup', options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
   if (error && (!error.status || error.status >= 500 || error.status === 429)) authError(error);
-  return { verification_required: true };
+}
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await createAuthClient().auth.resetPasswordForEmail(email, { redirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL });
+  if (error && (!error.status || error.status >= 500 || error.status === 429)) authError(error);
+}
+export async function requestEmailChange(accessToken: string, email: string): Promise<void> {
+  await bearerRequest(accessToken, 'user', 'PUT', { email }, getConfig().AUTH_CONFIRM_REDIRECT_URL);
+}
+export async function requestReauthentication(accessToken: string): Promise<void> {
+  await bearerRequest(accessToken, 'reauthenticate', 'GET');
+}
+export async function changePassword(accessToken: string, input: { password: string; nonce?: string }): Promise<void> {
+  await bearerRequest(accessToken, 'user', 'PUT', input);
 }
 export function verifyAuthHook(rawBody: string, headers: Headers): HookPayload {
   try {

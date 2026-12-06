@@ -12,9 +12,9 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 ### POST /api/v1/auth/verify (verifyEmail)
 - Export async function POST(request: NextRequest, context: RouteContext): Promise<Response>.
 - apiRoute operationId `verifyEmail`, guard `Public`, schema `verifyEmailSchema`.
-- Input: `{token_hash,type:"signup"}`. Output: `200 SessionTokens`. SRS: AUTH3-4.
+- Input: `{token_hash,type}` with `signup`, `invite`, `magiclink` or `email_change`; for `recovery` require `password` as well. Output: `200 SessionTokens` for signup, invite, magiclink and completed recovery, or `200 {email_change_pending:boolean}` for email change. SRS: AUTH3-4.
 - Domain call: `operations.verifyEmail(ctx,input)` from `@/lib/domain/auth`.
-- Logic: Supabase verifyOtp; confirmation links expire at 24h in Auth configuration. Email template points to the future client which posts the hash here. No redirect/page route in this backend.
+- Logic: verify the Supabase proof. Signup checks the app expiry before verification. Recovery updates the password using the proof-issued session before returning it. Email change reports whether the second inbox still needs to confirm. Invite and magiclink issuance have no API endpoint. The email link points to the client callback.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

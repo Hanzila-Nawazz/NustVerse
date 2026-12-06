@@ -138,6 +138,13 @@ it does not require database resets. See [the API guide](../docs/api/API_GUIDE.m
 ## Domain school lock acceptance
 After applying forward migrations with the local db-migrate service and rebuilding/recreating next-api, run `python3 infra/tests/domain_lock.py`. It exercises real local Auth confirmation and the locked-profile/request/rejection/approval flow through Kong, including NULL domain mappings and private audited overrides. It creates and retains unique synthetic local accounts/catalogue records only; no hosted service is used. Source regressions run with `API_TEST_ROLE=nustverse_api bash scripts/test-api-core.sh` on Node 24.
 
+## Auth email acceptance
+
+Apply forward migrations with the local migration job and recreate GoTrue and its proxy from
+the current Compose configuration. Rebuild Next and reload the generated Kong config, then run
+`python3 infra/tests/auth_flows.py`. The script uses local Mailpit and tests resend, password reset,
+session revocation, both email confirmations and reauthentication. It leaves synthetic records
+and honors the current `rate.auth` limit.
 
 ## Content checks
 

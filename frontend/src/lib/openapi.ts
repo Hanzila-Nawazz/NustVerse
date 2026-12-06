@@ -17,6 +17,12 @@ const guardNotes: Record<string,string> = {
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
 const operationNotes: Record<string,string> = {
+  resendVerification:'Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for an eligible pending signup.',
+  requestPasswordReset:'Returns 202 with accepted:true regardless of account existence or provider delivery. The callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify.',
+  verifyEmail:'Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm.',
+  requestEmailChange:'Sends a confirmation to the current and new inboxes. The new address must use an active allowed domain and match the existing school or an override bound to that domain. Both confirmations are required before the address changes.',
+  requestReauthentication:'Sends a code to the current email for use as nonce in PATCH /auth/password. Requires an active verified session.',
+  changePassword:'Accepts a new password and, when required by Auth, the numeric nonce from POST /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the proof. Updates the password and revokes other sessions.',
   listSettings:'Returns the full runtime registry in key order. Use value_type, default_value, and any min_value, max_value or allowed_values to build an administrator form.',
   patchSetting:'Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values.',
   allowedDomains:'Lists active exact email domains eligible for registration. Private school constraints are returned by GET /me/profile after verification.',
@@ -55,6 +61,7 @@ const heldQueueItem = {
 };
 const queuePage = {page:1,per_page:20,has_more:false};
 const successExamples: Record<string, {summary:string;value:unknown}> = {
+  verifyEmail:{summary:'One inbox has confirmed the email change',value:{email_change_pending:true}},
   patchSetting:{summary:'Updated daily upload quota',value:settingExample},
   moderationQueue:{summary:'Pending resource with a text content flag',value:{items:[heldQueueItem],pagination:queuePage}},
   escalated:{summary:'Escalated resource with a text content flag',
@@ -76,7 +83,13 @@ for (const endpoint of endpoints) {
   for (const status of [400,401,403,404,405,409,413,415,422,429,500,503]) responses[status] = { description: status === 429 ? 'Rate limited; Retry-After gives seconds' : 'API error envelope; Kong may instead return {message} before the handler', content:{'application/json':{schema:endpoint.guard === 'Hook' ? hookError : endpoint.operationId === 'readyz' && status === 503 ? z.object({status:z.literal('unready')}) : ['Hook','Internal'].includes(endpoint.guard) ? apiError : publicError}} };
   responses[405].headers = z.object({Allow:z.string()});
   responses[429].headers = z.object({'Retry-After':z.string()});
-  const requestExamples: Record<string,{summary:string;value:Record<string,unknown>}> | undefined = endpoint.operationId === 'createSupport' ? {
+  const requestExamples: Record<string,{summary:string;value:Record<string,unknown>}> | undefined = endpoint.operationId === 'verifyEmail' ? {
+    signup:{summary:'Confirm email after signup',value:{type:'signup',token_hash:'synthetic-token-hash'}},
+    recovery:{summary:'Complete password recovery',value:{type:'recovery',token_hash:'synthetic-token-hash',password:'Synthetic123'}},
+    email_change:{summary:'Confirm from either inbox',value:{type:'email_change',token_hash:'synthetic-token-hash'}},
+    invite:{summary:'Verify a Supabase-issued invitation',value:{type:'invite',token_hash:'synthetic-token-hash'}},
+    magiclink:{summary:'Verify a Supabase-issued sign-in link',value:{type:'magiclink',token_hash:'synthetic-token-hash'}},
+  } : endpoint.operationId === 'createSupport' ? {
     school_change:{summary:'Request a school transfer',value:{category:'school_change',requested_school_id:'eeeeeeee-1111-4111-8111-111111111111',reason:'Transferred to the requested school'}},
     batch_correction:{summary:'Request an admission-year correction',value:{category:'batch_correction',requested_year:2025,reason:'Admission year needs correction'}},
     feedback:{summary:'General feedback',value:{category:'feedback',reason:'Feedback about catalogue navigation'}},

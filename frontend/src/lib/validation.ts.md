@@ -35,3 +35,5 @@ Settings PATCH accepts exactly value and reason. SQL validates the value type, b
 ## Content checks
 
 Reviewer queue, escalated queue and detail optionally serialize `content_check`. Validate normalized scores and thresholds, provider, hold action and check timestamp.
+
+Auth uses the same password policy for signup, recovery and changes. Require the new password only for a recovery callback or password change. Check the optional reauthentication nonce as 6 to 10 digits and preserve leading zeros.

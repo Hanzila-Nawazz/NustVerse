@@ -59,6 +59,38 @@ export const endpoints = [
     "srs": "AUTH3-4"
   },
   {
+    "operationId": "requestPasswordReset",
+    "method": "POST",
+    "path": "/api/v1/auth/password-reset",
+    "guard": "Public",
+    "status": 202,
+    "srs": "AUTH2-4"
+  },
+  {
+    "operationId": "requestEmailChange",
+    "method": "POST",
+    "path": "/api/v1/auth/email-change",
+    "guard": "Verified",
+    "status": 202,
+    "srs": "AUTH1 AUTH3-4"
+  },
+  {
+    "operationId": "requestReauthentication",
+    "method": "POST",
+    "path": "/api/v1/auth/reauthenticate",
+    "guard": "Verified",
+    "status": 202,
+    "srs": "AUTH2 SEC2"
+  },
+  {
+    "operationId": "changePassword",
+    "method": "PATCH",
+    "path": "/api/v1/auth/password",
+    "guard": "Verified",
+    "status": 204,
+    "srs": "AUTH2 SEC2"
+  },
+  {
     "operationId": "beforeUserCreated",
     "method": "POST",
     "path": "/api/v1/auth/hooks/before-user-created",

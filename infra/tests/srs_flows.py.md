@@ -53,3 +53,5 @@ Acceptance contracts:
 The optional report contains sanitized aggregate results only. A failed run exits nonzero and never claims
 completion. Live flow assertions complement the unit/full-migration coverage gates; they do not replace
 production TLS/key rotation, refreshed signatures, 20k-resource/200-user load or backup/restore rehearsal.
+
+The complete run also exercises the local Auth email flow. The audited temporary auth rate setting is restored after the test.

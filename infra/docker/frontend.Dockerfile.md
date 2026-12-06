@@ -16,3 +16,5 @@ Uses Node24.22.3 alpine, matching the verified API runtime. The infrastructure c
 the npm download cache and Next build cache within their build layers to reduce temporary disk use.
 Builder inherits the deps stage rather than copying node_modules to a duplicate layer.
 The standalone runner contract remains identical to frontend/Dockerfile.
+
+Disable package-install analytics so dependency installation contacts package registries only.

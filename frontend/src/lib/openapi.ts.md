@@ -44,8 +44,10 @@ Document private reviewer scores, metadata rechecks and approve/reject behavior 
 
 ## Runtime settings and reviewer handoff
 
-Document all 114 canonical operations. Publish named settings PATCH examples for the daily quota,
+Document all 118 canonical operations. Publish named settings PATCH examples for the daily quota,
 text threshold and hold action, plus moderation approval and rejection. Include synthetic successful
 responses for the settings update and both queues. Explain oldest-first ordering, live scope and
 escalation, score visibility, and the state error for requesting changes on a hold. Swagger uses
 the live registry so these descriptions and examples are shared with the YAML.
+
+Publish callback examples for signup, recovery, email change, invite, and magiclink. Document the accepted public email requests, verified account changes, and the email change pending response.

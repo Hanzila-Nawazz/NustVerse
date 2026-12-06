@@ -14,3 +14,5 @@ The API features phase completes all 110 operations and 102 route files. Static 
 ## Runtime settings
 
 Include both settings operations and PATCH operations for term and offering corrections. Settings keys use a dotted slug in the path.
+
+The email flows add four methods and route files. Password reset request is public. Email change, password change and reauthentication require a verified bearer session.

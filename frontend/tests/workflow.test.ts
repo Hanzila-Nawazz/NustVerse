@@ -7,6 +7,7 @@ import { operations as resources } from '@/lib/domain/resources';
 import { operations as operational } from '@/lib/domain/operations';
 import { actorTx } from '@/lib/domain/context';
 import { actor,context,makeDeps,id,otherId,time,ownProfile } from './helpers';
+import { AppError } from '@/lib/errors';
 import type { Actor } from '@/lib/auth';
 const noInput={params:{},query:{},body:undefined};
 const page={page:1,per_page:2};
@@ -15,20 +16,65 @@ describe('Auth domain orchestration',()=>{
     const deps=makeDeps(sql=>sql.includes('is_allowed_registration_email')?[{allowed:false}]:[{domain:'example.test'}]);
     expect(await auth.allowedDomains(context(deps))).toEqual({domains:['example.test']});
     await expect(auth.register(context(deps),{...noInput,body:{email:'a@bad.test',password:'synthetic1'}})).rejects.toMatchObject({status:422});
-    expect(await auth.resendVerification(context(deps),{...noInput,body:{email:'a@bad.test'}})).toEqual({verification_required:true});expect(deps.auth.resend).not.toHaveBeenCalled();
+    expect(await auth.resendVerification(context(deps),{...noInput,body:{email:'a@bad.test'}})).toEqual({verification_required:true});
+    await vi.mocked(deps.afterResponse).mock.calls[0][0]();
+    expect(deps.auth.resend).not.toHaveBeenCalled();
     await expect(auth.beforeUserCreated(context(deps),{...noInput,body:{user:{id,email:'a@bad.test'}}})).rejects.toMatchObject({status:403});
     const good=makeDeps(()=>[{allowed:true}]);
     expect(await auth.register(context(good),{...noInput,body:{email:'a@example.test',password:'synthetic1'}})).toEqual({verification_required:true});
     expect(await auth.beforeUserCreated(context(good),{...noInput,body:{user:{id,email:'a@example.test'}}})).toEqual({});
-    await auth.resendVerification(context(good),{...noInput,body:{email:'a@example.test'}});expect(good.auth.resend).toHaveBeenCalled();
+    await auth.resendVerification(context(good),{...noInput,body:{email:'a@example.test'}});
+    expect(good.auth.resend).not.toHaveBeenCalled();
+    await vi.mocked(good.afterResponse).mock.calls[0][0]();
+    expect(good.auth.resend).toHaveBeenCalled();
   });
   it('passes session tokens only to stateless Auth boundary',async()=>{
-    const ctx=context();ctx.accessToken='caller';
+    const ctx=context(makeDeps(()=>[{current:true}]));ctx.accessToken='caller';
     await auth.login(ctx,{...noInput,body:{email:'a@example.test',password:'synthetic1'}});
     await auth.refreshSession(ctx,{...noInput,body:{refresh_token:'synthetic'}});
     await auth.verifyEmail(ctx,{...noInput,body:{token_hash:'synthetic',type:'signup'}});
     await auth.logout(ctx);expect(ctx.deps.auth.logout).toHaveBeenCalledWith('caller');
     await expect(auth.logout(context())).rejects.toMatchObject({status:401});
+  });
+  it('returns acceptance before recovery delivery and logs a sanitized failure',async()=>{
+    const deps=makeDeps();
+    vi.mocked(deps.auth.requestPasswordReset).mockRejectedValue(new AppError(429,'rate_limited',{secret:'private'}));
+    const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+    try {
+      expect(await auth.requestPasswordReset(context(deps),{...noInput,body:{email:'a@example.test'}})).toEqual({accepted:true});
+      expect(deps.auth.requestPasswordReset).not.toHaveBeenCalled();
+      await vi.mocked(deps.afterResponse).mock.calls[0][0]();
+      expect(deps.auth.requestPasswordReset).toHaveBeenCalledWith('a@example.test');
+      expect(log).toHaveBeenCalledWith('Auth email delivery failed', {operation:'requestPasswordReset',request_id:expect.any(String),code:'rate_limited'});
+    } finally { log.mockRestore(); }
+  });
+  it('rejects stale signup proofs and only changes a password after successful recovery verification',async()=>{
+    const deps=makeDeps(()=>[{current:false}]);
+    const ctx=context(deps);
+    await expect(auth.verifyEmail(ctx,{...noInput,body:{token_hash:'proof',type:'signup'}})).rejects.toMatchObject({status:401});
+    expect(deps.auth.verifyEmail).not.toHaveBeenCalled();
+    const input={...noInput,body:{token_hash:'proof',type:'recovery' as const,password:'updated123'}};
+    vi.mocked(deps.auth.verifyEmail).mockRejectedValueOnce(new AppError(401,'unauthorized'));
+    await expect(auth.verifyEmail(ctx,input)).rejects.toMatchObject({status:401});
+    expect(deps.auth.changePassword).not.toHaveBeenCalled();
+    const result=await auth.verifyEmail(ctx,input);
+    expect(deps.auth.verifyEmail).toHaveBeenLastCalledWith({token_hash:'proof',type:'recovery'});
+    expect(result).toHaveProperty('access_token');
+    expect(deps.auth.changePassword).toHaveBeenCalledWith('synthetic-access',{password:'updated123'});
+  });
+  it('validates the new address before calling Auth and uses only the caller JWT for account changes',async()=>{
+    const ctx=context();ctx.accessToken='caller';
+    const change={...noInput,body:{email:'new@example.test'}};
+    vi.mocked(ctx.deps.db.query).mockRejectedValueOnce({code:'23514',constraint:'auth_email_change_allowed_domain'});
+    await expect(auth.requestEmailChange(ctx,change)).rejects.toMatchObject({constraint:'auth_email_change_allowed_domain'});
+    expect(ctx.deps.auth.requestEmailChange).not.toHaveBeenCalled();
+    expect(await auth.requestEmailChange(ctx,change)).toEqual({verification_required:true});
+    expect(ctx.deps.db.query).toHaveBeenCalledWith('SELECT app_private.assert_email_change($1,$2)',[ctx.actor!.id,'new@example.test']);
+    expect(ctx.deps.auth.requestEmailChange).toHaveBeenCalledWith('caller','new@example.test');
+    await auth.requestReauthentication(ctx);
+    expect(ctx.deps.auth.requestReauthentication).toHaveBeenCalledWith('caller');
+    await auth.changePassword(ctx,{...noInput,body:{password:'updated123',nonce:'012345'}});
+    expect(ctx.deps.auth.changePassword).toHaveBeenCalledWith('caller',{password:'updated123',nonce:'012345'});
   });
 });
 describe('profile privacy and state',()=>{

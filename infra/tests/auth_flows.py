@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Exercise the email flows through local Kong, GoTrue and Mailpit."""
+import base64
+import html
+import json
+import re
+import secrets
+import time
+import uuid
+from urllib.parse import parse_qs, urlsplit
+
+import smoke
+
+MAILPIT = 'http://127.0.0.1:8025'
+
+
+def wait_for_mail(address, read):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        inbox, _ = smoke.request('/api/v1/messages', base=MAILPIT)
+        for message in inbox['messages']:
+            if not any(recipient['Address'] == address for recipient in message['To']):
+                continue
+            detail, _ = smoke.request('/api/v1/message/' + message['ID'], base=MAILPIT)
+            value = read(html.unescape(detail['HTML']))
+            if value:
+                return value
+        time.sleep(0.3)
+    raise AssertionError('Expected Auth email was not delivered to Mailpit')
+
+
+def link(address, kind, previous=None):
+    def read(body):
+        for href in re.findall(r'href="([^"]+)"', body):
+            params = parse_qs(urlsplit(href).query)
+            match = params.get('token_hash', [None])[0]
+            if params.get('type') == [kind] and match and match != previous:
+                assert href.startswith(smoke.ENV['AUTH_CONFIRM_REDIRECT_URL'] + '?')
+                return match
+        return None
+    return wait_for_mail(address, read)
+
+
+def run():
+    def api(path, method='POST', body=None, token=None, status=200, error=None):
+        data, headers = smoke.request('/api/v1' + path, method, body, token, status)
+        assert headers['Cache-Control'] == 'no-store'
+        if error:
+            assert data['error']['code'] == error
+        return data
+
+    suffix = secrets.token_hex(5)
+    school_a, school_b, programme = [str(uuid.uuid4()) for _ in range(3)]
+    domain = f'auth-{suffix}.test'
+    wrong_domain = f'other-{suffix}.test'
+    address = f'original@{domain}'
+    new_address = f'updated@{domain}'
+    old_password = secrets.token_hex(16) + 'A1'
+    reset_password = secrets.token_hex(16) + 'B2'
+    final_password = secrets.token_hex(16) + 'C3'
+    smoke.sql(f"""
+WITH campus AS (INSERT INTO public.campuses(code,name,city)
+VALUES ('AUTH{suffix.upper()}','Synthetic Auth campus {suffix}','Test') RETURNING id)
+INSERT INTO public.schools(id,campus_id,name,abbreviation)
+SELECT '{school_a}'::uuid,id,'Auth school A','A' FROM campus
+UNION ALL SELECT '{school_b}'::uuid,id,'Auth school B','B' FROM campus;
+INSERT INTO public.programmes(id,school_id,name,duration_years) VALUES ('{programme}','{school_a}','Auth programme',4);
+INSERT INTO public.allowed_email_domains(domain,school_id) VALUES ('{domain}','{school_a}'),('{wrong_domain}','{school_b}');
+""")
+    api('/auth/register', body={'email': address, 'password': old_password}, status=202)
+    original = link(address, 'signup')
+    time.sleep(1.1)
+    assert api('/auth/resend', body={'email': address}, status=202) == {'verification_required': True}
+    resent = link(address, 'signup', original)
+    api('/auth/verify', body={'type': 'signup', 'token_hash': original}, status=401)
+    first = api('/auth/verify', body={'type': 'signup', 'token_hash': resent})
+    other = api('/auth/login', body={'email': address, 'password': old_password})
+    old_jwt = first['access_token']
+
+    known = api('/auth/password-reset', body={'email': address}, status=202)
+    unknown = api('/auth/password-reset', body={'email': f'missing@{domain}'}, status=202)
+    assert known == unknown == {'accepted': True}
+    recovery = {'type': 'recovery', 'token_hash': link(address, 'recovery'), 'password': reset_password}
+    api('/auth/verify', body=dict(recovery, password='weak'), status=422)
+    api('/auth/verify', body=dict(recovery, token_hash='invalid'), status=401)
+    reset = api('/auth/verify', body=recovery)
+    jwt = reset['access_token']
+    api('/auth/verify', body=recovery, status=401)
+    for session in (first, other):
+        api('/auth/refresh', body={'refresh_token': session['refresh_token']}, status=401)
+        api('/me/profile', 'GET', token=session['access_token'], status=401)
+    api('/auth/login', body={'email': address, 'password': old_password}, status=401)
+    api('/auth/login', body={'email': address, 'password': reset_password})
+    api('/me/profile', 'PUT', {'display_name': 'Synthetic Auth student', 'programme_id': programme,
+        'admission_year': 2026, 'show_section': False, 'show_residence': False}, jwt)
+
+    api('/auth/email-change', body={'email': new_address}, status=401)
+    api('/auth/email-change', body={'email': new_address}, token=old_jwt, status=401)
+    api('/auth/email-change', body={'email': 'student@outside.test'}, token=jwt, status=422, error='email_domain_not_allowed')
+    api('/auth/email-change', body={'email': f'student@{wrong_domain}'}, token=jwt, status=422, error='school_locked_to_email_domain')
+    api('/auth/email-change', body={'email': new_address}, token=jwt, status=202)
+    current = {'type': 'email_change', 'token_hash': link(address, 'email_change')}
+    updated = {'type': 'email_change', 'token_hash': link(new_address, 'email_change')}
+    assert api('/auth/verify', body=updated) == {'email_change_pending': True}
+    repeated = api('/auth/verify', body=updated, status=(200, 401))
+    assert repeated.get('email_change_pending') is True or repeated.get('error', {}).get('code') == 'unauthorized'
+    assert api('/me/profile', 'GET', token=jwt)['email'] == address
+    assert api('/auth/verify', body=current) == {'email_change_pending': False}
+    api('/auth/verify', body=current, status=401)
+    assert api('/me/profile', 'GET', token=jwt)['email'] == new_address
+    api('/auth/login', body={'email': address, 'password': reset_password}, status=401)
+
+    # Simulate an older sign-in without changing the signed access token or clock.
+    payload = jwt.split('.')[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+    session_id = str(uuid.UUID(claims['session_id']))
+    smoke.sql(f"UPDATE auth.sessions SET created_at=now()-interval '2 days' WHERE id='{session_id}';")
+    api('/auth/password', 'PATCH', {'password': final_password}, jwt, 403, 'reauthentication_required')
+    api('/auth/reauthenticate', token=jwt, status=202)
+    def code(body):
+        match = re.search(r'<strong>([0-9]{6,10})</strong>', body)
+        return match.group(1) if match else None
+    nonce = wait_for_mail(new_address, code)
+    wrong_nonce = str((int(nonce) + 1) % 10**len(nonce)).zfill(len(nonce))
+    api('/auth/password', 'PATCH', {'password': final_password, 'nonce': wrong_nonce}, jwt, 403, 'reauthentication_invalid')
+    api('/auth/password', 'PATCH', {'password': final_password, 'nonce': nonce}, jwt, 204)
+    api('/auth/login', body={'email': new_address, 'password': reset_password}, status=401)
+    api('/auth/login', body={'email': new_address, 'password': final_password})
+    print('PASS: signup resend, recovery and revocation, both inboxes, school and domain guards, and reauthentication via local Mailpit', flush=True)
+
+
+if __name__ == '__main__':
+    run()

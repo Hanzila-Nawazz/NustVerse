@@ -32,7 +32,7 @@ Build one image at a time and keep at least 2.5 GiB free for runtime storage wri
 
 ## Frontend developer handoff
 
-- Browse the API in [local Swagger](http://127.0.0.1:8000/api/docs) or use the [OpenAPI YAML](docs/api/openapi.yaml). The contract covers 114 canonical operations. Two server-only operations return 404 at Kong.
+- Browse the API in [local Swagger](http://127.0.0.1:8000/api/docs) or use the [OpenAPI YAML](docs/api/openapi.yaml). The contract covers 118 canonical operations. Two server-only operations return 404 at Kong.
 - Use the [API guide](docs/api/API_GUIDE.md) and import the [Postman collection](docs/api/NustVerse.postman_collection.json) for registration, profile onboarding, signed uploads, runtime settings and moderator review. Mailpit captures local confirmation messages at `http://127.0.0.1:8025`. The future client supplies the confirmation page and calls `POST /api/v1/auth/verify`.
 - Students see processing, review and publication states. Reviewers see content flags and scores in their queue. Administrators manage registration domains and typed settings, including content thresholds. A held submission needs approval or rejection. A published title or description edit returns through content screening and review.
 

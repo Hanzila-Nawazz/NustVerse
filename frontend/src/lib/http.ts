@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { after } from 'next/server';
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import * as auth from './auth';
@@ -18,10 +19,11 @@ export interface Dependencies {
   rateLimit: typeof redis.enforceRateLimit;
   invalidateActor: typeof redis.invalidateActor;
   auth: typeof supabase;
+  afterResponse: (work: () => Promise<void>) => void;
   config: () => Config;
   settings?: typeof getSettings;
 }
-export const dependencies: Dependencies = { db: { query: (text, values) => db.getPool().query(text, values) }, withTx: db.withTx, authenticate: auth.authenticate, rateLimit: redis.enforceRateLimit, invalidateActor: redis.invalidateActor, auth: supabase, config: getConfig, settings: getSettings };
+export const dependencies: Dependencies = { db: { query: (text, values) => db.getPool().query(text, values) }, withTx: db.withTx, authenticate: auth.authenticate, rateLimit: redis.enforceRateLimit, invalidateActor: redis.invalidateActor, auth: supabase, afterResponse: after, config: getConfig, settings: getSettings };
 export type RequestContext = { requestId: string; actor?: auth.Actor; signal: AbortSignal; deps: Dependencies; accessToken?: string; settings?: Settings };
 export function jsonResponse(value: unknown, status: number, requestId: string): Response {
   const headers = { 'X-Request-ID': requestId, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };

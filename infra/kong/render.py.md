@@ -24,3 +24,5 @@ If `KONG_STORAGE_HOST` is set, require a distinct `KONG_API_HOST`,
 Bind API routes and API plugins to the API host/service. The storage service forwards
 only object-key-shaped quarantine PUT, clean GET and corresponding preflight paths.
 Preserve Host and the request path for SigV4 and verify the MinIO upstream certificate.
+
+The exact password-reset POST route is public. The fallback allows method rejection, and the verified account actions use the JWT-protected route.

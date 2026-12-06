@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 114 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 118 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -26,7 +26,22 @@
       "type": "string"
     },
     {
+      "key": "new_email",
+      "value": "updated@example.test",
+      "type": "string"
+    },
+    {
       "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nonce",
       "value": "",
       "type": "string"
     },
@@ -209,7 +224,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); }"
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
                 ]
               }
             }
@@ -259,7 +274,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); }"
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
                 ]
               }
             }
@@ -334,7 +349,7 @@
                 }
               }
             },
-            "description": "AUTH3-4.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -342,7 +357,255 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); }"
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "One inbox has confirmed the email change",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "verify"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token_hash\": \"{{token_hash}}\",\n  \"type\": \"signup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"email_change_pending\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "verifyEmail (recovery)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verify"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"recovery\",\n  \"token_hash\": \"{{token_hash}}\",\n  \"password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "verifyEmail (email_change)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verify"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"email_change\",\n  \"token_hash\": \"{{token_hash}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "verifyEmail (invite)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verify"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"invite\",\n  \"token_hash\": \"{{token_hash}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "verifyEmail (magiclink)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verify"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"magiclink\",\n  \"token_hash\": \"{{token_hash}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }"
                 ]
               }
             }
@@ -384,7 +647,174 @@
                 }
               }
             },
-            "description": "AUTH3-4.  Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for an eligible pending signup. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "requestPasswordReset",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/password-reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password-reset"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. The callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "requestEmailChange",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/email-change",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email-change"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH1 AUTH3-4. Sends a confirmation to the current and new inboxes. The new address must use an active allowed domain and match the existing school or an override bound to that domain. Both confirmations are required before the address changes. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "requestReauthentication",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/reauthenticate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "reauthenticate"
+              ],
+              "query": []
+            },
+            "description": "AUTH2 SEC2. Sends a code to the current email for use as nonce in PATCH /auth/password. Requires an active verified session. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "changePassword",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH2 SEC2. Accepts a new password and, when required by Auth, the numeric nonce from POST /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the proof. Updates the password and revokes other sessions. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

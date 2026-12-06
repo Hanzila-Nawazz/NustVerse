@@ -9,7 +9,7 @@ See [endpoint inventory](ENDPOINTS.md) and [reconciliation/gaps](CONSISTENCY.md)
 Runtime identity access follows [the private Auth lookup migration](../supabase/migrations/20261206000400_add_runtime_auth_lookup.sql.md).
 
 ## Design review
-- [x] 114 HTTP method contracts, 106 route-handler files, all paths /api/v1.
+- [x] 118 HTTP method contracts, 110 route-handler files, all paths /api/v1.
 - [x] Go workspace only pkg + file-check-worker + notification-worker.
 - [x] Kong -> next-api:3000, private worker health/metrics only.
 - [x] SRS traceability, explicit wire DTOs, guards, errors, env vars, jobs and negative tests.
@@ -75,6 +75,10 @@ Runtime identity access follows [the private Auth lookup migration](../supabase/
 - [x] frontend/src/app/api/v1/auth/register/route.ts
 - [x] frontend/src/app/api/v1/auth/resend/route.ts
 - [x] frontend/src/app/api/v1/auth/verify/route.ts
+- [x] frontend/src/app/api/v1/auth/email-change/route.ts
+- [x] frontend/src/app/api/v1/auth/password-reset/route.ts
+- [x] frontend/src/app/api/v1/auth/reauthenticate/route.ts
+- [x] frontend/src/app/api/v1/auth/password/route.ts
 - [x] frontend/src/app/api/v1/catalogue/campuses/route.ts
 - [x] frontend/src/app/api/v1/catalogue/courses/[id]/route.ts
 - [x] frontend/src/app/api/v1/catalogue/courses/route.ts

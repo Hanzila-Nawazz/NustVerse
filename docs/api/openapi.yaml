@@ -176,7 +176,7 @@ paths:
                   type: string
                   minLength: 8
                   maxLength: 128
-                  pattern: "[A-Za-z]"
+                  pattern: ^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])
               required:
                 - email
                 - password
@@ -670,66 +670,129 @@ paths:
       tags:
         - auth
       summary: verifyEmail
-      description: "AUTH3-4.  Guard: Public. "
+      description: "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return
+        session tokens. Recovery requires password in the same request and returns the recovery session after updating
+        the password and revoking other sessions. For email_change, email_change_pending is true after the first
+        confirmation and false after both inboxes confirm. Guard: Public. "
       security: []
       requestBody:
         required: true
         content:
           application/json:
+            examples:
+              signup:
+                summary: Confirm email after signup
+                value:
+                  type: signup
+                  token_hash: synthetic-token-hash
+              recovery:
+                summary: Complete password recovery
+                value:
+                  type: recovery
+                  token_hash: synthetic-token-hash
+                  password: Synthetic123
+              email_change:
+                summary: Confirm from either inbox
+                value:
+                  type: email_change
+                  token_hash: synthetic-token-hash
+              invite:
+                summary: Verify a Supabase-issued invitation
+                value:
+                  type: invite
+                  token_hash: synthetic-token-hash
+              magiclink:
+                summary: Verify a Supabase-issued sign-in link
+                value:
+                  type: magiclink
+                  token_hash: synthetic-token-hash
             schema:
-              type: object
-              properties:
-                token_hash:
-                  type: string
-                  minLength: 1
-                  maxLength: 4096
-                type:
-                  type: string
-                  enum:
-                    - signup
-              required:
-                - token_hash
-                - type
-              additionalProperties: false
-            example:
-              token_hash: synthetic-token-hash
-              type: signup
+              oneOf:
+                - type: object
+                  properties:
+                    token_hash:
+                      type: string
+                      minLength: 1
+                      maxLength: 4096
+                    type:
+                      type: string
+                      enum:
+                        - signup
+                        - email_change
+                        - invite
+                        - magiclink
+                  required:
+                    - token_hash
+                    - type
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    token_hash:
+                      type: string
+                      minLength: 1
+                      maxLength: 4096
+                    type:
+                      type: string
+                      enum:
+                        - recovery
+                    password:
+                      type: string
+                      minLength: 8
+                      maxLength: 128
+                      pattern: ^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])
+                  required:
+                    - token_hash
+                    - type
+                    - password
+                  additionalProperties: false
       responses:
         "200":
           description: Success
           content:
             application/json:
+              examples:
+                synthetic:
+                  summary: One inbox has confirmed the email change
+                  value:
+                    email_change_pending: true
               schema:
-                type: object
-                properties:
-                  access_token:
-                    type: string
-                  refresh_token:
-                    type: string
-                  expires_in:
-                    type: number
-                    exclusiveMinimum: 0
-                  token_type:
-                    type: string
-                    enum:
-                      - bearer
-                  user:
-                    type: object
+                anyOf:
+                  - type: object
                     properties:
-                      id:
+                      access_token:
                         type: string
-                        format: uuid
-                      email_verified:
+                      refresh_token:
+                        type: string
+                      expires_in:
+                        type: number
+                        exclusiveMinimum: 0
+                      token_type:
+                        type: string
+                        enum:
+                          - bearer
+                      user:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          email_verified:
+                            type: boolean
+                        required:
+                          - id
+                          - email_verified
+                    required:
+                      - access_token
+                      - refresh_token
+                      - expires_in
+                      - token_type
+                      - user
+                  - type: object
+                    properties:
+                      email_change_pending:
                         type: boolean
                     required:
-                      - id
-                      - email_verified
-                required:
-                  - access_token
-                  - refresh_token
-                  - expires_in
-                  - token_type
-                  - user
+                      - email_change_pending
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -818,7 +881,8 @@ paths:
       tags:
         - auth
       summary: resendVerification
-      description: "AUTH3-4.  Guard: Public. "
+      description: "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for
+        an eligible pending signup. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -850,6 +914,474 @@ paths:
                       - true
                 required:
                   - verification_required
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/auth/password-reset:
+    post:
+      operationId: requestPasswordReset
+      tags:
+        - auth
+      summary: requestPasswordReset
+      description: "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. The callback
+        uses type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard: Public. "
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+              required:
+                - email
+              additionalProperties: false
+            example:
+              email: student@example.test
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - accepted
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/auth/email-change:
+    post:
+      operationId: requestEmailChange
+      tags:
+        - auth
+      summary: requestEmailChange
+      description: "AUTH1 AUTH3-4. Sends a confirmation to the current and new inboxes. The new address must use an active
+        allowed domain and match the existing school or an override bound to that domain. Both confirmations are
+        required before the address changes. Guard: Verified. Verified email and active account. Complete profile is not
+        required."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+              required:
+                - email
+              additionalProperties: false
+            example:
+              email: updated@example.test
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verification_required:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - verification_required
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/auth/reauthenticate:
+    post:
+      operationId: requestReauthentication
+      tags:
+        - auth
+      summary: requestReauthentication
+      description: "AUTH2 SEC2. Sends a code to the current email for use as nonce in PATCH /auth/password. Requires an active
+        verified session. Guard: Verified. Verified email and active account. Complete profile is not required."
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verification_required:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - verification_required
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/auth/password:
+    patch:
+      operationId: changePassword
+      tags:
+        - auth
+      summary: changePassword
+      description: "AUTH2 SEC2. Accepts a new password and, when required by Auth, the numeric nonce from POST
+        /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the
+        proof. Updates the password and revokes other sessions. Guard: Verified. Verified email and active account.
+        Complete profile is not required."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  pattern: ^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])
+                nonce:
+                  type: string
+                  pattern: ^\d{6,10}$
+              required:
+                - password
+              additionalProperties: false
+            example:
+              password: Updated123
+      responses:
+        "204":
+          description: Success
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:

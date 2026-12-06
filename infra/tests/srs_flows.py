@@ -18,6 +18,7 @@ from urllib.request import Request
 import uuid
 
 import smoke
+from auth_flows import run as auth_email_flows
 from file_fixtures import documents, infected_archive, marked_png, pdf
 
 
@@ -134,19 +135,18 @@ class Flows:
     def gateway_contracts(self):
         protected = 0
         for path, methods in self.spec['paths'].items():
-            if path.startswith('/api/v1/auth/') or path in ['/api/v1/healthz', '/api/v1/readyz', '/api/v1/openapi.json', '/api/v1/docs']:
+            if path in ['/api/v1/readyz', '/api/v1/auth/hooks/before-user-created']:
                 continue
             concrete = re.sub(r'\{[^}]+\}', smoke.CATALOGUE, path)
-            for method in methods:
-                if method in ['get', 'post', 'put', 'patch', 'delete']:
+            for method, operation in methods.items():
+                if method in ['get', 'post', 'put', 'patch', 'delete'] and operation.get('security'):
                     self.request(concrete, method.upper(), expected=401)
                     protected += 1
-        self.request('/api/v1/auth/logout', 'POST', expected=401)
         self.request('/api/v1/auth/login', 'GET', expected=405)
         self.request('/prefix/api/v1/auth/login', 'POST', expected=404)
         for bucket in ['quarantine', 'resources']:
             self.request('/' + bucket + '/unknown', base='http://127.0.0.1:9000', expected=403)
-        print(f'PASS SEC: {protected + 1} gateway bearer denials and private storage', flush=True)
+        print(f'PASS SEC: {protected} gateway bearer denials and private storage', flush=True)
 
     def auth_and_catalogue(self):
         smoke.assert_stack_healthy()
@@ -722,6 +722,8 @@ def main():
         return
     flows.gateway_contracts()
     flows.auth_and_catalogue()
+    with flows.temporary_settings({'rate.auth': 60}):
+        auth_email_flows()
     flows.catalogue_sharing()
     flows.support_and_requests()
     flows.contributions_and_search()

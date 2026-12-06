@@ -56,8 +56,12 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | login | POST | /api/v1/auth/login | Public | {email,password} | 200 SessionTokens | AUTH2-4 | none |
 | refreshSession | POST | /api/v1/auth/refresh | Public | {refresh_token} | 200 SessionTokens | AUTH3-4 | none |
 | logout | POST | /api/v1/auth/logout | Token | none | 204 | AUTH3-4 | none |
-| verifyEmail | POST | /api/v1/auth/verify | Public | {token_hash,type:"signup"} | 200 SessionTokens | AUTH3-4 | none |
+| verifyEmail | POST | /api/v1/auth/verify | Public | {token_hash,type,password?} | 200 SessionTokens or {email_change_pending} | AUTH3-4 | none |
 | resendVerification | POST | /api/v1/auth/resend | Public | {email} | 202 {verification_required:true} | AUTH3-4 | none |
+| requestPasswordReset | POST | /api/v1/auth/password-reset | Public | {email} | 202 {accepted:true} | AUTH2-4 | none |
+| requestEmailChange | POST | /api/v1/auth/email-change | Verified | {email} | 202 {verification_required:true} | AUTH1 AUTH3-4 | none |
+| requestReauthentication | POST | /api/v1/auth/reauthenticate | Verified | none | 202 {verification_required:true} | AUTH2 SEC2 | none |
+| changePassword | PATCH | /api/v1/auth/password | Verified | {password,nonce?} | 204 | AUTH2 SEC2 | none |
 | beforeUserCreated | POST | /api/v1/auth/hooks/before-user-created | Hook | Supabase {user:{id,email},metadata?:object} | 200 {} or HookError | AUTH1 SEC6-8 | none |
 | getMyProfile | GET | /api/v1/me/profile | Token | none | 200 MyProfile | PROF1-6 AUTH5 | none |
 | upsertMyProfile | PUT | /api/v1/me/profile | Verified | UpsertProfileInput | 200 MyProfile | PROF1-6 AUTH5 | none |
@@ -192,7 +196,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 114-method inventory.
+Next business route targets and do not add any public application method to the 118-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

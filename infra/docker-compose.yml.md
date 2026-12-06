@@ -68,3 +68,5 @@ The gateway receives KONG_API_IP_CEILING and Auth receives AUTH_PROVIDER_OTP_MAX
 ## Content checks
 
 Run content-check-worker on the private network using the worker Dockerfile. Wait for migrate, MinIO bootstrap and NATS. Use the dedicated PostgreSQL function-only account and clean-bucket read-only MinIO account. Do not publish worker ports.
+
+Local GoTrue uses secure double-confirmation email changes, secure password changes, and loopback templates for confirmation, recovery, email change, and reauthentication.

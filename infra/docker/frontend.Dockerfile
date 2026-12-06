@@ -2,7 +2,7 @@
 FROM node:24.22.3-alpine AS deps
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund && npm cache clean --force
+RUN SCARF_ANALYTICS=false npm ci --no-audit --no-fund && npm cache clean --force
 
 FROM deps AS builder
 WORKDIR /app

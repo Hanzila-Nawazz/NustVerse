@@ -33,3 +33,5 @@ Fetch the cached settings snapshot before applying the public or authenticated r
 Live GoTrue correction: a signature-validated domain policy denial returns HTTP200 with HookError.error.
 http_code403; GoTrue converts it to a rejected signup. Transport403 produced unexpected_failure500.
 Signature/configuration failures retain their non-2xx status. OpenAPI200 documents both {} and HookError.
+
+Public resend and recovery deliveries use the injected Next after-response scheduler. Validate input and enforce the app settings rate bucket before scheduling.

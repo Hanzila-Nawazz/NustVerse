@@ -32,11 +32,11 @@ function sample(s: Shape, key = ''): unknown {
   if (s.format === 'uuid') return uuid;
   return 'Synthetic example';
 }
-const replacements: Record<string,string> = {email:'student@example.test',password:'Synthetic123',refresh_token:'synthetic-refresh-token',token_hash:'synthetic-token-hash'};
+const replacements: Record<string,string> = {email:'student@example.test',new_email:'updated@example.test',password:'Synthetic123',new_password:'Updated123',nonce:'123456',refresh_token:'synthetic-refresh-token',token_hash:'synthetic-token-hash'};
 function resolve(value: unknown): unknown { return JSON.parse(JSON.stringify(value).replace(/\{\{(\w+)\}\}/g,(_,k)=>replacements[k] ?? uuid)); }
 function artifacts() {
   const document = getOpenApiDocument();
-  const variables = new Map<string,string>([['base_url','http://127.0.0.1:8000'],['access_token',''],['refresh_token',''],['email','student@example.test'],['password',''],['token_hash','']]);
+  const variables = new Map<string,string>([['base_url','http://127.0.0.1:8000'],['access_token',''],['refresh_token',''],['email','student@example.test'],['new_email','updated@example.test'],['password',''],['new_password',''],['nonce',''],['token_hash','']]);
   const groups = new Map<string,unknown[]>();
   for (const endpoint of endpoints) {
     const op = document.paths![endpoint.path]![endpoint.method.toLowerCase() as 'get']!;
@@ -52,6 +52,8 @@ function artifacts() {
     if (endpoint.operationId === 'createRevision') body = {content_kind:'link',link_url:values.link_url,confirm_sharing_rights:true};
     if (endpoint.operationId === 'createDraft') body = {title:values.title,offering_id:uuid,resource_type_id:uuid,tag_ids:[]};
     if (endpoint.operationId === 'beforeUserCreated') body = {user:{id:uuid,email:values.email}};
+    if (endpoint.operationId === 'requestEmailChange') body = {email:'{{new_email}}'};
+    if (endpoint.operationId === 'changePassword') body = {password:'{{new_password}}'};
     if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); if (!media!.examples) media!.example = resolve(body); }
     for (const example of Object.values(media?.examples ?? {})) {
       if ('value' in example) expect(operationSchema.body.safeParse(example.value).success, `${endpoint.operationId} named example`).toBe(true);
@@ -72,7 +74,7 @@ function artifacts() {
       ...(body?{body:{mode:'raw',raw:JSON.stringify(body,null,2),options:{raw:{language:'json'}}}}:{}),
       description:`${op.description}\nSuccess: ${endpoint.status}. ${privateRoute?'Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client.':'Replace UUID variables with records from your local database. See API_GUIDE.md.'}`,
     };
-    const event = ['login','verifyEmail','refreshSession'].includes(endpoint.operationId)?[{listen:'test',script:{type:'text/javascript',exec:[`if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); }`]}}]:[];
+    const event = ['login','verifyEmail','refreshSession'].includes(endpoint.operationId)?[{listen:'test',script:{type:'text/javascript',exec:[`if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }`]}}]:[];
     const group=privateRoute?'Private server operations':endpoint.path.split('/')[3];
     if(!groups.has(group))groups.set(group,[]);
     const serverResponse = op.responses?.[endpoint.status];
@@ -88,6 +90,14 @@ function artifacts() {
       }];
     });
     groups.get(group)!.push({name:endpoint.operationId,request,event,response});
+    if (endpoint.operationId === 'verifyEmail') {
+      for (const type of ['recovery','email_change','invite','magiclink']) {
+        const callback = {type,token_hash:'{{token_hash}}',...(type === 'recovery' ? {password:'{{new_password}}'} : {})};
+        expect(operationSchema.body.safeParse(resolve(callback)).success).toBe(true);
+        const example = {...request,body:{...request.body,raw:JSON.stringify(callback,null,2)}};
+        groups.get(group)!.push({name:`verifyEmail (${type})`,request:example,event,response:[]});
+      }
+    }
   }
   groups.get('docs')!.push({name:'Swagger short alias',request:{method:'GET',auth:{type:'noauth'},url:'{{base_url}}/api/docs'},response:[]});
   for (const key of ['webhook_id','webhook_timestamp','webhook_signature','upload_url']) variables.set(key,'');
@@ -110,6 +120,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(116);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(124);
   });
 });

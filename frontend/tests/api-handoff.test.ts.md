@@ -17,6 +17,6 @@ Validate every named Swagger body example against the runtime schema; do not emi
 examples on a media object. Preserve the canonical requests and validate the served school contract
 in standalone smoke, including private profile fields and the shared live OpenAPI URL in Swagger.
 
-The current inventory has 116 collection requests (114 canonical operations, Swagger alias and
+The current inventory has 124 collection requests (118 canonical operations, four additional Auth callbacks, Swagger alias and
 direct PUT). Use the OpenAPI daily quota example for the Postman PATCH, and save named successful
 settings and queue responses in Postman. Validate those responses with the runtime output schemas.

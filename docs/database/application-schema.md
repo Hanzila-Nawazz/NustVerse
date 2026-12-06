@@ -22,6 +22,7 @@ The local database holds the academic catalogue and the records that support the
 | 20261206000200 | Content moderation jobs and revision scores |
 | 20261206000300 | Private Supabase signup hook |
 | 20261206000400 | Private runtime Auth lookup and active-student check |
+| 20261206000500 | Auth email-change policy and active-session lookup |
 
 ## How the records connect
 
@@ -44,7 +45,7 @@ For missing course, instructor, term or resource type options, `app_private.requ
 Support and catalogue review helpers write decisions and their audit entries together. A declined catalogue request or a resource rejection or change request requires a reason. Existing moderation and automatic hiding flows also write to the audit log. Future administrative role, suspension and catalogue write endpoints must record their actions in the same transaction. Keep routine draft edits, searches and bookmarks out of the audit log.
 
 - All application tables remain closed to the browser API and the ordinary Supabase application roles. The Next API must verify JWTs and bind each operation to the verified actor. Decide the backend connection role and narrow privileges before exposing endpoints. Database-owner test calls are useful for local SQL verification.
-- Allowed domains are checked by a database helper. Supabase Auth signup integration, including activating domain and email verification rules, remains pending. Passwords stay in Supabase Auth.
+- A database helper checks allowed signup domains, and migration `20261206000500` rechecks the target domain and school lock when Auth writes a pending email change or adopts the new address. Supabase Auth owns passwords, verification and session revocation.
 - The Next API and workers still need implementations for file checks, equivalent-file resolution, signed URLs, request intake, admin removal and audit, event relay, notification delivery, and API authorization. The download records count issued download URLs. Already issued URLs remain subject to their short expiry.
 - Defaults are September academic rollover, Year 4 before Senior in five-year programmes, and a 15-new-resource daily quota in Pakistan time. Drafts and replacement revisions do not consume quota. Moderator authority follows linked programme courses. Batch is stored on appointments and does not limit which uploaded papers a moderator can see. Confirm this interpretation and the defaults before backend rollout.
 - Search ranking boosts use initial weights in SQL. Local concurrency checks passed for submission retries, duplicate hash claims, and reports. Representative search load testing remains pending. No-result logging can be enabled by the backend after deciding which queries to retain.

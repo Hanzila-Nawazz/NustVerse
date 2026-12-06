@@ -11,3 +11,5 @@ SRS mapping: ENDPOINTS IDs for every covered operation, SEC1-8, REL3 and MNT1-3 
 
 ## API core phase clarification
 Current unit scenarios cover profile onboarding/privacy, active hierarchy, batch helper dispatch, own support requests, parameterized catalogue reads and two-stage review. Other resource/moderation/notification workflow scenarios remain future-phase requirements.
+
+Verify uniform acceptance before email delivery, policy preflight before provider update, failure redaction, and password update only after a valid recovery proof.

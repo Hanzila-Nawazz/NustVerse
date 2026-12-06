@@ -14,9 +14,9 @@ The backend is API only. A separate client consumes Next.js through Kong. NATS J
 | Local confirmation mailbox | `http://127.0.0.1:8025` |
 | Signed object URLs | `http://127.0.0.1:9000/...` |
 
-[openapi.yaml](openapi.yaml) covers all 114 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. For the AKS target, set the same collection variable to the HTTPS API origin. Signed URLs use a separate HTTPS files origin. See the [AKS runbook](../deploy/AZURE_AKS.md).
+[openapi.yaml](openapi.yaml) covers all 118 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. For the AKS target, set the same collection variable to the HTTPS API origin. Signed URLs use a separate HTTPS files origin. See the [AKS runbook](../deploy/AZURE_AKS.md).
 
-Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, a direct signed PUT example, and saved synthetic settings and reviewer queue responses. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
+Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, a direct signed PUT example, additional Auth callback examples, and saved synthetic settings and reviewer queue responses. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
 
 Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthetic account on an active allowed domain, and set `password` locally (8-128 characters, including a letter and digit). Credentials and token variables ship empty. Set `id`, `revisionId`, `fileId`, `programmeId`, `schoolId`, `aliasId` and body UUIDs from actual local responses for the operation you are testing. Synthetic UUIDs illustrate shape; use records from your local catalogue rather than assuming those IDs exist. Optional query parameters are disabled initially. DELETE requests for administrative unlink/revoke/removal operations can require a JSON reason body.
 
@@ -25,8 +25,8 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
 1. `GET /auth/allowed-domains` returns active exact domains. The local smoke suite provisions synthetic fixtures; do not use real student data. A domain school mapping constrains profile programme selection after email verification; it never grants roles.
 2. `POST /auth/register` with `{"email":"student@example.test","password":"<local password>"}` returns `202 {"verification_required":true}`. Duplicate signup deliberately has the same accepted response. Disallowed domains return 422. Registration does not return a session.
 3. Open the confirmation message in Mailpit. The link targets `AUTH_CONFIRM_REDIRECT_URL` (default future client `http://127.0.0.1:3001/verify`) with `token_hash` and `type=signup`. No client page is included. Copy the hash into Postman's `token_hash`, then `POST /auth/verify` with `{"token_hash":"{{token_hash}}","type":"signup"}`. Confirmation expires after 24 hours by default. `POST /auth/resend` requests another message without revealing account existence.
-4. Verify, login and refresh return `access_token`, `refresh_token`, `expires_in`, `token_type:"bearer"` and `user:{id,email_verified}`. Their Postman test scripts save both tokens only after HTTP 200. Use `POST /auth/login` for subsequent password login and `POST /auth/refresh` with the latest refresh token. Refresh replaces both saved tokens. Keep real credentials out of shared exports and source control.
-5. Send `Authorization: Bearer <access_token>` to protected API calls. Sessions are explicit JSON tokens, not application cookies. The client should refresh before expiration using `expires_in` and handle refresh failure by signing in again. `POST /auth/logout` returns 204 and revokes the current refresh session. An issued access JWT may remain valid until expiry; clear client tokens on logout.
+4. Successful signup verification, login and refresh return `access_token`, `refresh_token`, `expires_in`, `token_type:"bearer"` and `user:{id,email_verified}`. Postman saves the tokens on HTTP 200 when the response includes both tokens. Use `POST /auth/login` for subsequent password login and `POST /auth/refresh` with the latest refresh token. Refresh replaces both saved tokens. Keep real credentials out of shared exports and source control.
+5. Send `Authorization: Bearer <access_token>` to protected API calls. The API uses explicit bearer tokens. The client should refresh before expiration using `expires_in` and handle refresh failure by signing in again. `POST /auth/logout` returns 204 and revokes the current session. The API rejects its access token after revocation. Clear client tokens on logout.
 6. `GET /me/profile` works before profile completion. Fetch `/catalogue/campuses`, `/catalogue/schools?campus_id=...` and `/catalogue/programmes?school_id=...` using the verified token. `PUT /me/profile` with display name, programme UUID, admission year and both visibility booleans completes onboarding. Campus and school derive from the programme. Use the school constraints below to select the programme. Do not send roles, school/campus IDs or password fields.
 
 ```json
@@ -38,6 +38,21 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
   "show_residence": false
 }
 ```
+
+## Account email and password
+
+The client callback is `/verify?token_hash=…&type=…`. Let the user confirm the action before sending the hash, so automated email previews can open the page safely. Keep hashes and codes out of logs, analytics, and shared Postman exports. Invalid, expired, and consumed verification links return `401 unauthorized`.
+
+| Action | API and client behavior |
+| --- | --- |
+| Resend signup confirmation | `POST /auth/resend` with `{email}`. The generic `202 {"verification_required":true}` is sent before delivery is attempted. Open the latest link and submit type `signup`. |
+| Request and complete a password reset | `POST /auth/password-reset` with `{email}`. A valid request that passes the API rate limit returns `202 {"accepted":true}` for any address, before delivery is attempted. On the callback, collect a new password and send `{token_hash,type:"recovery",password}` to `POST /auth/verify`. Use 8 to 128 characters with at least one letter and digit. The response contains the recovery session after the password changes. Supabase revokes other sessions and their access and refresh tokens stop working at the API. If verification consumed a link before a failed update, request a fresh link. |
+| Change email address | With a verified bearer session, `POST /auth/email-change` with `{email}` returns 202. The destination must belong to an active allowed domain. A mapped domain must match the existing programme school or have an approved override for that exact domain and school. The API returns `422 email_domain_not_allowed` or `422 school_locked_to_email_domain` for a failed preflight. Submit each inbox link using `{token_hash,type:"email_change"}`. HTTP 200 with `email_change_pending:true` means one confirmation remains. When it is false, reload `GET /me/profile` to see the new address. Either inbox can confirm first. |
+| Change password while signed in | `PATCH /auth/password` accepts `{password,nonce?}` and returns 204. A recent verified session can change the password immediately. If Auth returns `403 reauthentication_required`, send `POST /auth/reauthenticate` with the same bearer token and an empty body, then retry the password change with the emailed code as a string in `nonce`. An invalid code returns `403 reauthentication_invalid`. In Postman, fill `new_password` first. When requested, set the local `nonce` variable and add `"nonce":"{{nonce}}"` to the request. |
+
+`POST /auth/verify` also accepts `invite` and `magiclink` callbacks when Supabase issued the link. They return ordinary session tokens. The API has no invite or magic-link issuance endpoint. Administrators grant roles to existing accounts through the audited role API. Supabase uses the same proof family for magic links and recovery. The client follows the callback type and submits a new password only for a recovery link.
+
+Public email requests return a generic acceptance even when the provider suppresses delivery. API validation and rate limits still apply. Consult the email provider configuration if delivery repeatedly fails.
 
 ## Domain school lock and school-change requests
 
@@ -168,7 +183,7 @@ Next uses Redis for the following per-minute business limits. These defaults are
 
 | Traffic | Default Next limit |
 | --- | --- |
-| Public Auth mutations and logout | 10 per IP |
+| Auth mutations, including verified account changes | 10 per IP |
 | Public catalogue hints | 120 per IP |
 | Authenticated requests | 120 per actor in the actor's highest role bucket |
 | Search and suggestions | 60 per actor, in addition to the role bucket |
@@ -199,6 +214,10 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/auth/logout` | logout | Token | AUTH3-4 |
 | POST | `/api/v1/auth/verify` | verifyEmail | Public | AUTH3-4 |
 | POST | `/api/v1/auth/resend` | resendVerification | Public | AUTH3-4 |
+| POST | `/api/v1/auth/password-reset` | requestPasswordReset | Public | AUTH2-4 |
+| POST | `/api/v1/auth/email-change` | requestEmailChange | Verified | AUTH1 AUTH3-4 |
+| POST | `/api/v1/auth/reauthenticate` | requestReauthentication | Verified | AUTH2 SEC2 |
+| PATCH | `/api/v1/auth/password` | changePassword | Verified | AUTH2 SEC2 |
 | POST | `/api/v1/auth/hooks/before-user-created` | beforeUserCreated | Hook | AUTH1 SEC6-8 |
 | GET | `/api/v1/me/profile` | getMyProfile | Token | PROF1-6 AUTH5 |
 | PUT | `/api/v1/me/profile` | upsertMyProfile | Verified | PROF1-6 AUTH5 |

@@ -10,7 +10,7 @@ vi.mock('@/lib/db',()=>({getPool:vi.fn()}));
 beforeEach(()=>{ for(const [k,v] of Object.entries(env)) vi.stubEnv(k,v);resetConfigForTest();vi.mocked(getPool).mockReturnValue({query:vi.fn(async()=>result([actorRow()]))} as unknown as ReturnType<typeof getPool>); });
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();resetConfigForTest();});
 async function jwt(claims: Record<string,unknown> = {},secret=env.SUPABASE_JWT_SECRET) {
-  return new SignJWT({...claims}).setProtectedHeader({alg:'HS256'}).setSubject(typeof claims.sub==='string'?claims.sub:id).setIssuer(typeof claims.iss==='string'?claims.iss:env.SUPABASE_JWT_ISSUER).setAudience(typeof claims.aud==='string'?claims.aud:'authenticated').setIssuedAt().setExpirationTime(typeof claims.exp==='number'?claims.exp:'5m').sign(new TextEncoder().encode(secret));
+  return new SignJWT({session_id:otherId,...claims}).setProtectedHeader({alg:'HS256'}).setSubject(typeof claims.sub==='string'?claims.sub:id).setIssuer(typeof claims.iss==='string'?claims.iss:env.SUPABASE_JWT_ISSUER).setAudience(typeof claims.aud==='string'?claims.aud:'authenticated').setIssuedAt().setExpirationTime(typeof claims.exp==='number'?claims.exp:'5m').sign(new TextEncoder().encode(secret));
 }
 const request=(token:string)=>new Request('http://local',{headers:{authorization:`Bearer ${token}`}});
 describe('JWT and platform authorization',()=>{
@@ -19,7 +19,7 @@ describe('JWT and platform authorization',()=>{
     expect(a.roles).toEqual(['student']);
     await expect(authorize(a,'Admin')).rejects.toMatchObject({status:403});
   });
-  it.each([{exp:1},{iss:'https://wrong.test'},{aud:'wrong'},{nbf:Math.floor(Date.now()/1000)+600},{sub:'bad'}])('rejects invalid claims %j',async claims=>{
+  it.each([{exp:1},{iss:'https://wrong.test'},{aud:'wrong'},{nbf:Math.floor(Date.now()/1000)+600},{sub:'bad'},{session_id:'bad'}])('rejects invalid claims %j',async claims=>{
     await expect(authenticate(request(await jwt(claims)))).rejects.toMatchObject({status:401});
   });
   it('rejects tampering, absent bearer and unknown subjects',async()=>{
@@ -59,7 +59,7 @@ describe('JWT and platform authorization',()=>{
     const jwk2={...await exportJWK(second.publicKey),kid:'second',alg:'ES256',use:'sig'};
     vi.stubEnv('SUPABASE_JWKS_URL','http://127.0.0.1:9999/jwks');resetConfigForTest();
     const fetcher=vi.fn<typeof fetch>(async()=>Response.json({keys:[jwk1]}));vi.stubGlobal('fetch',fetcher);
-    const sign=(key:typeof first.privateKey,kid:string)=>new SignJWT({}).setProtectedHeader({alg:'ES256',kid}).setSubject(id).setIssuer(env.SUPABASE_JWT_ISSUER).setAudience('authenticated').setIssuedAt().setExpirationTime('5m').sign(key);
+    const sign=(key:typeof first.privateKey,kid:string)=>new SignJWT({session_id:otherId}).setProtectedHeader({alg:'ES256',kid}).setSubject(id).setIssuer(env.SUPABASE_JWT_ISSUER).setAudience('authenticated').setIssuedAt().setExpirationTime('5m').sign(key);
     expect((await authenticate(request(await sign(first.privateKey,'first')))).id).toBe(id);
     fetcher.mockImplementation(async()=>Response.json({keys:[jwk2]}));
     vi.useFakeTimers();vi.setSystemTime(new Date(Date.now()+1100));
@@ -85,9 +85,42 @@ describe('Supabase boundary and signed hook',()=>{
     expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({verification_required:true});
     fetcher.mockImplementation(async()=>Response.json({error_code:'user_already_exists',msg:'private'},{status:422}));
     expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({verification_required:true});
-    expect(await supabase.resend({email:'a@example.test'})).toEqual({verification_required:true});
+    await expect(supabase.resend({email:'a@example.test'})).resolves.toBeUndefined();
     fetcher.mockImplementation(async()=>Response.json(authResponse()));
     await expect(supabase.register({email:'a@example.test',password:'synthetic1'})).rejects.toMatchObject({status:503});
+  });
+  it.each(['recovery','invite','magiclink'] as const)('passes the provider %s type without changing the proof',async type=>{
+    const fetcher=vi.fn<typeof fetch>(async()=>Response.json(authResponse()));vi.stubGlobal('fetch',fetcher);
+    expect(await supabase.verifyEmail({token_hash:'synthetic-hash',type})).toEqual(session);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({token_hash:'synthetic-hash',type});
+  });
+  it('distinguishes first and final email-change confirmations',async()=>{
+    const fetcher=vi.fn<typeof fetch>(async()=>Response.json({msg:'Confirm from the other inbox'}));vi.stubGlobal('fetch',fetcher);
+    const input={token_hash:'synthetic-hash',type:'email_change'} as const;
+    expect(await supabase.verifyEmail(input)).toEqual({email_change_pending:true});
+    fetcher.mockImplementation(async()=>Response.json(authResponse()));
+    expect(await supabase.verifyEmail(input)).toEqual({email_change_pending:false});
+  });
+  it('uses the fixed redirect, caller JWT and documented Auth methods',async()=>{
+    const fetcher=vi.fn<typeof fetch>(async()=>Response.json({}));vi.stubGlobal('fetch',fetcher);
+    await supabase.requestPasswordReset('a@example.test');
+    await supabase.requestEmailChange('caller','new@example.test');
+    await supabase.requestReauthentication('caller');
+    await supabase.changePassword('caller',{password:'updated123',nonce:'012345'});
+    const calls=fetcher.mock.calls.map(([url,init])=>({url:new URL(String(url)),init}));
+    expect(calls.map(({url,init})=>[url.pathname,init?.method])).toEqual([['/auth/v1/recover','POST'],['/auth/v1/user','PUT'],['/auth/v1/reauthenticate','GET'],['/auth/v1/user','PUT']]);
+    expect(calls.slice(0,2).map(({url})=>url.searchParams.get('redirect_to'))).toEqual(Array(2).fill(env.AUTH_CONFIRM_REDIRECT_URL));
+    expect(calls.slice(1).map(({init})=>new Headers(init?.headers).get('authorization'))).toEqual(Array(3).fill('Bearer caller'));
+    expect(JSON.parse(String(calls[3].init?.body))).toEqual({password:'updated123',nonce:'012345'});
+  });
+  it.each([
+    ['reauthentication_needed',403,'reauthentication_required'],
+    ['reauthentication_not_valid',403,'reauthentication_invalid'],
+    ['same_password',422,'validation_error'],
+    ['email_exists',409,'email_unavailable'],
+  ])('maps Auth account errors %s',async(providerCode,status,code)=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({error_code:providerCode,msg:'private'},{status:400})));
+    await expect(supabase.changePassword('caller',{password:'updated123'})).rejects.toMatchObject({status,code});
   });
   it.each([400,401,422,429,500])('sanitizes Auth status %i',async status=>{
     vi.stubGlobal('fetch',vi.fn(async()=>Response.json({code:'invalid_credentials',msg:'secret-email'},{status})));

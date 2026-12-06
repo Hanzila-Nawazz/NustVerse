@@ -10,6 +10,9 @@ configMapGenerator:
     files:
       - nginx.conf
       - confirmation.html
+      - recovery.html
+      - email-change.html
+      - reauthentication.html
 patches:
   - path: settings.yml
   - target:

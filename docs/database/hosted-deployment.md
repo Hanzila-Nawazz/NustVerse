@@ -7,7 +7,7 @@ The project owner has completed the initial private deployment and confirmed the
 ## 1. Prepare the exact database release
 
 1. Agree on the owner, team organization, project name, environment, budget, and region. Choose a region close to the planned backend and compatible with the team's data location requirements. Use a separate project for staging and production when both are needed.
-2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. At this checkpoint that migration is `20261125001200`.
+2. Start Docker Desktop. Run the checks from the branch you intend to release. Record the branch and last migration in the team handoff. For the AKS release, apply migrations through `20261206000500`.
 
    ```powershell
    git status --short --branch
@@ -37,6 +37,8 @@ Replace `YOUR_PROJECT_REF` with the value from the selected dashboard project. C
 
 If a migration fails, record its version and sanitized error, recheck history, repair the cause and preview again. Applied SQL stays in Git as written. Use a follow-up migration for a schema correction. Plan a restore with the project owner if a failure requires it. [Supabase migration deployment guide](https://supabase.com/docs/guides/deployment/database-migrations)
 
+The historical `GRANT USAGE ON SCHEMA auth` in `20261129000100` can emit `no privileges were granted for "auth"`. The platform owns that schema. Preserve the applied migration history and reuse the four runtime roles. Future role provisioning should check `pg_roles` before creating a role, since PostgreSQL roles are cluster-wide. Migration `20261206000400` changes only application-owned functions. The API and notification worker use `app_private.auth_user(uuid)` even where the older Auth schema grant succeeded. Apply the migration before starting either updated service.
+
 ## 3. Verify the hosted schema and access
 
 1. In **Table Editor**, choose the `public` schema and inspect representative tables such as `courses`, `profiles`, `resources`, `support_requests`, `catalogue_requests` and `audit_log`. At migration `20261125001200` there should be **42 app tables**, with `support_requests` present and `batch_change_requests` absent.
@@ -51,19 +53,25 @@ If a migration fails, record its version and sanitized error, recheck history, r
           has_table_privilege(rolname, 'public.resources', 'SELECT') AS can_read_resources,
           has_table_privilege(rolname, 'public.profiles', 'UPDATE') AS can_update_profiles
    FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role');
+   SELECT rolname,
+          has_schema_privilege(rolname, 'auth', 'USAGE') AS direct_auth_usage,
+          has_function_privilege(rolname, 'app_private.auth_user(uuid)', 'EXECUTE') AS can_lookup_identity
+   FROM pg_roles WHERE rolname IN (
+       'nustverse_api', 'nustverse_notification', 'nustverse_scanner', 'nustverse_content_check'
+   );
    ```
 
-   Expected results are all migration versions recorded, 42 tables, the new support table only, `pg_trgm` installed, and false for both privilege columns for all three roles at the current checkpoint. The dashboard owner can inspect the data while ordinary API roles remain closed.
-3. Record the project reference, region, PostgreSQL major, latest migration version, verified table count and access result in the handoff. Keep screenshots free of connection strings and credentials. At this point the hosted database is online for private inspection.
+   Expect all reviewed migration versions, the renamed support table, `pg_trgm`, and false privilege checks for all three roles. The local migration test reports 44 public tables through `20261206000400`. Compare hosted counts after accounting for any project-specific tables. The dashboard owner can inspect the data while ordinary API roles remain closed.
+3. Expect lookup execution only for the API and notification roles. Direct Auth usage can be false for all four roles on hosted Supabase. Smoke-test profile loading and delivery with their runtime connections after releasing the updated services. Record the project reference, region, PostgreSQL major, latest migration version, verified table count and access result in the handoff. Keep screenshots free of connection strings and credentials. At this point the hosted database is online for private inspection.
 
 ## 4. Configure the project before opening the app to students
 
 - **Reference data.** Load team-approved campuses, schools, programmes, courses, resource types and institutional email domains. Version shared reference data through a reviewed migration or a documented idempotent import. The local tests use fictional students and must stay out of the hosted database.
-- **Auth URLs and email.** Set the production site URL and exact callback URLs for that environment. Configure and verify a custom SMTP sender for real email delivery. Set the agreed email confirmation, password and verification-link expiry policies from AUTH1–5. Verify signup approval for an allowed address, rejection for a disallowed address, link delivery, expiry and password reset in staging. [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
-- **Enforce allowed domains before opening sign-ups.** The installed lookup helper alone does not restrict Supabase Auth. Implement and test a supported Before User Created hook or an equivalent backend-controlled enrollment design that also closes direct sign-up bypasses. Keep public sign-up disabled until the chosen path is verified. [Supabase Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook)
-- **Backend and worker connections.** Get connection details from **Connect**. Use a direct connection where reachable or the session pooler when IPv4 compatibility is needed. Use TLS. Store credentials in the hosting secret store. Design and test the restricted NestJS/worker roles and grants before enabling endpoints. For clients, use the project URL and publishable key only where intended. Database passwords, secret/service-role keys, SMTP credentials and access tokens stay server-side. [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres)
+- **Auth URLs and email.** Set the production site URL and exact callback URLs for that environment. Configure and verify a custom SMTP sender for real email delivery. Set the agreed email confirmation, password and verification-link expiry policies from AUTH1–5. Enable secure email change and secure password change. Apply migration `20261206000500` before deploying the email flows. Verify signup eligibility, link expiry, recovery, both email-change confirmations and reauthentication in staging. [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+- **Enforce allowed domains before opening sign-ups.** After applying `20261206000300`, configure the PostgreSQL Before User Created hook `public.nustverse_before_user_created` in Supabase. Keep public signup disabled until the native hook and a denied direct signup have been verified. See the [AKS runbook](../deploy/AZURE_AKS.md) for the full setup. [Supabase Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook)
+- **Backend and worker connections.** Get connection details from **Connect**. Use a direct connection where reachable or the session pooler when IPv4 compatibility is needed. Use TLS. Store credentials in the hosting secret store. Set passwords for the existing restricted Next API and worker roles and verify their access before enabling endpoints. For clients, use the project URL and publishable key only where intended. Database passwords, secret/service-role keys, SMTP credentials and access tokens stay server-side. [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres)
 - **Bootstrap and end-to-end checks.** After the Auth and role path exists, bootstrap the first administrator through an approved, audited process. Test one verified student through profile setup, Contribute, catalogue review, publication, search and download. Check denial for unverified and unrelated users. Enforce the required catalogue choice on submission when a draft requests a missing option. The current SQL stores the request but does not enforce that gate. Verify the scanner, private object storage, signed links, and notification/event consumers separately from SQL.
-- **Recovery and operations.** Select a backup policy that meets the agreed retention and recovery requirements, confirm what the selected plan supplies, and rehearse restore to a separate project. Verify recovery for database data and the chosen object-storage service independently. Assign ownership for migrations, backups, and incident review. [Supabase backups](https://supabase.com/docs/guides/platform/backups)
+- **Recovery and operations.** The team Supabase Free project uses the nightly AKS database dump and seven-day active Blob retention. The deployment owner verifies the job before launch and rehearses recovery with the database owner every quarter. MinIO recovery uses its own snapshot. [AKS backup setup](../deploy/AZURE_AKS.md#4-create-blob-storage-and-the-backup-policy), [Restore runbook](../deploy/RESTORE.md)
 
 ## 5. Commit, push and open the PR after hosted schema verification
 

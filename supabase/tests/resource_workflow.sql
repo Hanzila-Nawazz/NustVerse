@@ -73,7 +73,9 @@ BEGIN
         RAISE EXCEPTION 'Submission retry returned a different record';
     END IF;
     UPDATE public.resource_revisions SET check_status = 'passed' WHERE id = revision;
-    UPDATE public.resources SET status = 'pending_review' WHERE id = resource;
+    PERFORM app_private.queue_content_check(revision);
+    PERFORM app_private.complete_content_check(
+        (app_private.claim_content_check(NULL,revision)->>'id')::uuid,1,'local',0.1,NULL);
     BEGIN
         PERFORM app_private.review_resource(reporter, resource, 'published');
         RAISE EXCEPTION 'Ordinary student could publish a resource';
@@ -88,10 +90,13 @@ BEGIN
     INSERT INTO public.tags(name) VALUES ('Synthetic revision tag') RETURNING id INTO test_tag;
     PERFORM app_private.edit_contribution(uploader, resource, 'Updated practice paper', 'Updated notes', ARRAY[test_tag]);
     IF NOT EXISTS (SELECT FROM public.resources WHERE id = resource AND title = 'Updated practice paper'
-        AND status = 'published' AND current_revision_id = revision)
+        AND status = 'processing' AND current_revision_id = revision)
         OR NOT EXISTS (SELECT FROM public.resource_tags WHERE resource_id = resource AND tag_id = test_tag) THEN
         RAISE EXCEPTION 'Owner metadata edit or tags failed';
     END IF;
+    PERFORM app_private.complete_content_check(
+        (app_private.claim_content_check(NULL,revision)->>'id')::uuid,1,'local',0.1,NULL);
+    PERFORM app_private.review_resource(moderator, resource, 'published');
     IF NOT EXISTS (SELECT FROM app_private.search_resources('CS 330', reporter) s WHERE s.resource_id = resource) THEN
         RAISE EXCEPTION 'Published resource missing from normalized course-code search';
     END IF;
@@ -106,7 +111,9 @@ BEGIN
         RAISE EXCEPTION 'Replacement failed to enter checks';
     END IF;
     UPDATE public.resource_revisions SET check_status = 'passed' WHERE id = replacement;
-    UPDATE public.resources SET status = 'pending_review' WHERE id = resource;
+    PERFORM app_private.queue_content_check(replacement);
+    PERFORM app_private.complete_content_check(
+        (app_private.claim_content_check(NULL,replacement)->>'id')::uuid,1,'local',0.1,NULL);
     PERFORM app_private.review_resource(moderator, resource, 'published');
     FOREACH student_id IN ARRAY student_ids LOOP
         INSERT INTO public.resource_reports(user_id, resource_id, reason)

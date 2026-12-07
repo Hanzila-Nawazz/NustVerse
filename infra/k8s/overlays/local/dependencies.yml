@@ -1,0 +1,492 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: postgres
+        image: postgres:17.12-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 125m
+            memory: 160Mi
+          limits:
+            cpu: 600m
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: false
+        args:
+        - postgres
+        - -c
+        - max_connections=60
+        - -c
+        - shared_buffers=64MB
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: POSTGRES_PASSWORD
+        - name: AUTH_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: AUTH_DB_PASSWORD
+        - name: POSTGRES_DB
+          value: postgres
+        - name: PGDATA
+          value: /data/pgdata
+        ports:
+        - name: postgres
+          containerPort: 5432
+        volumeMounts:
+        - name: data
+          mountPath: /data
+          readOnly: false
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: bootstrap
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+        startupProbe:
+          exec: &id001
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - postgres
+            - -d
+            - postgres
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          exec: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          exec: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: bootstrap
+        configMap:
+          name: local-db-bootstrap
+          defaultMode: 365
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+  - name: postgres
+    port: 5432
+    targetPort: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+  - name: postgres
+    port: 5432
+    targetPort: postgres
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-auth-config
+data:
+  GOTRUE_API_HOST: 0.0.0.0
+  GOTRUE_API_PORT: '9999'
+  API_EXTERNAL_URL: http://localhost:8000
+  GOTRUE_DB_DRIVER: postgres
+  GOTRUE_SITE_URL: http://localhost:3001/verify
+  GOTRUE_URI_ALLOW_LIST: http://localhost:3001/verify
+  GOTRUE_JWT_ISSUER: http://localhost:8000/auth/v1
+  GOTRUE_JWT_AUD: authenticated
+  GOTRUE_JWT_EXP: '3600'
+  GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+  GOTRUE_MAILER_AUTOCONFIRM: 'false'
+  GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: 'true'
+  GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: 'true'
+  GOTRUE_MAILER_OTP_EXP: '86400'
+  GOTRUE_PASSWORD_MIN_LENGTH: '8'
+  GOTRUE_PASSWORD_REQUIRED_CHARACTERS: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789
+  GOTRUE_SMTP_HOST: mailpit
+  GOTRUE_SMTP_PORT: '1025'
+  GOTRUE_SMTP_ADMIN_EMAIL: noreply@nustverse.test
+  GOTRUE_SMTP_SENDER_NAME: NustVerse Local
+  GOTRUE_SMTP_MAX_FREQUENCY: 1s
+  GOTRUE_RATE_LIMIT_EMAIL_SENT: '100'
+  GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: 'true'
+  GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/public/nustverse_before_user_created
+  GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://localhost:8080/templates/confirmation.html
+  GOTRUE_MAILER_TEMPLATES_RECOVERY: http://localhost:8080/templates/recovery.html
+  GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://localhost:8080/templates/email-change.html
+  GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: http://localhost:8080/templates/reauthentication.html
+  GOTRUE_LOG_LEVEL: warn
+  GOTRUE_DB_MAX_POOL_SIZE: '5'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-proxy
+spec:
+  selector:
+    matchLabels:
+      app: auth-proxy
+  template:
+    metadata:
+      labels:
+        app: auth-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: auth
+        image: public.ecr.aws/supabase/gotrue:v2.198.0
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 75m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        envFrom:
+        - configMapRef:
+            name: local-auth-config
+        - secretRef:
+            name: local-gotrue
+        ports:
+        - name: auth
+          containerPort: 9999
+        startupProbe:
+          httpGet: &id001
+            path: /health
+            port: auth
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      - name: auth-proxy
+        image: nginx:1.28.0-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 25m
+            memory: 24Mi
+          limits:
+            cpu: 200m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - nginx
+        - -g
+        - daemon off;
+        - -c
+        - /etc/nustverse/nginx.conf
+        ports:
+        - name: http
+          containerPort: 8080
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: proxy
+          mountPath: /etc/nustverse
+          readOnly: true
+        startupProbe:
+          httpGet: &id002
+            path: /healthz
+            port: http
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet: *id002
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id002
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: proxy
+        configMap:
+          name: local-auth-proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-proxy
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-proxy
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+spec:
+  selector:
+    matchLabels:
+      app: mailpit
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: mailpit
+        image: axllent/mailpit:v1.27.8
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 150m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - name: smtp
+          containerPort: 1025
+        - name: web
+          containerPort: 8025
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        startupProbe:
+          httpGet: &id001
+            path: /readyz
+            port: web
+            scheme: HTTP
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 40
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 10
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: *id001
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+spec:
+  type: ClusterIP
+  selector:
+    app: mailpit
+  ports:
+  - name: smtp
+    port: 1025
+    targetPort: smtp
+  - name: web
+    port: 8025
+    targetPort: web
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: local-migrate
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: local-migrate
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: migrate
+        image: postgres:17.12-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - sh
+        - -ec
+        - until wget -q -O /dev/null http://auth-proxy:8080/auth/v1/health; do sleep 3; done; exec sh /bootstrap/migrate.sh
+        env:
+        - name: PGHOST
+          value: postgres
+        - name: PGUSER
+          value: postgres
+        - name: PGDATABASE
+          value: postgres
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: POSTGRES_PASSWORD
+        - name: NEXT_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: NEXT_DB_PASSWORD
+        - name: FILE_CHECK_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: FILE_CHECK_DB_PASSWORD
+        - name: CONTENT_CHECK_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: CONTENT_CHECK_DB_PASSWORD
+        - name: NOTIFICATION_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: local-db-admin
+              key: NOTIFICATION_DB_PASSWORD
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: bootstrap
+          mountPath: /bootstrap
+          readOnly: true
+        - name: sql
+          mountPath: /migrations
+          readOnly: true
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: bootstrap
+        configMap:
+          name: local-db-tools
+      - name: sql
+        configMap:
+          name: local-db-sql
+      restartPolicy: Never

@@ -1,0 +1,109 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: next-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: next-api
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: kong
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: kong
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: file-check-worker
+spec:
+  scaleTargetRef:
+    name: file-check-worker
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  triggers:
+  - type: nats-jetstream
+    metadata:
+      natsServerMonitoringEndpoint: nats.nustverse.svc.cluster.local:8222
+      account: $G
+      stream: NUSTVERSE_EVENTS
+      consumer: file-check-worker
+      lagThreshold: '10'
+      activationLagThreshold: '1'
+      useHttps: 'false'
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: notification-worker
+spec:
+  scaleTargetRef:
+    name: notification-worker
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  triggers:
+  - type: nats-jetstream
+    metadata:
+      natsServerMonitoringEndpoint: nats.nustverse.svc.cluster.local:8222
+      account: $G
+      stream: NUSTVERSE_EVENTS
+      consumer: notification-worker
+      lagThreshold: '20'
+      activationLagThreshold: '1'
+      useHttps: 'false'
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: content-check-worker
+spec:
+  scaleTargetRef:
+    name: content-check-worker
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  triggers:
+  - type: nats-jetstream
+    metadata:
+      natsServerMonitoringEndpoint: nats.nustverse.svc.cluster.local:8222
+      account: $G
+      stream: NUSTVERSE_EVENTS
+      consumer: content-check-worker
+      lagThreshold: '10'
+      activationLagThreshold: '1'
+      useHttps: 'false'

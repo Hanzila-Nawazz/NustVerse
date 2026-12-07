@@ -1,0 +1,7 @@
+**/*.md
+**/.env*
+**/*_test.go
+**/coverage*
+**/*.out
+testdata
+go.work*

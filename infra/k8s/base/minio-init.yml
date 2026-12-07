@@ -1,0 +1,105 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: minio-init
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: init
+        image: nustverse/minio-init:local
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 40m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        command:
+        - /usr/local/bin/minio-bootstrap
+        envFrom:
+        - configMapRef:
+            name: storage-config
+        - secretRef:
+            name: minio-root
+        env:
+        - name: MC_CONFIG_DIR
+          value: /tmp/mc
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/certs:/trust
+        - name: MINIO_API_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-next-api
+              key: STORAGE_ACCESS_KEY
+        - name: MINIO_API_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-next-api
+              key: STORAGE_SECRET_KEY
+        - name: MINIO_SCAN_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-file-check-worker
+              key: STORAGE_ACCESS_KEY
+        - name: MINIO_SCAN_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-file-check-worker
+              key: STORAGE_SECRET_KEY
+        - name: MINIO_CONTENT_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-content-check-worker
+              key: STORAGE_ACCESS_KEY
+        - name: MINIO_CONTENT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nustverse-content-check-worker
+              key: STORAGE_SECRET_KEY
+        - name: MINIO_BACKUP_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio-backup-auth
+              key: MINIO_BACKUP_ACCESS_KEY
+        - name: MINIO_BACKUP_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio-backup-auth
+              key: MINIO_BACKUP_SECRET_KEY
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: trust
+          mountPath: /trust
+          readOnly: true
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: trust
+        configMap:
+          name: nustverse-internal-ca
+      restartPolicy: Never

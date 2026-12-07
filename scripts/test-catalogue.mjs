@@ -96,6 +96,7 @@ try {
   if (full) {
     console.log(runSql('supabase/tests/resource_workflow.sql'));
     console.log(runSql('supabase/tests/support_upgrade.sql'));
+    console.log(runSql('supabase/tests/domain_school_lock.sql'));
     runSql('supabase/tests/fixtures/concurrent_workflow.sql');
     const submission = "SELECT app_private.submit_resource('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001')";
     requireSuccess(await concurrentTransactions([

@@ -1,0 +1,20 @@
+name: Backend infrastructure
+on:
+  pull_request:
+    paths: ['infra/**', 'supabase/migrations/**', '.github/workflows/infra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/kong-venv"
+          "$RUNNER_TEMP/kong-venv/bin/pip" install --only-binary=:all: -r infra/kong/requirements.txt
+          "$RUNNER_TEMP/kong-venv/bin/python" -m unittest discover -s infra/tests -v
+      - run: sh -n infra/minio/init.sh infra/postgres/bootstrap.sh infra/postgres/migrate.sh
+      - run: python3 infra/init-local.py && python3 infra/preflight.py
+      - run: docker compose --env-file infra/.env.local -f infra/docker-compose.yml config -q

@@ -1,0 +1,120 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: database-backup
+spec:
+  schedule: "0 20 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: database-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+          - name: dump
+            image: postgres:17.12-alpine
+            command: ["/bin/sh", "/backup-scripts/dump.sh", "/backup-data/database.tar.gz"]
+            env:
+            - name: BACKUP_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-backup-auth
+                  key: BACKUP_DATABASE_URL
+            - name: PGPORT
+              value: "5432"
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /pg-trust/ca.crt
+            resources:
+              requests:
+                cpu: 100m
+                memory: 64Mi
+                ephemeral-storage: 256Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+                ephemeral-storage: 3Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+            - name: data
+              mountPath: /backup-data
+            - name: scripts
+              mountPath: /backup-scripts
+              readOnly: true
+            - name: pg-trust
+              mountPath: /pg-trust
+              readOnly: true
+          containers:
+          - name: upload
+            image: rclone/rclone:1.70.3
+            command: ["/bin/sh", "/backup-scripts/upload.sh", "/backup-data/database.tar.gz"]
+            env:
+            - name: RCLONE_CONFIG
+              value: /dev/null
+            - name: RCLONE_CONFIG_BLOB_TYPE
+              value: azureblob
+            - name: RCLONE_CONFIG_BLOB_NO_CHECK_CONTAINER
+              value: "true"
+            - name: RCLONE_CONFIG_BLOB_SAS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-backup-auth
+                  key: AZURE_BLOB_SAS_URL
+            - name: BACKUP_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            resources:
+              requests:
+                cpu: 75m
+                memory: 64Mi
+                ephemeral-storage: 256Mi
+              limits:
+                cpu: 400m
+                memory: 256Mi
+                ephemeral-storage: 3Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+            - name: data
+              mountPath: /backup-data
+              readOnly: true
+            - name: scripts
+              mountPath: /backup-scripts
+              readOnly: true
+          volumes:
+          - name: data
+            emptyDir:
+              sizeLimit: 2Gi
+          - name: scripts
+            configMap:
+              name: database-backup-scripts
+          - name: pg-trust
+            secret:
+              secretName: supabase-db-ca

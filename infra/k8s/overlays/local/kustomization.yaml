@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - dependencies.yml
+  - network.yml
+namespace: nustverse
+configMapGenerator:
+  - name: local-auth-proxy
+    files:
+      - nginx.conf
+      - confirmation.html
+      - recovery.html
+      - email-change.html
+      - reauthentication.html
+patches:
+  - path: settings.yml
+  - target:
+      kind: Deployment
+      name: kong
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value:
+          name: SUPABASE_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kong-auth
+              key: SUPABASE_JWT_SECRET
+  - target:
+      kind: Deployment
+      name: clamav
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/containers/1
+  - target:
+      kind: StatefulSet
+      name: minio
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 2Gi

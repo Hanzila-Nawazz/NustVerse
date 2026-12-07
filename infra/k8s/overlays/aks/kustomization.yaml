@@ -1,0 +1,77 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - availability.yml
+  - backup.yml
+  - ingress.yml
+  - keda-and-hpa.yml
+  - network-egress.yml
+namespace: nustverse
+configMapGenerator:
+  - name: backup-script
+    files:
+      - run.sh=backup.sh
+patches:
+  - path: placement.yml
+  - target:
+      kind: CronJob
+      name: database-backup
+    patch: |-
+      - op: replace
+        path: /spec/suspend
+        value: false
+  - target:
+      kind: Deployment
+      name: file-check-worker|content-check-worker|notification-worker
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: pg-trust
+          secret:
+            secretName: supabase-db-ca
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: pg-trust
+          mountPath: /pg-trust
+          readOnly: true
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: PGSSLROOTCERT
+          value: /pg-trust/ca.crt
+  - target:
+      kind: StatefulSet
+      name: nats|redis|minio
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: managed-csi
+  - target:
+      kind: PersistentVolumeClaim
+      name: clamav-signatures
+    patch: |-
+      - op: add
+        path: /spec/storageClassName
+        value: managed-csi
+images:
+  - name: nustverse/next-api
+    newName: registry.example.invalid/nustverse/next-api
+    newTag: reviewed-release
+  - name: nustverse/file-check-worker
+    newName: registry.example.invalid/nustverse/file-check-worker
+    newTag: reviewed-release
+  - name: nustverse/notification-worker
+    newName: registry.example.invalid/nustverse/notification-worker
+    newTag: reviewed-release
+  - name: nustverse/content-check-worker
+    newName: registry.example.invalid/nustverse/content-check-worker
+    newTag: reviewed-release
+  - name: nustverse/kong-config
+    newName: registry.example.invalid/nustverse/kong-config
+    newTag: reviewed-release
+  - name: nustverse/minio-init
+    newName: registry.example.invalid/nustverse/minio-init
+    newTag: reviewed-release

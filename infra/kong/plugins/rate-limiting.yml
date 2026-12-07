@@ -1,0 +1,9 @@
+{
+  "name": "rate-limiting",
+  "config": {
+    "policy": "redis",
+    "limit_by": "ip",
+    "fault_tolerant": false,
+    "hide_client_headers": false
+  }
+}

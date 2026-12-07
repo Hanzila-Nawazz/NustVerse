@@ -28,6 +28,8 @@ for file in "$stage/base/settings.yml" "$stage/overlays/aks/ingress.yml" "$stage
     -e "s/ops@example\.invalid/$LETSENCRYPT_EMAIL/g" \
     "$file"
 done
+# The public MinIO image is no longer pullable; AKS uses a copy pushed to ACR (see docs/deploy/AZURE_AKS.md).
+sed -i "s#quay\.io/minio/minio:#$ACR_LOGIN_SERVER/mirror/minio:#g" "$stage/base/stateful.yml"
 # A Job's pod template is immutable. Each release gets its own one-shot execution.
 sed -i "s/^  name: minio-init$/  name: minio-init-$RELEASE_SHA/" "$stage/base/minio-init.yml"
 kubectl kustomize "$stage/overlays/aks"

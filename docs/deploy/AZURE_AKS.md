@@ -161,11 +161,11 @@ Use five distinct MinIO access IDs for root, API, file scanner, content worker, 
 printf 'SUPABASE_AUTH_HOOK_SECRET=v1,whsec_%s\n' "$(openssl rand -base64 32)" >> "$NV_SECRET_DIR/nustverse-next-api.env"
 ```
 
-Run the command once, removing any blank hook key line first. If the session pooler needs a custom CA, set `NV_PG_CA` to the PEM path from Supabase. Otherwise use your system CA bundle. The workers load that bundle at `/pg-trust/ca.crt` and Next receives it as `DB_CA_CERT`.
+Run the command once, removing any blank hook key line first. The session pooler certificate is signed by the private `Supabase Root 2021 CA`, so the system CA bundle fails `verify-full`. Download that root (Dashboard > Database > Settings > SSL Configuration, or `prod-ca-2021.crt` from Supabase's download bucket), check that its SHA-256 fingerprint matches the root the pooler presents (`openssl s_client -starttls postgres -connect <pooler-host>:5432 -showcerts`), and set `NV_PG_CA` to it. Use only this single certificate: the full system bundle is too large for the `DB_CA_CERT` environment variable and Next fails with `argument list too long`. The workers load the file at `/pg-trust/ca.crt` and Next receives it as `DB_CA_CERT`.
 
 ```bash
-# Linux system trust bundle, or replace with the downloaded pooler CA PEM.
-export NV_PG_CA=/etc/ssl/certs/ca-certificates.crt
+# Supabase Root 2021 CA, verified against the pooler as described above.
+export NV_PG_CA="$HOME/.nustverse/supabase-ca.crt"
 
 nv_secret() {
   name=$1
@@ -198,12 +198,16 @@ The script generates the private CA and individual NATS, Redis, and MinIO leaf c
 
 ## 6. Publish the release and apply the AKS overlay
 
-Run deployment commands from a reviewed checkout. A manual run and the GitHub workflow use the same SHA-tagged image names.
+Run deployment commands from a reviewed checkout. Azure for Students subscriptions reject ACR Tasks (`TasksOperationsNotAllowed`), so `az acr build` is unavailable: build locally with the script below, which pushes and removes each image in turn. A manual run and the GitHub workflow use the same SHA-tagged image names.
 
 ```bash
 RELEASE_SHA=$(git rev-parse HEAD)
 export RELEASE_SHA
 az acr login --name "$ACR_NAME"
+# The public MinIO image no longer allows anonymous pulls. Push a copy you already hold to ACR once;
+# render-aks.sh points the StatefulSet at $ACR_LOGIN_SERVER/mirror/minio.
+docker tag quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z "$ACR_LOGIN_SERVER/mirror/minio:RELEASE.2025-09-07T16-13-09Z"
+docker push "$ACR_LOGIN_SERVER/mirror/minio:RELEASE.2025-09-07T16-13-09Z"
 NV_IMAGE_PREFIX="$ACR_LOGIN_SERVER/nustverse" NV_IMAGE_TAG="$RELEASE_SHA" \
   NV_PUSH_IMAGES=true infra/k8s/scripts/build-images.sh
 

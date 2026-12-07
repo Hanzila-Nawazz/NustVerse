@@ -80,10 +80,25 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Prepare deployment
         run: |
-          AKS_VERSION=$(az aks show --resource-group "$AKS_RESOURCE_GROUP" --name "$AKS_CLUSTER_NAME" --query currentKubernetesVersion -o tsv)
-          az aks install-cli --client-version "$AKS_VERSION"
-          az aks get-credentials --resource-group "$AKS_RESOURCE_GROUP" --name "$AKS_CLUSTER_NAME" --overwrite-existing
+          az version --query '"azure-cli"' -o tsv
+          # Call the AKS API at a pinned version so the runner's Azure CLI release cannot change the request.
+          AKS_API=2026-09-01
+          AKS_URL="https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/resourceGroups/$AKS_RESOURCE_GROUP/providers/Microsoft.ContainerService/managedClusters/$AKS_CLUSTER_NAME"
+          echo "::group::Read cluster version"
+          AKS_VERSION=$(az rest --method get --url "$AKS_URL?api-version=$AKS_API" --query properties.currentKubernetesVersion -o tsv)
+          echo "AKS $AKS_VERSION"
+          echo "::endgroup::"
+          echo "::group::Install kubectl and kubelogin"
+          az aks install-cli --client-version "$AKS_VERSION" --kubelogin-version v0.2.22
+          echo "::endgroup::"
+          echo "::group::Fetch user kubeconfig"
+          mkdir -p "$HOME/.kube"
+          az rest --method post --url "$AKS_URL/listClusterUserCredential?api-version=$AKS_API&format=exec" \
+            --query 'kubeconfigs[0].value' -o tsv | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
           kubelogin convert-kubeconfig -l azurecli
+          kubectl version --client=false -o yaml | grep gitVersion
+          echo "::endgroup::"
           ACR_LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --resource-group "$AKS_RESOURCE_GROUP" --query loginServer -o tsv)
           export ACR_LOGIN_SERVER
           infra/k8s/scripts/render-aks.sh > "$RUNNER_TEMP/nustverse-aks.yml"

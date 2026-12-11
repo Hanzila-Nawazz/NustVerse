@@ -1,0 +1,166 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+  background: var(--surface);
+}
+
+.formSide {
+  display: flex;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.formInner {
+  width: 100%;
+  max-width: 30rem;
+  padding-block: 0.5rem 3rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.back:hover {
+  color: var(--blue);
+}
+
+.backArrow {
+  color: var(--blue);
+}
+
+.intro {
+  margin-top: 2.25rem;
+}
+
+.eyebrow {
+  margin-bottom: 0.65rem;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+}
+
+.lead {
+  margin-top: 0.8rem;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.65;
+}
+
+.imageSide {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .page {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .formSide {
+    align-items: flex-start;
+    padding: 2rem 2.5rem;
+  }
+
+  .formInner {
+    padding-block: 1rem 4rem;
+  }
+
+  .imageSide {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--navy);
+  }
+
+  .image {
+    object-fit: cover;
+    object-position: center 58%;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      160deg,
+      rgba(13, 34, 58, 0.9) 0%,
+      rgba(13, 34, 58, 0.82) 45%,
+      rgba(22, 91, 168, 0.75) 100%
+    );
+  }
+
+  .imageContent {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 100dvh;
+    padding: 3rem;
+    color: #ffffff;
+  }
+
+  .imageEyebrow {
+    margin-bottom: 0.75rem;
+    color: #9fc2e8;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .imageTitle {
+    max-width: 18ch;
+    font-size: clamp(1.8rem, 3vw, 2.6rem);
+    color: #ffffff;
+  }
+
+  .imageLead {
+    max-width: 46ch;
+    margin-top: 0.9rem;
+    color: #d5e2f1;
+    font-size: 0.98rem;
+    line-height: 1.65;
+  }
+
+  .imageList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font-size: 0.9rem;
+  }
+
+  .imageList li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .imageList li::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    background: #ffffff;
+  }
+}

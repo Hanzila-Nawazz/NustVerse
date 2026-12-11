@@ -38,13 +38,13 @@ const mono = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL("https://nustverse.tech"),
   title: {
-    default: `${site.name} — ${site.tagline}`,
+    default: `${site.name} · ${site.tagline}`,
     template: `%s · ${site.name}`,
   },
   description: site.description,
   applicationName: site.name,
   openGraph: {
-    title: `${site.name} — ${site.tagline}`,
+    title: `${site.name} · ${site.tagline}`,
     description: site.description,
     type: "website",
     locale: "en_PK",

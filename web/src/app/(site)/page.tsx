@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import campusPhoto from "@/assets/nust-h12-campus.webp";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { site } from "@/lib/site";
 import styles from "./page.module.css";
 
@@ -18,7 +16,7 @@ const steps = [
     title: "Find",
     body: "Search by course code, title, instructor or term, then narrow the results with catalogue filters.",
     href: "/browse",
-    linkLabel: "Browse the archive",
+    linkLabel: "Browse courses",
   },
   {
     number: "02",
@@ -32,7 +30,7 @@ const steps = [
     title: "Share",
     body: "Upload a file or link, confirm you hold the sharing rights, and follow the status from draft to published.",
     href: "/contribute",
-    linkLabel: "Share a resource",
+    linkLabel: "Upload material",
   },
 ] as const;
 
@@ -53,12 +51,11 @@ const catalogue = [
   },
 ] as const;
 
+const popularCourses = ["CS-344", "SE-315", "CS-212", "MATH-101"] as const;
+
 export default function HomePage() {
   return (
-    <>
-      <SiteHeader />
-
-      <main id="main">
+    <main id="main">
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroMedia}>
             <Image
@@ -73,16 +70,15 @@ export default function HomePage() {
           <div className={styles.heroOverlay} aria-hidden="true" />
 
           <div className={`container ${styles.heroInner}`}>
-            <p className={styles.eyebrow}>NUST · SEECS pilot</p>
-
             <h1 id="hero-title" className={styles.heroTitle}>
-              Course material that outlasts the group chat.
+              Past papers, notes, and lab manuals organized by NUST course
+              code.
             </h1>
 
             <p className={styles.heroLead}>
-              NustVerse is a verified academic archive for NUST students. Find
-              past papers, notes and slides by course, term and instructor — and
-              pass on what helped you.
+              Search verified material from previous batches by course,
+              semester, or instructor, and upload your own notes for incoming
+              students.
             </p>
 
             <form
@@ -104,7 +100,7 @@ export default function HomePage() {
                   id="q"
                   name="q"
                   type="search"
-                  placeholder="Course code, title or instructor"
+                  placeholder="Search by course code, title, or instructor (e.g., CS-344, SE-315)..."
                   autoComplete="off"
                   spellCheck={false}
                   className={styles.searchInput}
@@ -113,22 +109,34 @@ export default function HomePage() {
                   Search <span aria-hidden="true">→</span>
                 </button>
               </div>
-              <p className={styles.searchHint}>
-                Try <span className={styles.term}>CS-330</span>,{" "}
-                <span className={styles.term}>Data Structures</span> or{" "}
-                <span className={styles.term}>Calculus</span>.
-              </p>
+              <div className={styles.quickFilters}>
+                <span className={styles.quickFiltersLabel}>Popular:</span>
+                <ul className={styles.quickFilterList}>
+                  {popularCourses.map((code, index) => (
+                    <li key={code}>
+                      {index > 0 ? (
+                        <span className={styles.quickFilterSeparator} aria-hidden="true">
+                          •
+                        </span>
+                      ) : null}
+                      <Link href={`/browse?q=${encodeURIComponent(code)}`}>
+                        {code}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </form>
 
             <ul className={styles.quickLinks} aria-label="Quick links">
               <li>
                 <Link href="/browse">
-                  Browse materials <span aria-hidden="true">→</span>
+                  Browse courses <span aria-hidden="true">→</span>
                 </Link>
               </li>
               <li>
                 <Link href="/contribute">
-                  Share a resource <span aria-hidden="true">→</span>
+                  Upload material <span aria-hidden="true">→</span>
                 </Link>
               </li>
               <li>
@@ -153,19 +161,15 @@ export default function HomePage() {
         <section className={styles.explainer} aria-labelledby="why-title">
           <div className={`container ${styles.explainerGrid}`}>
             <h2 id="why-title" className={styles.sectionTitle}>
-              Built around how NUST actually organises courses.
+              Structured by campus, school, and course offering.
             </h2>
 
             <div className={styles.explainerBody}>
               <p>
-                Academic material usually lives in WhatsApp groups and personal
-                drives. It disappears when the batch that made it graduates, and
-                it is almost impossible to search by course.
-              </p>
-              <p>
-                <strong>NustVerse keeps every published resource attached to its
-                real offering</strong> — course, term and instructor — so the
-                paper from three semesters ago is still one search away.
+                Most course files stay buried in WhatsApp threads and personal
+                Google Drives until the batch graduates. NustVerse indexes every
+                upload under its official course code, semester, and instructor
+                so you can find it in seconds.
               </p>
 
               <dl className={styles.catalogue}>
@@ -184,11 +188,9 @@ export default function HomePage() {
           <div className="container">
             <div className={styles.sectionHead}>
               <h2 id="steps-title" className={styles.sectionTitle}>
-                Find. Verify. Share.
+                How it works
               </h2>
-              <p>
-                Three steps between a course code and the material you need.
-              </p>
+              <p>Three steps to access or contribute course files.</p>
             </div>
 
             <ol className={styles.stepGrid}>
@@ -211,29 +213,25 @@ export default function HomePage() {
         <section className={`${styles.cta} onDark`} aria-labelledby="cta-title">
           <div className={`container ${styles.ctaInner}`}>
             <div>
-              <p className={styles.ctaEyebrow}>Start with a course code</p>
+              <p className={styles.ctaEyebrow}>Contribute to the archive</p>
               <h2 id="cta-title" className={styles.ctaTitle}>
-                The archive is only as good as what we pass on.
+                Have past papers or clean lecture notes from last semester?
               </h2>
               <p className={styles.ctaBody}>
-                Find what helped you last semester — or add the notes that will
-                help the next batch.
+                Upload your files to help juniors preparing for mids and finals.
               </p>
             </div>
 
             <div className={styles.ctaActions}>
               <Link className={styles.ctaPrimary} href="/browse">
-                Browse materials
+                Browse courses
               </Link>
               <Link className={styles.ctaSecondary} href="/contribute">
-                Share a resource <span aria-hidden="true">→</span>
+                Upload material <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
         </section>
-      </main>
-
-      <SiteFooter />
-    </>
+    </main>
   );
 }

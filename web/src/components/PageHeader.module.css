@@ -1,0 +1,47 @@
+.header {
+  padding-block: 2.5rem;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.narrow {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+.medium {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
+.eyebrow {
+  margin-bottom: 0.7rem;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  max-width: 24ch;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.lead {
+  max-width: 64ch;
+  margin-top: 0.9rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+@media (min-width: 900px) {
+  .header {
+    padding-block: 3.5rem;
+  }
+}

@@ -26,3 +26,4 @@ done
 build content-check-worker --target production services/content-check-worker
 build kong-config -f infra/docker/kong-config.Dockerfile infra
 build minio-init -f infra/docker/minio-init.Dockerfile infra
+build web --build-arg "NEXT_PUBLIC_API_BASE_URL=https://${NV_API_HOST:-api.nustverse.tech}/api/v1" web

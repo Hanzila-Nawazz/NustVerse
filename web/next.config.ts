@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // A self-contained server bundle keeps the container image small.
+  output: "standalone",
   reactStrictMode: true,
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   // The API origin is configured per environment. Keeping it in one place makes

@@ -7,6 +7,7 @@ resources:
   - ingress.yml
   - keda-and-hpa.yml
   - network-egress.yml
+  - web.yml
 namespace: nustverse
 configMapGenerator:
   - name: backup-script
@@ -74,4 +75,7 @@ images:
     newTag: reviewed-release
   - name: nustverse/minio-init
     newName: registry.example.invalid/nustverse/minio-init
+    newTag: reviewed-release
+  - name: nustverse/web
+    newName: registry.example.invalid/nustverse/web
     newTag: reviewed-release

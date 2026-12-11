@@ -23,6 +23,8 @@ export AKS_ADMIN_GROUP_ID='<Microsoft Entra group object ID>'
 export NV_API_HOST='<API hostname you control>'
 export NV_STORAGE_HOST='<files hostname you control>'
 export NV_CLIENT_HOST='<HTTPS client hostname that will handle /verify>'
+# Azure hostname that also serves the web client, so it works before the client domain's DNS exists.
+export NV_WEB_HOST='<dns-label>.<region>.cloudapp.azure.com'
 export SUPABASE_PROJECT_HOST='<project-ref>.supabase.co'
 export LETSENCRYPT_EMAIL='<operations email>'
 az aks get-versions --location "$AZURE_REGION" --output table
@@ -230,7 +232,7 @@ The three StatefulSets each run one persistent replica. Separate CPU HPAs keep K
 
 Create a Microsoft Entra app and service principal for releases, then create a federated credential on the **app registration**. Set issuer to `https://token.actions.githubusercontent.com`, audience to `api://AzureADTokenExchange`, and subject to `repo:<owner>/<repo>:environment:production`. No client secret is needed.
 
-Set the GitHub **production** environment to require a reviewer and allow only `main`. Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `LETSENCRYPT_EMAIL`. Add environment variables `ACR_NAME`, `AKS_RESOURCE_GROUP`, `AKS_CLUSTER_NAME`, `NV_API_HOST`, `NV_STORAGE_HOST`, `NV_CLIENT_HOST`, and `SUPABASE_PROJECT_HOST`.
+Set the GitHub **production** environment to require a reviewer and allow only `main`. Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `LETSENCRYPT_EMAIL`. Add environment variables `ACR_NAME`, `AKS_RESOURCE_GROUP`, `AKS_CLUSTER_NAME`, `NV_API_HOST`, `NV_STORAGE_HOST`, `NV_CLIENT_HOST`, `NV_WEB_HOST`, and `SUPABASE_PROJECT_HOST`.
 
 With Azure role assignment and AKS administrator privileges, give the service principal ACR push access and the right to fetch user credentials. Use the **service principal object ID** for Azure assignments. Bind the release role to the Entra identity's Kubernetes username, which you can confirm with `kubectl auth whoami` when authenticated as that identity.
 
@@ -266,6 +268,19 @@ curl -sS -o /dev/null -w '%{http_code}\n' "https://$NV_STORAGE_HOST/minio/health
 ```
 
 The public health check should return 200. The last three commands should return 404. Open `https://$NV_API_HOST/api/docs` and check that a protected endpoint returns 401 without a JWT. A cluster administrator can inspect private readiness with `kubectl -n nustverse port-forward svc/next-api 3000:3000`, then `curl -fsS http://localhost:3000/api/v1/readyz`. Keep port forwards on localhost.
+
+### Web client hostnames
+
+The `web` Deployment serves the Next.js client from `web/`. Its Ingress answers on `NV_CLIENT_HOST`, `www.NV_CLIENT_HOST` and `NV_WEB_HOST`, each with its own certificate. Azure for Students allows only three public IP addresses per region, and the cluster already uses all three (the API load balancer, the files load balancer and outbound traffic). So `NV_WEB_HOST` reuses the DNS label of the API load balancer, for example `nustverse-api.indiasouthcentral.cloudapp.azure.com`, instead of adding a load balancer.
+
+To serve the client domain, add these records at the DNS provider. The client certificate is issued automatically once they resolve:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `@` (the client domain) | A | the external IP of `ingress-nginx-controller` |
+| `www` | CNAME | the API load balancer's `cloudapp.azure.com` hostname |
+
+Check with `kubectl -n nustverse get certificate nustverse-web-public-tls`.
 
 ## 8. Bootstrap the first administrator
 

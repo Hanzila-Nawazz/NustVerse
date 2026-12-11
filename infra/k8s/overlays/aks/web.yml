@@ -95,7 +95,8 @@ spec:
       port: 3001
 ---
 # The client domain and the Azure-provided web hostname get separate certificates,
-# so the Azure hostname works before the domain's DNS records exist.
+# so the Azure hostname works before the domain's DNS records exist. The Azure
+# hostname is the API load balancer's DNS label (see docs/deploy/AZURE_AKS.md).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

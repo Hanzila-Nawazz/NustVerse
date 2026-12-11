@@ -192,39 +192,48 @@ async function renew(expected: StoredToken | null, version: number) {
 }
 
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
+  options.signal?.throwIfAborted();
   if (options.public) return send<T>(path, options);
   const user = sessionUser();
   const version = sessionVersion;
+  const isCurrent = () => version === sessionVersion && user === sessionUser();
   const initial = accessToken() ?? await renew(null, version);
-  if (!initial || initial.user !== user || version !== sessionVersion) throw new ApiError(401, "unauthorized");
+  if (!initial || initial.user !== user || !isCurrent()) throw new ApiError(401, "unauthorized");
+
+  async function sendForSession(token: string) {
+    const result = await send<T>(path, options, token);
+    if (!isCurrent()) throw new ApiError(401, "unauthorized");
+    return result;
+  }
+
   try {
     try {
-      return await send<T>(path, options, initial.token);
+      return await sendForSession(initial.token);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) throw error;
       options.signal?.throwIfAborted();
-      if (version !== sessionVersion || user !== sessionUser()) throw error;
+      if (!isCurrent()) throw error;
       const replacement = await renew(initial, version);
-      if (!replacement || replacement.user !== user || version !== sessionVersion) throw error;
+      if (!replacement || replacement.user !== user || !isCurrent()) throw error;
+      options.signal?.throwIfAborted();
       try {
-        return await send<T>(path, options, replacement.token);
+        return await sendForSession(replacement.token);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401 &&
-            version === sessionVersion && accessToken()?.token === replacement.token) clearSession();
+            isCurrent() && accessToken()?.token === replacement.token) clearSession();
         throw retryError;
       }
     }
   } catch (error) {
-    if (error instanceof ApiError && error.code === "profile_incomplete" &&
-        version === sessionVersion && user === sessionUser()) {
+    if (error instanceof ApiError && error.code === "profile_incomplete" && isCurrent()) {
       window.dispatchEvent(new Event(profileRequiredEvent));
     }
     throw error;
   }
 }
 
-function post<T>(path: string, body?: unknown, publicRequest = false) {
-  return request<T>(path, { method: "POST", body, public: publicRequest });
+function post<T>(path: string, body?: unknown, options?: Pick<Options, "public" | "signal">) {
+  return request<T>(path, { method: "POST", body, ...options });
 }
 
 function query(path: string, values: Record<string, string | number>) {
@@ -249,16 +258,18 @@ export async function listCatalogue<K extends keyof Catalogue>(
 
 export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
-  register: (email: string, password: string) => post<{ verification_required: true }>("/auth/register", { email, password }, true),
-  login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, true),
-  verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, true),
-  resend: (email: string) => post<{ verification_required: true }>("/auth/resend", { email }, true),
-  reset: (email: string) => post<{ accepted: true }>("/auth/password-reset", { email }, true),
+  register: (email: string, password: string) => post<{ verification_required: true }>("/auth/register", { email, password }, { public: true }),
+  login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, { public: true }),
+  verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
+  resend: (email: string) => post<{ verification_required: true }>("/auth/resend", { email }, { public: true }),
+  reset: (email: string) => post<{ accepted: true }>("/auth/password-reset", { email }, { public: true }),
   async logout() {
     const user = sessionUser();
     const version = sessionVersion;
     try {
       await post<void>("/auth/logout");
+    } catch (error) {
+      if (version === sessionVersion && sessionUser() === user) throw error;
     } finally {
       if (version === sessionVersion && sessionUser() === user) clearSession();
     }
@@ -281,27 +292,29 @@ export const api = {
   download: (id: string, file: string) =>
     post<{ url: string }>(`/resources/${id}/files/${file}/download-url`, { disposition: "attachment" }),
   quota: (signal?: AbortSignal) => request<Quota>("/me/upload-quota", { signal }),
-  createDraft: (body: DraftInput) => post<Contribution>("/resources/drafts", body),
-  createRevision: (id: string, body: RevisionInput) => post<{ id: string }>(`/resources/${id}/revisions`, body),
-  uploadUrl: (revision: string, body: { slot: number; original_name: string; byte_size: number; content_type?: string }) =>
-    post<UploadTarget>(`${revision}/upload-urls`, body),
-  async uploadFile(target: UploadTarget, file: File) {
+  createDraft: (body: DraftInput, signal: AbortSignal) => post<Contribution>("/resources/drafts", body, { signal }),
+  createRevision: (id: string, body: RevisionInput, signal: AbortSignal) =>
+    post<{ id: string }>(`/resources/${id}/revisions`, body, { signal }),
+  uploadUrl: (revision: string, body: { slot: number; original_name: string; byte_size: number; content_type?: string }, signal: AbortSignal) =>
+    post<UploadTarget>(`${revision}/upload-urls`, body, { signal }),
+  async uploadFile(target: UploadTarget, file: File, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const { url, method } = target.upload;
     const headers = new Headers(target.upload.headers);
     const length = headers.get("Content-Length");
     if (length !== null && length !== String(file.size)) throw new ApiError(0, "invalid_upload");
     // Browsers forbid setting Content-Length. The File body supplies the signed value.
     headers.delete("Content-Length");
-    const { response } = await fetchResponse(url, { method, headers, body: file }, 120_000);
+    const { response } = await fetchResponse(url, { method, headers, body: file, signal }, 120_000);
     if (!response.ok) throw new ApiError(response.status, "invalid_upload");
   },
-  removeFile: (revision: string, file: string) =>
-    request<void>(`${revision}/files/${file}`, { method: "DELETE" }),
-  completeFile: (revision: string, target: Pick<UploadTarget, "file_id" | "session_id">) =>
-    post<ResourceFile>(`${revision}/files/${target.file_id}/complete`, { session_id: target.session_id }),
-  patchMetadata: (id: string, body: MetadataInput) =>
-    request<Contribution>(`/resources/${id}/metadata`, { method: "PATCH", body }),
-  submit: (id: string, revision_id: string, idempotency_key: string) =>
-    post<{ submission_id: string; resource: Contribution }>(`/resources/${id}/submit`, { revision_id, idempotency_key }),
+  removeFile: (revision: string, file: string, signal: AbortSignal) =>
+    request<void>(`${revision}/files/${file}`, { method: "DELETE", signal }),
+  completeFile: (revision: string, target: Pick<UploadTarget, "file_id" | "session_id">, signal: AbortSignal) =>
+    post<ResourceFile>(`${revision}/files/${target.file_id}/complete`, { session_id: target.session_id }, { signal }),
+  patchMetadata: (id: string, body: MetadataInput, signal: AbortSignal) =>
+    request<Contribution>(`/resources/${id}/metadata`, { method: "PATCH", body, signal }),
+  submit: (id: string, revision_id: string, idempotency_key: string, signal: AbortSignal) =>
+    post<{ submission_id: string; resource: Contribution }>(`/resources/${id}/submit`, { revision_id, idempotency_key }, { signal }),
   manage: (id: string, signal?: AbortSignal) => request<Contribution>(`/resources/${id}/manage`, { signal }),
 };

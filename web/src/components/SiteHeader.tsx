@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, sessionUser } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import formStyles from "@/components/ui/form.module.css";
 import { site } from "@/lib/site";
@@ -26,7 +26,7 @@ export function SiteHeader() {
     setFailure("");
     try {
       await api.logout();
-      router.replace("/");
+      if (!sessionUser()) router.replace("/");
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {

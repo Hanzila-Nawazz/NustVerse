@@ -23,17 +23,17 @@ export class ContributionUpload {
   constructor(private readonly draft: DraftInput, private readonly revision: RevisionInput,
     private readonly files: File[], private readonly receipt: Pick<PendingContribution, "course" | "type" | "source">) {}
 
-  async sendFiles(onProgress: (message: string) => void): Promise<PendingContribution> {
+  async sendFiles(signal: AbortSignal, onProgress: (message: string) => void): Promise<PendingContribution> {
     onProgress("Saving draft…");
-    this.resourceId ??= (await api.createDraft(this.draft)).id;
-    this.revisionId ??= (await api.createRevision(this.resourceId, this.revision)).id;
+    this.resourceId ??= (await api.createDraft(this.draft, signal)).id;
+    this.revisionId ??= (await api.createRevision(this.resourceId, this.revision, signal)).id;
     const path = `/resources/${this.resourceId}/revisions/${this.revisionId}`;
     for (const [index, file] of this.files.entries()) {
       let fileUpload: (typeof this.uploads)[number] | undefined = this.uploads[index];
       if (fileUpload?.sent) continue;
       onProgress(`Uploading file ${index + 1} of ${this.files.length}…`);
       if (fileUpload && Date.parse(fileUpload.target.expires_at) <= Date.now()) {
-        await api.removeFile(path, fileUpload.target.file_id);
+        await api.removeFile(path, fileUpload.target.file_id, signal);
         delete this.uploads[index];
         fileUpload = undefined;
       }
@@ -42,11 +42,11 @@ export class ContributionUpload {
           slot: index + 1, original_name: file.name.trim(), byte_size: file.size,
           content_type: file.type.length <= 150 && /^[\w.+-]+\/[\w.+-]+$/.test(file.type)
             ? file.type : undefined,
-        });
+        }, signal);
         fileUpload = { target, sent: false };
         this.uploads[index] = fileUpload;
       }
-      await api.uploadFile(fileUpload.target, file);
+      await api.uploadFile(fileUpload.target, file, signal);
       fileUpload.sent = true;
     }
     return {
@@ -83,7 +83,7 @@ export async function finalizeContribution(
 ) {
   const path = `/resources/${job.id}/revisions/${job.revision}`;
   const resource = await api.manage(job.id, signal);
-  if (resource.status !== "draft") return api.submit(job.id, job.revision, job.idempotencyKey);
+  if (resource.status !== "draft") return api.submit(job.id, job.revision, job.idempotencyKey, signal);
   if (job.files.length) {
     const expires = Math.max(...job.files.map((file) => Date.parse(file.expires_at))) + 2000;
     const remaining = expires - Date.now();
@@ -94,9 +94,8 @@ export async function finalizeContribution(
     onProgress("Finalizing uploaded files…");
     for (const file of job.files) {
       for (let attempt = 0; ; attempt += 1) {
-        signal.throwIfAborted();
         try {
-          await api.completeFile(path, file);
+          await api.completeFile(path, file, signal);
           break;
         } catch (error) {
           if (!(error instanceof ApiError) || error.code !== "upload_not_finalized" || attempt >= 3) throw error;
@@ -105,9 +104,7 @@ export async function finalizeContribution(
       }
     }
   }
-  signal.throwIfAborted();
   onProgress("Submitting for review…");
-  await api.patchMetadata(job.id, job.metadata);
-  signal.throwIfAborted();
-  return api.submit(job.id, job.revision, job.idempotencyKey);
+  await api.patchMetadata(job.id, job.metadata, signal);
+  return api.submit(job.id, job.revision, job.idempotencyKey, signal);
 }

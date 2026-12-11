@@ -116,6 +116,27 @@ describe("API client", () => {
     expect(localStorage.getItem("nustverse.refresh")).toContain("refresh-login");
   });
 
+  it("discards a protected response that belongs to a previous sign-in", async () => {
+    const result = deferred<Response>();
+    fetchMock.mockReturnValueOnce(result.promise);
+    const oldRequest = request("/me/profile");
+    const rejection = expect(oldRequest).rejects.toMatchObject({ code: "unauthorized" });
+    setSession(tokens("login"));
+    result.resolve(Response.json({ display_name: "Previous profile" }));
+    await rejection;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("nustverse.refresh")).toContain("refresh-login");
+  });
+
+  it("skips an upload mutation if the contribution form has already closed", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(api.createRevision("draft", {
+      content_kind: "files", confirm_sharing_rights: true,
+    }, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("maps JSON errors and gateway rate limits without treating login as token expiry", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({
       error: { code: "email_domain_not_allowed", request_id: "test-id" },

@@ -49,8 +49,11 @@ export function ContributeForm() {
   const [receipt, setReceipt] = useState<{ reference: string; resource: Contribution }>();
   const [retry, setRetry] = useState(0);
   const upload = useRef<ContributionUpload | null>(null);
+  const uploadController = useRef<AbortController | null>(null);
   const user = sessionUser();
   const jobKey = user ? pendingContributionKey(user) : "";
+
+  useEffect(() => () => uploadController.current?.abort(), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,7 +139,7 @@ export function ContributeForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!catalogue || uploading || job) return;
+    if (!catalogue || uploadController.current || job) return;
     const nextErrors: Record<string, string> = {};
     const title = values.title.trim();
     const course = catalogue.courses.find((course) => course.id === values.courseCode && course.school_id === values.school);
@@ -169,16 +172,21 @@ export function ContributeForm() {
       { course: `${course.code} / ${termLabel(term?.season, term?.year)}`, type: type.name,
         source: source === "file" ? files.map((file) => file.name).join(", ") : url.trim() },
     );
+    const controller = new AbortController();
+    uploadController.current = controller;
     setUploading(true);
     try {
-      const next = await upload.current.sendFiles(setProgress);
+      const next = await upload.current.sendFiles(controller.signal, setProgress);
+      if (controller.signal.aborted) return;
       if (jobKey) sessionStorage.setItem(jobKey, JSON.stringify(next));
       setJob(next);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setFailure(errorMessage(error));
       setProgress("");
     } finally {
-      setUploading(false);
+      uploadController.current = null;
+      if (!controller.signal.aborted) setUploading(false);
     }
   }
 

@@ -17,6 +17,12 @@ function tokens(suffix: string) {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 const base = "https://archive.test/api/v1";
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -65,6 +71,49 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(sessionUser()).toBeNull();
     expect(sessionStorage.getItem("nustverse.access")).toBeNull();
+  });
+
+  it("refreshes a new sign-in independently of a pending refresh from the previous session", async () => {
+    const oldRefreshStarted = deferred<void>();
+    const oldRefresh = deferred<Response>();
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url === `${base}/auth/refresh`) {
+        const body = JSON.parse(String(options?.body));
+        if (body.refresh_token === "refresh-old") {
+          oldRefreshStarted.resolve();
+          return oldRefresh.promise;
+        }
+        expect(body.refresh_token).toBe("refresh-login");
+        return Response.json(tokens("new"));
+      }
+      const token = new Headers(options?.headers).get("Authorization");
+      return token === "Bearer access-new" ? Response.json({ ok: true }) : Response.json({}, { status: 401 });
+    });
+    const oldRequest = request("/me/profile");
+    const oldRequestFailed = expect(oldRequest).rejects.toMatchObject({ code: "unauthorized" });
+    await oldRefreshStarted.promise;
+
+    setSession(tokens("login"));
+    await expect(request("/me/profile")).resolves.toEqual({ ok: true });
+    oldRefresh.resolve(Response.json(tokens("stale")));
+    await oldRequestFailed;
+    expect(localStorage.getItem("nustverse.refresh")).toContain("refresh-new");
+  });
+
+  it("keeps a fresh sign-in when the previous session finishes signing out", async () => {
+    const logoutStarted = deferred<void>();
+    const logout = deferred<Response>();
+    fetchMock.mockImplementationOnce(async () => {
+      logoutStarted.resolve();
+      return logout.promise;
+    });
+    const signingOut = api.logout();
+    await logoutStarted.promise;
+
+    setSession(tokens("login"));
+    logout.resolve(new Response(null, { status: 204 }));
+    await signingOut;
+    expect(localStorage.getItem("nustverse.refresh")).toContain("refresh-login");
   });
 
   it("maps JSON errors and gateway rate limits without treating login as token expiry", async () => {

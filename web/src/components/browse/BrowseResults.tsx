@@ -42,6 +42,7 @@ export function BrowseResults({ query }: { query: string }) {
   }>();
   const [catalogue, setCatalogue] = useState<{ options: Record<FilterKey, Option[]>; schools: School[] }>();
   const [filtersError, setFiltersError] = useState("");
+  const [searchRevision, setSearchRevision] = useState(0);
   const params = new URLSearchParams(query);
   const q = (params.get("q") ?? "").trim().slice(0, 200);
   const sortValue = params.get("sort") ?? "";
@@ -80,14 +81,19 @@ export function BrowseResults({ query }: { query: string }) {
       .then((result) => {
         if (!controller.signal.aborted) setSearch({ query: searchQuery, result });
       }).catch((error) => {
-        if (!controller.signal.aborted) setSearch({ query: searchQuery, error: errorMessage(error) });
+        if (!controller.signal.aborted) setSearch((previous) => ({
+          query: searchQuery,
+          result: previous?.query === searchQuery ? previous.result : undefined,
+          error: errorMessage(error),
+        }));
       });
     return () => controller.abort();
-  }, [searchQuery]);
+  }, [searchQuery, searchRevision]);
 
   const pagination = result?.pagination;
   const start = pagination ? (pagination.page - 1) * pagination.per_page : 0;
-  const count = pagination?.total;
+  const count = pagination?.total ?? (pagination && !pagination.has_more &&
+    (pagination.page === 1 || result.items.length > 0) ? start + result.items.length : undefined);
   const last = count === undefined || !pagination ? null : Math.max(1, Math.ceil(count / pagination.per_page));
   function pageHref(target: number) {
     const next = new URLSearchParams(query);
@@ -109,9 +115,11 @@ export function BrowseResults({ query }: { query: string }) {
         <BrowseToolbar key={query} q={q} sort={sort} filters={filters} count={count} pending={pending} />
         {pending ? <p role="status">Loading resources…</p> : null}
         {searchError ? <p className={formStyles.error} role="alert">{searchError}</p> : null}
-        {result?.items.length ? (
-          <ResourceList resources={result.items} schools={catalogue?.schools ?? []} campuses={catalogue?.options.campus ?? []} />
-        ) : result ? (
+        {result ? (
+          <ResourceList resources={result.items} schools={catalogue?.schools ?? []} campuses={catalogue?.options.campus ?? []}
+            onResourceHidden={() => setSearchRevision((previous) => previous + 1)} />
+        ) : null}
+        {result?.items.length === 0 ? (
           <div className={styles.empty}>
             <p className={styles.emptyEyebrow}>No matches</p>
             <h2>Nothing matches these filters.</h2>

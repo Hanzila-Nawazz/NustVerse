@@ -10,18 +10,20 @@ type ResourceListProps = {
   resources: SearchResult[];
   schools: School[];
   campuses: Option[];
+  onResourceHidden: () => void;
 };
 
-export function ResourceList({ resources, schools, campuses }: ResourceListProps) {
+export function ResourceList({ resources, schools, campuses, onResourceHidden }: ResourceListProps) {
   const [selected, setSelected] = useState<{ id: string; campus?: string; download?: boolean } | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   const campusFor = (schoolId: string) =>
     campuses.find((campus) => campus.id === schools.find((school) => school.id === schoolId)?.campus_id)?.name;
+  const visible = resources.filter((resource) => !hidden.includes(resource.id));
 
   return (
     <>
-      <div className={styles.list}>
-        {resources.filter((resource) => !hidden.includes(resource.id)).map((resource) => (
+      {visible.length ? <div className={styles.list}>
+        {visible.map((resource) => (
           <ResourceCard
             key={resource.id}
             resource={resource}
@@ -29,14 +31,17 @@ export function ResourceList({ resources, schools, campuses }: ResourceListProps
             onOpen={(download) => setSelected({ id: resource.id, campus: campusFor(resource.school_id), download })}
           />
         ))}
-      </div>
+      </div> : null}
       {selected ? (
         <ResourceDetailDrawer
           id={selected.id}
           campus={selected.campus}
           focusDownload={selected.download}
           onClose={() => setSelected(null)}
-          onHidden={() => setHidden((items) => [...items, selected.id])}
+          onHidden={() => {
+            setHidden((items) => [...items, selected.id]);
+            onResourceHidden();
+          }}
         />
       ) : null}
     </>

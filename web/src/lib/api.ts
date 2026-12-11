@@ -11,7 +11,8 @@ export const profileRequiredEvent = "nustverse:profile-required";
 
 type StoredToken = { token: string; user: string };
 let access: StoredToken | null = null;
-let refreshPending: Promise<StoredToken | null> | undefined;
+let sessionVersion = 0;
+let refreshPending: { token: string; version: number; result: Promise<StoredToken | null> } | undefined;
 
 function readToken(storage: Storage, key: string): StoredToken | null {
   try {
@@ -54,6 +55,11 @@ export function subscribeSession(listener: () => void) {
 }
 
 export function setSession(session: Session) {
+  sessionVersion += 1;
+  storeSession(session);
+}
+
+function storeSession(session: Session) {
   const user = session.user.id;
   access = { token: session.access_token, user };
   sessionStorage.setItem(accessKey, JSON.stringify(access));
@@ -62,6 +68,7 @@ export function setSession(session: Session) {
 }
 
 function clearSession() {
+  sessionVersion += 1;
   access = null;
   sessionStorage.removeItem(accessKey);
   localStorage.removeItem(refreshKey);
@@ -155,50 +162,61 @@ async function send<T>(path: string, { method = "GET", body, signal }: Options, 
   return data as T;
 }
 
-async function renew(expected: StoredToken | null) {
-  if (refreshPending) return refreshPending;
-  refreshPending = (async () => {
-    const refresh = refreshToken();
-    if (!refresh || (expected && expected.user !== refresh.user)) return null;
-    const current = accessToken();
-    if (current && current.token !== expected?.token) return current;
+async function renew(expected: StoredToken | null, version: number) {
+  const refresh = refreshToken();
+  if (!refresh || (expected && expected.user !== refresh.user)) return null;
+  const current = accessToken();
+  if (current && current.token !== expected?.token) return current;
+  const token = refresh.token;
+  if (refreshPending?.token === token && refreshPending.version === version) return refreshPending.result;
+
+  function isCurrent() {
+    return sessionVersion === version && refreshToken()?.token === token;
+  }
+
+  const result = (async () => {
     try {
-      const session = await send<Session>("/auth/refresh", { method: "POST", body: { refresh_token: refresh.token } });
-      if (refreshToken()?.token !== refresh.token) return null;
-      setSession(session);
+      const session = await send<Session>("/auth/refresh", { method: "POST", body: { refresh_token: token } });
+      if (!isCurrent()) return null;
+      storeSession(session);
       return accessToken();
     } catch {
-      if (refreshToken()?.token === refresh.token) clearSession();
+      if (isCurrent()) clearSession();
       return null;
     }
-  })().finally(() => { refreshPending = undefined; });
-  return refreshPending;
+  })().finally(() => {
+    if (refreshPending?.result === result) refreshPending = undefined;
+  });
+  refreshPending = { token, version, result };
+  return result;
 }
 
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
   if (options.public) return send<T>(path, options);
   const user = sessionUser();
-  const initial = accessToken() ?? await renew(null);
-  if (!initial || initial.user !== user) throw new ApiError(401, "unauthorized");
+  const version = sessionVersion;
+  const initial = accessToken() ?? await renew(null, version);
+  if (!initial || initial.user !== user || version !== sessionVersion) throw new ApiError(401, "unauthorized");
   try {
     try {
       return await send<T>(path, options, initial.token);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) throw error;
       options.signal?.throwIfAborted();
-      if (user !== sessionUser()) throw error;
-      const replacement = await renew(initial);
-      if (!replacement || replacement.user !== user) throw error;
+      if (version !== sessionVersion || user !== sessionUser()) throw error;
+      const replacement = await renew(initial, version);
+      if (!replacement || replacement.user !== user || version !== sessionVersion) throw error;
       try {
         return await send<T>(path, options, replacement.token);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401 &&
-            accessToken()?.token === replacement.token) clearSession();
+            version === sessionVersion && accessToken()?.token === replacement.token) clearSession();
         throw retryError;
       }
     }
   } catch (error) {
-    if (error instanceof ApiError && error.code === "profile_incomplete") {
+    if (error instanceof ApiError && error.code === "profile_incomplete" &&
+        version === sessionVersion && user === sessionUser()) {
       window.dispatchEvent(new Event(profileRequiredEvent));
     }
     throw error;
@@ -238,10 +256,11 @@ export const api = {
   reset: (email: string) => post<{ accepted: true }>("/auth/password-reset", { email }, true),
   async logout() {
     const user = sessionUser();
+    const version = sessionVersion;
     try {
       await post<void>("/auth/logout");
     } finally {
-      if (sessionUser() === user) clearSession();
+      if (version === sessionVersion && sessionUser() === user) clearSession();
     }
   },
   profile: (signal?: AbortSignal) => request<Profile>("/me/profile", { signal }),

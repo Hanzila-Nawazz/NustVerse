@@ -18,7 +18,7 @@ type AuthPanelProps = {
 };
 
 type Tab = "signin" | "signup";
-type View = "form" | "forgot" | "resend" | "verify-sent" | "signed-in";
+type View = "form" | "forgot" | "resend" | "verify-sent";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "signin", label: "Sign in" },
@@ -47,7 +47,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [domainError, setDomainError] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
-  const [destination, setDestination] = useState(next);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,6 +69,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   async function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const nextErrors: Record<string, string> = {};
     const emailError = validateNustEmail(email);
     if (emailError) nextErrors["signin-email"] = emailError;
@@ -86,10 +86,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     try {
       const session = await api.login(email.trim().toLowerCase(), password);
       setSession(session);
-      const profile = await api.profile();
-      setDestination(profile.is_profile_complete ? next : `/profile?next=${encodeURIComponent(next)}`);
       setPassword("");
-      setView("signed-in");
     } catch (error) {
       setFailure(error instanceof ApiError && error.status === 401
         ? "Check your email and password. If you just signed up, verify your email first."
@@ -101,13 +98,13 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   async function handleSignUp(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending || !domains?.length) return;
     const nextErrors: Record<string, string> = {};
 
     if (fullName.trim().length < 2 || fullName.trim().length > 120) {
       nextErrors["signup-name"] = "Enter your full name as it appears on your CMS.";
     }
 
-    if (!domains?.length) return;
     const emailError = validateNustEmail(email, domains);
     if (emailError) nextErrors["signup-email"] = emailError;
 
@@ -143,6 +140,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   async function handleEmailOnly(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const emailError = validateNustEmail(email);
     const key = view === "forgot" ? "forgot-email" : "resend-email";
 
@@ -170,7 +168,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const emailHint = domains?.length
     ? `Accepted domains: ${domains.map((domain) => `@${domain}`).join(", ")}.`
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
-  const signedIn = view === "signed-in" || (Boolean(user) && !pending && !failure);
+  const signedIn = Boolean(user) && !pending;
   const feedback = failure ? <p className={formStyles.error} role="alert">{failure}</p> : null;
 
   return (
@@ -407,7 +405,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
         </>
       ) : null}
 
-      {view === "forgot" || view === "resend" ? (
+      {(view === "forgot" || view === "resend") && !signedIn ? (
         <div className={styles.altView}>
           <button
             className={styles.textButton}
@@ -480,7 +478,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
         </div>
       ) : null}
 
-      {view === "verify-sent" ? (
+      {view === "verify-sent" && !signedIn ? (
         <div className={styles.terminal}>
           <Badge tone="blue">Verification sent</Badge>
           <h2 className={styles.altTitle}>Check your NUST inbox.</h2>
@@ -494,7 +492,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               type="button"
               onClick={() => {
                 setView("resend");
-                    setFailure("");
+                setFailure("");
                 setSent(false);
                 setErrors({});
               }}
@@ -526,7 +524,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           <div className={formStyles.actions}>
             <Link
               className={`${formStyles.button} ${formStyles.primary}`}
-              href={destination}
+              href={next}
             >
               Continue
             </Link>

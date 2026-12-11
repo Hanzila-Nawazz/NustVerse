@@ -1,11 +1,12 @@
 export const site = {
   name: "NustVerse",
-  tagline: "The NUST academic archive",
+  tagline: "NUST course archive",
   description:
-    "A verified academic archive for NUST students. Find past papers, notes and slides by course, term and instructor.",
+    "Past papers, notes, and lab manuals organized by NUST course code. Search verified material from previous batches.",
   nav: [
     { href: "/browse", label: "Browse" },
     { href: "/contribute", label: "Share" },
+    { href: "/profile", label: "Profile" },
   ],
   signIn: { href: "/auth", label: "Sign in" },
   repo: "https://github.com/Hanzila-Nawazz/NustVerse",

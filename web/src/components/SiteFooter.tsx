@@ -16,8 +16,8 @@ export function SiteFooter() {
               <span className={styles.brandName}>{site.name}</span>
             </Link>
             <p className={styles.blurb}>
-              A student-built academic archive for the NUST community. Find what
-              helped you, and pass on what helped you.
+              A student-built archive of NUST course files. Browse by course
+              code, or upload notes for the batch after yours.
             </p>
           </div>
 
@@ -25,10 +25,10 @@ export function SiteFooter() {
             <h2 className={styles.heading}>Explore</h2>
             <ul className={styles.list}>
               <li>
-                <Link href="/browse">Browse materials</Link>
+                <Link href="/browse">Browse courses</Link>
               </li>
               <li>
-                <Link href="/contribute">Share a resource</Link>
+                <Link href="/contribute">Upload material</Link>
               </li>
               <li>
                 <Link href="/auth">Sign in</Link>

@@ -1,0 +1,292 @@
+.card {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-top: 3px solid var(--blue);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.eyebrow {
+  margin-bottom: 0.35rem;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cardHead h2 {
+  font-size: 1.45rem;
+}
+
+.cardNote {
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.1rem;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.source {
+  margin: 1.25rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+
+.switchButton {
+  min-height: 2.7rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.switchButton + .switchButton {
+  border-left: 0;
+}
+
+.switchButton:hover {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.switchButton[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.fileField {
+  margin-top: 1.1rem;
+}
+
+.fileLabel {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.dropzone {
+  position: relative;
+  border: 2px dashed var(--hairline);
+  background: var(--canvas);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dropzone:hover,
+.dragging {
+  background: var(--tint);
+  border-color: var(--blue);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.fileInput:focus-visible + .dropLabel {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.dropLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.4rem 1rem;
+  cursor: pointer;
+  text-align: center;
+}
+
+.dropTitle {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.dropHint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.error {
+  margin-top: 0.4rem;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.rights {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0.18rem 0 0;
+  accent-color: var(--blue);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.footerNote {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.receipt {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-top: 3px solid var(--blue);
+  scroll-margin-top: 6rem;
+}
+
+.receipt h2 {
+  margin-top: 0.75rem;
+  font-size: 1.5rem;
+}
+
+.receiptLead {
+  max-width: 52ch;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+.receiptLead strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.receiptGrid {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.1rem 0;
+  padding-block: 0.9rem;
+  border-block: 1px solid var(--hairline);
+}
+
+.receiptGrid div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.receiptGrid dt {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.receiptGrid dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .card,
+  .receipt {
+    padding: 1.5rem;
+  }
+
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .receiptGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem 2rem;
+  }
+}
+
+@media (max-width: 559px) {
+  .footer button {
+    width: 100%;
+  }
+}

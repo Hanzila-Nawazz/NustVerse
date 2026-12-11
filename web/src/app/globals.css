@@ -10,6 +10,13 @@
   --tint: #eaf2fb;
   --hairline: #d5dee7;
 
+  --success: #1f6b4a;
+  --success-tint: #e8f3ed;
+  --warning: #7a5200;
+  --warning-tint: #fbf2df;
+  --danger: #9b2c2c;
+  --danger-tint: #fbeaea;
+
   --font-sans: var(--font-plex-sans), "IBM Plex Sans", "Segoe UI", sans-serif;
   --font-mono: var(--font-plex-mono), "IBM Plex Mono", "SFMono-Regular", Consolas,
     monospace;
@@ -36,7 +43,9 @@ body {
   font-family: var(--font-sans);
   font-size: 1.0625rem;
   line-height: 1.6;
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -46,7 +55,7 @@ h3,
 h4 {
   margin: 0;
   font-weight: 600;
-  line-height: 1.08;
+  line-height: 1.12;
   letter-spacing: -0.025em;
 }
 
@@ -72,9 +81,12 @@ a:hover {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
+  border-radius: 0;
 }
 
 img,

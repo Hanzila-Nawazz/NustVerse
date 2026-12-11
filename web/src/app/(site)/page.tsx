@@ -99,6 +99,7 @@ export default function HomePage() {
                 <input
                   id="q"
                   name="q"
+                  maxLength={200}
                   type="search"
                   placeholder="Search by course code, title, or instructor (e.g., CS-344, SE-315)..."
                   autoComplete="off"

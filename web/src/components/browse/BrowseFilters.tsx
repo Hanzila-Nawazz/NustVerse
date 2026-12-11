@@ -1,52 +1,50 @@
 "use client";
 
+import Form from "next/form";
+
 import Link from "next/link";
 import { useState } from "react";
+import type { Option, School } from "@/lib/api-types";
 import type { SortKey } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./BrowseFilters.module.css";
 
-export type BrowseFilterValues = {
-  campus: string[];
-  school: string[];
-  course: string[];
-  term: string[];
-  type: string[];
-};
+export const groups = [
+  { key: "campus", label: "Campus" },
+  { key: "school", label: "School" },
+  { key: "programme", label: "Programme" },
+  { key: "course", label: "Course code" },
+  { key: "instructor", label: "Instructor" },
+  { key: "term", label: "Term" },
+  { key: "type", label: "Material type" },
+  { key: "format", label: "File format" },
+] as const;
+
+export type FilterKey = (typeof groups)[number]["key"];
+export type BrowseFilterValues = Partial<Record<FilterKey, string>>;
 
 type BrowseFiltersProps = {
-  options: {
-    campus: string[];
-    school: string[];
-    course: string[];
-    term: string[];
-    type: string[];
-  };
+  options: Record<FilterKey, Option[]>;
+  schools: School[];
   selected: BrowseFilterValues;
   q: string;
   sort: SortKey;
+  pending: boolean;
 };
-
-const groups = [
-  { key: "campus", label: "Campus" },
-  { key: "school", label: "School" },
-  { key: "course", label: "Course code" },
-  { key: "term", label: "Term" },
-  { key: "type", label: "Material type" },
-] as const;
 
 export function BrowseFilters({
   options,
   selected,
   q,
   sort,
+  schools,
+  pending,
 }: BrowseFiltersProps) {
   const [open, setOpen] = useState(false);
 
-  const activeCount = Object.values(selected).reduce(
-    (total, values) => total + values.length,
-    0,
-  );
+  const [campus, setCampus] = useState(selected.campus ?? "");
+  const [school, setSchool] = useState(selected.school ?? "");
+  const activeCount = Object.values(selected).filter(Boolean).length;
 
   const resetParams = new URLSearchParams();
   if (q) resetParams.set("q", q);
@@ -72,12 +70,11 @@ export function BrowseFilters({
         </span>
       </button>
 
-      <form
+      <Form
         id="filter-panel"
         className={styles.panel}
         data-open={open}
         action="/browse"
-        method="get"
       >
         {q ? <input type="hidden" name="q" value={q} /> : null}
         <input type="hidden" name="sort" value={sort} />
@@ -89,29 +86,46 @@ export function BrowseFilters({
           </Link>
         </div>
 
-        {groups.map((group) => (
+        {groups.map((group) => {
+          const available = group.key === "school" && campus
+            ? options.school.filter((option) => schools.some((item) => item.id === option.id && item.campus_id === campus))
+            : options[group.key];
+          return (
           <fieldset className={styles.group} key={group.key}>
             <legend className={styles.legend}>{group.label}</legend>
             <div className={styles.options}>
-              {options[group.key].map((option) => (
-                <label className={styles.option} key={`${option}-${selected[group.key].join("|")}`}>
+              {[{ id: "", name: "All" }, ...available].map((option) => (
+                <label className={styles.option} key={option.id}>
                   <input
-                    type="checkbox"
+                    type="radio"
                     name={group.key}
-                    value={option}
-                    defaultChecked={selected[group.key].includes(option)}
+                    value={option.id}
+                    defaultChecked={group.key === "campus" || group.key === "school"
+                      ? undefined : (selected[group.key] ?? "") === option.id}
+                    checked={group.key === "campus" ? campus === option.id
+                      : group.key === "school" ? school === option.id : undefined}
+                    onChange={() => {
+                      if (group.key === "campus") {
+                        setCampus(option.id);
+                        if (!schools.some((item) => item.id === school && (!option.id || item.campus_id === option.id))) setSchool("");
+                      }
+                      if (group.key === "school") setSchool(option.id);
+                    }}
                   />
-                  <span>{option}</span>
+                  <span>{option.name}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-        ))}
+          );
+        })}
 
+        {campus && !school ? <p className={formStyles.feedback}>Choose a school to filter by campus.</p> : null}
         <div className={styles.actions}>
           <button
             className={`${formStyles.button} ${formStyles.primary} ${styles.apply}`}
             type="submit"
+            disabled={pending || Boolean(campus && !school)}
           >
             Apply filters
           </button>
@@ -119,7 +133,7 @@ export function BrowseFilters({
             Clear all
           </Link>
         </div>
-      </form>
+      </Form>
     </aside>
   );
 }

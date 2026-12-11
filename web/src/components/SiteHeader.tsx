@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
+import { api, errorMessage } from "@/lib/api";
+import { useSession } from "@/lib/session";
+import formStyles from "@/components/ui/form.module.css";
 import { site } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
 
@@ -12,6 +16,23 @@ function isActive(pathname: string, href: string) {
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const user = useSession();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState("");
+
+  async function signOut() {
+    setPending(true);
+    setFailure("");
+    try {
+      await api.logout();
+      router.replace("/");
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <header className={styles.header}>
@@ -39,13 +60,19 @@ export function SiteHeader() {
               </li>
             ))}
             <li className={styles.signInItem}>
-              <Link className={styles.signIn} href={site.signIn.href}>
-                {site.signIn.label}
-              </Link>
+              {user ? (
+                <button className={`${styles.signIn} ${formStyles.button}`} type="button"
+                  onClick={signOut} disabled={pending}>
+                  Sign out
+                </button>
+              ) : (
+                <Link className={styles.signIn} href={site.signIn.href}>{site.signIn.label}</Link>
+              )}
             </li>
           </ul>
         </nav>
       </div>
+      {failure ? <p className={`container ${formStyles.error}`} role="alert">{failure}</p> : null}
     </header>
   );
 }

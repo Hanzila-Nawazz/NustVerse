@@ -116,3 +116,29 @@
   align-items: center;
   gap: 0.6rem;
 }
+
+.feedback {
+  margin: 0.75rem 0;
+}
+
+.error {
+  margin: 0.75rem 0;
+  color: var(--danger);
+}
+
+.protected {
+  display: contents;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.busyFields {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  display: contents;
+}

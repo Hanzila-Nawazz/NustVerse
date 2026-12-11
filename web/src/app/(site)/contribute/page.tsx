@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { ContributeForm } from "@/components/contribute/ContributeForm";
+import { Protected } from "@/lib/session";
 import styles from "./contribute.module.css";
 
 export const metadata: Metadata = {
@@ -22,7 +23,7 @@ export default function ContributePage() {
 
       <div className={`container ${styles.body}`}>
         <div className={styles.inner}>
-          <ContributeForm />
+          <Protected next="/contribute" reason="upload"><ContributeForm /></Protected>
         </div>
       </div>
     </main>

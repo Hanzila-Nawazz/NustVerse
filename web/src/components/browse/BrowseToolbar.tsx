@@ -1,5 +1,7 @@
 "use client";
 
+import Form from "next/form";
+
 import { useId } from "react";
 import type { SortKey } from "@/lib/archive";
 import type { BrowseFilterValues } from "./BrowseFilters";
@@ -10,19 +12,18 @@ type BrowseToolbarProps = {
   q: string;
   sort: SortKey;
   filters: BrowseFilterValues;
-  count: number;
+  count?: number;
+  pending: boolean;
 };
 
-export function BrowseToolbar({ q, sort, filters, count }: BrowseToolbarProps) {
+export function BrowseToolbar({ q, sort, filters, count, pending }: BrowseToolbarProps) {
   const searchId = useId();
   const sortId = useId();
-  const filterEntries = Object.entries(filters).flatMap(([name, values]) =>
-    values.map((value) => ({ name, value })),
-  );
+  const filterEntries = Object.entries(filters).map(([name, value]) => ({ name, value }));
 
   return (
     <div className={styles.toolbar}>
-      <form className={styles.searchForm} action="/browse" method="get" role="search">
+      <Form className={styles.searchForm} action="/browse" role="search">
         <input type="hidden" name="sort" value={sort} />
         {filterEntries.map((entry) => (
           <input
@@ -42,6 +43,7 @@ export function BrowseToolbar({ q, sort, filters, count }: BrowseToolbarProps) {
             className={`${formStyles.input} ${styles.input}`}
             type="search"
             name="q"
+            maxLength={200}
             defaultValue={q}
             placeholder="Course code, title, or instructor"
             autoComplete="off"
@@ -50,11 +52,12 @@ export function BrowseToolbar({ q, sort, filters, count }: BrowseToolbarProps) {
           <button
             className={`${formStyles.button} ${formStyles.primary} ${styles.searchButton}`}
             type="submit"
+            disabled={pending}
           >
             Search
           </button>
         </div>
-      </form>
+      </Form>
 
       <div className={styles.sort}>
         <label className={styles.label} htmlFor={sortId}>
@@ -65,14 +68,15 @@ export function BrowseToolbar({ q, sort, filters, count }: BrowseToolbarProps) {
           className={`${formStyles.select} ${styles.select}`}
           name="sort"
           defaultValue={sort}
+          disabled={pending}
           onChange={(event) => event.currentTarget.form?.requestSubmit()}
           form="sort-form"
         >
           <option value="newest">Newest</option>
           <option value="helpful">Most helpful</option>
-          <option value="course">Course code</option>
+          <option value="relevance">Relevance</option>
         </select>
-        <form id="sort-form" action="/browse" method="get" hidden>
+        <Form id="sort-form" action="/browse" hidden>
           {q ? <input type="hidden" name="q" value={q} /> : null}
           {filterEntries.map((entry) => (
             <input
@@ -82,11 +86,11 @@ export function BrowseToolbar({ q, sort, filters, count }: BrowseToolbarProps) {
               value={entry.value}
             />
           ))}
-        </form>
+        </Form>
       </div>
 
       <p className={styles.count} aria-live="polite">
-        <span>{count}</span> {count === 1 ? "resource" : "resources"}
+        {count === undefined ? null : <><span>{count}</span> {count === 1 ? "resource" : "resources"}</>}
       </p>
     </div>
   );

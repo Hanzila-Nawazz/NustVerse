@@ -23,3 +23,24 @@ export function isGateReason(value: string | undefined): value is GateReason {
 export function authGateHref(reason: GateReason, next = "/browse") {
   return `/auth?reason=${reason}&next=${encodeURIComponent(next)}`;
 }
+
+export function safeNext(value: string | undefined, fallback = "/profile") {
+  return value && /^\/(?![/\\])/.test(value) && !/[\\\x00-\x1f\x7f]/.test(value) ? value : fallback;
+}
+
+const signupKey = "nustverse.signup";
+
+export function rememberSignup(email: string, name: string) {
+  sessionStorage.setItem(signupKey, JSON.stringify({ email, name }));
+}
+
+export function signupName(email: string): string {
+  const saved = sessionStorage.getItem(signupKey);
+  if (!saved) return "";
+  const signup = JSON.parse(saved) as { email: string; name: string };
+  return signup.email === email ? signup.name : "";
+}
+
+export function clearSignup() {
+  sessionStorage.removeItem(signupKey);
+}

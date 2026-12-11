@@ -143,3 +143,17 @@
     white-space: nowrap;
   }
 }
+
+button.action {
+  cursor: pointer;
+}
+
+.action[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

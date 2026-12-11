@@ -3,12 +3,11 @@
 The student-facing web client for NustVerse, built with Next.js (App Router) and
 TypeScript. This app is separate from `frontend/`, which is the deployed API.
 
-## Current scope
+## Student flows
 
-**Assignment 3, Home page only.** The remaining sitemap routes (`/browse`,
-`/contribute`, `/auth`, `/profile`) are linked but not implemented yet, so they
-currently return 404. The home search form submits to `/browse?q=…` with a
-native GET request, ready for the browse page.
+Use the archive search and filters to find published resources. Verified
+students can download, bookmark, mark material helpful, report issues, and
+submit files or links for review after completing their academic profile.
 
 ## Run locally
 
@@ -16,35 +15,42 @@ Requires Node 22.19+ (Node 24 recommended) and npm 10+.
 
 ```sh
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:3001>. The port matches the API's local CORS allowance
-(`http://127.0.0.1:3001` and `http://localhost:3001` in the Compose/Kubernetes
-local overlays). Use `127.0.0.1` or `localhost` consistently; the API treats
-them as distinct origins.
+Open <http://127.0.0.1:3001>. The API treats `localhost` and `127.0.0.1`
+as distinct origins. Use the same host in the browser, CORS allowlists, and
+email callback configuration.
 
 Other commands:
 
 ```sh
 npm run lint
 npm run typecheck
+npm test
 npm run build
 npm start
 ```
 
 ## API integration
 
-The client is API-only against the existing gateway:
+The browser calls the configured gateway directly. Set
+`NEXT_PUBLIC_API_BASE_URL` at build time. The local default is
+`http://127.0.0.1:8000/api/v1`; the deployed gateway is
+`https://api.nustverse.tech/api/v1`. Allow the client origin in API and object
+storage CORS. Email confirmation and password recovery links land on `/verify`.
+The verification operation accepts link hashes. The current API has no numeric
+email-code verification operation.
 
-- Local: `http://127.0.0.1:8000/api/v1`
-- Deployed: `https://api.nustverse.tech/api/v1`
+Catalogue filters send one ID per field. Use the campus selector to narrow the
+school choices, then select a school. Tags are available on contributions and
+resource details. Search has no dedicated campus or tag parameter.
 
-`NEXT_PUBLIC_API_BASE_URL` can override the base URL at build time. No page on
-this release calls the API yet. When `/browse` and `/auth` are added, tokens are
-sent as `Authorization: Bearer` headers and the API's CORS list must include the
-client origin.
+File uploads go to the returned signed object URL. Finalization starts after
+the signature expires. Keep the contribution page open or return to it in the
+same tab to finish a staged submission. The profile lists review status after
+submission.
 
 ## Design system
 
@@ -77,17 +83,15 @@ Defined once in `src/app/globals.css`:
 web/
 ├── src/app/
 │   ├── layout.tsx        # fonts, metadata, skip link
-│   ├── page.tsx          # Home page (static server component)
-│   ├── page.module.css   # Home-specific styles
+│   ├── (site)/           # Home, browse, contribute and profile
+│   ├── auth/             # Sign in and registration
+│   ├── verify/           # Email confirmation and recovery
 │   ├── globals.css       # tokens, reset, shared utilities
 │   └── icon.svg          # favicon
 ├── src/components/       # SiteHeader, SiteFooter, Logo
-├── src/lib/site.ts       # site name, nav and project links
+├── src/lib/              # API client, validation and site links
 └── src/assets/           # hero photograph
 ```
-
-The home page is a static server component: no client JavaScript is needed for
-search, navigation or layout.
 
 ## Accessibility
 

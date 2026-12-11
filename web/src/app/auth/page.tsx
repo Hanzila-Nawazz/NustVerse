@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import campusPhoto from "@/assets/nust-h12-campus.webp";
 import { AuthPanel } from "@/components/auth/AuthPanel";
-import { isGateReason } from "@/lib/auth";
+import { isGateReason, safeNext } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import styles from "./auth.module.css";
 
@@ -30,7 +30,7 @@ export default async function AuthPage({
   const reasonParam = readOne(params.reason);
   const reason = isGateReason(reasonParam) ? reasonParam : null;
   const requestedNext = readOne(params.next);
-  const next = requestedNext.startsWith("/") ? requestedNext : "/profile";
+  const next = safeNext(requestedNext);
 
   return (
     <main id="main" className={styles.page}>

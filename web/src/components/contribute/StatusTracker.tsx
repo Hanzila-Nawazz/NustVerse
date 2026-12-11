@@ -1,3 +1,10 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import type { Contribution } from "@/lib/api-types";
+import { statusLabels } from "@/lib/archive";
+import formStyles from "@/components/ui/form.module.css";
 import { Badge } from "@/components/ui/Badge";
 import styles from "./StatusTracker.module.css";
 
@@ -20,11 +27,47 @@ const stages = [
   },
 ] as const;
 
-type StatusTrackerProps = {
-  activeStage?: number;
-};
+type StatusTrackerProps = { resourceId?: string; initial?: Contribution };
 
-export function StatusTracker({ activeStage }: StatusTrackerProps) {
+export function StatusTracker({ resourceId, initial }: StatusTrackerProps) {
+  const [status, setStatus] = useState(initial);
+  const [failure, setFailure] = useState("");
+  const resourceKey = resourceId ?? initial?.id;
+
+  useEffect(() => {
+    if (!resourceKey) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll(id: string) {
+      try {
+        const result = await api.manage(id, controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus(result);
+        setFailure("");
+        if (result.status === "processing" || result.status === "pending_review") {
+          timer = setTimeout(() => void poll(id), result.status === "processing" ? 5000 : 20000);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setFailure(errorMessage(error));
+        timer = setTimeout(() => void poll(id), 20000);
+      }
+    }
+    void poll(resourceKey);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [resourceKey]);
+
+  const activeStage = status?.status === "processing" ? 1
+    : status?.status === "pending_review" || status?.status === "changes_requested" || status?.status === "rejected" ? 2
+    : status?.status === "published" ? stages.length
+    : status?.status === "draft" && status.current_revision ? 0
+    : status?.status === "check_failed" ? 1 : undefined;
+  const failed = status?.status === "check_failed" || status?.status === "rejected" ||
+    status?.status === "changes_requested";
+
   return (
     <section className={styles.tracker} aria-labelledby="tracker-title">
       <div className={styles.head}>
@@ -37,6 +80,11 @@ export function StatusTracker({ activeStage }: StatusTrackerProps) {
         </p>
       </div>
 
+      {resourceKey && !status && !failure ? <p role="status">Loading submission status…</p> : null}
+      {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+      {status ? <p className={formStyles.feedback} role="status">
+        {statusLabels[status.status]}{status.last_review_reason ? ` · ${status.last_review_reason}` : ""}
+      </p> : null}
       <ol className={styles.list}>
         {stages.map((stage, index) => {
           const state =
@@ -48,9 +96,9 @@ export function StatusTracker({ activeStage }: StatusTrackerProps) {
                   ? "active"
                   : "pending";
           const label =
-            state === "done" ? "Done" : state === "active" ? "Active" : "Pending";
+            state === "done" ? "Done" : state === "active" ? failed ? "Needs attention" : "Active" : "Pending";
           const tone =
-            state === "done" ? "success" : state === "active" ? "blue" : "neutral";
+            state === "done" ? "success" : state === "active" ? failed ? "warning" : "blue" : "neutral";
 
           return (
             <li className={`${styles.stage} ${styles[state]}`} key={stage.title}>

@@ -1,78 +1,53 @@
-export const NUST_EMAIL_DOMAINS = [
-  "@seecs.edu.pk",
-  "@student.nust.edu.pk",
-  "@nust.edu.pk",
-] as const;
-
-export function validateNustEmail(value: string): string | null {
+export function validateNustEmail(value: string, domains?: string[]): string | null {
   const email = value.trim().toLowerCase();
-
   if (!email) return "Enter your NUST email address.";
-
-  const basic = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!basic.test(email)) return "Enter a valid email address.";
-
-  const domain = `@${email.split("@")[1]}`;
-  if (!NUST_EMAIL_DOMAINS.includes(domain as (typeof NUST_EMAIL_DOMAINS)[number])) {
-    return "Use an official NUST address: @seecs.edu.pk, @student.nust.edu.pk, or @nust.edu.pk.";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return "Enter a valid email address.";
   }
-
-  return null;
-}
-
-export function normalizeCourseCode(value: string) {
-  return value.trim().toUpperCase().replace(/\s+/g, "");
-}
-
-export function validateCourseCode(value: string): string | null {
-  const code = normalizeCourseCode(value);
-  if (!code) return "Enter the course code.";
-  if (!/^[A-Z]{2,4}-\d{3}$/.test(code)) {
-    return "Use the official format, for example CS-344 or MATH-101.";
+  if (domains && !domains.includes(email.split("@")[1])) {
+    return "Use a NUST email address from one of the allowed domains.";
   }
   return null;
 }
 
-export function validateHttpsUrl(value: string): string | null {
+export const PASSWORD_HINT = "Use 8 to 128 characters with at least one letter and one number.";
+
+export function validatePassword(password: string) {
+  return password.length >= 8 && password.length <= 128 &&
+    /[A-Za-z]/.test(password) && /[0-9]/.test(password) ? null : PASSWORD_HINT;
+}
+
+export function validateMaterialUrl(value: string): string | null {
   if (!value.trim()) return "Enter the URL for the material.";
-
+  if (value.trim().length > 4096) return "Use a link with at most 4,096 characters.";
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return "Use a link that starts with http:// or https://.";
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+      return "Use an HTTP or HTTPS link without credentials.";
     }
   } catch {
     return "Enter a valid URL, including https://.";
   }
-
   return null;
 }
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-export const ACCEPTED_EXTENSIONS = ["pdf", "docx", "pptx", "zip"] as const;
-export const ACCEPTED_FILE_TYPES = ".pdf,.docx,.pptx,.zip";
+export const MAX_UPLOAD_FILES = 5;
+export const ACCEPTED_FILE_TYPES = ".pdf,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.zip";
+export const FILE_HINT = "PDF, DOCX, PPTX, XLSX, JPG, PNG, or ZIP. Maximum 25 MB per file.";
 
-export function fileExtension(name: string) {
-  return name.split(".").pop()?.toLowerCase() ?? "";
-}
-
-export function validateUploadFile(file: File | null): string | null {
-  if (!file) return "Choose a file to upload.";
-
-  if (
-    !ACCEPTED_EXTENSIONS.includes(
-      fileExtension(file.name) as (typeof ACCEPTED_EXTENSIONS)[number],
-    )
-  ) {
-    return "Upload a PDF, DOCX, PPTX, or ZIP file.";
+export function validateUploadFiles(files: File[]): string | null {
+  if (files.length === 0) return "Choose a file to upload.";
+  if (files.length > MAX_UPLOAD_FILES) return "Choose up to five files.";
+  for (const file of files) {
+    const name = file.name.trim();
+    if (name.length > 180 || /[\x00-\x1f\x7f/\\]/.test(name)) {
+      return "Use a file name of at most 180 characters without slashes or control characters.";
+    }
+    if (!/\.(pdf|docx|pptx|xlsx|jpe?g|png|zip)$/i.test(name)) return FILE_HINT;
+    if (file.size > MAX_UPLOAD_BYTES) return "Each file must be 25 MB or smaller.";
+    if (file.size === 0) return "One of the selected files is empty.";
   }
-
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return "The file is larger than 25 MB. Compress it or split the material.";
-  }
-
-  if (file.size === 0) return "The selected file is empty.";
-
   return null;
 }
 

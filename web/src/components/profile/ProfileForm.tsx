@@ -1,264 +1,178 @@
 "use client";
 
-import { useState } from "react";
-import { filterOptions, studentProfile } from "@/lib/archive";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api, errorMessage, listCatalogue } from "@/lib/api";
+import type { Campus, Profile, Programme, School } from "@/lib/api-types";
+import { clearSignup, signupName } from "@/lib/auth";
 import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
+import { ProfileTabs } from "./ProfileTabs";
 import styles from "./ProfileForm.module.css";
 
-type ProfileValues = {
-  fullName: string;
-  cmsId: string;
-  batch: string;
-  campus: string;
-  school: string;
-  department: string;
-};
+type Values = { fullName: string; batch: string; campus: string; school: string; programme: string };
+type Choices = { campuses: Campus[]; schools: School[]; programmes: Programme[] };
 
-const initialValues: ProfileValues = {
-  fullName: studentProfile.fullName,
-  cmsId: studentProfile.cmsId,
-  batch: studentProfile.batch,
-  campus: studentProfile.campus,
-  school: studentProfile.school,
-  department: studentProfile.department,
-};
+export function ProfileForm({ next }: { next: string }) {
+  const [loaded, setLoaded] = useState<{ profile: Profile; choices: Choices }>();
+  const [failure, setFailure] = useState("");
 
-export function ProfileForm() {
-  const [values, setValues] = useState<ProfileValues>(initialValues);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    Promise.all([
+      api.profile(signal), listCatalogue("campuses", {}, signal),
+      listCatalogue("schools", {}, signal), listCatalogue("programmes", {}, signal),
+    ]).then(([profile, campuses, schools, programmes]) => setLoaded({
+      profile, choices: { campuses, schools, programmes },
+    })).catch((error) => {
+      if (!signal.aborted) setFailure(errorMessage(error));
+    });
+    return () => controller.abort();
+  }, []);
+
+  return loaded ? <AcademicProfile {...loaded} next={next} /> : (
+    <p className={failure ? formStyles.error : formStyles.feedback} role={failure ? "alert" : "status"}>
+      {failure || "Loading your profile…"}
+    </p>
+  );
+}
+
+function AcademicProfile({ profile, choices, next }: { profile: Profile; choices: Choices; next: string }) {
+  const [current, setCurrent] = useState(profile);
+  const [values, setValues] = useState<Values>(() => {
+    const schoolId = profile.school_id ?? profile.locked_school_id ?? "";
+    return {
+      fullName: (!profile.is_profile_complete && signupName(profile.email)) || profile.display_name,
+      batch: profile.admission_year?.toString() ?? "",
+      campus: profile.campus_id ?? choices.schools.find((school) => school.id === schoolId)?.campus_id ?? "",
+      school: schoolId,
+      programme: profile.programme_id ?? "",
+    };
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState("");
 
-  function update<K extends keyof ProfileValues>(
-    key: K,
-    value: ProfileValues[K],
-  ) {
-    setValues((current) => ({ ...current, [key]: value }));
+  const allowed = current.approved_school_ids ?? [];
+  const schools = choices.schools.filter((school) => !current.locked_school_id ||
+    school.id === current.locked_school_id || allowed.includes(school.id));
+  const campuses = choices.campuses.filter((campus) => schools.some((school) => school.campus_id === campus.id));
+  const programmes = choices.programmes.filter((programme) => programme.school_id === values.school);
+
+  function update(key: keyof Values, value: string) {
+    setValues((previous) => ({
+      ...previous,
+      ...(key === "campus" ? { school: "", programme: "" } : {}),
+      ...(key === "school" ? { programme: "" } : {}),
+      [key]: value,
+    }));
     setSaved(false);
-    setErrors((current) => {
-      if (!current[key]) return current;
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-
-    if (values.fullName.trim().length < 2) {
-      nextErrors.fullName = "Enter your full name.";
-    }
-
-    if (!/^\d{5,6}$/.test(values.cmsId.trim())) {
-      nextErrors.cmsId = "Enter the 6-digit CMS ID from your student card.";
-    }
-
-    if (!/^[A-Z]{2,5}-\d{2}[A-Z]$/.test(values.batch.trim().toUpperCase())) {
-      nextErrors.batch = "Use the batch format from your programme, for example BESE-15A.";
-    }
-
-    if (!values.department.trim()) {
-      nextErrors.department = "Enter your department.";
-    }
-
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      const id = Object.keys(nextErrors)[0];
-      window.requestAnimationFrame(() => {
-        document.getElementById(id)?.focus();
-      });
+    const name = values.fullName.trim();
+    const admissionYear = Number(values.batch);
+    const invalid: Record<string, string> = {};
+    if (!name || name.length > 120) invalid.fullName = "Enter your full name (up to 120 characters).";
+    if (!/^\d{4}$/.test(values.batch) || admissionYear < 1900) invalid.batch = "Enter your four-digit admission year.";
+    if (!programmes.some((programme) => programme.id === values.programme)) invalid.programme = "Choose your programme.";
+    setErrors(invalid);
+    setFailure("");
+    if (Object.keys(invalid).length) {
+      document.getElementById(Object.keys(invalid)[0])?.focus();
       return;
     }
-
-    setSaved(true);
+    setPending(true);
+    setSaved(false);
+    try {
+      const result = await api.saveProfile({
+        display_name: name, programme_id: values.programme,
+        admission_year: current.admission_year ?? admissionYear,
+        show_section: current.show_section, show_residence: current.show_residence,
+      });
+      setCurrent(result);
+      clearSignup();
+      setSaved(true);
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <section className={styles.card} aria-labelledby="profile-card-title">
-      <div className={styles.banner}>
-        <div>
-          <p className={styles.bannerTitle}>Complete your academic details</p>
-          <p>
-            Your NUST email is verified. Finish the remaining details to unlock
-            uploads, bookmarks, and helpful votes.
-          </p>
+    <>
+      <section className={styles.card} aria-labelledby="profile-card-title">
+        {!current.is_profile_complete ? <div className={styles.banner}>
+          <div>
+            <p className={styles.bannerTitle}>Complete your academic details</p>
+            <p>Your NUST email is verified. Finish the remaining details to unlock uploads, bookmarks, and helpful votes.</p>
+          </div>
+          <Badge tone="success">Email verified</Badge>
+        </div> : null}
+        <div className={styles.head}>
+          <div><p className={styles.eyebrow}>Academic profile</p><h2 id="profile-card-title">Student details</h2></div>
+          <p className={styles.headNote}>These details appear on uploads and keep bookmarks tied to your batch.</p>
         </div>
-        <Badge tone="success">Email verified</Badge>
-      </div>
-
-      <div className={styles.head}>
-        <div>
-          <p className={styles.eyebrow}>Academic profile</p>
-          <h2 id="profile-card-title">Student details</h2>
-        </div>
-        <p className={styles.headNote}>
-          These details appear on uploads and keep bookmarks tied to your batch.
-        </p>
-      </div>
-
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
-        <div className={styles.grid}>
-          <Field
-            id="fullName"
-            label="Full name"
-            required
-            error={errors.fullName}
-          >
-            <input
-              id="fullName"
-              className={formStyles.input}
-              type="text"
-              name="fullName"
-              autoComplete="name"
-              value={values.fullName}
-              onChange={(event) => update("fullName", event.target.value)}
-              aria-invalid={Boolean(errors.fullName)}
-              aria-describedby={fieldDescribedBy(
-                "fullName",
-                undefined,
-                errors.fullName,
-              )}
-            />
-          </Field>
-
-          <Field id="profile-email" label="Verified NUST email">
-            <div className={styles.emailRow}>
-              <input
-                id="profile-email"
-                className={formStyles.input}
-                type="email"
-                value={studentProfile.email}
-                readOnly
-                aria-describedby="profile-email-hint"
-              />
-              <Badge tone="success">Verified</Badge>
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          <fieldset className={formStyles.busyFields} disabled={pending}>
+            <div className={styles.grid}>
+              <Field id="fullName" label="Full name" required error={errors.fullName}>
+                <input id="fullName" className={formStyles.input} name="fullName" autoComplete="name"
+                  value={values.fullName} maxLength={120} onChange={(event) => update("fullName", event.target.value)}
+                  aria-invalid={Boolean(errors.fullName)} aria-describedby={fieldDescribedBy("fullName", undefined, errors.fullName)} />
+              </Field>
+              <Field id="profile-email" label="Verified NUST email">
+                <div className={styles.emailRow}>
+                  <input id="profile-email" className={formStyles.input} type="email" value={current.email} readOnly
+                    aria-describedby="profile-email-hint" />
+                  <Badge tone="success">Verified</Badge>
+                </div>
+                <p className={styles.hiddenHint} id="profile-email-hint">This address is locked to your verified NUST account.</p>
+              </Field>
+              <Field id="batch" label="Batch" required hint="Use your four-digit admission year." error={errors.batch}>
+                <input id="batch" className={formStyles.input} name="batch" inputMode="numeric" maxLength={4}
+                  placeholder="2026" value={values.batch} readOnly={current.admission_year !== undefined}
+                  onChange={(event) => update("batch", event.target.value)}
+                  aria-invalid={Boolean(errors.batch)} aria-describedby={fieldDescribedBy("batch", true, errors.batch)} />
+              </Field>
+              <Field id="profile-campus" label="Campus" required>
+                <select id="profile-campus" className={formStyles.select} value={values.campus} onChange={(event) => update("campus", event.target.value)}>
+                  <option value="">Choose a campus</option>
+                  {campuses.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                </select>
+              </Field>
+              <Field id="profile-school" label="School" required>
+                <select id="profile-school" className={formStyles.select} value={values.school} onChange={(event) => update("school", event.target.value)}>
+                  <option value="">Choose a school</option>
+                  {schools.filter((school) => school.campus_id === values.campus).map((school) =>
+                    <option key={school.id} value={school.id}>{school.abbreviation}</option>)}
+                </select>
+              </Field>
+              <Field id="programme" label="Programme" required className={styles.full} error={errors.programme}>
+                <select id="programme" className={formStyles.select} value={values.programme} onChange={(event) => update("programme", event.target.value)}
+                  aria-invalid={Boolean(errors.programme)} aria-describedby={fieldDescribedBy("programme", undefined, errors.programme)}>
+                  <option value="">Choose a programme</option>
+                  {programmes.map((programme) => <option key={programme.id} value={programme.id}>{programme.name}</option>)}
+                </select>
+              </Field>
             </div>
-            <p className={styles.hiddenHint} id="profile-email-hint">
-              This address is locked to your verified NUST account.
-            </p>
-          </Field>
-
-          <Field
-            id="cmsId"
-            label="CMS ID"
-            required
-            hint="The 6-digit ID printed on your student card."
-            error={errors.cmsId}
-          >
-            <input
-              id="cmsId"
-              className={formStyles.input}
-              type="text"
-              name="cmsId"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={values.cmsId}
-              onChange={(event) => update("cmsId", event.target.value)}
-              aria-invalid={Boolean(errors.cmsId)}
-              aria-describedby={fieldDescribedBy(
-                "cmsId",
-                "The 6-digit ID printed on your student card.",
-                errors.cmsId,
-              )}
-            />
-          </Field>
-
-          <Field
-            id="batch"
-            label="Batch"
-            required
-            hint="For example BESE-15A or BBA-14B."
-            error={errors.batch}
-          >
-            <input
-              id="batch"
-              className={formStyles.input}
-              type="text"
-              name="batch"
-              placeholder="BESE-15A"
-              value={values.batch}
-              onChange={(event) =>
-                update("batch", event.target.value.toUpperCase())
-              }
-              aria-invalid={Boolean(errors.batch)}
-              aria-describedby={fieldDescribedBy(
-                "batch",
-                "For example BESE-15A or BBA-14B.",
-                errors.batch,
-              )}
-            />
-          </Field>
-
-          <Field id="profile-campus" label="Campus" required>
-            <select
-              id="profile-campus"
-              className={formStyles.select}
-              value={values.campus}
-              onChange={(event) => update("campus", event.target.value)}
-            >
-              {filterOptions.campus.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <Field id="profile-school" label="School" required>
-            <select
-              id="profile-school"
-              className={formStyles.select}
-              value={values.school}
-              onChange={(event) => update("school", event.target.value)}
-            >
-              {filterOptions.school.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <Field
-            id="department"
-            label="Department"
-            required
-            className={styles.full}
-            error={errors.department}
-          >
-            <input
-              id="department"
-              className={formStyles.input}
-              type="text"
-              name="department"
-              placeholder="Computer Science"
-              value={values.department}
-              onChange={(event) => update("department", event.target.value)}
-              aria-invalid={Boolean(errors.department)}
-              aria-describedby={fieldDescribedBy(
-                "department",
-                undefined,
-                errors.department,
-              )}
-            />
-          </Field>
-        </div>
-
-        <div className={styles.footer}>
-          <p className={styles.status} role="status">
-            {saved ? "Profile saved." : ""}
-          </p>
-          <button
-            className={`${formStyles.button} ${formStyles.primary}`}
-            type="submit"
-          >
-            Save profile
-          </button>
-        </div>
-      </form>
-    </section>
+          </fieldset>
+          {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+          <div className={styles.footer}>
+            <p className={styles.status} role="status">{saved ? "Profile saved." : ""}</p>
+            {saved && current.is_profile_complete && next ? (
+              <Link className={`${formStyles.button} ${formStyles.secondary}`} href={next}>Continue</Link>
+            ) : null}
+            <button className={`${formStyles.button} ${formStyles.primary}`} type="submit" disabled={pending}>Save profile</button>
+          </div>
+        </form>
+      </section>
+      {current.is_profile_complete ? <ProfileTabs /> : null}
+    </>
   );
 }

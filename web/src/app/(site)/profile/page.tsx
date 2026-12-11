@@ -1,13 +1,8 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { ProfileForm } from "@/components/profile/ProfileForm";
-import { ProfileTabs } from "@/components/profile/ProfileTabs";
-import {
-  bookmarkedSlugs,
-  findResource,
-  userUploads,
-  type Resource,
-} from "@/lib/archive";
+import { Protected } from "@/lib/session";
+import { safeNext } from "@/lib/auth";
 import styles from "./profile.module.css";
 
 export const metadata: Metadata = {
@@ -17,11 +12,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const bookmarks = bookmarkedSlugs
-  .map(findResource)
-  .filter((resource): resource is Resource => Boolean(resource));
-
-export default function ProfilePage() {
+export default async function ProfilePage({ searchParams }: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next } = await searchParams;
+  const destination = safeNext(typeof next === "string" ? next : undefined, "");
   return (
     <main id="main">
       <PageHeader
@@ -33,8 +28,9 @@ export default function ProfilePage() {
 
       <div className={`container ${styles.body}`}>
         <div className={styles.inner}>
-          <ProfileForm />
-          <ProfileTabs bookmarks={bookmarks} uploads={userUploads} />
+          <Protected next={destination ? `/profile?next=${encodeURIComponent(destination)}` : "/profile"}>
+            <ProfileForm next={destination} />
+          </Protected>
         </div>
       </div>
     </main>

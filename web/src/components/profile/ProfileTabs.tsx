@@ -30,7 +30,8 @@ const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
 };
 
 function notificationLabel(item: Notification) {
-  const state = item.payload.to;
+  // Status notifications carry the new state as `status`; older events used `to`.
+  const state = item.payload.status ?? item.payload.to;
   if (typeof state === "string" && Object.hasOwn(statusLabels, state)) {
     return statusLabels[state as Upload["status"]];
   }

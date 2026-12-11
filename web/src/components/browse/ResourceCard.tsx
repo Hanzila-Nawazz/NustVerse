@@ -6,6 +6,7 @@ import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./ResourceCard.module.css";
+import { formatBytes } from "@/lib/validation";
 
 type ResourceCardProps = {
   resource: SearchResult;
@@ -56,7 +57,7 @@ export function ResourceCard({ resource, campus, onOpen }: ResourceCardProps) {
         </span>
         <span>{resource.content_kind === "link" ? "Link" : resource.file_formats.map((format) => format.toUpperCase()).join(", ")}</span>
         {resource.total_bytes > 0 ? <><span className={styles.separator} aria-hidden="true">•</span>
-          <span>{(resource.total_bytes / 1024 ** 2).toFixed(1)} MB</span></> : null}
+          <span>{formatBytes(resource.total_bytes)}</span></> : null}
       </p>
 
       <h2 className={styles.title}>

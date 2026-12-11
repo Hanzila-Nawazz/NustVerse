@@ -8,6 +8,7 @@ import { validateMaterialUrl } from "@/lib/validation";
 import { Badge } from "@/components/ui/Badge";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./ResourceDetailDrawer.module.css";
+import { formatBytes } from "@/lib/validation";
 
 const categories: { id: ReportCategory; label: string }[] = [
   { id: "wrong_course", label: "Wrong course" },
@@ -137,7 +138,7 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
                 <div><dt>Uploaded by</dt><dd>{resource.uploader_year_tag ?? resource.uploader_name}</dd></div>
                 <div><dt>Last revised</dt><dd>{formatDate(resource.updated_at)}</dd></div>
                 <div><dt>File</dt><dd>{resource.content_kind === "link" ? "External link" : resource.files.map(
-                  (file) => `${file.detected_format?.toUpperCase() ?? file.original_name}, ${(file.byte_size / 1024 ** 2).toFixed(1)} MB`,
+                  (file) => `${file.detected_format?.toUpperCase() ?? file.original_name}, ${formatBytes(file.byte_size)}`,
                 ).join(" / ")}</dd></div>
               </dl>
               {resource.description || resource.tags.length ? (

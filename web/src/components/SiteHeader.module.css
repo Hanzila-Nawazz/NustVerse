@@ -1,0 +1,140 @@
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.accent {
+  height: 3px;
+  background: var(--blue);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding-block: 0.9rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--text);
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  line-height: 1;
+}
+
+.brandName {
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.brandMeta {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.nav {
+  width: 100%;
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.55rem;
+}
+
+.navList {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  overflow-x: auto;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  color: var(--text);
+  font-size: 0.93rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.navLink:hover {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.navLink[aria-current="page"] {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.signInItem {
+  margin-left: auto;
+}
+
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  background: var(--blue);
+  border: 1px solid var(--blue);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.signIn:hover {
+  background: var(--blue-hover);
+  border-color: var(--blue-hover);
+  color: #ffffff;
+}
+
+@media (min-width: 860px) {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .inner {
+    flex-wrap: nowrap;
+    min-height: 78px;
+    padding-block: 0;
+  }
+
+  .nav {
+    width: auto;
+    margin-left: auto;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .navList {
+    gap: 0.35rem;
+    overflow: visible;
+  }
+
+  .signInItem {
+    margin-left: 0.5rem;
+  }
+}

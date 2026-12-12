@@ -75,7 +75,7 @@ try:
             print(error, file=sys.stderr)
         raise AssertionError('Migration history count mismatch')
     tables = query("SELECT count(*) FROM pg_tables WHERE schemaname='public';")
-    assert tables == '45', f'Expected 45 public tables, found {tables}'
+    assert tables == '46', f'Expected 46 public tables, found {tables}'
     for migration in migrations:
         version = migration.name.split('_')[0]
         checksum = query(f"SELECT encode(sha256(convert_to(statements[1],'UTF8')),'hex') FROM supabase_migrations.schema_migrations WHERE version='{version}';")

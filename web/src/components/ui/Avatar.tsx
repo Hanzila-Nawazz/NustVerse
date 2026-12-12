@@ -22,21 +22,21 @@ type AvatarProps = {
   name?: string | null;
   email?: string | null;
   /** Profile picture URL. The API has no avatar field yet, so this is optional. */
-  imageUrl?: string | null;
+  src?: string | null;
   size?: "sm" | "md" | "lg" | "xl";
   /** Accessible name. Leave empty when nearby text already names the person. */
   label?: string;
   className?: string;
 };
 
-export function Avatar({ name, email, imageUrl, size = "md", label, className }: AvatarProps) {
+export function Avatar({ name, email, src, size = "md", label, className }: AvatarProps) {
   const initials = initialsFor(name, email);
   const seed = (email || name || "").toLowerCase();
   const a11y = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
   return (
     <span className={`${styles.avatar} ${styles[size]} ${className ?? ""}`}
       style={{ backgroundColor: seed ? avatarColor(seed) : undefined }} {...a11y}>
-      {imageUrl ? <img className={styles.image} src={imageUrl} alt="" /> : initials ? (
+      {src ? <img className={styles.image} src={src} alt="" /> : initials ? (
         <span className={styles.initials}>{initials}</span>
       ) : (
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">

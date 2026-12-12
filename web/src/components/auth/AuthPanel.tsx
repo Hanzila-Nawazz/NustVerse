@@ -63,7 +63,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  // Inbox named by the API. For a student it is the student.nust.edu.pk address.
+  // The address the last email went to.
   const [inbox, setInbox] = useState("");
   const [sent, setSent] = useState(false);
   const user = useSession();
@@ -247,7 +247,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     ? "Use your NUST email, for example name@seecs.edu.pk."
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
   const signedIn = Boolean(user) && !pending;
-  const typedEmail = email.trim().toLowerCase();
   const destination = destinationLine(next);
   // A sign-in that raced another session change is not the visitor's mistake; hide it once signed in.
   const feedback = failure && !user ? <p className={formStyles.error} role="alert">{failure}</p> : null;
@@ -502,9 +501,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               <p>
                 Open the link we sent to <strong>{inbox}</strong>. It expires in 24 hours.
               </p>
-              {view === "forgot" && inbox !== typedEmail ? (
-                <p>If you first signed up with {typedEmail}, check that inbox too.</p>
-              ) : null}
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleEmailOnly} noValidate>
@@ -553,11 +549,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           <p className={styles.altLead}>
             Open the link we sent to <strong>{inbox}</strong> and choose your password.
           </p>
-          {inbox !== typedEmail ? (
-            <p className={styles.altLead}>
-              That is your student inbox. You can sign in with either address.
-            </p>
-          ) : null}
           <p className={styles.altLead}>
             If you already have an account, for example from Microsoft sign-in, the link sets a password for it.
           </p>

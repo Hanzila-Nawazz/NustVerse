@@ -91,6 +91,7 @@ const messages: Record<string, string> = {
   school_locked: "You can only upload for your own school.",
   inactive_programme: "Choose an active programme from the catalogue.",
   batch_change_requires_dedicated_endpoint: "This profile already has an admission year.",
+  main_address_required: "You signed in with your other NUST address. Sign in with the address shown here to change it.",
   school_locked_to_email_domain: "Choose a programme in the school linked to your verified email.",
   account_suspended: "Your account is suspended.",
   forbidden: "You do not have access to this action.",
@@ -285,7 +286,7 @@ async function putSigned(upload: UploadTarget["upload"], file: File, signal?: Ab
 
 export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
-  // email in these replies is the inbox to open. Student addresses share one inbox, so it can differ from the typed address.
+  // email in these replies is the address the link was sent to.
   register: (email: string) => post<{ verification_required: true; email: string }>("/auth/register", { email }, { public: true }),
   login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, { public: true }),
   startAzureOAuth: (redirectOrigin: string, codeChallenge: string) =>

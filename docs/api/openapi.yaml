@@ -159,10 +159,9 @@ paths:
       tags:
         - auth
       summary: register
-      description: "AUTH1-5. Takes the email only; the password is chosen on the confirmation link. email in the response is
-        the inbox to open. It depends only on the typed address: a student address on its own school domain becomes the
-        student.nust.edu.pk address. The response is the same when an account exists; that inbox then gets a password
-        reset link. Guard: Public. "
+      description: "AUTH1-5. Takes the email only; the password is chosen on the confirmation link, which always goes to the
+        typed address. The response is the same when an account exists; that inbox then gets a password reset link. A
+        student's school address and student.nust.edu.pk address open the same account. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -286,8 +285,8 @@ paths:
       tags:
         - auth
       summary: login
-      description: "AUTH2-4. A student may use the school address or the student.nust.edu.pk address. Older accounts verified
-        on the school address still work. Guard: Public. "
+      description: "AUTH2-4. A student may use the school address or the student.nust.edu.pk address with a password chosen on
+        either one. Both open the same account. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -1158,8 +1157,8 @@ paths:
       tags:
         - auth
       summary: resendVerification
-      description: "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for
-        an eligible pending signup. email is the inbox to open, derived as in register. Guard: Public. "
+      description: "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery to the typed address is attempted
+        after the response for an eligible pending signup. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -1283,10 +1282,10 @@ paths:
       tags:
         - auth
       summary: requestPasswordReset
-      description: "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. email is the
-        inbox to open, derived as in register; an older account on the typed school address also gets its own link. The
-        callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard:
-        Public. "
+      description: "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. The link
+        goes to the typed address. When that address has no sign-in yet but the student has an account under their other
+        address, it gets a type=signup link instead, which also asks for a password. The recovery callback uses
+        type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -1412,9 +1411,9 @@ paths:
       summary: requestEmailChange
       description: "AUTH1 AUTH3-4. Sends a confirmation to the current and new inboxes. The new address must use an active
         allowed domain and match the existing school or an override bound to that domain. Both confirmations are
-        required before the address changes. A student school address means the matching student.nust.edu.pk address;
-        nothing is sent when the account already uses it. Guard: Verified. Verified email and active account. Complete
-        profile is not required."
+        required before the address changes. Nothing is sent when the address already opens this account. A session
+        signed in with the student's other address gets 409 main_address_required. Guard: Verified. Verified email and
+        active account. Complete profile is not required."
       security:
         - bearerAuth: []
       requestBody:

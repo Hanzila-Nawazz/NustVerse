@@ -51,57 +51,71 @@ fetch(process.env.SUPABASE_URL+'/auth/v1/signup',{method:'POST',headers:{apikey:
 
 
 def student_account():
-    """Both addresses of one student lead to one account, proven by the student inbox only."""
+    """Email goes to the typed address, and both verified addresses of one student open one account."""
     def api(path, body, status=200):
         return smoke.request('/api/v1' + path, 'POST', body, None, status)[0]
 
     # The address pattern reads a suffix that starts with a letter and follows the two-digit year.
     school = 'q' + secrets.token_hex(4)
     name = 's' + secrets.token_hex(4)
-    typed, inbox = f'{name}.bese24{school}@{school}.test', f'{name}.bese24{school}@student.nust.edu.pk'
-    first, ignored, chosen = [secrets.token_hex(16) + tail for tail in ('A1', 'B2', 'C3')]
+    typed, student = f'{name}.bese24{school}@{school}.test', f'{name}.bese24{school}@student.nust.edu.pk'
+    first, second, chosen = [secrets.token_hex(16) + tail for tail in ('A1', 'B2', 'C3')]
     smoke.sql(f"""
 WITH campus AS (INSERT INTO public.campuses(code,name,city)
 VALUES ('{school.upper()}','Synthetic student campus {school}','Test') RETURNING id),
 school AS (INSERT INTO public.schools(campus_id,name,abbreviation)
-SELECT id,'Synthetic student school','{school.upper()}' FROM campus RETURNING id)
+SELECT id,'Synthetic student school','{school.upper()}' FROM campus RETURNING id),
+programme AS (INSERT INTO public.programmes(school_id,name,duration_years) SELECT id,'Programme {school}',4 FROM school RETURNING id)
 INSERT INTO public.allowed_email_domains(domain,school_id) SELECT '{school}.test',id FROM school;
 INSERT INTO public.allowed_email_domains(domain) VALUES ('student.nust.edu.pk') ON CONFLICT DO NOTHING;
 """)
-    def accounts():
-        return int(smoke.sql(f"SELECT count(*) FROM auth.users WHERE email LIKE '{name}.%';", True))
+    programme = smoke.sql(f"SELECT id FROM public.programmes WHERE name='Programme {school}';", True).strip()
+
+    def profile(token, method='GET', body=None):
+        return smoke.request('/api/v1/me/profile', method, body, token, 200)[0]
 
     # Someone else signs up with the student's address at the provider first. Their password must never
     # work once the student opens the link. The API itself accepts no password before that.
     planted = secrets.token_hex(16) + 'E5'
-    provider_signup(inbox, planted)
+    provider_signup(typed, planted)
     api('/auth/register', {'email': typed, 'password': planted}, 422)
     time.sleep(1.1)
     created = api('/auth/register', {'email': typed}, 202)
-    assert created == {'verification_required': True, 'email': inbox}
-    api('/auth/verify', {'type': 'signup', 'token_hash': link(inbox, 'signup'), 'password': first})
+    assert created == {'verification_required': True, 'email': typed}
+    main = api('/auth/verify', {'type': 'signup', 'token_hash': link(typed, 'signup'), 'password': first})
     api('/auth/login', {'email': typed, 'password': planted}, 401)
-    users = {api('/auth/login', {'email': address, 'password': first})['user']['id'] for address in (typed, inbox)}
-    assert len(users) == 1 and accounts() == 1
-    # A repeat sign-up looks the same and mails a reset link to the student inbox.
+    account = main['user']['id']
+    profile(main['access_token'], 'PUT', {'display_name': 'Synthetic student', 'programme_id': programme,
+        'admission_year': 2024, 'show_section': False, 'show_residence': False})
+    # The other address has no sign-in yet: the password still works, and signing up mails that address.
+    assert api('/auth/login', {'email': student, 'password': first})['user']['id'] == account
+    assert api('/auth/register', {'email': student}, 202)['email'] == student
+    used = link(student, 'signup')
+    other = api('/auth/verify', {'type': 'signup', 'token_hash': used, 'password': second})
+    assert other['user']['id'] == account
+    assert profile(other['access_token'])['id'] == account
+    refreshed = api('/auth/refresh', {'refresh_token': other['refresh_token']})
+    assert refreshed['user']['id'] == account
+    for address in (typed, student):
+        for password in (first, second):
+            assert api('/auth/login', {'email': address, 'password': password})['user']['id'] == account
+    denied = smoke.request('/api/v1/auth/email-change', 'POST', {'email': f'new@{school}.test'}, refreshed['access_token'], 409)[0]
+    assert denied['error']['code'] == 'main_address_required'
+    # A repeat sign-up looks the same and mails a reset link to the typed address.
     assert api('/auth/register', {'email': typed}, 202) == created
-    api('/auth/login', {'email': typed, 'password': ignored}, 401)
-    api('/auth/login', {'email': typed, 'password': first})
-    session = api('/auth/verify', {'type': 'recovery', 'token_hash': link(inbox, 'recovery'), 'password': chosen})
-    assert {session['user']['id']} == users and accounts() == 1
-    for address in (typed, inbox):
-        api('/auth/login', {'email': address, 'password': chosen})
-    # An older account verified on the school address keeps signing in with it.
-    older = f'{name}.bese23{school}'
-    legacy, password = f'{older}@{school}.test', secrets.token_hex(16) + 'D4'
-    api('/auth/register', {'email': f'{older}@student.nust.edu.pk'}, 202)
-    api('/auth/verify', {'type': 'signup', 'token_hash': link(f'{older}@student.nust.edu.pk', 'signup'), 'password': password})
-    smoke.sql(f"UPDATE auth.users SET email='{legacy}' WHERE email='{older}@student.nust.edu.pk';")
-    api('/auth/login', {'email': legacy, 'password': password})
-    api('/auth/login', {'email': f'{older}@student.nust.edu.pk', 'password': password}, 401)
-    api('/auth/password-reset', {'email': legacy}, 202)
-    link(legacy, 'recovery')
-    print('PASS: one account per student across sign-up, sign-in, repeat sign-up and older school-address accounts', flush=True)
+    session = api('/auth/verify', {'type': 'recovery', 'token_hash': link(typed, 'recovery'), 'password': chosen})
+    assert session['user']['id'] == account
+    api('/auth/login', {'email': typed, 'password': first}, 401)
+    # A reset asked from an address that has no sign-in, for example after Microsoft only, still arrives there.
+    smoke.sql(f"DELETE FROM auth.users WHERE email='{student}';")
+    api('/auth/password-reset', {'email': student}, 202)
+    again = api('/auth/verify', {'type': 'signup', 'token_hash': link(student, 'signup', used), 'password': second})
+    assert again['user']['id'] == account
+    # A different student of the same school keeps a separate account.
+    stranger = f'{name}x.bese24{school}@{school}.test'
+    api('/auth/register', {'email': stranger}, 202)
+    assert api('/auth/verify', {'type': 'signup', 'token_hash': link(stranger, 'signup'), 'password': first})['user']['id'] != account
+    print('PASS: email goes to the typed address; both addresses of one student open one account', flush=True)
 
 
 def run():

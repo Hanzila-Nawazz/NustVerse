@@ -427,3 +427,12 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Web: the sign-up form asks for name and email. The link page asks for the password.
 - No migration and no new endpoint. The API and web must be deployed together.
 - Verified: API typecheck, lint, vitest, docs:validate; web typecheck, lint, vitest; `infra/tests/auth_flows.py` against local Auth, including a password planted through the provider that stops working; browser sign-up, link and sign-in. `smoke.py` and `srs_flows.py` were updated but not run.
+
+## Email goes to the typed address - 12 December 2026
+
+- Owner decision, replacing the address mapping in "One account per student": register, resend and password reset mail exactly the address that was typed. Each address is its own Auth user with its own password. Once verified, a student's school address and student.nust.edu.pk address with the same name part open one NustVerse account.
+- `20261212000900_student_sibling_accounts.sql` adds `app_private.student_addresses` and `app_private.student_account`. It changes no data. Apply it to the hosted database before deploying the API.
+- `loadActor` opens the other address's account only when the signed-in address is verified and has no profile. An account with its own profile always stays itself. Suspension and the Microsoft policy are checked on the account that opens. Login accepts a password chosen on either address.
+- A password reset from an address without a sign-in, for example after using Microsoft only, sends a signup link to that address. Changing the main address needs a session of the main address (409 `main_address_required`).
+- Not covered: two addresses that already have separate profiles are not merged.
+- Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (34 passed); web typecheck, lint, vitest (53 passed); `infra/tests/auth_flows.py` through Kong, Auth and Mailpit; browser sign-up with a `seecs.edu.pk` address. Microsoft sign-in is not testable locally.

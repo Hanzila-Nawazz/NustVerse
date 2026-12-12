@@ -150,7 +150,7 @@ describe('Supabase boundary and signed hook',()=>{
   }
   it('maps login, refresh, verify and logout and passes only caller credentials',async()=>{
     const fetcher=vi.fn<typeof fetch>(async()=>Response.json(authResponse()));vi.stubGlobal('fetch',fetcher);
-    for(const call of [()=>supabase.login({email:'a@example.test',password:'synthetic1'}),()=>supabase.refresh({refresh_token:'synthetic-refresh'}),()=>supabase.verifyEmail({token_hash:'synthetic-hash',type:'signup'})]) expect(await call()).toEqual(session);
+    for(const call of [()=>supabase.login({emails:['a@example.test'],password:'synthetic1'}),()=>supabase.refresh({refresh_token:'synthetic-refresh'}),()=>supabase.verifyEmail({token_hash:'synthetic-hash',type:'signup'})]) expect(await call()).toEqual(session);
     fetcher.mockImplementation(async()=>new Response(null,{status:204}));
     await expect(supabase.logout('caller-token')).resolves.toBeUndefined();
     expect(fetcher.mock.calls.at(-1)?.[0]).toContain('/auth/v1/logout?scope=local');
@@ -170,22 +170,22 @@ describe('Supabase boundary and signed hook',()=>{
     fetcher.mockImplementation(async()=>Response.json(authResponse()));
     await expect(supabase.register({email:'a@example.test'})).rejects.toMatchObject({status:503});
   });
-  it('falls back to the typed address only when the student address has no verified account with this password',async()=>{
-    const input={email:'x@student.nust.edu.pk',password:'synthetic1',fallbackEmail:'x@seecs.edu.pk'};
+  it('tries the student\'s other address only when this password does not open the typed one',async()=>{
+    const input={emails:['x@seecs.edu.pk','x@student.nust.edu.pk'],password:'synthetic1'};
     const sent=(fetcher:ReturnType<typeof vi.fn<typeof fetch>>)=>fetcher.mock.calls.map(([,init])=>JSON.parse(String(init?.body)).email);
     for(const error_code of ['invalid_credentials','email_not_confirmed']){
       const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({error_code,msg:'private'},{status:400})).mockResolvedValueOnce(Response.json(authResponse()));vi.stubGlobal('fetch',fetcher);
       expect(await supabase.login(input)).toEqual(session);
-      expect(sent(fetcher)).toEqual([input.email,input.fallbackEmail]);
+      expect(sent(fetcher)).toEqual(input.emails);
     }
     for(const [status,error_code,expected] of [[429,'over_request_rate_limit',429],[500,'unexpected_failure',503],[400,'user_banned',401]] as const){
       const fetcher=vi.fn<typeof fetch>(async()=>Response.json({error_code,msg:'private'},{status}));vi.stubGlobal('fetch',fetcher);
       await expect(supabase.login(input)).rejects.toMatchObject({status:expected});
-      expect(new Set(sent(fetcher))).toEqual(new Set([input.email]));
+      expect(new Set(sent(fetcher))).toEqual(new Set([input.emails[0]]));
     }
     const denied=vi.fn<typeof fetch>(async()=>Response.json({error_code:'invalid_credentials',msg:'private'},{status:400}));vi.stubGlobal('fetch',denied);
     await expect(supabase.login(input)).rejects.toMatchObject({status:401,code:'unauthorized'});
-    await expect(supabase.login({email:input.email,password:'synthetic1'})).rejects.toMatchObject({status:401});
+    await expect(supabase.login({...input,emails:[input.emails[0]]})).rejects.toMatchObject({status:401});
     expect(denied).toHaveBeenCalledTimes(3);
   });
   it.each(['recovery','invite','magiclink'] as const)('passes the provider %s type without changing the proof',async type=>{
@@ -223,11 +223,11 @@ describe('Supabase boundary and signed hook',()=>{
   });
   it.each([400,401,422,429,500])('sanitizes Auth status %i',async status=>{
     vi.stubGlobal('fetch',vi.fn(async()=>Response.json({code:'invalid_credentials',msg:'secret-email'},{status})));
-    await expect(supabase.login({email:'a@example.test',password:'synthetic1'})).rejects.toMatchObject({status:status===429?429:status>=500?503:401});
+    await expect(supabase.login({emails:['a@example.test'],password:'synthetic1'})).rejects.toMatchObject({status:status===429?429:status>=500?503:401});
   });
   it('rejects unconfirmed sessions and unavailable logout transport',async()=>{
     vi.stubGlobal('fetch',vi.fn(async()=>Response.json(authResponse({user:{id,email:'a@example.test'}}))));
-    await expect(supabase.login({email:'a@example.test',password:'synthetic1'})).rejects.toMatchObject({status:401});
+    await expect(supabase.login({emails:['a@example.test'],password:'synthetic1'})).rejects.toMatchObject({status:401});
     vi.stubGlobal('fetch',vi.fn(async()=>{throw new Error('secret-network');}));
     await expect(supabase.logout('caller')).rejects.toMatchObject({status:503});
   });

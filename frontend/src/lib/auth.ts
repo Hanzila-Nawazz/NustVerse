@@ -9,10 +9,13 @@ import { AppError, AzurePolicyError } from './errors';
 export { invalidateActor } from './redis';
 export type Guard = 'Public' | 'Token' | 'Verified' | 'Student' | 'Owner' | 'Reviewer' | 'Admin' | 'Appeal' | 'Internal' | 'Hook';
 // permissions: merged rows from the actor's custom (non-system) roles only; empty or absent for system-only actors.
-export interface Actor { id: string; emailVerified: boolean; complete: boolean; suspended: boolean; hasProfile: boolean; roles: RoleCode[]; scopes: ModeratorScope[]; permissions?: RolePermission[] }
+export interface Actor { id: string; emailVerified: boolean; complete: boolean; suspended: boolean; hasProfile: boolean; roles: RoleCode[]; scopes: ModeratorScope[]; permissions?: RolePermission[];
+  /** Signed in with the student's other address: the session belongs to that address, everything else to this account. */
+  linked?: boolean }
 let jwks: { url: string; resolver: JWTVerifyGetKey } | undefined;
 export async function loadActor(tx: Querier, sub: string, sessionId?: string, requireAzure = false): Promise<Actor> {
   const { rows } = await tx.query(`SELECT u.id, u.email_confirmed_at IS NOT NULL AS verified,
+    CASE WHEN p.id IS NULL AND u.email_confirmed_at IS NOT NULL THEN app_private.student_account(u.email) END AS account,
     a.policy_error AS azure_policy_error, a.present AS has_azure_identity,
     p.id IS NOT NULL AS has_profile, p.programme_id IS NOT NULL AND p.admission_year IS NOT NULL AS complete,
     p.suspended_at IS NOT NULL AS suspended,
@@ -29,6 +32,7 @@ export async function loadActor(tx: Querier, sub: string, sessionId?: string, re
   if (!row) throw new AppError(401, 'unauthorized');
   if (requireAzure && !row.has_azure_identity) throw new AzurePolicyError('azure_identity_required');
   if (row.azure_policy_error) throw new AzurePolicyError(row.azure_policy_error);
+  if (row.account) return { ...await loadActor(tx, row.account), linked: true };
   return { id: row.id, emailVerified: row.verified, complete: row.complete, suspended: row.suspended, hasProfile: row.has_profile, roles: row.roles, scopes: row.scopes, permissions: row.permissions ?? [] };
 }
 export async function authenticate(req: Request): Promise<Actor> {

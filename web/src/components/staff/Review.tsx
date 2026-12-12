@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSession } from "@/lib/session";
 import { api, ApiError } from "@/lib/api";
 import { useAllowed, useStaffSession } from "@/lib/staffSession";
 import {
@@ -104,6 +105,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
 const kindOptions = ["course", "instructor", "term", "resource_type"].map((kind) => ({ value: kind, label: label(kind) }));
 
 function CatalogueQueue() {
+  const user = useSession();
   const { profile } = useStaffSession();
   const admin = hasStaffAccess(profile, "admin");
   const [page, setPage] = useState(1);
@@ -118,7 +120,8 @@ function CatalogueQueue() {
     page, status: status || undefined, kind: kind || undefined, programme_id: programme,
   }, signal));
   const stages = ["pending_moderator", "pending_admin", "approved", "rejected"];
-  const open = (row: CatalogueRequest) => row.status === "pending_moderator" || (admin && row.status === "pending_admin");
+  const own = (row: CatalogueRequest) => !admin && row.requester_id === user;
+  const open = (row: CatalogueRequest) => admin ? row.status.startsWith("pending_") : row.status === "pending_moderator" && !own(row);
   return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types. Waiting requests first, then decided ones">
     <div className={css.toolbar}>
       <ComboSelect label="Programme scope" listLabel="Programmes" value={programme} options={programmes.data ?? []}
@@ -144,8 +147,8 @@ function CatalogueQueue() {
         ]} />
       <Pagination value={queue.data.pagination} onPage={setPage} />
     </>}
-    {selected && <CatalogueReview request={selected} admin={admin} open={open(selected)} onClose={() => setSelected(undefined)} onSuccess={() => {
-      setSelected(undefined); setNotice("Catalogue decision saved."); queue.reload();
+    {selected && <CatalogueReview request={selected} admin={admin} own={own(selected)} open={open(selected)} onClose={() => setSelected(undefined)} onSuccess={() => {
+      setSelected(undefined); setNotice(admin ? "Catalogue decision saved." : "Sent to an administrator for the final decision."); queue.reload();
     }} />}
   </StaffCard>;
 }
@@ -153,8 +156,8 @@ function CatalogueQueue() {
 const resolutionSections = { course: "courses", instructor: "instructors", term: "terms", resource_type: "resource-types" } as const;
 const ADD_NEW = "new";
 const seasons = ["Spring", "Summer", "Fall", "Winter"].map((value) => ({ value, label: value }));
-function CatalogueReview({ request, admin, open, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; open: boolean; onClose: () => void; onSuccess: () => void }) {
-  // Administrators decide at either stage; moderators pass a request on or reject it.
+function CatalogueReview({ request, admin, own, open, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; own: boolean; open: boolean; onClose: () => void; onSuccess: () => void }) {
+  // Administrators decide at either stage; a moderator only checks a request and sends it on.
   const [decision, setDecision] = useState<CatalogueDecision>(admin ? "approved" : "pending_admin");
   const [choice, setChoice] = useState<string>();
   const approving = open && decision === "approved";
@@ -180,7 +183,11 @@ function CatalogueReview({ request, admin, open, onClose, onSuccess }: { request
       {request.reviewed_at && <div><dt>{request.status === "pending_admin" ? "Sent on by" : "Decided"}</dt><dd><Decided {...request} /></dd></div>}
       {request.review_reason && <div><dt>Review reason</dt><dd>{request.review_reason}</dd></div>}
     </dl>
-    {open && <MutationForm action={adding ? `Approve and add ${kind}` : approving ? "Approve" : "Save decision"}
+    {!open && !admin && request.status.startsWith("pending_") && <p>{own && request.status === "pending_moderator"
+      ? "This is your own request, so another moderator or an administrator has to check it."
+      : "Waiting for an administrator to approve or reject it."}</p>}
+    {open && !admin && <p>Check that this is real and not already listed, then send it on. An administrator approves or rejects it.</p>}
+    {open && <MutationForm action={!admin ? "Send to administrator" : adding ? `Approve and add ${kind}` : approving ? "Approve" : "Save decision"}
       reason={decision === "rejected" ? "required" : "optional"} confirm={decision === "rejected"} onSuccess={onSuccess}
       onError={(error) => adding && error instanceof ApiError && error.code === "conflict"
         ? `This ${kind} is already in the catalogue. Choose it from the list.` : staffError(error)}
@@ -191,9 +198,8 @@ function CatalogueReview({ request, admin, open, onClose, onSuccess }: { request
           : { name: formText(data, "entry-name"), code: request.kind === "course" ? formText(data, "entry-code") : undefined } }
           : approving ? { resolved_id: entry } : {}),
       })}>
-      <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as CatalogueDecision)}
-        options={[admin ? { value: "approved", label: "Approve" } : { value: "pending_admin", label: "Send to administrator" },
-          { value: "rejected", label: "Reject" }]} />
+      {admin && <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as CatalogueDecision)}
+        options={[{ value: "approved", label: "Approve" }, { value: "rejected", label: "Reject" }]} />}
       {approving && <>
         <LoadFeedback {...options} />
         <Select label="Catalogue" value={entry} onChange={(event) => setChoice(event.target.value)}

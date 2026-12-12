@@ -42,19 +42,21 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://nustverse.tech"),
+  metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} · ${site.tagline}`,
+    default: site.title,
     template: `%s · ${site.name}`,
   },
   description: site.description,
   applicationName: site.name,
   openGraph: {
-    title: `${site.name} · ${site.tagline}`,
+    title: site.title,
+    siteName: site.name,
     description: site.description,
     type: "website",
     locale: "en_PK",
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

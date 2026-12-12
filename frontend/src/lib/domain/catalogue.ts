@@ -151,14 +151,15 @@ export const operations = {
   },
   async reviewCatalogueRequest(ctx: RequestContext, input: OperationInput<'reviewCatalogueRequest'>) {
     return actorTx(ctx, 'Reviewer', false, async (tx, actor) => {
-      const q = (await tx.query('SELECT id,kind,programme_id,status FROM public.catalogue_requests WHERE id=$1 FOR UPDATE', [input.params.id])).rows[0];
+      const q = (await tx.query('SELECT id,kind,programme_id,status,requester_id FROM public.catalogue_requests WHERE id=$1 FOR UPDATE', [input.params.id])).rows[0];
       if (!q) throw new AppError(404, 'not_found');
       const b = input.body;
       // Match helper stages before touching the resolution row. Administrators may decide at either stage,
       // so a programme without a moderator never blocks a request.
       const open = ['pending_moderator','pending_admin'].includes(q.status);
       const decides = open && actor.roles.includes('administrator') && ['approved','rejected'].includes(b.decision);
-      const screens = q.status === 'pending_moderator' && reviewsByScope(actor) && actor.scopes.some(s => s.programme_id === q.programme_id) && ['pending_admin','rejected'].includes(b.decision);
+      // A moderator only checks someone else's request and sends it on; the final decision is the administrator's (CAT5).
+      const screens = q.status === 'pending_moderator' && b.decision === 'pending_admin' && q.requester_id !== actor.id && reviewsByScope(actor) && actor.scopes.some(s => s.programme_id === q.programme_id);
       if (!decides && !screens) throw new AppError(403,'forbidden');
       let resolvedId = b.resolved_id ?? null;
       if (b.new_entry) resolvedId = await addRequestedEntry(tx, actor.id, q, b.new_entry, b.reason ?? 'Added from a catalogue request');

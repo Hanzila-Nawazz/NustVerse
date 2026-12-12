@@ -101,7 +101,7 @@ export type CatalogueRequestStatus = "pending_moderator" | "pending_admin" | "ap
 export type CatalogueDecision = "pending_admin" | "approved" | "rejected";
 export type CatalogueRequest = {
   id: string; proposed_name: string; proposed_code?: string; programme_id: string;
-  programme_name?: string; requester_name?: string; kind: CatalogueKind; status: CatalogueRequestStatus;
+  programme_name?: string; requester_id: string; requester_name?: string; kind: CatalogueKind; status: CatalogueRequestStatus;
   details?: string; created_at: string; resource_id?: string;
   reviewer_name?: string; reviewed_at?: string; review_reason?: string;
 };

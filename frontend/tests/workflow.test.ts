@@ -176,7 +176,7 @@ describe('catalogue filters and two-stage review',()=>{
     let status='pending_moderator';let resolved=false;let reason='';
     const who:Actor={...actor,roles:['student','moderator','administrator'],scopes:[{programme_id:id,programme_name:'Programme',admission_year:2026,assigned_at:time}]};
     const deps=makeDeps((sql,values)=>{
-      if(sql.startsWith('SELECT id,kind,programme_id,status'))return [{id,kind:'course',programme_id:id,status}];
+      if(sql.startsWith('SELECT id,kind,programme_id,status'))return [{id,kind:'course',programme_id:id,status,requester_id:otherId}];
       if(sql.includes('FROM public.courses c'))return resolved?[{id}]:[];
       if(sql.includes('review_catalogue_request')){status=values[2] as string;reason=values[3] as string;return [];}
       if(sql.includes('q.requester_id'))return [{id,status,review_reason:reason}];return [];
@@ -188,12 +188,19 @@ describe('catalogue filters and two-stage review',()=>{
     expect((await catalogue.reviewCatalogueRequest(ctx,{...noInput,params:{id},body:{decision:'approved',resolved_id:id,reason:'Approved'}})).review_reason).toBe('Approved');
     await expect(catalogue.reviewCatalogueRequest(ctx,{...noInput,params:{id},body:{decision:'approved',resolved_id:id,reason:'Again'}})).rejects.toMatchObject({status:403});
     const admin={...who,roles:['student','administrator'] as Actor['roles'],scopes:[]};
-    status='pending_moderator';const adminDeps=makeDeps(sql=>sql.startsWith('SELECT id,kind')||sql.includes('q.requester_id')?[{id,kind:'course',programme_id:id,status}]:[],admin);
+    status='pending_moderator';const adminDeps=makeDeps(sql=>sql.startsWith('SELECT id,kind')||sql.includes('q.requester_id')?[{id,kind:'course',programme_id:id,status,requester_id:otherId}]:[],admin);
     await expect(catalogue.reviewCatalogueRequest(context(adminDeps,admin),{...noInput,params:{id},body:{decision:'pending_admin',reason:'Bypass'}})).rejects.toMatchObject({status:403});
     // An administrator without any scope can still decide a first-stage request.
     await expect(catalogue.reviewCatalogueRequest(context(adminDeps,admin),{...noInput,params:{id},body:{decision:'rejected',reason:'Duplicate'}})).resolves.toBeDefined();
     const moderator={...who,roles:['student','moderator'] as Actor['roles']};
-    await expect(catalogue.reviewCatalogueRequest(context(makeDeps(sql=>sql.startsWith('SELECT id,kind')?[{id,kind:'course',programme_id:id,status}]:[],moderator),moderator),{...noInput,params:{id},body:{decision:'approved',resolved_id:id,reason:'Skip'}})).rejects.toMatchObject({status:403});
+    await expect(catalogue.reviewCatalogueRequest(context(makeDeps(sql=>sql.startsWith('SELECT id,kind')?[{id,kind:'course',programme_id:id,status,requester_id:otherId}]:[],moderator),moderator),{...noInput,params:{id},body:{decision:'approved',resolved_id:id,reason:'Skip'}})).rejects.toMatchObject({status:403});
+  });
+  it('leaves the final decision on catalogue requests to administrators',async()=>{
+    const moderator:Actor={...actor,roles:['student','moderator'],scopes:[{programme_id:id,programme_name:'Programme',admission_year:2026,assigned_at:time}]};
+    const review=(requester_id:string,decision:'pending_admin'|'rejected')=>catalogue.reviewCatalogueRequest(context(makeDeps(sql=>sql.startsWith('SELECT id,kind')||sql.includes('q.requester_id')?[{id,kind:'instructor',programme_id:id,status:'pending_moderator',requester_id}]:[],moderator),moderator),{...noInput,params:{id},body:{decision,reason:'Checked'}});
+    await expect(review(otherId,'pending_admin')).resolves.toBeDefined();
+    await expect(review(otherId,'rejected')).rejects.toMatchObject({status:403});
+    await expect(review(moderator.id,'pending_admin')).rejects.toMatchObject({status:403});
   });
   it('returns private not-found for nonexistent requests',async()=>{
     const admin={...actor,roles:['student','administrator'] as Actor['roles']};

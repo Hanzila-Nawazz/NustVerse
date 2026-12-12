@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   description:
     "Browse past papers, lab manuals, notes, and lecture slides by NUST campus, school, course code, and term.",
   alternates: { canonical: "/browse" },
+  robots: { index: false },
 };
 
 export default async function BrowsePage({ searchParams }: { searchParams: SearchParams }) {

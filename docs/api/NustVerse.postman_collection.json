@@ -2653,7 +2653,7 @@
                 }
               }
             },
-            "description": "CAT5 ADM2 ADM4. Approval needs exactly one of resolved_id (an entry that already exists) or new_entry (add it now). new_entry takes name and code for a course, name for an instructor or type, and season and year for a term. The entry is linked to the programme, or its school for an instructor, and saved with the decision. 409 conflict means that course code, term or type already exists. Reason is required for a rejection only. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "CAT5 ADM2 ADM4. A moderator in scope can only send another student's request on with pending_admin. Approving and rejecting need an administrator, at either stage. Approval needs exactly one of resolved_id (an entry that already exists) or new_entry (add it now). new_entry takes name and code for a course, name for an instructor or type, and season and year for a term. The entry is linked to the programme, or its school for an instructor, and saved with the decision. 409 conflict means that course code, term or type already exists. Reason is required for a rejection only. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

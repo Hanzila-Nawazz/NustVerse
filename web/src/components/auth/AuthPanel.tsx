@@ -190,8 +190,24 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       const sentTo = (await api.register(address)).email;
       rememberSignup(sentTo, fullName.trim());
       setInbox(sentTo);
+      setSent(false);
       setView("verify-sent");
       focusAfterRender("auth-verification-sent");
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  // Signing up again covers new and existing accounts; a resend only reaches unconfirmed ones.
+  async function sendLinkAgain() {
+    setPending(true);
+    setFailure("");
+    setSent(false);
+    try {
+      await api.register(inbox);
+      setSent(true);
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -532,7 +548,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {view === "verify-sent" && !signedIn ? (
         <div className={styles.terminal}>
-          <p className={styles.statusLine}><Icon name="mail" size={15} /> Verification sent</p>
+          <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
             Open the link we sent to <strong>{inbox}</strong> and choose your password.
@@ -542,19 +558,18 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               That is your student inbox. You can sign in with either address.
             </p>
           ) : null}
+          <p className={styles.altLead}>
+            If you already have an account, for example from Microsoft sign-in, the link sets a password for it.
+          </p>
+          {feedback}
+          {sent ? <p role="status">Requested again. Wait a minute between tries, and open the newest email.</p> : null}
           <div className={formStyles.actions}>
             <button
               className={`${formStyles.button} ${formStyles.primary}`}
               type="button"
-              onClick={() => {
-                setView("resend");
-                setFailure("");
-                setSent(false);
-                setErrors({});
-                focusAfterRender("auth-email-action");
-              }}
+              disabled={pending} onClick={() => void sendLinkAgain()}
             >
-              Resend verification email
+              Send the link again
             </button>
             <button
               className={`${formStyles.button} ${formStyles.secondary}`}

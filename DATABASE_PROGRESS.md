@@ -438,6 +438,14 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Deploy order matters: every signed-in request calls `student_account`, so the API fails without the migration.
 - Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (34 passed); web typecheck, lint, vitest (53 passed); `infra/tests/auth_flows.py` through Kong, Auth and Mailpit; browser sign-up with a `seecs.edu.pk` address. Microsoft sign-in is not testable locally. `smoke.py` and `srs_flows.py --catalogue-sharing-only` passed sign-up, link and sign-in, then stopped at the profile step because the synthetic catalogue is no longer in this local database.
 
+## Administrators can restore archived resources - 12 December 2026
+
+- Owner decision: archiving must be reversible. An administrator who is not the uploader can now restore an archived resource, the same rule as for a hidden one. Archived still cannot become hidden.
+- `20261212001000_restore_archived_resources.sql` replaces `resource_state_guard` and `review_resource`. It changes no data. Apply it to the hosted database before deploying.
+- `GET /admin/resources/hidden` and the `hidden_resources` count now include archived resources. The web page is called "Hidden and archived" and shows the status.
+- A restore returns 409 `conflict` when the same file was uploaded again since; the page says to archive or remove the newer copy first.
+- Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (34 passed, including archive, refused restore by the uploader, and restore); web typecheck, lint, vitest (62 passed); browser archive and restore. The 409 message was not seen in a browser.
+
 ## Approving a catalogue request adds the entry - 13 December 2026
 
 - Approving used to need an entry that already existed, so a request for a missing instructor could not be approved from the request. `POST /catalogue/requests/{id}/review` now accepts `new_entry` instead of `resolved_id` and adds the course, instructor, term or type in the same transaction. Instructors are linked to the programme's school and courses to the programme.

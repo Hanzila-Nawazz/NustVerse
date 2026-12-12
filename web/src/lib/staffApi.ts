@@ -95,7 +95,7 @@ export type AuditEntry = {
   id: string; actor_id?: string; actor_name?: string; entity_type: string; entity_id: string; entity_name?: string;
   action: string; reason?: string; details: Record<string, unknown>; created_at: string;
 };
-export type HiddenResource = { id: string; title: string; course_code: string; updated_at: string };
+export type HiddenResource = { id: string; title: string; status: "hidden" | "archived"; course_code: string; updated_at: string };
 export type CatalogueKind = "course" | "instructor" | "term" | "resource_type";
 export type CatalogueRequestStatus = "pending_moderator" | "pending_admin" | "approved" | "rejected";
 export type CatalogueDecision = "pending_admin" | "approved" | "rejected";

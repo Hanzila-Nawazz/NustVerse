@@ -158,6 +158,12 @@ class Flows:
         for private in ['/readyz', '/auth/hooks/before-user-created']:
             self.api(private, 'POST' if 'hooks' in private else 'GET', status=404)
         self.api('/auth/allowed-domains')
+        oauth = self.api('/auth/oauth/azure/start', 'POST', {
+            'redirect_origin': smoke.ENV['CORS_ALLOWED_ORIGINS'].split(',')[0], 'code_challenge': 'A' * 43,
+        })
+        assert 'provider=azure' in oauth['authorize_url'] and 'code_challenge_method=s256' in oauth['authorize_url']
+        self.api('/auth/oauth/callback', 'POST', {'code': 'invalid-local-oauth-code', 'code_verifier': 'a' * 43},
+                 status=401, code='oauth_code_invalid')
         self.api('/auth/register', 'POST', {'email': 'outside@outside.test', 'password': 'Password123'}, status=422, code='email_domain_not_allowed')
         self.api('/auth/resend', 'POST', {'email': 'outside@outside.test'}, status=202)
         admin = self.account('administrator', smoke.CATALOGUE)

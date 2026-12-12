@@ -164,5 +164,6 @@ describe("API client", () => {
 
   it("keeps a failed API call in plain English", () => {
     expect(new ApiError(403, "profile_incomplete").message).toBe("Complete your academic profile to continue.");
+    expect(new ApiError(403, "own_resource").message).toBe("You cannot report your own file.");
   });
 });

@@ -27,8 +27,9 @@ export const operations = {
   async removeHelpful(ctx: RequestContext,input: OperationInput<'removeHelpful'>){return toggle(ctx,input.params.id,'helpful_votes',false);},
   async reportResource(ctx: RequestContext,input: OperationInput<'reportResource'>){
     return actorTx(ctx,'Student',false,async(tx,actor)=>{
-      const id=input.params.id,r=(await tx.query('SELECT status FROM public.resources WHERE id=$1 FOR UPDATE',[id])).rows[0];
+      const id=input.params.id,r=(await tx.query('SELECT status,uploader_id FROM public.resources WHERE id=$1 FOR UPDATE',[id])).rows[0];
       if(!r||r.status!=='published')throw new AppError(404,'not_found');
+      if(r.uploader_id===actor.id)throw new AppError(403,'own_resource');
       if((await tx.query('SELECT 1 FROM public.resource_reports WHERE resource_id=$1 AND user_id=$2',[id,actor.id])).rows.length)throw new AppError(409,'duplicate_report');
       await tx.query('INSERT INTO public.resource_reports(user_id,resource_id,reason) VALUES($1,$2,$3)',[actor.id,id,JSON.stringify(input.body)]);
       const state=(await tx.query('SELECT status FROM public.resources WHERE id=$1',[id])).rows[0];

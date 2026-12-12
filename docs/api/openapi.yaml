@@ -14316,11 +14316,11 @@ paths:
       tags:
         - moderation
       summary: listReports
-      description: "MOD5 RES6. Published or hidden resources with student reports, most reports first, then the oldest first
-        report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to
-        courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters.
-        Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment.
-        Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD5 RES6. Published or hidden resources with open (unresolved) student reports, most reports first, then
+        the oldest first report. Excludes your own uploads. Moderators only see their programme scope. Optional
+        programme_id narrows to courses in that programme. latest_reasons holds up to 3 newest reports, with details cut
+        to 200 characters. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator
+        appointment. Resource scope is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -14447,6 +14447,141 @@ paths:
                 required:
                   - items
                   - pagination
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/moderation/reports/{resourceId}/dismiss:
+    post:
+      operationId: dismissReports
+      tags:
+        - moderation
+      summary: dismissReports
+      description: "MOD5 MOD6. Mark every open report on a published or hidden resource as resolved, with a reason of 3 to 500
+        characters. The resource keeps its status. Same scope as listReports; your own upload is 403 and a resource with
+        no open reports is 409 invalid_state. A hidden or archived review decision also resolves open reports. Guard:
+        Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope
+        is checked per operation; self-approval is forbidden."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: resourceId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+              required:
+                - reason
+              additionalProperties: false
+            example:
+              reason: Synthetic example for local development
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resource_id:
+                    type: string
+                    format: uuid
+                  dismissed_count:
+                    type: integer
+                    minimum: 1
+                required:
+                  - resource_id
+                  - dismissed_count
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -14784,6 +14919,11 @@ paths:
                         created_at:
                           type: string
                           format: date-time
+                        resolved_at:
+                          type: string
+                          format: date-time
+                        resolution_reason:
+                          type: string
                       required:
                         - reporter_id
                         - reporter_name

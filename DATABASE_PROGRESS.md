@@ -387,3 +387,12 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Inventory is now 132 operations (contracts, smoke, infra Kong policy test, ENDPOINTS.md, Postman 138 requests). Kong `protected-api` already covers the path.
 - Web: Review > Reports is now a scoped list (programme filter, Clear, one load feedback, Review action to `/review/{id}`); the resource ID box is gone.
 - Verified: API typecheck, lint, all vitest, docs:validate (OpenAPI, Postman and API guide regenerated), new `tests/reports-queue.test.ts`, integration suite against a disposable database as `nustverse_api` (admin sees the hidden reported resource with 3 reasons, programme filter, moderator own-upload exclusion, student 403). Infra unittest and migration smoke. Web typecheck, lint, vitest. Clean build plus smoke. Local API rebuilt; one demo student report created through Kong; Playwright confirmed it on `/review/reports` as the demo admin.
+
+## Dismissing reports - 12 December 2026
+
+- Migration `20261212000700_report_resolution` adds nullable `resolved_at`, `resolved_by` and `resolution_reason` to `public.resource_reports`, a check that they are all set or all NULL, a partial index on open reports, and column UPDATE for `nustverse_api`. `app_private.hide_after_reports()` now counts only open reports, so one new report after a dismissal does not hide the resource again. No new table.
+- New endpoint `POST /api/v1/moderation/reports/{resourceId}/dismiss` (`dismissReports`, Reviewer, reason of 3 to 500 characters). Same scope as `listReports`; own upload is 403, nothing open is 409 `invalid_state`. It audits `reports_dismissed` and leaves the resource status unchanged. `listReports` now returns only unresolved reports.
+- A moderator `hidden` or `archived` decision resolves open reports in the same transaction. The automatic threshold hide leaves them open for a moderator.
+- `reportResource` returns 403 `own_resource` when a student reports their own upload. The web app hides the report form on own files.
+- Inventory is now 133 operations (Postman 139 requests). The reports list has a Dismiss action with a reason and confirmation.
+- Applied twice to the local Compose database and recorded with its checksum. The hosted database needs `20261212000700` before the API that reads `resolved_at` is deployed.

@@ -1,6 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { NextRequest } from 'next/server';
 import { operations as moderation,shortReason } from '@/lib/domain/moderation';
+import { operations as interactions } from '@/lib/domain/interactions';
 import { customRoleCheck,type Actor } from '@/lib/auth';
 import { apiRoute } from '@/lib/http';
 import { schemas } from '@/lib/validation';
@@ -72,5 +73,74 @@ describe('listReports (GET /api/v1/moderation/reports)',()=>{
     const body=await response.json();
     expect(body.items[0]).toMatchObject({resource_id:id,report_count:3,programme_names:['Test'],status:'published'});
     expect(body.items[0].latest_reasons).toHaveLength(3);
+  });
+});
+
+describe('dismissReports (POST /api/v1/moderation/reports/{resourceId}/dismiss)',()=>{
+  const body={reason:'Checked, the file is in the right course'};
+  const input={params:{resourceId:id},query:{},body};
+  // reviewerResource row, then the UPDATE ... RETURNING of open reports.
+  function deps(who: Actor,resource: Record<string,unknown>,open=2){
+    const calls:{sql:string;values:unknown[]}[]=[];
+    const d=makeDeps((sql,values)=>{calls.push({sql,values});
+      if(sql.includes('AS in_scope'))return [{id,in_scope:true,is_escalated:false,status:'published',uploader_id:otherId,...resource}];
+      if(sql.startsWith('UPDATE public.resource_reports'))return Array.from({length:open},(_,n)=>({user_id:`u${n}`}));
+      return [];},who);
+    return {d,calls};
+  }
+  it('validates the reason length and path id',()=>{
+    expect(schemas.dismissReports.body.safeParse({reason:'ok'}).success).toBe(false);
+    expect(schemas.dismissReports.body.safeParse({reason:'x'.repeat(501)}).success).toBe(false);
+    expect(schemas.dismissReports.body.safeParse(body).success).toBe(true);
+    expect(schemas.dismissReports.params.safeParse({resourceId:'bad'}).success).toBe(false);
+  });
+  it('needs review edit access for custom roles',()=>{
+    const viewer: Actor={...actor,roles:['student','study-lead'],permissions:[{module:'review',can_view:true,can_edit:false,can_remove:false}]};
+    expect(()=>customRoleCheck(viewer,'Reviewer','POST',`/api/v1/moderation/reports/${id}/dismiss`)).toThrow(expect.objectContaining({status:403}));
+    const editor: Actor={...viewer,permissions:[{module:'review',can_view:true,can_edit:true,can_remove:false}]};
+    expect(()=>customRoleCheck(editor,'Reviewer','POST',`/api/v1/moderation/reports/${id}/dismiss`)).not.toThrow();
+  });
+  it('refuses students, out-of-scope moderators and own uploads',async()=>{
+    await expect(moderation.dismissReports(context(makeDeps()),input)).rejects.toMatchObject({status:403});
+    const out=deps(moderator,{in_scope:false});
+    await expect(moderation.dismissReports(context(out.d,moderator),input)).rejects.toMatchObject({status:404});
+    const own=deps(moderator,{uploader_id:moderator.id});
+    await expect(moderation.dismissReports(context(own.d,moderator),input)).rejects.toMatchObject({status:403,code:'forbidden'});
+    expect(own.calls.some(c=>c.sql.startsWith('UPDATE'))).toBe(false);
+  });
+  it('rejects other states and resources with nothing open',async()=>{
+    await expect(moderation.dismissReports(context(deps(admin,{status:'archived'}).d,admin),input)).rejects.toMatchObject({status:409,code:'invalid_state'});
+    const none=deps(admin,{},0);
+    await expect(moderation.dismissReports(context(none.d,admin),input)).rejects.toMatchObject({status:409,code:'invalid_state'});
+    expect(none.calls.some(c=>c.sql.includes('audit_log'))).toBe(false);
+  });
+  it('resolves every open report and audits the dismissal',async()=>{
+    const {d,calls}=deps(moderator,{});
+    expect(await moderation.dismissReports(context(d,moderator),input)).toEqual({resource_id:id,dismissed_count:2});
+    const update=calls.find(c=>c.sql.startsWith('UPDATE public.resource_reports'))!;
+    expect(update.sql).toContain('resolved_at IS NULL');
+    expect(update.values).toEqual([id,moderator.id,body.reason]);
+    const audit=calls.find(c=>c.sql.includes('INSERT INTO public.audit_log'))!;
+    expect(audit.values.slice(0,5)).toEqual([moderator.id,'resource',id,'reports_dismissed',body.reason]);
+  });
+  it('resolves open reports when a moderator hides the resource',async()=>{
+    const {d,calls}=deps(moderator,{},1);
+    await moderation.reviewResource(context(d,moderator),{params:{id},query:{},body:{decision:'hidden'}});
+    const update=calls.find(c=>c.sql.startsWith('UPDATE public.resource_reports'))!;
+    expect(update.values).toEqual([id,moderator.id,'Resource hidden by a moderator']);
+  });
+  it('lists only unresolved reports',async()=>{
+    const {calls,handler}=capture([]);
+    await moderation.listReports(context(makeDeps(handler,admin),admin),{params:{},query:page,body:undefined});
+    expect(calls[0].sql.match(/resolved_at IS NULL/g)).toHaveLength(2);
+  });
+});
+
+describe('reportResource on your own upload',()=>{
+  it('returns 403 own_resource before inserting',async()=>{
+    const calls:string[]=[];
+    const d=makeDeps(sql=>{calls.push(sql);return sql.includes('FROM public.resources WHERE id=$1 FOR UPDATE')?[{status:'published',uploader_id:actor.id}]:[];});
+    await expect(interactions.reportResource(context(d),{params:{id},query:{},body:{category:'duplicate'}})).rejects.toMatchObject({status:403,code:'own_resource'});
+    expect(calls.some(sql=>sql.startsWith('INSERT INTO public.resource_reports'))).toBe(false);
   });
 });

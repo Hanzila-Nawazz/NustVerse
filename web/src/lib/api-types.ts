@@ -109,6 +109,7 @@ export type ResourceFile = {
 export type ResourceDetail = ResourceFields & {
   link_url?: string;
   has_reported: boolean;
+  is_owner?: boolean;
   updated_at: string;
   files: ResourceFile[];
   tags: Option[];

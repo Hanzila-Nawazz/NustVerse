@@ -34,6 +34,8 @@ Settings PATCH accepts exactly value and reason. SQL validates the value type, b
 
 ## Reported resources
 
+`dismissReports` takes path `resourceId` and a strict body `{reason}` trimmed to 3..500 characters; it returns resource_id and dismissed_count (at least 1). Moderation detail report items may carry `resolved_at` and `resolution_reason`.
+
 `listReports` accepts page, per_page and optional programme_id. Each item has status published or hidden, report_count of at least 1, programme_names, first/last report timestamps and at most 3 `latest_reasons` of `{category?, details? (max 200 chars), created_at}`.
 
 ## Content checks

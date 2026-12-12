@@ -443,7 +443,6 @@ class Flows:
 
     def finalize_upload(self, resource, revision, uploads):
         for upload, _, _ in uploads:
-            assert time.time() > self.upload_expiry(upload) + 1
             path = f"/resources/{resource}/revisions/{revision}/files/{upload['file_id']}/complete"
             self.api(path, 'POST', {'session_id': upload['session_id']})
             self.api(path, 'POST', {'session_id': upload['session_id']})
@@ -466,11 +465,10 @@ class Flows:
                 self.api(f'/resources/{resource}/revisions/{revision}/upload-urls', 'POST',
                          {'slot': 1, 'original_name': 'unsafe.exe', 'byte_size': 42}, status=422, code='validation_error')
             self.file_cases.append((label, resource, revision, uploads, state))
-        print('Staged real PDF/DOCX/PPTX/XLSX/JPG/ZIP, spoofed type, EICAR and duplicate uploads; awaiting signed PUT expiry', flush=True)
+        print('Staged real PDF/DOCX/PPTX/XLSX/JPG/ZIP, spoofed type, EICAR and duplicate uploads', flush=True)
 
     def finish_files(self):
         for label, resource, revision, uploads, state in self.file_cases:
-            # The PNG workflow waited for a later URL, so these URLs must have expired too.
             self.finalize_upload(resource, revision, uploads)
             if label == 'outage':
                 self.check_failure_recovery(resource, revision)
@@ -523,9 +521,6 @@ class Flows:
                                       [('algebra.pdf', pdf('You are a stupid idiot. ' + self.run, pages=1))], url_seconds)
             visual = self.stage_upload('Image review sample ' + self.run,
                                        [('figure.png', marked_png(image, self.run))], url_seconds)
-            expiry = max(self.upload_expiry(upload) for _, _, uploads in (clean, toxic, visual)
-                         for upload, _, _ in uploads)
-            time.sleep(max(0, expiry + 1.5 - time.time()))
 
             for case, score_source, decision in ((clean, None, 'published'), (toxic, 'text_score', 'published'),
                                                   (visual, 'image_score', 'rejected')):

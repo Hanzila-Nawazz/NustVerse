@@ -11,9 +11,10 @@ never match counts against formatted psql output containing a `(1 row)` footer.
 then log in with its real generated password and return that session. For the student label, assert
 login before confirmation is denied. Receiving tokens from verification alone does not prove login.
 
-`file_workflow(token, admin_token)` must upload a real random PNG and a spare file to MinIO, reject
-early finalization/deletion, wait for both actual signed PUT expiries, reject expired PUT replay,
-finalize the PNG and remove the spare through HTTP. Never edit upload timestamps or skip scanning.
+`file_workflow(token, admin_token)` must upload a real random PNG and a spare file to MinIO, finalize
+the PNG at once, overwrite its source through the still-valid link and prove the pinned bytes are
+unchanged, reject early deletion, wait for both actual signed PUT expiries, reject expired PUT replay
+and remove the spare through HTTP. Never edit upload timestamps or skip scanning.
 Use at most 30s per sleep. Check real ClamAV/SHA256, private reviewer preview, absence of a pending
 download, publication and exact downloaded bytes, then audited hide/removal and inaccessible clean bytes.
 

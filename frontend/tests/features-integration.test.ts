@@ -57,14 +57,13 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('editMetadata',{params:{id:resourceId},body:{title:'Synthetic resource notes',description:null,tag_ids:[id]}});
     await call('getQuota');expect((await call('listMyResources')).items).toHaveLength(1);
   });
-  it('serializes upload slots, waits for expiry, conditionally pins bytes and blocks old-lineage mutation',async()=>{
+  it('serializes upload slots, completes while the signed link is live, conditionally pins bytes and blocks old-lineage mutation',async()=>{
     vi.spyOn(storage,'createUpload').mockImplementation(async input=>({url:'http://127.0.0.1/synthetic-put',method:'PUT',headers:{'Content-Length':String(input.byteSize),'Content-Type':input.contentType},expires_at:input.expiresAt.toISOString()}));
     const upload=await call('uploadURL',{params:{id:resourceId,revisionId},body:{slot:1,original_name:'notes.pdf',byte_size:42}});fileId=upload.file_id as string;sessionId=upload.session_id as string;
     const p={id:resourceId,revisionId,fileId};
     await expect(call('uploadURL',{params:{id:resourceId,revisionId},body:{slot:1,original_name:'notes.pdf',byte_size:42}})).rejects.toHaveProperty('code','23505');
-    await expect(call('completeUpload',{params:p,body:{session_id:sessionId}})).rejects.toMatchObject({code:'upload_not_finalized'});
     await expect(call('removeDraftFile',{params:p})).rejects.toMatchObject({code:'upload_not_finalized'});
-    const created=new Date(Date.now()-1200000),expires=new Date(created.getTime()+600000),lastModified=new Date(Math.floor(created.getTime()/1000)*1000);
+    const created=new Date(Date.now()-5000),expires=new Date(created.getTime()+600000),lastModified=new Date(Math.floor(created.getTime()/1000)*1000);
     await fixtures.query("UPDATE public.upload_sessions SET created_at=$2::timestamptz+interval '321 microseconds',expires_at=$3 WHERE id=$1",[sessionId,created,expires]);
     const head=vi.spyOn(storage,'headQuarantine').mockResolvedValue({size:43,lastModified,etag:'a'.repeat(32)});
     await expect(call('completeUpload',{params:p,body:{session_id:sessionId}})).rejects.toMatchObject({code:'invalid_upload'});
@@ -73,6 +72,8 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('completeUpload',{params:p,body:{session_id:sessionId}});expect(pin).toHaveBeenCalledWith(`${resourceId}/${fileId}`,`${resourceId}/${revisionId}/${fileId}`,'a'.repeat(32));
     await call('completeUpload',{params:p,body:{session_id:sessionId}});expect(pin).toHaveBeenCalledTimes(1);
     const file=(await getPool().query('SELECT object_key,upload_completed_at FROM public.resource_files WHERE id=$1',[fileId])).rows[0];expect(file.object_key).toBe(`${resourceId}/${revisionId}/${fileId}`);expect(file.upload_completed_at).toEqual(created);
+    // Age the session so later removal checks do not meet a live link.
+    await fixtures.query("UPDATE public.upload_sessions SET created_at=created_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes',completed_at=completed_at-interval '20 minutes' WHERE id=$1",[sessionId]);
     await expect(call('completeUpload',{params:{...p,revisionId:id},body:{session_id:sessionId}})).rejects.toMatchObject({status:409});
   });
   it('deduplicates concurrent submissions, charges quota once and leaves durable checks/outbox without a broker',async()=>{

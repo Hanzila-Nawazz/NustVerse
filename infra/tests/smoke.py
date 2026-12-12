@@ -167,11 +167,14 @@ def file_workflow(token, admin_token):
     spare_path = f"/api/v1/resources/{resource}/revisions/{revision_id}/files/{spare['file_id']}"
     request(spare_path, 'DELETE', token=token, expected=409)
     path = f'/api/v1/resources/{resource}/revisions/{revision_id}/files/{file_id}/complete'
-    request(path, 'POST', {'session_id': signed['session_id']}, token, 409)
+    request(path, 'POST', {'session_id': signed['session_id']}, token)
+    # The link still works, but a late overwrite must not reach the pinned bytes checked below.
+    with HTTP.open(Request(url, data=b'\0' * len(image), method='PUT', headers=signed['upload']['headers']), timeout=10) as response:
+        assert response.status == 200
     expiry = max(datetime.datetime.fromisoformat(item['expires_at'].replace('Z', '+00:00')).timestamp() for item in [signed, spare])
     wait = max(0, expiry + 1.5 - time.time())
     assert wait <= 602
-    print(f'Waiting {wait:.0f}s for signed PUT expiry before pinning checked bytes', flush=True)
+    print(f'Waiting {wait:.0f}s for signed PUT expiry before removing the spare file', flush=True)
     while wait > 0:
         time.sleep(min(wait, 30))
         wait = max(0, expiry + 1.5 - time.time())
@@ -180,7 +183,6 @@ def file_workflow(token, admin_token):
         raise AssertionError('Expired PUT accepted')
     except HTTPError as error:
         assert error.code == 403
-    request(path, 'POST', {'session_id': signed['session_id']}, token)
     request(spare_path, 'DELETE', token=token, expected=204)
     request(f'/api/v1/resources/{resource}/submit', 'POST', {'idempotency_key': str(uuid.uuid4()), 'revision_id': revision_id}, token, 202)
     deadline = time.monotonic() + 90

@@ -83,7 +83,7 @@ export async function probeStorage(): Promise<void> {
 }
 
 // The destination has no client PUT URL. Conditional copy pins the HEAD-validated bytes even
-// if a previously started PUT finishes on the source after its signed request has expired.
+// if another PUT reaches the source while its signed request is still valid.
 export async function pinQuarantine(source: string, destination: string, etag: string): Promise<void> {
   validKey(source); validKey(destination);
   if(source===destination || !/^[a-f0-9]{32}(?:-[0-9]+)?$/i.test(etag))throw new AppError(422,'invalid_upload');

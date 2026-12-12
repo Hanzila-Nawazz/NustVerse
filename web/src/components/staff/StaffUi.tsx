@@ -4,20 +4,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { PageHeader } from "@/components/PageHeader";
-import { Field } from "@/components/ui/Field";
-import { Badge } from "@/components/ui/Badge";
+import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
+import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/surface/Surface";
 import { useSession } from "@/lib/session";
 import { useStaffSession } from "@/lib/staffSession";
 import { hasStaffAccess, staffError, type StaffArea } from "@/lib/staffApi";
 import type { Page } from "@/lib/api-types";
-import browse from "@/app/(site)/browse/browse.module.css";
 import drawer from "@/components/browse/ResourceDetailDrawer.module.css";
-import form from "@/components/ui/form.module.css";
 import css from "./Staff.module.css";
 
-export const primary = `${form.button} ${form.primary}`;
-export const secondary = `${form.button} ${form.secondary}`;
+export const primary = surface.primary;
+export const secondary = surface.secondary;
+export const small = `${surface.secondary} ${surface.small}`;
 
 export function label(value: string) {
   return value.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
@@ -25,18 +23,46 @@ export function label(value: string) {
 
 const date = new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
 export function DateTime({ value }: { value: string }) {
-  return <time dateTime={value}>{date.format(new Date(value))}</time>;
+  return <time dateTime={value} className={css.nowrap}>{date.format(new Date(value))}</time>;
 }
 
-export function Status({ value }: { value: string }) {
-  const tone = ["published", "approved", "active", "clean", "passed"].includes(value) ? "success"
+export function statusTone(value: string): Tone {
+  return ["published", "approved", "active", "clean", "passed"].includes(value) ? "success"
     : ["rejected", "suspended", "hidden", "flagged", "check_failed", "infected"].includes(value) ? "danger"
-    : /^(pending|changes|escalated)/.test(value) ? "warning" : "neutral";
-  return <Badge tone={tone}>{label(value)}</Badge>;
+    : /^(pending|changes|escalated)/.test(value) ? "warning"
+    : ["moderator", "administrator"].includes(value) ? "blue" : "neutral";
+}
+
+/** Status as a dot and plain text. */
+export function Status({ value }: { value: string }) {
+  return <StatusDot tone={statusTone(value)}>{label(value)}</StatusDot>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className={browse.empty}>{children}</div>;
+  return <div className={surface.empty}>{children}</div>;
+}
+
+/** White card with an admin icon tile; the standard frame for every staff list. */
+export function StaffCard({ icon, title, sub, actions, children, index = 0, id }: {
+  icon: AdminIconName; title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; index?: number; id?: string;
+}) {
+  return <Card icon={<AdminIcon name={icon} size={16} />} title={title} sub={sub} actions={actions} index={index} id={id}>
+    {children}
+  </Card>;
+}
+
+/** Compact search field for a card header. */
+export function SearchBox({ label: name, placeholder, onSearch }: { label: string; placeholder?: string; onSearch: (q: string) => void }) {
+  const id = useId();
+  return <form className={css.search} role="search" onSubmit={(event) => {
+    event.preventDefault();
+    onSearch(formText(new FormData(event.currentTarget), "q"));
+  }}>
+    <label className={surface.srOnly} htmlFor={id}>{name}</label>
+    <AdminIcon name="search" size={16} className={css.searchIcon} />
+    <input id={id} className={`${surface.input} ${css.searchInput}`} name="q" type="search" maxLength={200}
+      placeholder={placeholder ?? name} />
+  </form>;
 }
 
 export function StaffGate({ area, children }: { area: StaffArea; children: ReactNode }) {
@@ -50,34 +76,60 @@ export function StaffGate({ area, children }: { area: StaffArea; children: React
 
   if (user && hasStaffAccess(profile, area)) return <div key={user}>{children}</div>;
   const denied = !!profile;
-  return <>
-    <PageHeader eyebrow="NustVerse" title={area === "admin" ? "Administration" : "Review"} />
-    <div className={`container ${css.single}`}><Empty>
-      {denied ? <><h2>You do not have access</h2><p>This area is restricted to authorised staff.</p><Link href="/">Return to the homepage</Link></>
-        : error ? <><p className={form.error} role="alert">{error}</p><button className={secondary} onClick={refresh}>Try again</button></>
-        : <p role="status">{user === null ? "Opening sign in…" : "Checking staff access…"}</p>}
-    </Empty></div>
-  </>;
+  return <PageFrame>
+    <StaffCard icon={area === "admin" ? "settings" : "moderation"} title={area === "admin" ? "Administration" : "Review"}
+      sub={denied ? "Restricted to authorised staff" : "Staff area"}>
+      {denied ? <Empty><h2>You do not have access</h2><p>This area is restricted to authorised staff.</p>
+        <Link className={secondary} href="/">Return to the homepage</Link></Empty>
+        : error ? <Empty><p className={surface.error} role="alert">{error}</p><button className={secondary} onClick={refresh}>Try again</button></Empty>
+        : <p className={surface.muted} role="status">{user === null ? "Opening sign in…" : "Checking staff access…"}</p>}
+    </StaffCard>
+  </PageFrame>;
 }
 
-export type NavItem = { href: string; label: string };
-export function StaffLayout({ title, area, nav, active, children }: {
-  title: string; area: string; nav: NavItem[]; active: string; children: ReactNode;
+export type NavItem = { href: string; label: string; icon?: AdminIconName };
+export type NavGroup = { key: string; label: string; icon: AdminIconName; href: string };
+
+/** Staff page frame: a small title, optional group tabs, then section tabs, then the content. */
+export function StaffLayout({ title, area, nav, active, groups, activeGroup, children }: {
+  title: string; area: string; nav: NavItem[]; active: string;
+  groups?: NavGroup[]; activeGroup?: string; children: ReactNode;
 }) {
-  const router = useRouter();
-  return <>
-    <PageHeader eyebrow={area} title={title} />
-    <div className={`container ${css.layout}`}>
-      <nav aria-label={`${area} sections`} className={css.side}>
-        <ul>{nav.map((item) => <li key={item.href}>
-          <Link href={item.href} aria-current={item.href === active ? "page" : undefined}>{item.label}</Link>
-        </li>)}</ul>
-        <Select label={`${area} section`} value={active} onChange={(event) => router.push(event.target.value)}
-          options={nav.map((item) => ({ value: item.href, label: item.label }))} />
-      </nav>
-      <div className={css.stack}>{children}</div>
+  const tabs = useRef<HTMLElement>(null);
+  // Keep the current section tab in view when the row scrolls sideways on phones.
+  useEffect(() => {
+    const row = tabs.current;
+    const current = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !current) return;
+    row.scrollLeft = current.offsetLeft - row.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
+  }, [active]);
+  return <PageFrame>
+    <div className={css.bar}>
+      <div className={css.barTop}>
+        <p className={css.barTitle}><span className={css.barArea}>{area}</span><span aria-hidden="true"> · </span>{title}</p>
+        {groups ? <nav aria-label={`${area} groups`} className={css.groups}>
+          {groups.map((group) => <Link key={group.key} href={group.href} className={css.group}
+            aria-current={group.key === activeGroup ? "true" : undefined}>
+            <AdminIcon name={group.icon} size={16} />{group.label}
+          </Link>)}
+        </nav> : null}
+      </div>
+      {nav.length > 1 || !groups ? <nav ref={tabs} aria-label={`${area} sections`} className={css.tabs}>
+        {nav.map((item) => <Link key={item.href} href={item.href} className={css.tab}
+          aria-current={item.href === active ? "page" : undefined}>
+          {item.icon ? <AdminIcon name={item.icon} size={16} /> : null}{item.label}
+        </Link>)}
+      </nav> : null}
     </div>
-  </>;
+    <div className={css.stack}>{children}</div>
+  </PageFrame>;
+}
+
+function StaffField({ id, label: name, required, children }: { id: string; label: string; required?: boolean; children: ReactNode }) {
+  return <div className={css.field}>
+    <label className={surface.label} htmlFor={id}>{name}{required ? <span className={css.required} aria-hidden="true"> *</span> : null}</label>
+    {children}
+  </div>;
 }
 
 type Option = { value: string; label: string };
@@ -85,25 +137,25 @@ export function Select({ label: name, options, ...props }: Omit<ComponentProps<"
   label: string; options: Option[];
 }) {
   const id = useId();
-  return <Field id={id} label={name} required={props.required}>
-    <select {...props} id={id} className={form.select}>
+  return <StaffField id={id} label={name} required={props.required}>
+    <select {...props} id={id} className={surface.select}>
       {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
     </select>
-  </Field>;
+  </StaffField>;
 }
 
 export function Input({ label: name, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string }) {
   const id = useId();
-  return <Field id={id} label={name} required={props.required}>
-    <input {...props} id={id} className={form.input} />
-  </Field>;
+  return <StaffField id={id} label={name} required={props.required}>
+    <input {...props} id={id} className={surface.input} />
+  </StaffField>;
 }
 
 export function Textarea({ label: name, ...props }: Omit<ComponentProps<"textarea">, "id"> & { label: string }) {
   const id = useId();
-  return <Field id={id} label={name} required={props.required}>
-    <textarea {...props} id={id} className={form.textarea} />
-  </Field>;
+  return <StaffField id={id} label={name} required={props.required}>
+    <textarea {...props} id={id} className={surface.textarea} />
+  </StaffField>;
 }
 
 export function useLoad<T>(key: string | number, load: (signal: AbortSignal) => Promise<T>) {
@@ -130,38 +182,38 @@ export function useLoad<T>(key: string | number, load: (signal: AbortSignal) => 
 
 export function LoadFeedback({ busy, error, reload }: { busy: boolean; error?: string; reload: () => void }) {
   if (busy) return <Skeleton label="Loading…" variant="lines" count={4} />;
-  if (error) return <div><p className={form.error} role="alert">{error}</p><button className={secondary} onClick={reload}>Try again</button></div>;
+  if (error) return <div className={css.feedback}><p className={surface.error} role="alert">{error}</p>
+    <button className={small} onClick={reload}>Try again</button></div>;
   return null;
 }
 
-type Column<T> = { label: string; cell: (item: T) => ReactNode };
+type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string };
+/** Table as divided rows; scrolls sideways inside its card on small screens. */
 export function StaffList<T>({ name, items, rowKey, columns, empty }: {
   name: string; items: T[]; rowKey: (item: T) => string; columns: Column<T>[]; empty: string;
 }) {
   if (!items.length) return <Empty><p>{empty}</p></Empty>;
-  return <>
+  return <div className={css.scroller} tabIndex={0} role="region" aria-label={name}>
     <table className={css.table}>
-      <caption className={css.srOnly}>{name}</caption>
-      <thead><tr>{columns.map((column) => <th key={column.label} scope="col">{column.label}</th>)}</tr></thead>
-      <tbody>{items.map((item) => <tr key={rowKey(item)}>{columns.map((column, index) => index === 0
-        ? <th key={column.label} scope="row">{column.cell(item)}</th>
-        : <td key={column.label}>{column.cell(item)}</td>)}</tr>)}</tbody>
+      <caption className={surface.srOnly}>{name}</caption>
+      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" style={column.width ? { minWidth: column.width } : undefined}>
+        {column.label}</th>)}</tr></thead>
+      <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}>
+        {columns.map((column, index) => index === 0
+          ? <th key={column.label} scope="row">{column.cell(item)}</th>
+          : <td key={column.label} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
+      </tr>)}</tbody>
     </table>
-    <ul className={css.cards} role="list" aria-label={name}>{items.map((item) => <li key={rowKey(item)}>
-      <p className={css.cardTitle}>{columns[0].cell(item)}</p>
-      <dl>{columns.slice(1).map((column) => <div key={column.label}>
-        <dt>{column.label}</dt><dd>{column.cell(item)}</dd>
-      </div>)}</dl>
-    </li>)}</ul>
-  </>;
+  </div>;
 }
 
 export function Pagination({ value, onPage }: { value: Page<unknown>["pagination"]; onPage: (page: number) => void }) {
   const { page, total, has_more } = value;
-  return <div className={`${form.actions} ${css.pagination}`}>
-    <button type="button" className={secondary} disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+  if (page <= 1 && !has_more) return null;
+  return <div className={css.pagination}>
+    <button type="button" className={small} disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
     <p role="status">Page {page}{total !== undefined ? ` · ${total} total` : ""}</p>
-    <button type="button" className={secondary} disabled={!has_more || page >= 500} onClick={() => onPage(page + 1)}>Next</button>
+    <button type="button" className={small} disabled={!has_more || page >= 500} onClick={() => onPage(page + 1)}>Next</button>
   </div>;
 }
 
@@ -182,9 +234,12 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className={drawer.panel}>
       <div className={drawer.top}><h2 id={heading} className={drawer.title}>{title}</h2>
-        <button type="button" className={drawer.close} onClick={onClose} aria-label="Close panel">×</button>
+        <button type="button" className={drawer.close} onClick={onClose} aria-label="Close panel">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
       </div>
-      <div className={drawer.scroll}>{children}</div>
+      <div className={`${drawer.scroll} ${css.drawerBody}`}>{children}</div>
     </div>
   </dialog>;
 }
@@ -220,7 +275,7 @@ export function MutationForm({ children, action, reason = "required", confirm, s
     }
   }
 
-  return <form className={css.stack} onSubmit={(event) => {
+  return <form className={css.form} onSubmit={(event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     if (reason === "required" && !formText(data, "reason")) {
@@ -233,14 +288,14 @@ export function MutationForm({ children, action, reason = "required", confirm, s
       setConfirmation(data);
     } else void save(data);
   }}>
-    <fieldset className={form.busyFields} disabled={pending || !!confirmation}>
+    <fieldset className={css.fields} disabled={pending || !!confirmation}>
       {children}
       {reason !== "none" && <Textarea label="Reason" name="reason" required={reason === "required"} maxLength={2000} />}
     </fieldset>
-    {failure && <p className={form.error} role="alert">{failure}</p>}
+    {failure && <p className={surface.error} role="alert">{failure}</p>}
     {confirmation ? <div className={css.confirm}>
       <p>Confirm this action to continue.</p>
-      <div className={form.actions}>
+      <div className={css.buttons}>
         <button ref={confirmButton} className={primary} type="button" disabled={pending} onClick={() => void save(confirmation)}>
           {pending ? "Saving…" : `Confirm ${action.toLowerCase()}`}
         </button>

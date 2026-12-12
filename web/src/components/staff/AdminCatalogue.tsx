@@ -3,10 +3,11 @@
 import { useState } from "react";
 import type { CataloguePayload, CatalogueRow, CatalogueSection } from "@/lib/staffApi";
 import { staffApi } from "@/lib/staffApi";
-import form from "@/components/ui/form.module.css";
+import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
+import { surface } from "@/components/surface/Surface";
 import {
-  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, Select, StaffList,
-  Status, Textarea, formText, primary, secondary, useLoad,
+  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList,
+  Status, Textarea, formText, primary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices, catalogueLabel } from "./catalogueChoices";
 import css from "./Staff.module.css";
@@ -46,7 +47,7 @@ function record(row?: CatalogueRow) {
   return (row ?? {}) as Record<string, string | number | boolean | string[] | undefined>;
 }
 
-export function AdminCatalogue({ section, title }: { section: CatalogueSection; title: string }) {
+export function AdminCatalogue({ section, title, icon }: { section: CatalogueSection; title: string; icon: AdminIconName }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [parent, setParent] = useState("");
@@ -70,19 +71,20 @@ export function AdminCatalogue({ section, title }: { section: CatalogueSection; 
     setNotice(text);
     list.reload();
   };
-  return <>
-    <div className={css.toolbar}>
-      {searchable.has(section) && <form className={css.toolbar} role="search" onSubmit={(event) => {
-        event.preventDefault(); setQ(formText(new FormData(event.currentTarget), "q")); setPage(1);
-      }}>
-        <Input label={`Search ${title.toLowerCase()}`} name="q" type="search" maxLength={200} />
-        <button className={secondary}>Search</button>
-      </form>}
-      {filter && <Select label={filter.name} value={parent} options={[{ value: "", label: `All ${filter.section}` }, ...parents.data ?? []]}
-        onChange={(event) => { setParent(event.target.value); setPage(1); }} />}
-      <button className={primary} onClick={() => setEditor({ mode: "create" })}>Create entry</button>
-    </div>
-    {notice && <p role="status">{notice}</p>}
+  const actions = <>
+    {filter && <select className={`${surface.select} ${css.headSelect}`} aria-label={`Filter by ${filter.name.toLowerCase()}`}
+      value={parent} onChange={(event) => { setParent(event.target.value); setPage(1); }}>
+      {[{ value: "", label: `All ${filter.section}` }, ...parents.data ?? []].map((option) =>
+        <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>}
+    {searchable.has(section) && <SearchBox label={`Search ${title.toLowerCase()}`} onSearch={(value) => { setQ(value); setPage(1); }} />}
+    <button className={`${primary} ${surface.small}`} onClick={() => setEditor({ mode: "create" })}>
+      <AdminIcon name="plus" size={15} />Add
+    </button>
+  </>;
+  return <StaffCard icon={icon} title={title} actions={actions}
+    sub={list.data ? `${list.data.items.length}${list.data.pagination.has_more ? "+" : ""} shown${q ? ` for “${q}”` : ""}` : "Loading"}>
+    {notice && <p className={surface.note} role="status">{notice}</p>}
     {parents.error && <LoadFeedback {...parents} />}
     {schools.error && <LoadFeedback {...schools} />}
     <LoadFeedback {...list} />
@@ -92,18 +94,18 @@ export function AdminCatalogue({ section, title }: { section: CatalogueSection; 
           { label: "Entry", cell: catalogueLabel },
           ...catalogueColumns(section, schools.data ?? []),
           ...(activeSections.has(section) ? [{
-            label: "Status", cell: (row: CatalogueRow) => <Status value={("is_active" in row && row.is_active) ? "active" : "inactive"} />,
+            label: "Status", nowrap: true, cell: (row: CatalogueRow) => <Status value={("is_active" in row && row.is_active) ? "active" : "inactive"} />,
           }] : []),
-          { label: "Actions", cell: (row) => <div className={form.actions}>
-            <button className={secondary} aria-label={`Edit ${catalogueLabel(row)}`} onClick={() => setEditor({ mode: "edit", row })}>Edit</button>
-            {hasLinks && <button className={secondary} onClick={() => setEditor({ mode: "links", row })}>Manage links</button>}
-            {section === "offerings" && <button className={secondary} onClick={() => setEditor({ mode: "merge", row })}>Merge</button>}
-            {"is_active" in row && <button className={secondary} onClick={() => setEditor({ mode: "active", row })}>{row.is_active ? "Deactivate" : "Activate"}</button>}
+          { label: "Actions", nowrap: true, cell: (row) => <div className={css.actions}>
+            <button className={small} aria-label={`Edit ${catalogueLabel(row)}`} onClick={() => setEditor({ mode: "edit", row })}>Edit</button>
+            {hasLinks && <button className={small} onClick={() => setEditor({ mode: "links", row })}>Links</button>}
+            {section === "offerings" && <button className={small} onClick={() => setEditor({ mode: "merge", row })}>Merge</button>}
+            {"is_active" in row && <button className={small} onClick={() => setEditor({ mode: "active", row })}>{row.is_active ? "Deactivate" : "Activate"}</button>}
           </div> },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {editor && <Drawer title={editor.mode === "create" ? `Create entry · ${title}` : catalogueLabel(editor.row)}
+    {editor && <Drawer title={editor.mode === "create" ? `Add to ${title.toLowerCase()}` : catalogueLabel(editor.row)}
       onClose={() => setEditor(undefined)}>
       {(editor.mode === "create" || editor.mode === "edit") && <CatalogueEditor section={section}
         row={editor.mode === "edit" ? editor.row : undefined} onSaved={() => onSaved("Catalogue entry saved.")} />}
@@ -114,7 +116,7 @@ export function AdminCatalogue({ section, title }: { section: CatalogueSection; 
       {editor.mode === "merge" && "course_id" in editor.row && <MergeOffering row={editor.row}
         onSaved={() => onSaved("Offerings merged.")} />}
     </Drawer>}
-  </>;
+  </StaffCard>;
 }
 
 function catalogueColumns(section: CatalogueSection, schools: { value: string; label: string }[]) {
@@ -200,7 +202,7 @@ function MergeOffering({ row, onSaved }: { row: CatalogueRow<"offerings">; onSav
   const targets = useLoad(row.id, (signal) => catalogueChoices("offerings", signal, { course_id: row.course_id, include_inactive: true }));
   const options = targets.data?.filter((target) => target.value !== row.id) ?? [];
   return <>
-    <p>Merge into another offering for this course. Its resources will move to the selected offering.</p>
+    <p className={surface.muted}>Merge into another offering for this course. Its resources will move to the selected offering.</p>
     <LoadFeedback {...targets} />
     {targets.data && (options.length
       ? <MutationForm action="Merge offerings" confirm onSuccess={onSaved}
@@ -226,10 +228,10 @@ function CatalogueLinks({ section, id, schoolIds, onChanged }: {
     onChanged();
   }
   return <>
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...detail} />
     <LoadFeedback {...options} />
-    {detail.data && <section className={css.stack}><h3>Course aliases</h3>
+    {detail.data && <section className={css.panel}><h3>Course aliases</h3>
       <LinkRemovals options={detail.data.aliases.map((alias) => ({ value: alias.id, label: alias.alias }))}
         onRemove={(target, reason) => staffApi.unlink(id, "aliases", target, reason)} onSaved={() => update("Alias removed.")} />
       <MutationForm action="Add alias" onSuccess={() => update("Alias added.")}
@@ -241,7 +243,7 @@ function CatalogueLinks({ section, id, schoolIds, onChanged }: {
         <Input label="Alias" name="alias" required maxLength={200} />
       </MutationForm>
     </section>}
-    {options.data && (section === "instructors" || detail.data) && <section className={css.stack}>
+    {options.data && (section === "instructors" || detail.data) && <section className={css.panel}>
       <h3>{relation === "schools" ? "Linked schools" : "Linked programmes"}</h3>
       <LinkRemovals options={links} onRemove={async (target, reason) => {
         await staffApi.unlink(id, relation, target, reason);
@@ -265,7 +267,7 @@ function CatalogueLinks({ section, id, schoolIds, onChanged }: {
 function LinkRemovals({ options, onRemove, onSaved }: {
   options: { value: string; label: string }[]; onRemove: (target: string, reason: string) => Promise<unknown>; onSaved: () => void;
 }) {
-  if (!options.length) return <p>No entries linked.</p>;
+  if (!options.length) return <p className={surface.muted}>No entries linked.</p>;
   return <ul className={css.stack}>{options.map((option) => <li key={option.value}>
     <details className={css.panel}><summary>{option.label}</summary>
       <MutationForm action="Remove link" confirm onSuccess={onSaved} submit={(_, reason) => onRemove(option.value, reason)} />

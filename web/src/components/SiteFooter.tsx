@@ -22,6 +22,7 @@ export function SiteFooter() {
             <li><Link data-explain="footer.schools" href={site.schools.href}>{site.schools.label}</Link></li>
             {user ? <li><Link data-explain="footer.browse" href="/browse">Browse</Link></li> : null}
             {user && canUpload ? <li><Link data-explain="footer.upload" href="/contribute">Upload</Link></li> : null}
+            <li><Link data-explain="footer.docs" href={site.docs.href}>{site.docs.label}</Link></li>
             <li><a data-explain="footer.github" href={site.repo}>GitHub</a></li>
             <li><a data-explain="footer.api" href={site.apiDocs}>API</a></li>
           </ul>

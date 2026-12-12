@@ -7,6 +7,7 @@ import type { Course, Instructor, Option, Programme, School, Term } from "@/lib/
 import { termLabel } from "@/lib/archive";
 import { surface } from "@/components/surface/Surface";
 import { CourseCombobox } from "@/components/contribute/CourseCombobox";
+import { OptionCombobox } from "@/components/ui/OptionCombobox";
 import { disambiguateNames, schoolCampusContext } from "@/lib/optionLabels";
 import styles from "./BrowseFilters.module.css";
 
@@ -131,8 +132,13 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
         </div>
       </div>
       <div id={`${id}-more`} className={styles.row} hidden={!more}>
-        {select("programme", "Programme", programmes, school ? "Any programme" : "Pick a school first",
-          undefined, !school && !selected.programme)}
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor={`${id}-programme`}>Programme</label>
+          <OptionCombobox id={`${id}-programme`} className={styles.course} listLabel="Programmes" clearable
+            options={programmes.map((item) => ({ value: item.id, label: item.name }))} value={selected.programme ?? ""}
+            emptyLabel={school ? "Any programme" : "Pick a school first"} placeholder="Type to search programmes"
+            disabled={pending || (!school && !selected.programme)} onChange={(next) => go({ programme: next })} />
+        </div>
         {select("instructor", "Instructor", [...catalogue.instructors].sort((a, b) => a.name.localeCompare(b.name)), "Any instructor")}
         {select("format", "File format", formats.map((item) => ({ id: item, name: item.toUpperCase() })), "Any format")}
       </div>

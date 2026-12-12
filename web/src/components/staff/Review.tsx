@@ -13,7 +13,7 @@ import {
 import type { Page } from "@/lib/api-types";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import {
-  DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
+  ComboSelect, DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
   StaffLayout, StaffList, Status, formText, label, primary, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
@@ -67,8 +67,8 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
   return <StaffCard icon={escalatedOnly ? "moderation" : "queue"} title={escalatedOnly ? "Escalated moderation" : "Resources waiting for review"}
     sub={result.data ? `${result.data.items.length} shown · Oldest first` : "Oldest first"}>
     <div className={css.toolbar}>
-      <Select label="Programme scope" value={programme} options={[{ value: "", label: "All accessible programmes" }, ...programmes.data ?? []]}
-        onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
+      <ComboSelect label="Programme scope" listLabel="Programmes" value={programme} options={programmes.data ?? []}
+        emptyLabel="All accessible programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
       <Select label="Status" value={status} options={[
         { value: "pending_review", label: "Pending review" }, { value: "flagged", label: "Pending review, flagged by checks" },
       ]} onChange={(event) => { setStatus(event.target.value); setPage(1); }} />
@@ -78,8 +78,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
       <ClearFilters show={!!programme || status !== "pending_review" || !!escalation}
         onClear={() => { setProgramme(""); setStatus("pending_review"); setEscalation(""); setPage(1); }} />
     </div>
-    {programmes.error && <LoadFeedback {...programmes} />}
-    <LoadFeedback {...result} />
+    <LoadFeedback {...result} also={[programmes]} />
     {result.data && <>
       <StaffList name="Pending resources" items={result.data.items} rowKey={(item) => item.resource_id} empty="No resources match these filters."
         columns={[
@@ -118,8 +117,8 @@ function CatalogueQueue() {
   ];
   return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types reported by students">
     <div className={css.toolbar}>
-      <Select label="Programme scope" value={programme} options={[{ value: "", label: "All accessible programmes" }, ...programmes.data ?? []]}
-        onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
+      <ComboSelect label="Programme scope" listLabel="Programmes" value={programme} options={programmes.data ?? []}
+        emptyLabel="All accessible programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
       <Select label="Request type" value={kind} options={[{ value: "", label: "All types" }, ...kindOptions]}
         onChange={(event) => { setKind(event.target.value as CatalogueKind | ""); setPage(1); }} />
       <Select label="Stage" value={status} options={[{ value: "", label: "All accessible stages" }, ...stages.map((stage) => ({ value: stage, label: label(stage) }))]}
@@ -127,9 +126,8 @@ function CatalogueQueue() {
       <ClearFilters show={!!programme || !!kind || !!status}
         onClear={() => { setProgramme(""); setKind(""); setStatus(""); setPage(1); }} />
     </div>
-    {programmes.error && <LoadFeedback {...programmes} />}
     {notice && <p role="status">{notice}</p>}
-    <LoadFeedback {...queue} />
+    <LoadFeedback {...queue} also={[programmes]} />
     {queue.data && <>
       <StaffList name="Catalogue requests" rowKey={(row) => row.id} items={queue.data.items} empty="No catalogue requests need your review."
         columns={[

@@ -31,7 +31,8 @@
   pointer-events: none;
 }
 
-.searchInput {
+/* Doubled selector: outranks the shared surface input padding in any CSS load order. */
+.searchBox .searchInput {
   min-height: 44px;
   padding-left: 42px;
   border-radius: 999px;

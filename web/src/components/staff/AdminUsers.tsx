@@ -7,7 +7,7 @@ import { can, reviewRoleCodes } from "@/lib/permissions";
 import { useSession } from "@/lib/session";
 import { surface } from "@/components/surface/Surface";
 import {
-  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList, Status,
+  ComboSelect, Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList, Status,
   label, secondary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
@@ -49,14 +49,13 @@ export function AdminUsers() {
       <Select label="Account status" value={suspension} options={[
         { value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" },
       ]} onChange={(event) => { setSuspension(event.target.value); setPage(1); }} />
-      <Select label="Programme" value={programme} options={[{ value: "", label: "All programmes" }, ...programmes.data ?? []]}
-        onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
+      <ComboSelect label="Programme" listLabel="Programmes" value={programme} options={programmes.data ?? []}
+        emptyLabel="All programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
       <ClearFilters show={!!role || !!suspension || !!programme}
         onClear={() => { setRole(""); setSuspension(""); setProgramme(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    {programmes.error && <LoadFeedback {...programmes} />}
-    <LoadFeedback {...list} />
+    <LoadFeedback {...list} also={[programmes]} />
     {list.data && <>
       <StaffList name="Users" items={list.data.items} rowKey={(row) => row.id} empty="No users match your filters."
         columns={[
@@ -165,6 +164,7 @@ function ScopeEditor({ user, programmes, onSave }: {
   return <MutationForm action="Save scopes" confirm onSuccess={() => undefined}
     submit={async (_, reason) => {
       const values: ScopeInput[] = scopes.map((scope) => ({ programme_id: scope.programme, admission_year: Number(scope.year) }));
+      if (values.some((scope) => !scope.programme_id)) throw new FormError("Choose a programme for each scope.");
       if (new Set(values.map((scope) => `${scope.programme_id}:${scope.admission_year}`)).size !== values.length) {
         throw new FormError("Each programme and admission year must be unique.");
       }
@@ -172,14 +172,13 @@ function ScopeEditor({ user, programmes, onSave }: {
     }}>
     {scopes.map((scope, index) => <fieldset key={scope.id} className={css.panel}>
       <legend>Scope {index + 1}</legend>
-      <Select label="Programme" value={scope.programme} required
+      <ComboSelect label="Programme" listLabel="Programmes" value={scope.programme} required emptyLabel="Select a programme"
         options={[
-          { value: "", label: "Select a programme" },
           ...(scope.programme && !programmes.some((option) => option.value === scope.programme)
             ? [{ value: scope.programme, label: user.moderator_scopes?.find((item) => item.programme_id === scope.programme)?.programme_name ?? "Inactive programme" }] : []),
           ...programmes,
         ]}
-        onChange={(event) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, programme: event.target.value } : item))} />
+        onChange={(next) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, programme: next } : item))} />
       <Input label="Admission year" type="number" min={1900} max={9999} required value={scope.year}
         onChange={(event) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, year: event.target.value } : item))} />
       <button className={secondary} type="button" onClick={() => setScopes((items) => items.filter((item) => item.id !== scope.id))}>Remove scope</button>

@@ -37,14 +37,14 @@
   color: var(--muted);
 }
 
-.select {
+/* Selects and comboboxes share one box size. The doubled selectors outrank the shared
+   surface rules, whose load order differs between dev and production builds. */
+.field .select,
+.field .course input {
+  height: 40px;
   min-height: 40px;
   font-size: 13.5px;
-}
-
-.course input {
-  min-height: 40px;
-  font-size: 13.5px;
+  line-height: 1.4;
 }
 
 .tools {

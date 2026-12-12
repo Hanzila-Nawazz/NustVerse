@@ -92,9 +92,7 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
   return <StaffCard icon={icon} title={title} actions={actions}
     sub={list.data ? `${list.data.items.length}${list.data.pagination.has_more ? "+" : ""} shown${q ? ` for “${q}”` : ""}` : "Loading"}>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    {parents.error && <LoadFeedback {...parents} />}
-    {schools.error && <LoadFeedback {...schools} />}
-    <LoadFeedback {...list} />
+    <LoadFeedback {...list} also={[parents, schools]} />
     {list.data && <>
       <StaffList name={title} items={list.data.items} rowKey={(row) => row.id} empty={`No ${title.toLowerCase()} found.`}
         columns={[
@@ -236,8 +234,7 @@ function CatalogueLinks({ section, id, schoolIds, onChanged, canEdit, canRemove 
   }
   return <>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    <LoadFeedback {...detail} />
-    <LoadFeedback {...options} />
+    <LoadFeedback {...detail} busy={detail.busy || options.busy} also={[options]} />
     {detail.data && <section className={css.panel}><h3>Course aliases</h3>
       <LinkRemovals options={detail.data.aliases.map((alias) => ({ value: alias.id, label: alias.alias }))}
         onRemove={(target, reason) => staffApi.unlink(id, "aliases", target, reason)} onSaved={() => update("Alias removed.")} canRemove={canRemove} />

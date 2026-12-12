@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { OptionCombobox } from "@/components/ui/OptionCombobox";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/surface/Surface";
@@ -145,6 +146,19 @@ export function Select({ label: name, options, ...props }: Omit<ComponentProps<"
   </StaffField>;
 }
 
+/** Searchable stand-in for Select when the list is long (programmes). */
+export function ComboSelect({ label: name, options, value, onChange, required, emptyLabel, listLabel }: {
+  label: string; options: Option[]; value: string; onChange: (value: string) => void;
+  required?: boolean; emptyLabel?: string; listLabel?: string;
+}) {
+  const id = useId();
+  return <StaffField id={id} label={name} required={required}>
+    <OptionCombobox id={id} options={options} value={value} onChange={onChange} required={required}
+      emptyLabel={emptyLabel} clearable={!required} listLabel={listLabel ?? name}
+      placeholder={`Type to search ${(listLabel ?? name).toLowerCase()}`} />
+  </StaffField>;
+}
+
 export function Input({ label: name, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string }) {
   const id = useId();
   return <StaffField id={id} label={name} required={props.required}>
@@ -181,10 +195,17 @@ export function useLoad<T>(key: string | number, load: (signal: AbortSignal) => 
   };
 }
 
-export function LoadFeedback({ busy, error, reload }: { busy: boolean; error?: string; reload: () => void }) {
+type LoadState = { busy: boolean; error?: string; reload: () => void };
+/**
+ * One loading or error line per card. `also` lists side loads (for example the programme
+ * choices next to a table): their errors share the single line, and Try again reloads
+ * every load that failed. Only the main load shows the loading skeleton.
+ */
+export function LoadFeedback({ busy, error, reload, also = [] }: LoadState & { also?: LoadState[] }) {
+  const failed = [{ busy, error, reload }, ...also].filter((load) => load.error);
+  if (failed.length) return <div className={css.feedback}><p className={surface.error} role="alert">{failed[0].error}</p>
+    <button className={small} onClick={() => failed.forEach((load) => load.reload())}>Try again</button></div>;
   if (busy) return <Skeleton label="Loading…" variant="lines" count={4} />;
-  if (error) return <div className={css.feedback}><p className={surface.error} role="alert">{error}</p>
-    <button className={small} onClick={reload}>Try again</button></div>;
   return null;
 }
 

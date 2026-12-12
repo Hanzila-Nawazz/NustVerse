@@ -1,0 +1,10 @@
+/* Label-only rows for OptionCombobox; the rest comes from CourseCombobox.module.css. */
+
+ul.list li {
+  display: block;
+  line-height: 1.4;
+}
+
+ul.list li[data-current] {
+  font-weight: 600;
+}

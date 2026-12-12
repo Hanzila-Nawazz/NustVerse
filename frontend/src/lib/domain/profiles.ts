@@ -121,11 +121,11 @@ export const operations = {
     if (head.size < 1 || head.size > AVATAR_MAX_BYTES || !(avatarTypes as readonly string[]).includes(head.contentType)) throw new AppError(422, 'invalid_upload');
     const destination = `${ctx.actor!.id}/${randomUUID()}`;
     await storage.promoteAvatar(source, destination, head.etag);
-    const discard = () => storage.deleteObject(c.STORAGE_CLEAN_BUCKET, destination).catch(() => {});
+    const discard = () => storage.deleteObject(c.STORAGE_AVATAR_BUCKET, destination).catch(() => {});
     let previous = null as string | null, profile: MyProfile;
     try {
-      // Sniff the immutable clean copy, not the quarantine source a live PUT URL could still replace.
-      const type = detectAvatarType(await storage.readCleanPrefix(destination, 16));
+      // Sniff the immutable avatar-bucket copy, not the quarantine source a live PUT URL could still replace.
+      const type = detectAvatarType(await storage.readAvatarPrefix(destination, 16));
       if (!type || type !== head.contentType) throw new AppError(422, 'invalid_upload');
       profile = await actorTx(ctx, 'Verified', false, async (tx, actor) => {
         const row = (await tx.query('SELECT avatar_object_key FROM public.profiles WHERE id=$1', [actor.id])).rows[0];
@@ -137,7 +137,7 @@ export const operations = {
     } catch (error) { await discard(); throw error; }
     // Best effort after commit: a failed delete leaves only an unreferenced private object.
     await storage.deleteObject(c.STORAGE_QUARANTINE_BUCKET, source).catch(() => {});
-    if (previous && previous !== destination) await storage.deleteObject(c.STORAGE_CLEAN_BUCKET, previous).catch(() => {});
+    if (previous && previous !== destination) await storage.deleteObject(c.STORAGE_AVATAR_BUCKET, previous).catch(() => {});
     return profile;
   },
   async removeAvatar(ctx: RequestContext): Promise<MyProfile> {
@@ -147,7 +147,7 @@ export const operations = {
       if (previous) await tx.query('UPDATE public.profiles SET avatar_object_key=NULL,avatar_content_type=NULL,avatar_updated_at=NULL WHERE id=$1', [actor.id]);
       return profileFor(ctx)(tx, actor);
     });
-    if (previous) await storage.deleteObject(ctx.deps.config().STORAGE_CLEAN_BUCKET, previous).catch(() => {});
+    if (previous) await storage.deleteObject(ctx.deps.config().STORAGE_AVATAR_BUCKET, previous).catch(() => {});
     return profile;
   },
 };

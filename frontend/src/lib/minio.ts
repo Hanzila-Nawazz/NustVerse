@@ -72,7 +72,8 @@ export async function signCleanGet(input: { key: string; originalName: string; f
 }
 export async function deleteObject(container: string, key: string): Promise<void> {
   validKey(key);
-  if (![getConfig().STORAGE_CLEAN_BUCKET, getConfig().STORAGE_QUARANTINE_BUCKET].includes(container)) throw new AppError(403, 'forbidden');
+  const c = getConfig();
+  if (![c.STORAGE_CLEAN_BUCKET, c.STORAGE_QUARANTINE_BUCKET, c.STORAGE_AVATAR_BUCKET].includes(container)) throw new AppError(403, 'forbidden');
   try { await getClients().internal.removeObject(container, key); }
   catch (e) { if ((e as { code?: string }).code !== 'NoSuchKey') throw new AppError(503, 'dependency_unavailable'); }
 }
@@ -91,7 +92,8 @@ export async function pinQuarantine(source: string, destination: string, etag: s
   catch(e) { if((e as {code?:string}).code==='PreconditionFailed')throw new AppError(409,'upload_not_finalized');throw new AppError(503,'dependency_unavailable'); }
 }
 
-// Profile pictures. Keys are <profile id>/<uuid> in both buckets; the caller checks ownership.
+// Profile pictures. Keys are <profile id>/<uuid> in quarantine and in the private avatar bucket;
+// the caller checks ownership. The API identity can write only the avatar bucket, never clean resources.
 export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
 const avatarExtension: Record<AvatarContentType, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const missing = (e: unknown) => ['NotFound', 'NoSuchKey'].includes((e as { code?: string }).code ?? '');
@@ -107,24 +109,24 @@ export async function statAvatarUpload(key: string): Promise<{ size: number; eta
     throw new AppError(503, 'dependency_unavailable');
   }
 }
-// Conditional copy pins the HEAD-validated bytes into the clean bucket. The clean bucket has no
+// Conditional copy pins the HEAD-validated bytes into the avatar bucket. That bucket has no
 // client PUT URL, so the copy cannot change after the type check below reads it.
 export async function promoteAvatar(source: string, destination: string, etag: string): Promise<void> {
   validKey(source); validKey(destination);
   if (!/^[a-f0-9]{32}(?:-[0-9]+)?$/i.test(etag)) throw new AppError(422, 'invalid_upload');
   const c = getConfig(), conditions = new CopyConditions(); conditions.setMatchETag(etag);
-  try { await getClients().internal.copyObject(c.STORAGE_CLEAN_BUCKET, destination, `/${c.STORAGE_QUARANTINE_BUCKET}/${source}`, conditions); }
+  try { await getClients().internal.copyObject(c.STORAGE_AVATAR_BUCKET, destination, `/${c.STORAGE_QUARANTINE_BUCKET}/${source}`, conditions); }
   catch (e) {
     if ((e as { code?: string }).code === 'PreconditionFailed') throw new AppError(409, 'upload_not_finalized');
     if (missing(e)) throw new AppError(422, 'invalid_upload');
     throw new AppError(503, 'dependency_unavailable');
   }
 }
-export async function readCleanPrefix(key: string, length: number): Promise<Buffer> {
+export async function readAvatarPrefix(key: string, length: number): Promise<Buffer> {
   validKey(key);
   if (!Number.isInteger(length) || length < 1 || length > 64) throw new AppError(422, 'validation_error');
   try {
-    const stream = await getClients().internal.getPartialObject(getConfig().STORAGE_CLEAN_BUCKET, key, 0, length);
+    const stream = await getClients().internal.getPartialObject(getConfig().STORAGE_AVATAR_BUCKET, key, 0, length);
     const chunks: Buffer[] = []; let size = 0;
     for await (const chunk of stream) { const b = Buffer.from(chunk as Uint8Array); chunks.push(b); size += b.length; if (size >= length) break; }
     stream.destroy();
@@ -136,6 +138,6 @@ export async function signAvatarGet(input: { key: string; contentType: AvatarCon
   const ext = avatarExtension[input.contentType];
   if (!ext) throw new AppError(422, 'validation_error');
   const seconds = ttl(input.expiresAt, 300);
-  try { return await getClients().signing.presignedGetObject(getConfig().STORAGE_CLEAN_BUCKET, input.key, seconds, { 'response-content-type': input.contentType, 'response-content-disposition': `inline; filename="avatar.${ext}"` }); }
+  try { return await getClients().signing.presignedGetObject(getConfig().STORAGE_AVATAR_BUCKET, input.key, seconds, { 'response-content-type': input.contentType, 'response-content-disposition': `inline; filename="avatar.${ext}"` }); }
   catch { throw new AppError(503, 'dependency_unavailable'); }
 }

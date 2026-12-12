@@ -22,3 +22,6 @@ Added DB_CA_CERT for verified private-CA TLS, API_PRIVATE_ROUTES_ENABLED (false 
 ## Runtime settings
 
 Business policy is read from app_settings. The process environment carries dependency credentials, connection options and deployment safety limits.
+
+## Profile avatars - 12 December 2026
+`STORAGE_AVATAR_BUCKET` defaults to `avatars` and must differ from `STORAGE_QUARANTINE_BUCKET` and `STORAGE_CLEAN_BUCKET`; a shared name fails configuration validation.

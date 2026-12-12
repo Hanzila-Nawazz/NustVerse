@@ -56,7 +56,7 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     await expect(getPool().query('UPDATE public.profiles SET avatar_object_key=$2 WHERE id=$1',[id,key])).rejects.toHaveProperty('code','23514');
     await getPool().query("UPDATE public.profiles SET avatar_object_key=$2,avatar_content_type='image/png',avatar_updated_at=now() WHERE id=$1",[id,key]);
     const mine=await profiles.getMyProfile(await ctx());
-    expect(new URL(mine.avatar_url!).pathname).toBe(`/resources/${key}`);expect(mine).not.toHaveProperty('avatar_object_key');
+    expect(new URL(mine.avatar_url!).pathname).toBe(`/avatars/${key}`);expect(mine).not.toHaveProperty('avatar_object_key');
     expect(schemas.getMyProfile.responses[200].safeParse(mine).success).toBe(true);
     const shown=await profiles.getPublicProfile(await ctx(otherId),{...empty,params:{id}});
     expect(new URL(shown.avatar_url!).searchParams.get('response-content-type')).toBe('image/png');

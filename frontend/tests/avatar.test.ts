@@ -2,7 +2,7 @@ import { describe,it,expect,vi,beforeEach } from 'vitest';
 import { schemas } from '@/lib/validation';
 import { id,otherId,makeDeps,context,actor } from './helpers';
 import type { QueryHandler } from './helpers';
-const storage=vi.hoisted(()=>({createUpload:vi.fn(),statAvatarUpload:vi.fn(),promoteAvatar:vi.fn(),readCleanPrefix:vi.fn(),signAvatarGet:vi.fn(),deleteObject:vi.fn()}));
+const storage=vi.hoisted(()=>({createUpload:vi.fn(),statAvatarUpload:vi.fn(),promoteAvatar:vi.fn(),readAvatarPrefix:vi.fn(),signAvatarGet:vi.fn(),deleteObject:vi.fn()}));
 vi.mock('@/lib/minio',()=>storage);
 import { operations,detectAvatarType,assertOwnAvatarKey,withAvatarURL,AVATAR_MAX_BYTES } from '@/lib/domain/profiles';
 
@@ -30,8 +30,8 @@ beforeEach(()=>{
   storage.createUpload.mockImplementation(async(i:{key:string;byteSize:number;contentType:string;expiresAt:Date})=>({url:`http://127.0.0.1:9000/quarantine/${i.key}`,method:'PUT',headers:{'Content-Length':String(i.byteSize),'Content-Type':i.contentType},expires_at:i.expiresAt.toISOString()}));
   storage.statAvatarUpload.mockResolvedValue({size:1024,etag:'a'.repeat(32),contentType:'image/png'});
   storage.promoteAvatar.mockResolvedValue(undefined);
-  storage.readCleanPrefix.mockResolvedValue(png);
-  storage.signAvatarGet.mockImplementation(async(i:{key:string})=>`http://127.0.0.1:9000/resources/${i.key}?signed`);
+  storage.readAvatarPrefix.mockResolvedValue(png);
+  storage.signAvatarGet.mockImplementation(async(i:{key:string})=>`http://127.0.0.1:9000/avatars/${i.key}?signed`);
   storage.deleteObject.mockResolvedValue(undefined);
 });
 
@@ -68,7 +68,7 @@ describe('avatar checks',()=>{
     expect(await withAvatarURL(ctx,{id})).toEqual({id,avatar_url:null});
     expect(await withAvatarURL(ctx,{id,avatar_object_key:ownKey,avatar_content_type:'image/gif'})).toEqual({id,avatar_url:null});
     const signed=await withAvatarURL(ctx,{id,avatar_object_key:ownKey,avatar_content_type:'image/webp'});
-    expect(signed).toEqual({id,avatar_url:`http://127.0.0.1:9000/resources/${ownKey}?signed`});
+    expect(signed).toEqual({id,avatar_url:`http://127.0.0.1:9000/avatars/${ownKey}?signed`});
     expect(signed).not.toHaveProperty('avatar_object_key');
     const call=storage.signAvatarGet.mock.calls[0][0];expect(call.contentType).toBe('image/webp');
     expect(call.expiresAt.getTime()-Date.now()).toBeLessThanOrEqual(300000);
@@ -92,11 +92,11 @@ describe('avatar operations',()=>{
     const out=await operations.setAvatar(context(makeDeps(handler)),{params:{},query:{},body:{upload_key:ownKey}});
     const [source,destination,etag]=storage.promoteAvatar.mock.calls[0];
     expect(source).toBe(ownKey);expect(destination).toMatch(new RegExp(`^${id}/`));expect(destination).not.toBe(ownKey);expect(etag).toBe('a'.repeat(32));
-    expect(storage.readCleanPrefix).toHaveBeenCalledWith(destination,16);
+    expect(storage.readAvatarPrefix).toHaveBeenCalledWith(destination,16);
     expect(state).toMatchObject({avatar:destination,type:'image/png'});
     expect(sql.some(s=>s.includes('pg_advisory_xact_lock'))).toBe(true);
-    expect(storage.deleteObject.mock.calls).toEqual([['quarantine',ownKey],['resources',old]]);
-    expect(out.avatar_url).toBe(`http://127.0.0.1:9000/resources/${destination}?signed`);
+    expect(storage.deleteObject.mock.calls).toEqual([['quarantine',ownKey],['avatars',old]]);
+    expect(out.avatar_url).toBe(`http://127.0.0.1:9000/avatars/${destination}?signed`);
     expect(schemas.setAvatar.responses[200].safeParse(out).success).toBe(true);
     expect(out).not.toHaveProperty('avatar_object_key');
   });
@@ -119,16 +119,16 @@ describe('avatar operations',()=>{
   });
   it.each([
     ['svg bytes',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">')],['pdf bytes',Buffer.from('%PDF-1.7 synthetic')],['jpeg declared as png',jpeg],
-  ])('deletes the clean copy when %s fail the magic-byte check',async(_n,bytes)=>{
-    storage.readCleanPrefix.mockResolvedValue(bytes);const state={profile:true,avatar:null};
+  ])('deletes the avatar copy when %s fail the magic-byte check',async(_n,bytes)=>{
+    storage.readAvatarPrefix.mockResolvedValue(bytes);const state={profile:true,avatar:null};
     await expect(operations.setAvatar(context(makeDeps(db(state).handler)),{params:{},query:{},body:{upload_key:ownKey}})).rejects.toMatchObject({status:422,code:'invalid_upload'});
     const destination=storage.promoteAvatar.mock.calls[0][1];
-    expect(storage.deleteObject.mock.calls).toEqual([['resources',destination]]);expect(state.avatar).toBeNull();
+    expect(storage.deleteObject.mock.calls).toEqual([['avatars',destination]]);expect(state.avatar).toBeNull();
   });
-  it('removes the clean copy if the database write fails',async()=>{
+  it('removes the avatar copy if the database write fails',async()=>{
     const state:State={profile:true,avatar:null,fail:true};
     await expect(operations.setAvatar(context(makeDeps(db(state).handler)),{params:{},query:{},body:{upload_key:ownKey}})).rejects.toThrow('db down');
-    expect(storage.deleteObject.mock.calls).toEqual([['resources',storage.promoteAvatar.mock.calls[0][1]]]);
+    expect(storage.deleteObject.mock.calls).toEqual([['avatars',storage.promoteAvatar.mock.calls[0][1]]]);
   });
   it('propagates a changed upload as a conflict',async()=>{
     storage.promoteAvatar.mockRejectedValue(Object.assign(new Error('x'),{status:409,code:'upload_not_finalized'}));
@@ -143,7 +143,7 @@ describe('avatar operations',()=>{
   it('removes idempotently',async()=>{
     const key=`${id}/${third}`,state:State={profile:true,avatar:key,type:'image/png'};const {handler,sql}=db(state);const deps=makeDeps(handler);
     const first=await operations.removeAvatar(context(deps));
-    expect(first.avatar_url).toBeNull();expect(state.avatar).toBeNull();expect(storage.deleteObject.mock.calls).toEqual([['resources',key]]);
+    expect(first.avatar_url).toBeNull();expect(state.avatar).toBeNull();expect(storage.deleteObject.mock.calls).toEqual([['avatars',key]]);
     const second=await operations.removeAvatar(context(deps));
     expect(second.avatar_url).toBeNull();expect(storage.deleteObject).toHaveBeenCalledTimes(1);
     expect(sql.filter(s=>s.startsWith('UPDATE public.profiles')).length).toBe(1);

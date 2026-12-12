@@ -1,7 +1,7 @@
 import { describe,it,expect,beforeAll,afterAll,vi } from 'vitest';
 import { Client } from 'minio';
 import { request } from 'node:http';
-import { createUpload,headQuarantine,pinQuarantine,deleteObject,signCleanGet,statAvatarUpload,promoteAvatar,readCleanPrefix,signAvatarGet } from '@/lib/minio';
+import { createUpload,headQuarantine,pinQuarantine,deleteObject,signCleanGet,statAvatarUpload,promoteAvatar,readAvatarPrefix,signAvatarGet } from '@/lib/minio';
 import { detectAvatarType } from '@/lib/domain/profiles';
 import { resetConfigForTest } from '@/lib/config';
 import { env,id,otherId } from './helpers';
@@ -15,7 +15,7 @@ describe.skipIf(!enabled)('disposable local MinIO immutability proof',()=>{
     const access=process.env.API_TEST_STORAGE_ACCESS!,secret=process.env.API_TEST_STORAGE_SECRET!;
     for(const[k,v]of Object.entries({...env,STORAGE_ENDPOINT:url.host,STORAGE_PUBLIC_ENDPOINT:url.origin,STORAGE_ACCESS_KEY:access,STORAGE_SECRET_KEY:secret}))vi.stubEnv(k,v);resetConfigForTest();
     client=new Client({endPoint:url.hostname,port:Number(url.port),useSSL:false,accessKey:access,secretKey:secret,region:'us-east-1'});
-    await client.makeBucket('quarantine','us-east-1');await client.makeBucket('resources','us-east-1');
+    await client.makeBucket('quarantine','us-east-1');await client.makeBucket('resources','us-east-1');await client.makeBucket('avatars','us-east-1');
   });
   afterAll(()=>{vi.unstubAllEnvs();resetConfigForTest();});
   async function bytes(bucket:string,key:string){const stream=await client.getObject(bucket,key);const chunks:Buffer[]=[];for await(const chunk of stream)chunks.push(Buffer.from(chunk));return Buffer.concat(chunks).toString();}
@@ -42,7 +42,7 @@ describe.skipIf(!enabled)('disposable local MinIO immutability proof',()=>{
     const downloaded=await localFetch(clean);expect(downloaded.status).toBe(200);expect(downloaded.headers.get('content-type')).toBe('application/pdf');expect(await downloaded.text()).toBe('AAAAAAAAAAAAAAAA');
     await deleteObject('quarantine',source);await deleteObject('quarantine',pinned);await deleteObject('resources',pinned);
   },15000);
-  it('promotes a checked avatar into the clean bucket and serves it only through a short signed inline GET',async()=>{
+  it('promotes a checked avatar into the private avatar bucket and serves it only through a short signed inline GET',async()=>{
     const png=Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),Buffer.alloc(56,1)]);
     const source=`${id}/${otherId}`,clean=`${id}/33333333-3333-4333-8333-333333333333`;
     const upload=await createUpload({key:source,byteSize:png.length,contentType:'image/png',expiresAt:new Date(Date.now()+60000)});
@@ -53,14 +53,16 @@ describe.skipIf(!enabled)('disposable local MinIO immutability proof',()=>{
     // A later PUT through the still-valid URL cannot change the promoted copy.
     const svg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'.padEnd(png.length,' '));
     expect((await localFetch(upload.url,{method:'PUT',headers:upload.headers,body:svg})).status).toBe(200);
-    expect(detectAvatarType(await readCleanPrefix(clean,16))).toBe('image/png');
-    expect((await localFetch(`${process.env.API_TEST_STORAGE_URL}/resources/${clean}`)).status).toBe(403);
+    expect(detectAvatarType(await readAvatarPrefix(clean,16))).toBe('image/png');
+    expect((await localFetch(`${process.env.API_TEST_STORAGE_URL}/avatars/${clean}`)).status).toBe(403);
+    await expect(client.statObject('resources',clean)).rejects.toMatchObject({code:'NotFound'});
+    expect(new URL(await signAvatarGet({key:clean,contentType:'image/png',expiresAt:new Date(Date.now()+1000)})).pathname).toBe(`/avatars/${clean}`);
     const url=await signAvatarGet({key:clean,contentType:'image/png',expiresAt:new Date(Date.now()+300000)});
     expect(new URL(url).searchParams.get('X-Amz-Expires')).toBe('300');
     const served=await localFetch(url);expect(served.status).toBe(200);expect(served.headers.get('content-type')).toBe('image/png');
     expect(served.headers.get('content-disposition')).toBe('inline; filename="avatar.png"');expect(Buffer.from(await served.arrayBuffer()).equals(png)).toBe(true);
-    await deleteObject('quarantine',source);await deleteObject('resources',clean);
+    await deleteObject('quarantine',source);await deleteObject('avatars',clean);
     await expect(statAvatarUpload(source)).rejects.toMatchObject({status:422});
-    await expect(deleteObject('resources',clean)).resolves.toBeUndefined();
+    await expect(deleteObject('avatars',clean)).resolves.toBeUndefined();
   },15000);
 });

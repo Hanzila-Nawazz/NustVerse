@@ -1,4 +1,4 @@
--- Private profile pictures. Bytes live in the clean object bucket under <profile id>/<random uuid>;
+-- Private profile pictures. Bytes live in the private avatar bucket under <profile id>/<random uuid>;
 -- only the API signs short-lived reads. No public bucket or long-lived URL is stored.
 BEGIN;
 
@@ -23,7 +23,7 @@ ALTER TABLE public.profiles
         (avatar_object_key IS NULL) = (avatar_content_type IS NULL)
         AND (avatar_object_key IS NULL) = (avatar_updated_at IS NULL));
 
-COMMENT ON COLUMN public.profiles.avatar_object_key IS 'Private clean-bucket key <profile id>/<uuid>; served only through short-lived signed GET URLs.';
+COMMENT ON COLUMN public.profiles.avatar_object_key IS 'Private avatar-bucket key <profile id>/<uuid>; served only through short-lived signed GET URLs.';
 COMMENT ON COLUMN public.profiles.avatar_content_type IS 'Image type verified from the stored bytes; used as the signed response content type.';
 
 -- Existing table-level grants already cover the new columns: nustverse_api SELECT/INSERT/UPDATE,

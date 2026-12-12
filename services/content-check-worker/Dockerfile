@@ -12,7 +12,7 @@ WORKDIR /app
 COPY --from=dependencies /opt/venv /opt/venv
 COPY --from=dependencies /opt/models /opt/models
 COPY APACHE-2.0 MODEL-NOTICES /opt/models/
-COPY worker.py screening.py ./
+COPY worker.py screening.py abuse.py ./
 USER 10001:10001
 CMD ["python", "worker.py"]
 

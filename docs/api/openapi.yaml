@@ -3656,6 +3656,13 @@ paths:
                         published_at:
                           type: string
                           format: date-time
+                        content_flags:
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - text
+                              - image
                       required:
                         - id
                         - status
@@ -7562,6 +7569,13 @@ paths:
                         published_at:
                           type: string
                           format: date-time
+                        content_flags:
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - text
+                              - image
                       required:
                         - id
                         - status
@@ -7919,6 +7933,13 @@ paths:
                       - content_kind
                       - check_status
                       - files
+                  content_flags:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - text
+                        - image
                   revisions:
                     type: array
                     items:
@@ -8406,6 +8427,13 @@ paths:
                       - content_kind
                       - check_status
                       - files
+                  content_flags:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - text
+                        - image
                   revisions:
                     type: array
                     items:
@@ -8945,6 +8973,13 @@ paths:
                       - content_kind
                       - check_status
                       - files
+                  content_flags:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - text
+                        - image
                   revisions:
                     type: array
                     items:
@@ -9564,6 +9599,13 @@ paths:
                       - content_kind
                       - check_status
                       - files
+                  content_flags:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - text
+                        - image
                   revisions:
                     type: array
                     items:
@@ -10843,6 +10885,13 @@ paths:
                           - content_kind
                           - check_status
                           - files
+                      content_flags:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - text
+                            - image
                       revisions:
                         type: array
                         items:
@@ -16045,6 +16094,13 @@ paths:
                         published_at:
                           type: string
                           format: date-time
+                        content_flags:
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - text
+                              - image
                       required:
                         - id
                         - status

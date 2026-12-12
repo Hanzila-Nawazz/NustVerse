@@ -7,7 +7,7 @@ import { openFromRow } from "@/lib/pointer";
 import { IfAllowed } from "@/lib/staffSession";
 import { courseShort } from "@/lib/courseLabel";
 import type { Bookmark, CatalogueRequest, CourseFollow, Page, SupportRequest, Upload } from "@/lib/api-types";
-import { formatDate, requestLabels, statusLabels } from "@/lib/archive";
+import { formatDate, heldLabel, isHeld, requestLabels, statusLabels } from "@/lib/archive";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { StatusTracker } from "@/components/contribute/StatusTracker";
@@ -49,6 +49,11 @@ const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
   check_failed: "danger",
 };
 
+/** Most lists send no total. The count is then known only once the last page is loaded. */
+function listCount({ items, pagination }: Results) {
+  return pagination.total ?? (pagination.has_more ? undefined : (pagination.page - 1) * pagination.per_page + items.length);
+}
+
 /** `initialUpload` opens the status of that upload when it is on the first page. */
 export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string; initialUpload?: string }) {
   const [tab, setTab] = useState<Tab>(() => tabs.find(({ id }) => id === initialTab)?.id ?? "bookmarks");
@@ -76,7 +81,7 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
       if (signal.aborted) return;
       setResults(data);
       setCounts((previous) => ({ ...previous, [data.tab]: data.tab === "requests" && page > 1 ? previous.requests
-        : (data.pagination.total ?? 0) + (data.tab === "requests" ? data.support.length : 0) }));
+        : listCount(data) === undefined ? undefined : listCount(data)! + (data.tab === "requests" ? data.support.length : 0) }));
       setLoading(false);
     }).catch((error) => {
       if (!signal.aborted) {
@@ -205,7 +210,7 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
                         <p className={styles.meta}>
                           <span className={styles.code}>{courseShort({ code: upload.course_code, title: upload.course_title })}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>
                         </p>
-                        <Badge tone={statusTone[upload.status] ?? "neutral"}>{statusLabels[upload.status]}</Badge>
+                        <Badge tone={isHeld(upload) ? "danger" : statusTone[upload.status] ?? "neutral"}>{isHeld(upload) ? heldLabel : statusLabels[upload.status]}</Badge>
                       </div>
                       <h3 className={styles.uploadTitle}>{upload.title ?? "Untitled draft"}</h3>
                       <p className={styles.byline}>Updated {formatDate(upload.updated_at)} · Reference <span className={styles.ref}>{upload.id}</span></p>

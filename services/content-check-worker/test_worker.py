@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PIL import Image, UnidentifiedImageError
 
+from abuse import is_abusive
 from screening import AzureProvider, LocalProvider, Scores, screen
 from worker import Config, Repository, Storage, Telemetry, TOPIC, event_ids, process, probes, receive
 
@@ -44,6 +45,20 @@ class ScreeningTests(unittest.TestCase):
                          ["Notes", "Course overview", "Extracted text", "Document text"])
         self.assertEqual(read.call_count, 3)
         self.assertEqual(provider.image_score.call_count, 4)
+
+    def test_urdu_and_punjabi_abuse_in_both_scripts(self):
+        for text in ("tu Harami hai", "bhenchod", "BEHEN CHOD", "bhnchod", "behnchooood", "madarchod", "chutiya hai yeh",
+                     "gaandu", "oye penchod", "kanjar da puttar", "kutta kameena", "teri maa ki", "haram zada",
+                     "تم حرامی ہو", "بہن چود", "بہنچود", "كمينے لوگ", "حَرامی", "کنجر"):
+            self.assertTrue(is_abusive(text), text)
+        for text in ("Lecture notes on graph traversal", "exam se pehle zaroor parh lena", "garmi ki chuttiyan", "chutti hai",
+                     "Lund University", "Gandhi and partition", "ganda pani", "haram and halal investment", "kitne saal",
+                     "Pancho Villa", "computer architecture", "اردو ادب کے نوٹس", "حرام اور حلال", "سالانہ امتحان", "کتاب", "کتنے"):
+            self.assertFalse(is_abusive(text), text)
+        provider = Mock()
+        provider.text_scores.return_value = [0.1]
+        job = {"title": "Notes", "description": None, "files": [file("docx", "acha likha hai, harami")]}
+        self.assertEqual(screen(job, provider, Mock()), Scores(text=1.0))
 
     def test_transparent_and_animated_png_frames(self):
         with Image.new("RGBA", (12, 12), (0, 0, 0, 0)) as first, Image.new("RGBA", (12, 12), "blue") as last, BytesIO() as buf:

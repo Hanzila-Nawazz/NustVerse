@@ -13,6 +13,10 @@ import { actorTx, audit, listRows, omitNulls } from './context';
 
 const summary = 'r.id,r.title,r.status,r.updated_at,r.published_at,c.code AS course_code,c.title AS course_title,t.name AS resource_type_name';
 const summaryFrom = 'FROM public.resources r LEFT JOIN public.course_offerings o ON o.id=r.offering_id LEFT JOIN public.courses c ON c.id=o.course_id LEFT JOIN public.resource_types t ON t.id=r.resource_type_id';
+// What held a revision for a moderator. The scores stay out: they would show an uploader how to get under the limit.
+const contentFlags = `to_jsonb(array_remove(ARRAY[
+  CASE WHEN (v.content_check->>'text_score')::float8>=(v.content_check->>'text_threshold')::float8 THEN 'text' END,
+  CASE WHEN (v.content_check->>'image_score')::float8>=(v.content_check->>'image_threshold')::float8 THEN 'image' END],NULL))`;
 const resourceColumns = 'id,uploader_id,offering_id,resource_type_id,title,description,status,current_revision_id,first_submitted_at,pending_since,published_at,created_at,updated_at';
 export const resourceJoins = `FROM public.resources r JOIN public.course_offerings o ON o.id=r.offering_id
  JOIN public.courses c ON c.id=o.course_id JOIN public.schools s ON s.id=c.school_id
@@ -52,7 +56,8 @@ export async function contributionFor(tx: PoolClient, id: string): Promise<Contr
   const requests = (await tx.query(`SELECT id,kind,proposed_name,proposed_code,status,review_reason,coalesce(resolved_course_id,resolved_instructor_id,resolved_term_id,resolved_resource_type_id) AS resolved_id,created_at,reviewed_at FROM public.catalogue_requests WHERE resource_id=$1 ORDER BY created_at,id`,[id])).rows;
   const flags = (await tx.query(`SELECT f.candidate_resource_id,r.title AS candidate_title,f.similarity FROM public.resource_duplicate_flags f JOIN public.resources r ON r.id=f.candidate_resource_id WHERE f.resource_id=$1 AND r.status='published' ORDER BY f.similarity DESC,r.id`,[id])).rows;
   const review = (await tx.query("SELECT action AS last_review_action,reason AS last_review_reason FROM public.audit_log WHERE entity_type='resource' AND entity_id=$1 AND action IN ('published','changes_requested','rejected','hidden','archived') ORDER BY created_at DESC,id DESC LIMIT 1",[id])).rows[0];
-  return omitNulls({...row,tags:await tagsFor(tx,id),revisions,current_revision:revisions.find(v=>v.id===row.current_revision_id),catalogue_requests:requests,duplicate_flags:flags,...review}) as ContributionDetail;
+  const check = (await tx.query(`SELECT ${contentFlags} AS content_flags FROM public.resource_revisions v WHERE v.id=$1 AND v.content_check IS NOT NULL`,[row.current_revision_id])).rows[0];
+  return omitNulls({...row,...check,tags:await tagsFor(tx,id),revisions,current_revision:revisions.find(v=>v.id===row.current_revision_id),catalogue_requests:requests,duplicate_flags:flags,...review}) as ContributionDetail;
 }
 export async function ownedResource(tx: PoolClient, actorId: string, id: string, lock = true) {
   const row = (await tx.query(`SELECT ${resourceColumns} FROM public.resources WHERE id=$1 AND uploader_id=$2${lock?' FOR UPDATE':''}`,[id,actorId])).rows[0];
@@ -138,7 +143,7 @@ export const operations = {
     return actorTx(ctx,'Student',true,async(tx,actor)=>(await tx.query(`SELECT coalesce(u.submission_count,0) AS used_today,c.daily_upload_limit AS daily_limit,greatest(c.daily_upload_limit-coalesce(u.submission_count,0),0) AS remaining_today,c.upload_timezone AS timezone,to_char(timezone(c.upload_timezone,now())::date,'YYYY-MM-DD') AS upload_date FROM public.platform_settings c LEFT JOIN public.upload_daily_usage u ON u.user_id=$1 AND u.upload_date=timezone(c.upload_timezone,now())::date`,[actor.id])).rows[0]);
   },
   async listMyResources(ctx: RequestContext,input: OperationInput<'listMyResources'>) {
-    return actorTx(ctx,'Student',true,(tx,actor)=>listRows(tx,`SELECT ${summary} ${summaryFrom} WHERE r.uploader_id=$1 AND ($2::text IS NULL OR r.status=$2) ORDER BY r.updated_at DESC,r.id DESC`,[actor.id,input.query.status??null],input.query));
+    return actorTx(ctx,'Student',true,(tx,actor)=>listRows(tx,`SELECT ${summary},(SELECT ${contentFlags} FROM public.resource_revisions v WHERE v.id=r.current_revision_id AND v.content_check IS NOT NULL) AS content_flags ${summaryFrom} WHERE r.uploader_id=$1 AND ($2::text IS NULL OR r.status=$2) ORDER BY r.updated_at DESC,r.id DESC`,[actor.id,input.query.status??null],input.query));
   },
   async createDraft(ctx: RequestContext,input: OperationInput<'createDraft'>) {
     return actorTx(ctx,'Student',false,async(tx,actor)=>{

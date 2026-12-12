@@ -28,6 +28,13 @@ export const statusLabels: Record<ResourceStatus, string> = {
   check_failed: "Check failed",
 };
 
+/** True while the content check keeps an upload back for a moderator. */
+export function isHeld(upload: { status: ResourceStatus; content_flags?: string[] }) {
+  return upload.status === "pending_review" && !!upload.content_flags?.length;
+}
+
+export const heldLabel = "On hold, not published";
+
 export const requestLabels: Record<CatalogueRequest["status"], string> = {
   pending_moderator: "Awaiting moderator review",
   pending_admin: "Awaiting administrator review",

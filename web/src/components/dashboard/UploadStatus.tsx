@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { api, errorMessage } from "@/lib/api";
 import type { CatalogueRequest, DashboardStats, Upload } from "@/lib/api-types";
-import { formatDate, requestLabels, statusLabels } from "@/lib/archive";
+import { formatDate, requestLabels, heldLabel, isHeld, statusLabels } from "@/lib/archive";
 import { courseShort } from "@/lib/courseLabel";
 import { IfAllowed } from "@/lib/staffSession";
 import { requestKind } from "@/lib/student";
@@ -86,7 +86,7 @@ export function UploadStatus({ counts, index }: { counts?: DashboardStats["uploa
                   <span className={styles.title}>{item.title ?? "Untitled draft"}</span>
                   <span className={styles.course}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                   <span className={styles.date}>{formatDate(item.updated_at)}</span>
-                  <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
+                  <StatusDot tone={isHeld(item) ? "danger" : resourceTone(item.status)}>{isHeld(item) ? heldLabel : statusLabels[item.status]}</StatusDot>
                   <span className={styles.chevron}><Icon name="arrow" size={14} /></span>
                 </button>
                 {reasons[item.id] && open !== item.id ? (

@@ -135,6 +135,8 @@ export type Contribution = {
   status: ResourceStatus;
   description?: string;
   first_submitted_at?: string;
+  /** Present once the content check has run. Empty when nothing was found. */
+  content_flags?: ("text" | "image")[];
   offering_id?: string;
   resource_type_id?: string;
   tags: Option[];
@@ -154,6 +156,7 @@ export type Upload = {
   published_at?: string;
   resource_type_name?: string;
   updated_at: string;
+  content_flags?: ("text" | "image")[];
 };
 
 export type Notification = {

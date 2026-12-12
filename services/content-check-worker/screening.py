@@ -16,6 +16,8 @@ import numpy as np
 from PIL import Image, ImageOps
 import pypdfium2 as pdfium
 
+from abuse import is_abusive
+
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_IMAGE_PIXELS = 16_000_000
 MAX_IMAGE_EDGE = 1024
@@ -173,6 +175,9 @@ def screen(job: dict, provider: Provider, read_file: Callable[[dict], bytes], se
     for source in (job["title"], job["description"], *(file["text"] for file in job["files"])):
         if source and source.strip():
             check_time()
+            if is_abusive(source):
+                scores.text = 1.0
+                continue
             for score in provider.text_scores(source):
                 check_time()
                 scores.text = max(scores.text or 0, checked_score(score))

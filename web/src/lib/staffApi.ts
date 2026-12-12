@@ -60,7 +60,7 @@ const segment = encodeURIComponent;
 export type ResourceStatus = "draft" | "processing" | "pending_review" | "published" |
   "changes_requested" | "rejected" | "hidden" | "archived" | "check_failed";
 export type ReviewDecision = "published" | "changes_requested" | "rejected" | "hidden" | "archived";
-type ContentCheck = {
+export type ContentCheck = {
   provider: string; text_score?: number; image_score?: number; flagged: boolean;
   text_threshold: number; image_threshold: number; action?: "hold"; checked_at: string;
 };

@@ -56,6 +56,14 @@ describe("staff API", () => {
     });
   });
 
+  it("lists reported resources with page and optional programme scope", async () => {
+    const signal = new AbortController().signal;
+    await staffApi.reports({ page: 2 }, signal);
+    await staffApi.reports({ page: 1, programme_id: "programme" }, signal);
+    expect(request).toHaveBeenNthCalledWith(1, "/moderation/reports?page=2", { signal });
+    expect(request).toHaveBeenNthCalledWith(2, "/moderation/reports?page=1&programme_id=programme", { signal });
+  });
+
   it("uses explicit mutation methods and includes the audit reason", async () => {
     await staffApi.revokeRole("user", "moderator", "Role rotation");
     await staffApi.saveSetting("uploads.daily_limit", 10, "Capacity");

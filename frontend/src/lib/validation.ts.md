@@ -32,6 +32,10 @@ Use the school_change category in intake/response/admin filter schemas. Enforce 
 
 Settings PATCH accepts exactly value and reason. SQL validates the value type, bounds and choices against the registered key. Settings list returns item metadata and current/default values.
 
+## Reported resources
+
+`listReports` accepts page, per_page and optional programme_id. Each item has status published or hidden, report_count of at least 1, programme_names, first/last report timestamps and at most 3 `latest_reasons` of `{category?, details? (max 200 chars), created_at}`.
+
 ## Content checks
 
 Reviewer queue, escalated queue and detail optionally serialize `content_check`. Validate normalized scores and thresholds, provider, hold action and check timestamp.

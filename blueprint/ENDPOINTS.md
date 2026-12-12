@@ -125,6 +125,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | follow | PUT | /api/v1/courses/{id}/follow | Student | path id:uuid | 200 {course_id:uuid,following:true} | NOTF4 | none |
 | unfollow | DELETE | /api/v1/courses/{id}/follow | Student | path id:uuid | 200 {course_id:uuid,following:false} | NOTF4 | none |
 | moderationQueue | GET | /api/v1/moderation/queue | Reviewer | Page; course_id?:uuid | 200 ListResponse<ModerationQueueItem> | MOD1-2 MOD7 | none |
+| listReports | GET | /api/v1/moderation/reports | Reviewer | Page; programme_id?:uuid | 200 ListResponse<ReportedResourceItem> | MOD5 RES6 | none |
 | moderationDetail | GET | /api/v1/moderation/resources/{id} | Reviewer | path id:uuid | 200 ModerationResourceDetail | MOD1-7 CHK3-7 | none |
 | moderationPreview | POST | /api/v1/moderation/resources/{id}/files/{fileId}/preview-url | Reviewer | path UUIDs | 201 {file_id:uuid,url:string,expires_at:timestamp} | MOD3 RES2 CHK7 | none |
 | reviewResource | POST | /api/v1/moderation/resources/{id}/review | Reviewer | ReviewResourceInput | 200 {resource_id:uuid,status:ResourceStatus} | MOD3-7 ADM4 | notification-worker via resource.status_changed |
@@ -209,7 +210,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 131-method inventory.
+Next business route targets and do not add any public application method to the 132-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

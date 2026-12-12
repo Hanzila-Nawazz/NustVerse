@@ -158,7 +158,8 @@ export const addBookmarkSchema = op(z.object({resource_id:uuid,bookmarked:z.bool
 export const removeBookmarkSchema = addBookmarkSchema;
 export const addHelpfulSchema = op(z.object({resource_id:uuid,helpful_count:z.number().int(),has_voted_helpful:z.boolean()}),200,empty,noBody,idParams);
 export const removeHelpfulSchema = addHelpfulSchema;
-export const reportResourceSchema = op(z.object({resource_id:uuid,reported:z.boolean(),auto_hidden:z.boolean()}),201,empty,z.strictObject({category:z.enum(['wrong_course','duplicate','broken_file_or_link','copyright','inappropriate','other']),details:text(10000).optional()}).refine(v=>v.category!=='other'||!!v.details),idParams);
+const reportCategory = z.enum(['wrong_course','duplicate','broken_file_or_link','copyright','inappropriate','other']);
+export const reportResourceSchema = op(z.object({resource_id:uuid,reported:z.boolean(),auto_hidden:z.boolean()}),201,empty,z.strictObject({category:reportCategory,details:text(10000).optional()}).refine(v=>v.category!=='other'||!!v.details),idParams);
 const searchCard = z.object({...resourceFields,file_formats:z.array(format),file_count:z.number().int(),total_bytes:z.number().int(),tags:z.array(z.string()),score:z.number(),published_at:timestamp}).omit({status:true,offering_id:true,link_url:true}) satisfies z.ZodType<DTO.SearchResultItem>;
 export const searchSchema = op(listSchema(searchCard),200,z.strictObject({q:z.string().trim().max(200).optional(),school_id:uuid.optional(),programme_id:uuid.optional(),course_id:uuid.optional(),instructor_id:uuid.optional(),type_id:uuid.optional(),term_id:uuid.optional(),format:format.optional(),sort:z.enum(['relevance','newest','helpful']).default('relevance'),page:page.page}));
 export const suggestionsSchema = op(z.object({items:z.array(z.object({kind:z.enum(['course','instructor']),id:uuid,label:z.string()})).max(50)}),200,z.strictObject({q:z.string().trim().max(200)}));
@@ -178,6 +179,9 @@ const queueItem = z.object({resource_id:uuid,title:z.string(),status:resourceSta
 const moderationQuery = z.strictObject({...page,course_id:uuid.optional(),school_id:uuid.optional()});
 export const moderationQueueSchema = op(listSchema(queueItem),200,moderationQuery);
 export const escalatedSchema = op(listSchema(queueItem),200,moderationQuery);
+const reportedReason = z.object({category:reportCategory.optional(),details:z.string().max(200).optional(),created_at:timestamp}) satisfies z.ZodType<DTO.ReportedReason>;
+const reportedResource = z.object({resource_id:uuid,title:z.string(),status:z.enum(['published','hidden']),uploader_id:uuid,uploader_name:z.string(),course_id:uuid,course_code:z.string(),course_title:z.string(),programme_names:z.array(z.string()),report_count:z.number().int().min(1),first_reported_at:timestamp,last_reported_at:timestamp,latest_reasons:z.array(reportedReason).max(3)}) satisfies z.ZodType<DTO.ReportedResourceItem>;
+export const listReportsSchema = op(listSchema(reportedResource),200,z.strictObject({...page,programme_id:uuid.optional()}));
 const moderationFile = fileViewSchema.omit({revision_id:true,created_at:true,upload_completed_at:true}).extend({extracted_preview:optText});
 const moderationDetail = z.object({...resourceFields,resource_id:uuid,revision_id:uuid,revision_number:z.number().int(),tags:z.array(z.string()),files:z.array(moderationFile),content_check:contentCheck.optional(),duplicate_flags:z.array(z.object({candidate_resource_id:uuid,candidate_title:z.string(),candidate_status:resourceStatus,similarity:z.number(),created_at:timestamp})),reports:z.array(z.object({reporter_id:uuid,reporter_name:z.string(),reason:z.string(),created_at:timestamp})),audit_history:z.array(auditSchema.omit({entity_type:true,entity_id:true})),pending_since:timestamp.optional(),escalation_at:timestamp.optional(),is_escalated:z.boolean(),is_own_upload:z.boolean(),updated_at:timestamp}).omit({id:true,term_id:true,instructor_id:true,helpful_count:true,bookmark_count:true,download_count:true,is_bookmarked:true,has_voted_helpful:true}) satisfies z.ZodType<DTO.ModerationResourceDetail>;
 export const moderationDetailSchema = op(moderationDetail,200,empty,noBody,idParams);
@@ -306,6 +310,7 @@ export const schemas = {
   suggestions: suggestionsSchema,
   moderationQueue: moderationQueueSchema,
   escalated: escalatedSchema,
+  listReports: listReportsSchema,
   moderationDetail: moderationDetailSchema,
   moderationPreview: moderationPreviewSchema,
   reviewResource: reviewResourceSchema,

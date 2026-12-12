@@ -162,6 +162,12 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('removeBookmark',{params:p},fourth);expect((await call('removeHelpful',{params:p},fourth)).helpful_count).toBe(0);
     await expect(call('downloadURL',{params:{...p,fileId},body:{}},fourth)).rejects.toMatchObject({status:404});
     await call('hiddenResources',{},adminId);
+    const reported=(await call('listReports',{},adminId)).items as Record<string,unknown>[];
+    expect(reported).toMatchObject([{resource_id:resourceId,status:'hidden',report_count:3,programme_names:['Synthetic programme'],latest_reasons:[{category:'copyright'},{category:'other',details:'Synthetic report'},{category:'duplicate'}]}]);
+    expect((await call('listReports',{query:{programme_id:id}},adminId)).items).toHaveLength(1);
+    expect((await call('listReports',{query:{programme_id:fourth}},adminId)).items).toHaveLength(0);
+    expect((await call('listReports')).items).toHaveLength(0);
+    await expect(call('listReports',{},fourth)).rejects.toMatchObject({status:403});
   });
   it('keeps notification payloads private and implements inbox/read/preferences/follows ownership',async()=>{
     const event=(await getPool().query("SELECT id FROM public.event_outbox WHERE entity_id=$1 AND topic='resource.status_changed' ORDER BY created_at DESC LIMIT 1",[resourceId])).rows[0];

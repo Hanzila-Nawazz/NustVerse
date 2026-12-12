@@ -183,6 +183,8 @@ The Go file worker verifies signatures, runs ClamAV and exact-hash checks, check
 3. To view a checked PDF or image while the item is pending, call `POST /moderation/resources/{id}/files/{fileId}/preview-url` with the file ID from detail and use the returned clean URL before expiry. The detail also exposes duplicate candidates, reports and recent audit history. Quarantine objects cannot be previewed.
 4. Send `POST /moderation/resources/{id}/review` with `{"decision":"published"}` to approve, or `{"decision":"rejected","reason":"Content does not meet the contribution policy"}` to reject. Use only these actions for a flagged item. Attempting `changes_requested` on a hold returns `409 invalid_state`. Unflagged pending items can also receive `changes_requested` with a reason. Rejection of held content retains the private objects. Refresh the queue and detail after a decision or stale-state error.
 
+Reported resources have their own list. Call `GET /moderation/reports` with a reviewer token, `page`, `per_page` and optional `programme_id`. It returns published or hidden resources that students have reported, with the most reports first and then the oldest first report. The same scope rule as the queue applies, and your own uploads are excluded. Each row has `report_count`, `first_reported_at`, `last_reported_at`, `programme_names` and up to three `latest_reasons` (`category` when the report used one, `details` cut to 200 characters, and `created_at`). Open the row's `resource_id` with `GET /moderation/resources/{id}` to read every report and act on it. Reports have no resolved state yet, so a resource stays listed until it is archived or removed.
+
 In Postman, `moderationQueue` and `escalated` include saved examples of a text hold. A live call needs an eligible reviewer and an actual pending resource. Use `moderationDetail` and `reviewResource` with that resource's ID.
 
 ## Pagination and search
@@ -324,6 +326,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | PUT | `/api/v1/courses/{id}/follow` | follow | Student | NOTF4 |
 | DELETE | `/api/v1/courses/{id}/follow` | unfollow | Student | NOTF4 |
 | GET | `/api/v1/moderation/queue` | moderationQueue | Reviewer | MOD1-2 MOD7 |
+| GET | `/api/v1/moderation/reports` | listReports | Reviewer | MOD5 RES6 |
 | GET | `/api/v1/moderation/resources/{id}` | moderationDetail | Reviewer | MOD1-7 CHK3-7 |
 | POST | `/api/v1/moderation/resources/{id}/files/{fileId}/preview-url` | moderationPreview | Reviewer | MOD3 RES2 CHK7 |
 | POST | `/api/v1/moderation/resources/{id}/review` | reviewResource | Reviewer | MOD3-7 ADM4 |

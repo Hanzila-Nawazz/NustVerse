@@ -723,6 +723,33 @@ export interface ModerationQueueItem {
   is_own_upload: boolean;
 }
 
+export interface ReportsQuery extends PaginationQuery {
+  programme_id?: string;
+}
+
+/** One recent report. Older rows stored free text and carry only `details`. */
+export interface ReportedReason {
+  category?: ReportCategory;
+  details?: string;
+  created_at: string;
+}
+
+export interface ReportedResourceItem {
+  resource_id: string;
+  title: string;
+  status: "published" | "hidden";
+  uploader_id: string;
+  uploader_name: string;
+  course_id: string;
+  course_code: string;
+  course_title: string;
+  programme_names: string[];
+  report_count: number;
+  first_reported_at: string;
+  last_reported_at: string;
+  latest_reasons: ReportedReason[];
+}
+
 export interface ModerationFileDetail {
   id: string;
   slot: number;

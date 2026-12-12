@@ -7,10 +7,106 @@
 }
 
 .cover {
-  height: 5.5rem;
+  height: 6rem;
   background:
-    radial-gradient(circle at 80% 0%, rgba(127, 179, 236, 0.45), transparent 55%),
-    linear-gradient(135deg, var(--navy), var(--blue));
+    radial-gradient(circle at 85% 0%, rgba(45, 212, 191, 0.4), transparent 55%),
+    linear-gradient(135deg, var(--school-solid), hsl(var(--hue) 70% 30%));
+}
+
+.avatarWrap {
+  position: relative;
+  display: inline-grid;
+  border-radius: 50%;
+}
+
+.photoSpinner {
+  position: absolute;
+  inset: -6px;
+  border: 3px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-radius: 50%;
+  animation: avatar-spin 0.9s linear infinite;
+}
+
+@keyframes avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photoSpinner {
+    border-color: var(--accent);
+  }
+}
+
+.photoButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.photoButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--navy);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease, color var(--duration-fast) ease, transform 120ms var(--ease-out);
+}
+
+.photoButton:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.photoRemove:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.photoButton:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.photoButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.photoHint,
+.photoError {
+  max-width: 16rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.photoHint {
+  color: var(--muted);
+}
+
+.photoError {
+  color: var(--danger);
+}
+
+.schoolChip {
+  display: inline-flex;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--school-border);
+  border-radius: var(--radius-full);
+  background: var(--school-bg);
+  color: var(--school-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .body {
@@ -31,9 +127,8 @@
 }
 
 .photoActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  justify-items: center;
   gap: var(--space-2);
 }
 
@@ -72,8 +167,7 @@
 
 .facts dt {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -90,7 +184,7 @@
   margin-top: var(--space-4);
   padding: 0.6rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   font-weight: 600;
   text-decoration: none;
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;

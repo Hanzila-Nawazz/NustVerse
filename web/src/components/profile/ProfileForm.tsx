@@ -13,6 +13,7 @@ import { useSession } from "@/lib/session";
 import { useStaffSession } from "@/lib/staffSession";
 import { SchoolChangeForm } from "./SchoolChangeForm";
 import { ProfileIdentity } from "./ProfileIdentity";
+import { useAvatarControls } from "./AvatarControls";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ProfileTabs } from "./ProfileTabs";
 import styles from "./ProfileForm.module.css";
@@ -73,6 +74,10 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
   const [failure, setFailure] = useState("");
 
   const allowed = current.approved_school_ids ?? [];
+  const photo = useAvatarControls(current.avatar_url, (updated) => {
+    setCurrent((previous) => ({ ...previous, avatar_url: updated.avatar_url ?? null }));
+    refreshAccount();
+  });
   const schools = choices.schools.filter((school) => !current.locked_school_id ||
     school.id === current.locked_school_id || allowed.includes(school.id));
   const campuses = choices.campuses.filter((campus) => schools.some((school) => school.campus_id === campus.id));
@@ -139,6 +144,9 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
           batch={current.admission_year}
           complete={current.is_profile_complete}
           publicHref={user && current.is_profile_complete ? `/users/${user}` : undefined}
+          photoSrc={photo.src}
+          photoBusy={photo.busy}
+          photoActions={photo.actions}
         />
       </div>
       <div className={styles.main}>

@@ -44,7 +44,7 @@ export function PublicProfilePage({ id }: { id: string }) {
     <>
       <PageHeader eyebrow="Student profile" title={profile?.display_name ?? "Student profile"}
         lead={[profile?.programme_name, profile?.school_abbreviation, profile?.campus_code].filter(Boolean).join(" / ")}
-        actions={profile ? <Avatar name={profile.display_name} size="lg" /> : undefined} />
+        actions={profile ? <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" /> : undefined} />
       <div className={`container ${styles.body}`}>
         {!profile ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
           : <Skeleton label="Loading profile…" variant="list" count={3} />) : (

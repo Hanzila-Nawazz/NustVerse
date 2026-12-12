@@ -276,3 +276,13 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - The local Compose round trip passed for 46 tables and 57 Auth users. A bad manifest count rolled back, a populated target was refused, and a TLS hostname mismatch failed while the matching hostname produced the same restored data counts and Auth export.
 - Base, AKS, local and template resources passed strict Kubernetes schema validation. All three Go modules passed build, vet and tests. Next production build passed under Node 24.
 - Azure upload, alert delivery and the first hosted restore remain to be verified at rollout. See [AKS monitoring](docs/deploy/AZURE_AKS.md#9-monitor-and-verify-backups) and the [quarterly restore runbook](docs/deploy/RESTORE.md).
+
+## Web client accessibility and local setup - 12 December 2026
+
+- The student client uses the shared navigation and page landmarks on all six routes. The local API and authentication gates remain in place.
+- Added a local demo catalogue seed. It supplies the H-12 campus, SEECS and Software Engineering prerequisites on a fresh schema. The seed replayed twice with identical counts in temporary tables and succeeded against the local schema inside a rolled-back transaction. No migrations changed.
+- On local Kong, the production client passed 75 axe scans, 921 manual and scripted checks, and 45 photo contrast measurements across desktop, tablet and phone. No axe violations remained. Lint, typecheck, production build and all 15 web tests passed.
+- Follow-up checks found that long resource text overflowed on phones and tablets, the drawer's Download action scrolled without moving focus, and the profile tracker used page-level headings. Text now wraps, keyboard focus follows the Download action, and tracker headings nest under the upload title.
+- Verified the follow-up against local Kong using the student account. It passed 101 axe scans, 1,251 browser checks, 20 targeted follow-up checks and 56 photo contrast measurements across four widths, including 360 px for USE1. Lint, typecheck, production build and all 15 web tests passed again.
+- The standalone Docker image built using the local npm cache after the registry stalled. Chromium loaded the homepage photo and the sign-up domain list through local Kong. The web servers were stopped after testing.
+- Next action is teammate review on the web client branch.

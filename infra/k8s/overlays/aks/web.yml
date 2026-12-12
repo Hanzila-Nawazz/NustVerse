@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: nustverse/web
+        ports:
+        - name: http
+          containerPort: 3001
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        resources:
+          requests:
+            cpu: 25m
+            memory: 96Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        # Next.js writes optimised images here.
+        - name: cache
+          mountPath: /app/.next/cache
+      volumes:
+      - name: cache
+        emptyDir:
+          sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: ingress-nginx
+          app.kubernetes.io/component: controller
+    ports:
+    - protocol: TCP
+      port: 3001
+---
+# The client domain and the Azure-provided web hostname get separate certificates,
+# so the Azure hostname works before the domain's DNS records exist. The Azure
+# hostname is the API load balancer's DNS label (see docs/deploy/AZURE_AKS.md).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nustverse-web
+  annotations:
+    cert-manager.io/issuer: letsencrypt-production
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/enable-access-log: 'false'
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - app.example.invalid
+    - www.app.example.invalid
+    secretName: nustverse-web-public-tls
+  - hosts:
+    - web.example.invalid
+    secretName: nustverse-web-azure-tls
+  rules:
+  - host: app.example.invalid
+    http: &web
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web
+            port:
+              name: http
+  - host: www.app.example.invalid
+    http: *web
+  - host: web.example.invalid
+    http: *web

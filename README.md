@@ -32,7 +32,7 @@ Build one image at a time and keep at least 2.5 GiB free for runtime storage wri
 
 ## Web client
 
-Use Node 22.19+ (Node 24 recommended), npm 10+ and the running local Docker
+Use Node 22.19 through 24, npm 10 or later and the running local Docker
 stack. Set `NEXT_PUBLIC_API_BASE_URL` before starting the client or building
 it. Use `127.0.0.1` for both origins. The local stack defaults allow
 `http://127.0.0.1:3001` in CORS and send email links to `/verify` there.

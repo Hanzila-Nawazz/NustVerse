@@ -67,6 +67,9 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | beforeUserCreated | POST | /api/v1/auth/hooks/before-user-created | Hook | Supabase {user:{id,email},metadata?:object} | 200 {} or HookError | AUTH1 SEC6-8 | none |
 | getMyProfile | GET | /api/v1/me/profile | Token | none | 200 MyProfile | PROF1-6 AUTH5 | none |
 | upsertMyProfile | PUT | /api/v1/me/profile | Verified | UpsertProfileInput | 200 MyProfile | PROF1-6 AUTH5 | none |
+| createAvatarUploadURL | POST | /api/v1/me/avatar/upload-url | Verified | AvatarUploadInput | 201 AvatarUploadTarget | PROF3 SEC5 SEC7 | none |
+| setAvatar | PUT | /api/v1/me/avatar | Verified | SetAvatarInput | 200 MyProfile | PROF3 SEC5 SEC7 | none |
+| removeAvatar | DELETE | /api/v1/me/avatar | Verified | none | 200 MyProfile | PROF3 SEC5 | none |
 | changeOwnBatch | POST | /api/v1/me/batch | Student | {admission_year:integer} | 200 MyProfile | PROF5 | none |
 | getPublicProfile | GET | /api/v1/users/{id} | Student | path id:uuid | 200 PublicProfile | PROF3-6 SEC7 | none |
 | listUserResources | GET | /api/v1/users/{id}/resources | Student | path id:uuid; Page | 200 ListResponse<ContributionSummary> | PROF6 RES1 PER4 | none |
@@ -198,7 +201,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 120-method inventory.
+Next business route targets and do not add any public application method to the 123-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.
@@ -211,3 +214,10 @@ Next business route targets and do not add any public application method to the 
 ## Content check extension
 
 The moderator queue, escalated queue and reviewer detail include an optional current-revision `content_check` object with provider, available modality scores, thresholds, flag, hold action and check time. A held item remains in `pending_review` and requires approval or rejection. Published title or description edits enqueue a fresh content check.
+
+## Profile avatars (owner decision 12 December 2026)
+
+- POST /api/v1/me/avatar/upload-url accepts {content_type:image/jpeg|image/png|image/webp, byte_size:1..2097152}. It requires an existing profile (403 profile_incomplete otherwise) and returns a SigV4 PUT bound to the exact length and type, valid for at most 10 minutes, for quarantine key `<user id>/<uuid>`, plus `upload_key`. The operation uses the signing rate bucket.
+- PUT /api/v1/me/avatar accepts {upload_key}. A key for another account returns 403 forbidden. A missing object, size over 2 MB, declared type outside the three images, or magic bytes that are not JPEG, PNG or WebP (or disagree with the declared type) return 422 invalid_upload. A copy changed during the check returns 409 upload_not_finalized. The API copies the checked bytes into the private avatar bucket under `<user id>/<uuid>`, verifies the copy, records it on the profile, then deletes the quarantine object and the previous avatar after commit. Returns 200 MyProfile.
+- DELETE /api/v1/me/avatar clears the avatar and deletes the object after commit. It is idempotent and returns 200 MyProfile.
+- MyProfile (GET/PUT /me/profile, POST /me/batch and the avatar operations) and PublicProfile (GET /users/{id}) include `avatar_url`: a signed inline GET of at most 300 seconds with the stored image type, or null. Resource lists and uploader fields do not include avatars.

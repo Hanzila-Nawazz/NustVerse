@@ -29,3 +29,6 @@ only object-key-shaped quarantine PUT, clean GET and corresponding preflight pat
 Preserve Host and the request path for SigV4 and verify the MinIO upstream certificate.
 
 The exact password-reset POST route is public. The fallback allows method rejection, and the verified account actions use the JWT-protected route.
+
+## Profile avatars - 12 December 2026
+With `KONG_STORAGE_HOST` set, the `storage-get` route also matches `/avatars/<uuid>/<uuid>` (two segments only) for signed avatar GETs. The bucket name is fixed to `avatars` like `quarantine` and `resources`; keep `STORAGE_AVATAR_BUCKET` at its default in AKS.

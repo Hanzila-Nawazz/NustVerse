@@ -131,6 +131,30 @@ export const endpoints = [
     "srs": "PROF1-6 AUTH5"
   },
   {
+    "operationId": "createAvatarUploadURL",
+    "method": "POST",
+    "path": "/api/v1/me/avatar/upload-url",
+    "guard": "Verified",
+    "status": 201,
+    "srs": "PROF3 SEC5 SEC7"
+  },
+  {
+    "operationId": "setAvatar",
+    "method": "PUT",
+    "path": "/api/v1/me/avatar",
+    "guard": "Verified",
+    "status": 200,
+    "srs": "PROF3 SEC5 SEC7"
+  },
+  {
+    "operationId": "removeAvatar",
+    "method": "DELETE",
+    "path": "/api/v1/me/avatar",
+    "guard": "Verified",
+    "status": 200,
+    "srs": "PROF3 SEC5"
+  },
+  {
     "operationId": "changeOwnBatch",
     "method": "POST",
     "path": "/api/v1/me/batch",

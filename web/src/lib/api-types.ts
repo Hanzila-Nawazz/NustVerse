@@ -57,6 +57,8 @@ export type Profile = ProfileInput & {
   approved_school_ids?: string[];
   campus_id?: string;
   school_id?: string;
+  /** Signed GET valid for at most 300 seconds, or null. Refetch the profile for a fresh URL. */
+  avatar_url?: string | null;
 };
 
 export type Format = "pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip";
@@ -187,6 +189,15 @@ export type PublicProfile = {
   id: string; display_name: string; campus_code?: string; school_abbreviation?: string;
   programme_name?: string; admission_year?: number; year_tag?: string;
   section?: string; residence?: Residence; published_resource_count: number; helpful_vote_total: number;
+  /** Signed GET valid for at most 300 seconds, or null. */
+  avatar_url?: string | null;
+};
+
+export type AvatarContentType = "image/jpeg" | "image/png" | "image/webp";
+export type AvatarUploadTarget = {
+  upload_key: string;
+  expires_at: string;
+  upload: UploadTarget["upload"];
 };
 
 export type CatalogueRequestInput = {

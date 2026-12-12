@@ -116,6 +116,17 @@ Notification templates use plain text. The setting metadata lists supported plac
 
 Administrators create and edit campuses, schools, programmes, courses, instructors, resource types and tags through their existing admin routes. Create terms and offerings through the admin collection routes. Correct them through `PATCH /admin/terms/{id}` and `PATCH /admin/offerings/{id}`. Supply a reason with each correction. Terms accept season and year. Offerings accept term and instructor, including explicit null to clear either field, while retaining the course. Merge duplicate offerings in the same course using the merge operation. For historical catalogue entries, use `include_inactive=true` where supported, including the offerings list.
 
+## Profile pictures
+
+Paths are relative to `/api/v1`. All three operations need a verified, active account with a saved profile; without a profile they return `403 profile_incomplete`.
+
+1. `POST /me/avatar/upload-url` with `{"content_type":"image/png","byte_size":<file size>}`. Allowed types are `image/jpeg`, `image/png` and `image/webp`; size is 1-2,097,152 bytes (2 MiB). Keep `upload_key` and `upload` from the 201 response. The signed PUT is valid for at most 10 minutes.
+2. PUT the raw bytes to `upload.url` using exactly `upload.headers` (a browser drops `Content-Length` and sends the file body). Never send the API bearer token to storage.
+3. `PUT /me/avatar` with `{"upload_key":"<key>"}` straight away; there is no waiting period. The API copies the checked bytes into a private avatar bucket, verifies JPEG, PNG or WebP magic bytes that match the declared type, and returns the updated profile. A key from another account returns `403 forbidden`; a missing, oversized, SVG or mislabelled file returns `422 invalid_upload` (request a new URL and upload again).
+4. `DELETE /me/avatar` removes the picture and returns the profile. Repeating it is safe.
+
+`GET /me/profile`, `PUT /me/profile`, the avatar operations and `GET /users/{id}` return `avatar_url`: a signed inline URL valid for at most 300 seconds, or `null`. Use it directly in an image element without API headers and refetch the profile for a fresh URL. Resource lists and uploader names do not carry avatars. Upload-URL and set operations use the signing rate limit.
+
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
@@ -232,6 +243,9 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/auth/hooks/before-user-created` | beforeUserCreated | Hook | AUTH1 SEC6-8 |
 | GET | `/api/v1/me/profile` | getMyProfile | Token | PROF1-6 AUTH5 |
 | PUT | `/api/v1/me/profile` | upsertMyProfile | Verified | PROF1-6 AUTH5 |
+| POST | `/api/v1/me/avatar/upload-url` | createAvatarUploadURL | Verified | PROF3 SEC5 SEC7 |
+| PUT | `/api/v1/me/avatar` | setAvatar | Verified | PROF3 SEC5 SEC7 |
+| DELETE | `/api/v1/me/avatar` | removeAvatar | Verified | PROF3 SEC5 |
 | POST | `/api/v1/me/batch` | changeOwnBatch | Student | PROF5 |
 | GET | `/api/v1/users/{id}` | getPublicProfile | Student | PROF3-6 SEC7 |
 | GET | `/api/v1/users/{id}/resources` | listUserResources | Student | PROF6 RES1 PER4 |

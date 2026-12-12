@@ -2063,8 +2063,8 @@ paths:
       summary: getMyProfile
       description: "PROF1-6 AUTH5. Private onboarding constraints: locked_school_id is omitted when the verified domain has no
         school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither
-        field is public profile data. School and campus derive from programme_id. Guard: Token. Valid JWT; profile and
-        verification may be incomplete."
+        field is public profile data. School and campus derive from programme_id. avatar_url is a signed inline GET
+        valid for at most 300 seconds, or null. Guard: Token. Valid JWT; profile and verification may be incomplete."
       security:
         - bearerAuth: []
       responses:
@@ -2180,6 +2180,11 @@ paths:
                   updated_at:
                     type: string
                     format: date-time
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
                 required:
                   - id
                   - email
@@ -2192,6 +2197,7 @@ paths:
                   - batch_self_changes
                   - is_suspended
                   - roles
+                  - avatar_url
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -2447,6 +2453,11 @@ paths:
                   updated_at:
                     type: string
                     format: date-time
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
                 required:
                   - id
                   - email
@@ -2459,6 +2470,628 @@ paths:
                   - batch_self_changes
                   - is_suspended
                   - roles
+                  - avatar_url
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/me/avatar/upload-url:
+    post:
+      operationId: createAvatarUploadURL
+      tags:
+        - me
+      summary: createAvatarUploadURL
+      description: "PROF3 SEC5 SEC7. Requires an existing profile. Returns a signed PUT for the exact byte_size and
+        content_type, valid for at most 10 minutes. Send the file bytes with exactly upload.headers and no API token,
+        then call PUT /me/avatar with upload_key. Uses the signing rate limit. Guard: Verified. Verified email and
+        active account. Complete profile is not required."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content_type:
+                  type: string
+                  enum:
+                    - image/jpeg
+                    - image/png
+                    - image/webp
+                byte_size:
+                  type: integer
+                  minimum: 1
+                  maximum: 2097152
+              required:
+                - content_type
+                - byte_size
+              additionalProperties: false
+            example:
+              content_type: image/png
+              byte_size: 1024
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  upload_key:
+                    type: string
+                    pattern: ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$
+                  upload:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+                      method:
+                        type: string
+                        enum:
+                          - PUT
+                      headers:
+                        type: object
+                        additionalProperties:
+                          type: string
+                      expires_at:
+                        type: string
+                        format: date-time
+                    required:
+                      - url
+                      - method
+                      - headers
+                      - expires_at
+                  expires_at:
+                    type: string
+                    format: date-time
+                required:
+                  - upload_key
+                  - upload
+                  - expires_at
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/me/avatar:
+    put:
+      operationId: setAvatar
+      tags:
+        - me
+      summary: setAvatar
+      description: "PROF3 SEC5 SEC7. upload_key must come from POST /me/avatar/upload-url for this account (403 forbidden
+        otherwise). The stored object must be at most 2097152 bytes and its magic bytes must be JPEG, PNG or WebP and
+        match the declared type; otherwise 422 invalid_upload. SVG and other formats are rejected. Replaces any previous
+        avatar. Uses the signing rate limit. Guard: Verified. Verified email and active account. Complete profile is not
+        required."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                upload_key:
+                  type: string
+                  pattern: ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$
+              required:
+                - upload_key
+              additionalProperties: false
+            example:
+              upload_key: eeeeeeee-1111-4111-8111-111111111111/eeeeeeee-2222-4222-8222-222222222222
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                    format: email
+                  email_verified:
+                    type: boolean
+                  locked_school_id:
+                    type: string
+                    format: uuid
+                  approved_school_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  has_profile:
+                    type: boolean
+                  is_profile_complete:
+                    type: boolean
+                  display_name:
+                    type: string
+                  campus_id:
+                    type: string
+                    format: uuid
+                  campus_code:
+                    type: string
+                  campus_name:
+                    type: string
+                  school_id:
+                    type: string
+                    format: uuid
+                  school_abbreviation:
+                    type: string
+                  school_name:
+                    type: string
+                  programme_id:
+                    type: string
+                    format: uuid
+                  programme_name:
+                    type: string
+                  admission_year:
+                    type: integer
+                    minimum: 1900
+                    maximum: 9999
+                  year_tag:
+                    type: string
+                  section:
+                    type: string
+                  residence:
+                    type: string
+                    enum:
+                      - hostellite
+                      - day_scholar
+                  show_section:
+                    type: boolean
+                  show_residence:
+                    type: boolean
+                  batch_self_changes:
+                    type: integer
+                    minimum: 0
+                    maximum: 1
+                  is_suspended:
+                    type: boolean
+                  suspended_at:
+                    type: string
+                    format: date-time
+                  suspension_reason:
+                    type: string
+                  roles:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - student
+                        - moderator
+                        - administrator
+                  moderator_scopes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        programme_id:
+                          type: string
+                          format: uuid
+                        programme_name:
+                          type: string
+                        admission_year:
+                          type: integer
+                          minimum: 1900
+                          maximum: 9999
+                        assigned_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - programme_id
+                        - programme_name
+                        - admission_year
+                        - assigned_at
+                  created_at:
+                    type: string
+                    format: date-time
+                  updated_at:
+                    type: string
+                    format: date-time
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
+                required:
+                  - id
+                  - email
+                  - email_verified
+                  - has_profile
+                  - is_profile_complete
+                  - display_name
+                  - show_section
+                  - show_residence
+                  - batch_self_changes
+                  - is_suspended
+                  - roles
+                  - avatar_url
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+    delete:
+      operationId: removeAvatar
+      tags:
+        - me
+      summary: removeAvatar
+      description: "PROF3 SEC5. Clears the avatar and deletes its private object. Idempotent; returns the profile with
+        avatar_url null. Guard: Verified. Verified email and active account. Complete profile is not required."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                    format: email
+                  email_verified:
+                    type: boolean
+                  locked_school_id:
+                    type: string
+                    format: uuid
+                  approved_school_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  has_profile:
+                    type: boolean
+                  is_profile_complete:
+                    type: boolean
+                  display_name:
+                    type: string
+                  campus_id:
+                    type: string
+                    format: uuid
+                  campus_code:
+                    type: string
+                  campus_name:
+                    type: string
+                  school_id:
+                    type: string
+                    format: uuid
+                  school_abbreviation:
+                    type: string
+                  school_name:
+                    type: string
+                  programme_id:
+                    type: string
+                    format: uuid
+                  programme_name:
+                    type: string
+                  admission_year:
+                    type: integer
+                    minimum: 1900
+                    maximum: 9999
+                  year_tag:
+                    type: string
+                  section:
+                    type: string
+                  residence:
+                    type: string
+                    enum:
+                      - hostellite
+                      - day_scholar
+                  show_section:
+                    type: boolean
+                  show_residence:
+                    type: boolean
+                  batch_self_changes:
+                    type: integer
+                    minimum: 0
+                    maximum: 1
+                  is_suspended:
+                    type: boolean
+                  suspended_at:
+                    type: string
+                    format: date-time
+                  suspension_reason:
+                    type: string
+                  roles:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - student
+                        - moderator
+                        - administrator
+                  moderator_scopes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        programme_id:
+                          type: string
+                          format: uuid
+                        programme_name:
+                          type: string
+                        admission_year:
+                          type: integer
+                          minimum: 1900
+                          maximum: 9999
+                        assigned_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - programme_id
+                        - programme_name
+                        - admission_year
+                        - assigned_at
+                  created_at:
+                    type: string
+                    format: date-time
+                  updated_at:
+                    type: string
+                    format: date-time
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
+                required:
+                  - id
+                  - email
+                  - email_verified
+                  - has_profile
+                  - is_profile_complete
+                  - display_name
+                  - show_section
+                  - show_residence
+                  - batch_self_changes
+                  - is_suspended
+                  - roles
+                  - avatar_url
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -2679,6 +3312,11 @@ paths:
                   updated_at:
                     type: string
                     format: date-time
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
                 required:
                   - id
                   - email
@@ -2691,6 +3329,7 @@ paths:
                   - batch_self_changes
                   - is_suspended
                   - roles
+                  - avatar_url
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -2779,7 +3418,9 @@ paths:
       tags:
         - users
       summary: getPublicProfile
-      description: "PROF3-6 SEC7.  Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "PROF3-6 SEC7. avatar_url is a signed inline GET valid for at most 300 seconds, or null. Request the
+        profile again for a fresh URL. Guard: Student. Verified email, active account, complete academic profile and
+        student role."
       security:
         - bearerAuth: []
       parameters:
@@ -2836,11 +3477,17 @@ paths:
                   helpful_vote_total:
                     type: integer
                     minimum: 0
+                  avatar_url:
+                    type:
+                      - string
+                      - "null"
+                    format: uri
                 required:
                   - id
                   - display_name
                   - published_resource_count
                   - helpful_vote_total
+                  - avatar_url
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:

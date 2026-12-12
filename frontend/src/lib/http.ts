@@ -105,7 +105,7 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
         }
         if (!processOnly && guard !== 'Internal') {
           const settings = ctx.settings = deps.settings ? await deps.settings() : settingDefaults;
-          const signing = operationId === 'downloadURL' || operationId === 'moderationPreview';
+          const signing = ['downloadURL', 'moderationPreview', 'createAvatarUploadURL', 'setAvatar'].includes(operationId);
           const search = operationId === 'search' || operationId === 'suggestions';
           const authPath = request.nextUrl.pathname.startsWith('/api/v1/auth/') && operationId !== 'allowedDomains';
           const role = ctx.actor?.roles.includes('administrator') ? 'administrator'

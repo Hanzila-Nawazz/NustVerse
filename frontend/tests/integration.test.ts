@@ -49,6 +49,23 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     await profiles.changeOwnBatch(await ctx(),{...empty,body:{admission_year:final.admission_year!}});
     const publicDto=await profiles.getPublicProfile(await ctx(),{...empty,params:{id}});expect(publicDto).not.toHaveProperty('section');expect(publicDto).not.toHaveProperty('email');
   });
+  it('stores avatar keys only under the owning profile and signs them in profile responses',async()=>{
+    const key=`${id}/eeeeeeee-1111-4111-8111-111111111111`;
+    await expect(getPool().query("UPDATE public.profiles SET avatar_object_key=$2,avatar_content_type='image/png',avatar_updated_at=now() WHERE id=$1",[id,`${otherId}/eeeeeeee-1111-4111-8111-111111111111`])).rejects.toHaveProperty('code','23514');
+    await expect(getPool().query("UPDATE public.profiles SET avatar_object_key=$2,avatar_content_type='image/svg+xml',avatar_updated_at=now() WHERE id=$1",[id,key])).rejects.toHaveProperty('code','23514');
+    await expect(getPool().query('UPDATE public.profiles SET avatar_object_key=$2 WHERE id=$1',[id,key])).rejects.toHaveProperty('code','23514');
+    await getPool().query("UPDATE public.profiles SET avatar_object_key=$2,avatar_content_type='image/png',avatar_updated_at=now() WHERE id=$1",[id,key]);
+    const mine=await profiles.getMyProfile(await ctx());
+    expect(new URL(mine.avatar_url!).pathname).toBe(`/avatars/${key}`);expect(mine).not.toHaveProperty('avatar_object_key');
+    expect(schemas.getMyProfile.responses[200].safeParse(mine).success).toBe(true);
+    const shown=await profiles.getPublicProfile(await ctx(otherId),{...empty,params:{id}});
+    expect(new URL(shown.avatar_url!).searchParams.get('response-content-type')).toBe('image/png');
+    // Storage is not running here; object deletion is best effort after the commit.
+    expect((await profiles.removeAvatar(await ctx())).avatar_url).toBeNull();
+    expect((await profiles.removeAvatar(await ctx())).avatar_url).toBeNull();
+    const row=(await getPool().query('SELECT avatar_object_key,avatar_content_type,avatar_updated_at FROM public.profiles WHERE id=$1',[id])).rows[0];
+    expect(row).toEqual({avatar_object_key:null,avatar_content_type:null,avatar_updated_at:null});
+  });
   it('executes every catalogue query and hydrates normalized course aliases without fake columns',async()=>{
     for(const name of ['listCampuses','listSchools','listProgrammes','listCourses','listInstructors','listTerms','listResourceTypes','listOfferings','listTags'] as const){
       const output=await catalogue[name](await ctx(),{...empty,query:page});

@@ -25,6 +25,7 @@ select s.id,v.n,4 from (values
  ('SEECS','BE Software Engineering'),('SEECS','BS Computer Science'),('SEECS','BE Electrical Engineering'),('SEECS','BS Data Science'),
  ('SMME','BE Mechanical Engineering'),('NBS','BBA'),('SNS','BS Mathematics'),('SCME','BE Chemical Engineering')) v(a,n)
 join schools s on s.abbreviation=v.a
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
 where not exists (select 1 from programmes p where p.school_id=s.id and lower(p.name)=lower(v.n));
 
 insert into courses(school_id,code,title)
@@ -41,25 +42,39 @@ select s.id,v.code,v.title from (values
  ('NBS','ACC-101','Financial Accounting'),('NBS','MGT-101','Principles of Management'),
  ('SNS','MATH-121','Probability and Statistics')) v(a,code,title)
 join schools s on s.abbreviation=v.a
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
 on conflict (school_id,normalized_code) do nothing;
 
 insert into programme_courses(programme_id,course_id)
 select p.id,c.id from programmes p join schools s on s.id=p.school_id and s.abbreviation='SEECS'
-join courses c on c.school_id=s.id
-where (p.name in ('BE Software Engineering','BS Computer Science','BS Data Science') and c.code not like 'EE-%')
-   or (p.name='BE Electrical Engineering' and c.code in ('CS-110','EE-221','MATH-161','MATH-222','HU-107','CS-342'))
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
+join courses c on c.school_id=s.id and c.normalized_code in (
+ 'CS110','CS118','CS212','CS220','CS250','CS330','CS342','CS370',
+ 'SE210','SE314','SE315','EE221','MATH161','MATH222','HU107'
+)
+where (p.name in ('BE Software Engineering','BS Computer Science','BS Data Science') and c.normalized_code <> 'EE221')
+   or (p.name='BE Electrical Engineering' and c.normalized_code in ('CS110','EE221','MATH161','MATH222','HU107','CS342'))
 on conflict do nothing;
 
 insert into course_aliases(course_id,alias)
 select c.id,v.alias from (values ('CS-250','DSA'),('CS-212','OOP'),('CS-220','DBS'),('CS-330','OS'),('SE-315','Cloud'),('CS-110','FoCP'),('EE-221','DLD')) v(code,alias)
-join courses c on c.code=v.code
+join courses c on c.normalized_code=replace(v.code,'-','')
+join schools s on s.id=c.school_id and s.abbreviation='SEECS'
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
 on conflict do nothing;
 
 insert into instructors(name)
 select v.n from (values ('Dr. Ayesha Siddiqui'),('Dr. Bilal Ahmed'),('Ms. Hira Qureshi'),('Dr. Kamran Malik'),('Mr. Usman Tariq'),('Dr. Sana Javed'),('Dr. Faisal Rehman'),('Ms. Maryam Iqbal')) v(n)
 where not exists (select 1 from instructors i where i.name=v.n);
 insert into instructor_schools(instructor_id,school_id)
-select i.id,s.id from instructors i, schools s where s.abbreviation='SEECS' on conflict do nothing;
+select i.id,s.id from instructors i
+cross join schools s
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
+where s.abbreviation='SEECS' and i.name in (
+ 'Dr. Ayesha Siddiqui','Dr. Bilal Ahmed','Ms. Hira Qureshi','Dr. Kamran Malik',
+ 'Mr. Usman Tariq','Dr. Sana Javed','Dr. Faisal Rehman','Ms. Maryam Iqbal'
+)
+on conflict do nothing;
 
 insert into terms(season,year) values ('Fall',2024),('Spring',2025),('Fall',2025),('Spring',2026),('Fall',2026) on conflict do nothing;
 
@@ -74,7 +89,11 @@ select c.id,t.id,i.id from (values
  ('SE-314','Fall',2026,'Ms. Maryam Iqbal'),('SE-315','Fall',2026,'Dr. Ayesha Siddiqui'),
  ('EE-221','Spring',2025,'Dr. Kamran Malik'),('MATH-161','Fall',2024,'Dr. Sana Javed'),
  ('MATH-222','Spring',2025,'Dr. Sana Javed'),('HU-107','Fall',2025,'Ms. Hira Qureshi')) v(code,season,yr,inst)
-join courses c on c.code=v.code join terms t on t.season=v.season and t.year=v.yr join instructors i on i.name=v.inst
+join courses c on c.normalized_code=replace(v.code,'-','')
+join schools s on s.id=c.school_id and s.abbreviation='SEECS'
+join campuses cp on cp.id=s.campus_id and cp.code='H12'
+join terms t on t.season=v.season and t.year=v.yr
+join instructors i on i.name=v.inst
 on conflict do nothing;
 
 insert into resource_types(name,description) values

@@ -1,0 +1,380 @@
+[
+  {
+    "file": "tracing-breadth-first-search.pdf",
+    "title": "Tracing Breadth-First Search",
+    "description": "In an unweighted graph, breadth-first search expands vertices in order of their distance from the start. Mark a vertex when you put it in the queue. Otherwise, two vertices at the same distance can...",
+    "course_code": "CS-250",
+    "school": "SEECS",
+    "resource_type": "Lecture Notes",
+    "term": "Fall 2026",
+    "tags": [
+      "algorithms",
+      "revision"
+    ]
+  },
+  {
+    "file": "keys-and-totals-in-a-library-database.pdf",
+    "title": "Keys and Totals in a Library Database",
+    "description": "A library records a member, a book copy, a checkout timestamp and a return timestamp for each loan. Two members can borrow the same copy on different days. Decide whether the copy identifier alone...",
+    "course_code": "CS-220",
+    "school": "SEECS",
+    "resource_type": "Practice Questions",
+    "term": "Spring 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "cloud-queue-delivery-and-safe-retries.pdf",
+    "title": "Cloud Queue Delivery and Safe Retries",
+    "description": "A worker can crash after writing a record but before acknowledging a job. On redelivery, a durable unique job identifier lets the worker find the committed result. The check and write belong in the...",
+    "course_code": "SE-315",
+    "school": "SEECS",
+    "resource_type": "Cheat Sheet",
+    "term": "Fall 2026",
+    "tags": [
+      "cloud",
+      "revision"
+    ]
+  },
+  {
+    "file": "reaction-forces-on-a-workshop-beam.pdf",
+    "title": "Reaction Forces on a Workshop Beam",
+    "description": "A 4 m horizontal beam rests on a pin at A and a roller at B. A fixture applies 600 N downward at 1 m from A, and a box applies 300 N downward at 3 m. Ignore the weight of the beam. Sketch the...",
+    "course_code": "ME-113",
+    "school": "SMME",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "reading-a-piston-energy-balance.pdf",
+    "title": "Reading a Piston Energy Balance",
+    "description": "Choose the trapped gas as a closed system. Heat entering and work delivered by the gas both cross the boundary. With this sign convention, internal energy change equals heat input minus work output...",
+    "course_code": "ME-130",
+    "school": "SMME",
+    "resource_type": "Lecture Notes",
+    "term": "Spring 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "orthographic-views-of-a-stepped-block.pdf",
+    "title": "Orthographic Views of a Stepped Block",
+    "description": "Use a rectangular block 60 mm wide, 40 mm deep and 20 mm tall. Add a second block 30 mm wide, 40 mm deep and 15 mm tall, flush with the left edge. Label the width with the x-axis and the depth with...",
+    "course_code": "ME-122",
+    "school": "SMME",
+    "resource_type": "Lab Manual",
+    "term": "Fall 2026",
+    "tags": [
+      "lab",
+      "revision"
+    ]
+  },
+  {
+    "file": "adjusting-entries-for-a-student-cafe.pdf",
+    "title": "Adjusting Entries for a Student Cafe",
+    "description": "A cafe pays 24,000 rupees on 1 September for three months of rent and records a prepaid asset. It closes its books on 30 September. Determine the rent expense and the prepaid balance after adjustment.",
+    "course_code": "ACC-101",
+    "school": "NBS",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "delegation-and-a-campus-event-team.pdf",
+    "title": "Delegation and a Campus Event Team",
+    "description": "A committee chair can assign venue selection to a coordinator and authorize spending up to a stated amount. The coordinator decides within that limit. The chair remains accountable to the committee...",
+    "course_code": "MGT-101",
+    "school": "NBS",
+    "resource_type": "Summary",
+    "term": "Spring 2026",
+    "tags": [
+      "revision",
+      "project"
+    ]
+  },
+  {
+    "file": "reading-margins-in-a-pop-up-store.pdf",
+    "title": "Reading Margins in a Pop-Up Store",
+    "description": "Revenue measures sales before cost deductions. Gross profit subtracts the cost of the items sold. Operating profit also subtracts operating expenses such as stall rent and staffing. Use the same...",
+    "course_code": "ACC-101",
+    "school": "NBS",
+    "resource_type": "Cheat Sheet",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "conditional-probability-with-survey-responses.pdf",
+    "title": "Conditional Probability with Survey Responses",
+    "description": "In a survey of 100 students, 30 commute by bus. Of those 30, 18 arrive before 8:45. Among the remaining 70 students, 21 arrive before 8:45. Find the fraction of all students who arrive early.",
+    "course_code": "MATH-121",
+    "school": "SNS",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "sampling-variation-with-numbered-cards.pdf",
+    "title": "Sampling Variation with Numbered Cards",
+    "description": "Write the integers 1 through 10 on ten cards. Mix the cards and draw four with replacement, mixing again after every draw. Record the mean. Repeat twenty times and keep the order of the twenty...",
+    "course_code": "MATH-121",
+    "school": "SNS",
+    "resource_type": "Lab Manual",
+    "term": "Spring 2026",
+    "tags": [
+      "lab",
+      "revision"
+    ]
+  },
+  {
+    "file": "choosing-a-centre-for-skewed-data.pdf",
+    "title": "Choosing a Centre for Skewed Data",
+    "description": "Six delivery times in minutes are 9, 10, 11, 11, 12 and 31. Five observations sit within a three-minute range, while the last is distant. Report that shape before comparing measures of centre.",
+    "course_code": "MATH-121",
+    "school": "SNS",
+    "resource_type": "Summary",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "continuity-in-a-reducer-pipe.pdf",
+    "title": "Continuity in a Reducer Pipe",
+    "description": "Water travels steadily through a full pipe of diameter 80 mm at 1.5 m/s. The pipe narrows to 40 mm. Assuming incompressible flow and no side branch, find the average velocity in the narrow section.",
+    "course_code": "CE-211",
+    "school": "SCEE",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "closing-a-short-levelling-loop.pdf",
+    "title": "Closing a Short Levelling Loop",
+    "description": "On a practice field, assign a stable benchmark an elevation of 100.000 m. Set the level between the benchmark and a turning point. With the rod vertical, record a backsight of 1.412 m and foresight...",
+    "course_code": "CE-212",
+    "school": "SCEE",
+    "resource_type": "Lab Manual",
+    "term": "Spring 2026",
+    "tags": [
+      "lab",
+      "revision"
+    ]
+  },
+  {
+    "file": "separating-total-and-effective-soil-stress.pdf",
+    "title": "Separating Total and Effective Soil Stress",
+    "description": "Total vertical stress equals the weight of the overlying soil per unit area. For a soil layer with constant unit weight, multiply that unit weight by the layer thickness. Use consistent units of kN...",
+    "course_code": "CE-217",
+    "school": "SCEE",
+    "resource_type": "Summary",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "a-mixer-balance-for-two-salt-streams.pdf",
+    "title": "A Mixer Balance for Two Salt Streams",
+    "description": "Two streams enter a mixer and one stream leaves. At steady state without leakage, mass flow out equals the sum of the inlet mass flows. For dissolved salt, apply a separate balance using the salt...",
+    "course_code": "CHE-101",
+    "school": "SCME",
+    "resource_type": "Lecture Notes",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "heat-loss-across-a-two-layer-wall.pdf",
+    "title": "Heat Loss Across a Two-Layer Wall",
+    "description": "Consider a one-square-metre wall. Its first layer is 0.10 m thick with conductivity 0.50 W/(m K). The second layer is 0.05 m thick with conductivity 0.10 W/(m K). Assume steady one-dimensional...",
+    "course_code": "CHE-242",
+    "school": "SCME",
+    "resource_type": "Practice Questions",
+    "term": "Spring 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "pressure-readings-in-a-static-liquid.pdf",
+    "title": "Pressure Readings in a Static Liquid",
+    "description": "Gauge pressure is measured relative to the surrounding atmosphere. Absolute pressure adds atmospheric pressure. In a single stationary liquid, increasing depth by h increases pressure by density...",
+    "course_code": "CHE-221",
+    "school": "SCME",
+    "resource_type": "Cheat Sheet",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "elasticity-on-a-campus-shuttle-route.pdf",
+    "title": "Elasticity on a Campus Shuttle Route",
+    "description": "A shuttle fare rises from 40 to 50 rupees. Monthly rides fall from 1,000 to 850. Use midpoint percentage changes for both price and quantity. Report the signed elasticity and describe its magnitude.",
+    "course_code": "ECO-101",
+    "school": "S3H",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "a-price-index-for-a-fixed-basket.pdf",
+    "title": "A Price Index for a Fixed Basket",
+    "description": "A baseline basket contains two books and five meals. In the base year their prices are 300 and 100 rupees. The basket costs two times 300 plus five times 100, or 1,100 rupees.",
+    "course_code": "ECO-111",
+    "school": "S3H",
+    "resource_type": "Cheat Sheet",
+    "term": "Spring 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "interpreting-a-study-time-regression.pdf",
+    "title": "Interpreting a Study-Time Regression",
+    "description": "Suppose a fitted model predicts quiz points as 54 + 2.5H, where H is weekly study hours. The slope corresponds to 2.5 additional predicted points for one more hour. The intercept gives a fitted...",
+    "course_code": "STAT-103",
+    "school": "S3H",
+    "resource_type": "Lecture Notes",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "prototyping-a-folded-desk-organiser.pdf",
+    "title": "Prototyping a Folded Desk Organiser",
+    "description": "Design a paper desk organiser for six pencils and an eraser. Limit the base to a 12 cm square. Use two paper sheets, a ruler and low-tack tape. Before drawing, define how the organiser will be...",
+    "course_code": "ARCH-101",
+    "school": "SADA",
+    "resource_type": "Lab Manual",
+    "term": "Fall 2026",
+    "tags": [
+      "lab",
+      "project"
+    ]
+  },
+  {
+    "file": "constructing-depth-in-one-point-perspective.pdf",
+    "title": "Constructing Depth in One-Point Perspective",
+    "description": "Draw a horizon across a landscape page and place a vanishing point near its centre. For a box facing you, its front-face horizontal edges stay horizontal and its vertical edges stay vertical. Edges...",
+    "course_code": "ARCH-152",
+    "school": "SADA",
+    "resource_type": "Lecture Notes",
+    "term": "Spring 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "testing-a-wayfinding-sign-at-scale.pdf",
+    "title": "Testing a Wayfinding Sign at Scale",
+    "description": "A student entering a library should know which way to turn for the return desk. Draw the decision point and mark the approaches. Keep the sign message specific to that decision instead of listing...",
+    "course_code": "ARCH-101",
+    "school": "SADA",
+    "resource_type": "Summary",
+    "term": "Fall 2026",
+    "tags": [
+      "project",
+      "revision"
+    ]
+  },
+  {
+    "file": "moments-from-an-offset-bracket-load.pdf",
+    "title": "Moments from an Offset Bracket Load",
+    "description": "A bracket supports a vertical downward force of 120 N at a point 0.25 m to the right of its mounting bolt. Find the force and couple at the mounting point that are equivalent to the original load.",
+    "course_code": "ME-113",
+    "school": "CEME",
+    "resource_type": "Practice Questions",
+    "term": "Fall 2026",
+    "tags": [
+      "solved",
+      "revision"
+    ]
+  },
+  {
+    "file": "calibrating-an-analogue-input-in-a-simulator.pdf",
+    "title": "Calibrating an Analogue Input in a Simulator",
+    "description": "Use a circuit simulator with an ideal low-voltage source and a model of a 10-bit analogue-to-digital converter. Set the reference to 5.00 V. Apply 0.50, 1.50, 2.50, 3.50 and 4.50 V and record each...",
+    "course_code": "EE-313",
+    "school": "CEME",
+    "resource_type": "Lab Manual",
+    "term": "Spring 2026",
+    "tags": [
+      "lab",
+      "revision"
+    ]
+  },
+  {
+    "file": "truth-tables-and-a-majority-gate.pdf",
+    "title": "Truth Tables and a Majority Gate",
+    "description": "With inputs A, B and C, list the eight binary patterns from 000 to 111. Set the output high when at least two inputs are high. The high rows are 011, 101, 110 and 111.",
+    "course_code": "EE-313",
+    "school": "CEME",
+    "resource_type": "Cheat Sheet",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "energy-accounting-for-a-water-heater.pdf",
+    "title": "Energy Accounting for a Water Heater",
+    "description": "Draw a boundary around the heater with water flowing steadily through inlet and outlet. When speed and height changes are negligible, net power into the water equals mass flow times the increase in...",
+    "course_code": "ME-130",
+    "school": "PNEC",
+    "resource_type": "Lecture Notes",
+    "term": "Fall 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "a-control-volume-around-a-jet.pdf",
+    "title": "A Control Volume Around a Jet",
+    "description": "A jet of water leaves a nozzle at 4 m/s and meets a plate normal to the flow. Draw a control volume around the contact region. Let the jet enter along x and leave sideways, with negligible outgoing...",
+    "course_code": "ME-230",
+    "school": "PNEC",
+    "resource_type": "Summary",
+    "term": "Spring 2026",
+    "tags": [
+      "revision"
+    ]
+  },
+  {
+    "file": "finding-an-intersection-by-bisection.pdf",
+    "title": "Finding an Intersection by Bisection",
+    "description": "Use a spreadsheet to find where f(x) = x cubed minus x minus 2 vanishes. Start with endpoints 1 and 2. Their function values are -2 and 4. A continuous function with opposite signs has at least one...",
+    "course_code": "MATH-351",
+    "school": "PNEC",
+    "resource_type": "Lab Manual",
+    "term": "Fall 2026",
+    "tags": [
+      "lab",
+      "algorithms"
+    ]
+  }
+]

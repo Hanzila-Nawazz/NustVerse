@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { ContributeForm } from "@/components/contribute/ContributeForm";
 import { Protected } from "@/lib/session";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from "@/lib/validation";
 import styles from "./contribute.module.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,6 @@ export default async function ContributePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        width="narrow"
         eyebrow="Contribute"
         title="Upload material for the next batch."
         lead="Add a past paper, lab manual, or set of slides. Every submission is scanned and reviewed before it appears in the archive."
@@ -28,6 +28,16 @@ export default async function ContributePage({ searchParams }: { searchParams: P
         <div className={styles.inner}>
           <Protected next={next} reason="upload"><ContributeForm key={next} editId={editId} /></Protected>
         </div>
+        <aside className={`${styles.aside} reveal`} aria-labelledby="upload-tips-title" style={{ ["--i" as string]: 2 }}>
+          <h2 id="upload-tips-title">Before you upload</h2>
+          <ol className={styles.tips}>
+            <li><strong>Pick the offering.</strong> Choose the course, term and instructor the material was used in.</li>
+            <li><strong>Check your rights.</strong> Share only material you are allowed to share.</li>
+            <li><strong>Use a common format.</strong> PDF, DOCX, PPTX, XLSX, JPG, PNG or ZIP, up to {MAX_UPLOAD_FILES} files of {MAX_UPLOAD_BYTES / 1024 / 1024} MB each, or a link.</li>
+            <li><strong>Wait for review.</strong> Files are scanned, checked for duplicates and reviewed by a moderator.</li>
+          </ol>
+          <p className={styles.asideNote}>Follow each submission from draft to published in your profile under My uploads.</p>
+        </aside>
       </div>
     </>
   );

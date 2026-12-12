@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { openFromRow } from "@/lib/pointer";
 import { IfAllowed } from "@/lib/staffSession";
 import { courseShort } from "@/lib/courseLabel";
 import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
@@ -172,7 +173,8 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
               {results.items.length ? (
                 <ul className={styles.list}>
                   {results.tab === "bookmarks" ? results.items.map((item) => (
-                    <li className={styles.item} key={item.resource_id}>
+                    <li className={`${styles.item} ${styles.openRow}`} key={item.resource_id}
+                      onClick={(event) => openFromRow(event, () => setSelected(item.resource_id))}>
                       <p className={styles.meta}>
                         <span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                         <span aria-hidden="true">·</span><span>{item.resource_type_name}</span>
@@ -190,7 +192,8 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
                     </li>
                   )) : null}
                   {results.tab === "uploads" ? results.items.map((upload) => (
-                    <li className={styles.item} id={`upload-${upload.id}`} key={upload.id}>
+                    <li className={`${styles.item} ${styles.openRow}`} id={`upload-${upload.id}`} key={upload.id}
+                      onClick={(event) => openFromRow(event, () => setTracking(upload.id))}>
                       <div className={styles.uploadTop}>
                         <p className={styles.meta}>
                           <span className={styles.code}>{courseShort({ code: upload.course_code, title: upload.course_title })}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>

@@ -135,12 +135,14 @@ function Overview() {
 }
 
 function HiddenResources() {
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const list = useLoad(page, (signal) => staffApi.hidden(page, signal));
   return <StaffCard icon="hidden" title="Hidden resources" sub="Taken out of the archive by moderators or reports">
     <LoadFeedback {...list} />
     {list.data && <>
       <StaffList name="Hidden resources" items={list.data.items} rowKey={(row) => row.id} empty="No hidden resources."
+        onOpen={(row) => router.push(`/review/${row.id}`)}
         columns={[
           { label: "Resource", cell: (row) => <Link href={`/review/${row.id}`}>{row.title}</Link> },
           { label: "Course", cell: (row) => <span className={surface.mono}>{row.course_code}</span>, nowrap: true },
@@ -234,7 +236,7 @@ function SupportRequests() {
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
     {list.data && <>
-      <StaffList name="Support requests" items={list.data.items} rowKey={(row) => row.id} empty="No support requests match these filters."
+      <StaffList name="Support requests" items={list.data.items} rowKey={(row) => row.id} empty="No support requests match these filters." onOpen={setSelected}
         columns={[
           { label: "Request", cell: (row) => label(row.category) },
           { label: "Requester", cell: (row) => row.requester_name },

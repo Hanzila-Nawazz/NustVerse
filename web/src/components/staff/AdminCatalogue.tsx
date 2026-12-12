@@ -94,6 +94,7 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
     <LoadFeedback {...list} also={[parents, schools]} />
     {list.data && <>
       <StaffList name={title} items={list.data.items} rowKey={(row) => row.id} empty={`No ${title.toLowerCase()} found.`}
+        onOpen={canEdit ? (row) => setEditor({ mode: "edit", row }) : undefined}
         columns={[
           { label: "Entry", cell: catalogueLabel },
           ...catalogueColumns(section, schools.data ?? []),

@@ -97,6 +97,25 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     const approved=await catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request.id},body:{decision:'approved',reason:'Approved directly',resolved_id:id}});
     expect(approved).toMatchObject({status:'approved',reviewed_by:adminId,resolved_term_id:id});
   });
+  it('adds the requested entry when an administrator approves it as new',async()=>{
+    const ask=async(kind:'course'|'instructor'|'term'|'resource_type')=>(await catalogue.createCatalogueRequest(await ctx(),{...empty,body:{kind,proposed_name:`Synthetic new ${kind}`}})).id;
+    const approve=async(requestId:string,new_entry:Record<string,unknown>,as=adminId)=>catalogue.reviewCatalogueRequest(await ctx(as),{...empty,params:{id:requestId},body:{decision:'approved',new_entry}});
+    const instructor=await ask('instructor');
+    await expect(approve(instructor,{name:'Synthetic new instructor'},otherId)).rejects.toMatchObject({status:403});
+    const added=(await approve(instructor,{name:'Synthetic new instructor'})).resolved_instructor_id;
+    const school=(await getPool().query('SELECT school_id FROM public.programmes WHERE id=(SELECT programme_id FROM public.catalogue_requests WHERE id=$1)',[instructor])).rows[0].school_id;
+    expect((await catalogue.listInstructors(await ctx(),{...empty,query:{...page,school_id:school,q:'Synthetic new instructor'}})).items).toMatchObject([{id:added,school_ids:[school]}]);
+    expect((await getPool().query('SELECT action,reason FROM public.audit_log WHERE entity_id=$1',[added])).rows).toEqual([{action:'created',reason:'Added from a catalogue request'}]);
+    const course=await ask('course');
+    await expect(approve(course,{name:'No code'})).rejects.toMatchObject({status:422});
+    expect(await approve(course,{name:'Synthetic new course',code:'SYN-901'})).toMatchObject({status:'approved',resolved_course_id:expect.any(String)});
+    // A course that already exists is refused and nothing is saved.
+    const repeat=await ask('course');
+    await expect(approve(repeat,{name:'Again',code:'syn 901'})).rejects.toHaveProperty('code','23505');
+    expect((await getPool().query('SELECT status FROM public.catalogue_requests WHERE id=$1',[repeat])).rows[0].status).toBe('pending_moderator');
+    expect((await approve(await ask('term'),{season:'Winter',year:2031})).resolved_term_id).toBeTruthy();
+    expect((await approve(await ask('resource_type'),{name:'Synthetic new type'})).resolved_resource_type_id).toBeTruthy();
+  });
   it('resolves all remaining request kinds and validates active linked entities',async()=>{
     for(const kind of ['instructor','term','resource_type'] as const){
       const request=await catalogue.createCatalogueRequest(await ctx(),{...empty,body:{kind,proposed_name:'Synthetic choice'}});

@@ -112,7 +112,11 @@ export const getCourseSchema = op(courseDetailSchema, 200, empty, noBody, z.stri
 export const createCatalogueRequestSchema = op(catalogueRequestSchema, 201, empty, z.strictObject({ resource_id: uuid.optional(), kind, proposed_name: text(200), proposed_code: text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/).optional(), details: text(10000).optional() }));
 export const listMyCatalogueRequestsSchema = op(listSchema(catalogueRequestSchema), 200, z.strictObject({ ...page, resource_id: uuid.optional() }));
 export const catalogueQueueSchema = op(listSchema(catalogueRequestSchema), 200, z.strictObject({ ...page, status: requestStatus.optional(), programme_id: uuid.optional(), kind: kind.optional() }));
-export const reviewCatalogueRequestSchema = op(catalogueRequestSchema, 200, empty, z.strictObject({ decision: z.enum(['pending_admin', 'approved', 'rejected']), reason: text(2000), resolved_id: uuid.optional() }).refine(v => (v.decision === 'approved') === (v.resolved_id !== undefined), { path: ['resolved_id'], message: 'Approval requires a resolution only' }), z.strictObject({ id: uuid }));
+/** Values for a new catalogue entry: course needs name and code, term needs season and year, the others need name. */
+const newCatalogueEntry = z.strictObject({ name: text(200).optional(), code: text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/).optional(), season: season.optional(), year: z.number().int().min(1).max(9999).optional() });
+export const reviewCatalogueRequestSchema = op(catalogueRequestSchema, 200, empty, z.strictObject({ decision: z.enum(['pending_admin', 'approved', 'rejected']), reason: text(2000).optional(), resolved_id: uuid.optional(), new_entry: newCatalogueEntry.optional() })
+  .refine(v => v.decision === 'approved' ? (v.resolved_id === undefined) !== (v.new_entry === undefined) : v.resolved_id === undefined && v.new_entry === undefined, { path: ['resolved_id'], message: 'Approval requires either resolved_id or new_entry' })
+  .refine(v => v.decision !== 'rejected' || v.reason !== undefined, { path: ['reason'], message: 'Rejection requires a reason' }), z.strictObject({ id: uuid }));
 export const healthzSchema = op(z.object({ status: z.literal('ok') }));
 export const readyzSchema = op(z.object({ status: z.literal('ready') }));
 export const openapiSchema = op(z.record(z.string(), z.unknown()));

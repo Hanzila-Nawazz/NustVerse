@@ -8,6 +8,7 @@
   padding: 14px 8px;
   margin: 0 -8px;
   border-radius: 12px;
+  cursor: pointer;
   transition: background var(--duration-fast) ease;
 }
 

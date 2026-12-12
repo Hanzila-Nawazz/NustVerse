@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAllowed, useStaffSession } from "@/lib/staffSession";
 import {
   allStaffPages, hasStaffAccess, staffApi, staffError, type CatalogueDecision, type CatalogueKind,
@@ -12,7 +13,7 @@ import {
 import type { Page } from "@/lib/api-types";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import {
-  ComboSelect, DateTime, Drawer, Empty, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
+  ComboSelect, DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
   StaffLayout, StaffList, Status, formText, label, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
@@ -41,6 +42,7 @@ function programmeOptions(profile: ReturnType<typeof useStaffSession>["profile"]
 }
 
 export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boolean }) {
+  const router = useRouter();
   const { profile } = useStaffSession();
   const admin = hasStaffAccess(profile, "admin");
   const [programme, setProgramme] = useState("");
@@ -83,6 +85,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
     <LoadFeedback {...result} also={[programmes]} />
     {result.data && <>
       <StaffList name="Pending resources" items={result.data.items} rowKey={(item) => item.resource_id} empty="No resources match these filters."
+        onOpen={(item) => router.push(`/review/${item.resource_id}`)}
         columns={[
           { label: "Resource", cell: (item) => <Link href={`/review/${item.resource_id}`}>{item.title}</Link> },
           { label: "Course", cell: (item) => <><span className={surface.mono}>{item.course_code}</span> · {item.course_title}</>, width: "12rem" },
@@ -132,7 +135,7 @@ function CatalogueQueue() {
     {notice && <p role="status">{notice}</p>}
     <LoadFeedback {...queue} also={[programmes]} />
     {queue.data && <>
-      <StaffList name="Catalogue requests" rowKey={(row) => row.id} items={queue.data.items} empty="No catalogue requests need your review."
+      <StaffList name="Catalogue requests" rowKey={(row) => row.id} items={queue.data.items} empty="No catalogue requests need your review." onOpen={setSelected}
         columns={[
           { label: "Request", cell: (row) => [row.proposed_code, row.proposed_name].filter(Boolean).join(" · ") },
           { label: "Type", cell: (row) => label(row.kind) },
@@ -149,13 +152,24 @@ function CatalogueQueue() {
 }
 
 const resolutionSections = { course: "courses", instructor: "instructors", term: "terms", resource_type: "resource-types" } as const;
+const ADD_NEW = "new";
+const seasons = ["Spring", "Summer", "Fall", "Winter"].map((value) => ({ value, label: value }));
 function CatalogueReview({ request, admin, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; onClose: () => void; onSuccess: () => void }) {
   // Administrators decide at either stage; moderators pass a request on or reject it.
   const [decision, setDecision] = useState<CatalogueDecision>(admin ? "approved" : "pending_admin");
+  const [choice, setChoice] = useState<string>();
   const approving = decision === "approved";
+  const kind = label(request.kind).toLowerCase();
   const options = useLoad(String(approving), (signal) => approving
     ? catalogueChoices(resolutionSections[request.kind], signal, request.kind === "course" ? { programme_id: request.programme_id } : {})
     : Promise.resolve([]));
+  // Adding is the normal answer to "this is missing". An entry with the same name is offered first.
+  const plain = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const same = options.data?.find((item) => plain(item.label) === plain(request.proposed_name) ||
+    (request.kind === "course" && !!request.proposed_code && plain(item.label.split(" · ")[0]) === plain(request.proposed_code)));
+  const entry = choice ?? same?.value ?? ADD_NEW;
+  const adding = approving && entry === ADD_NEW;
+  const term = /(spring|summer|fall|winter)\D*(\d{4})/i.exec(request.proposed_name);
 
   return <Drawer title={request.proposed_name} onClose={onClose}>
     <dl className={css.meta}>
@@ -165,24 +179,40 @@ function CatalogueReview({ request, admin, onClose, onSuccess }: { request: Cata
       <div><dt>Sent</dt><dd><DateTime value={request.created_at} /></dd></div>
       {request.details && <div><dt>Details</dt><dd>{request.details}</dd></div>}
     </dl>
-    <MutationForm action="Save catalogue decision" confirm={decision === "rejected"} onSuccess={onSuccess}
+    <MutationForm action={adding ? `Approve and add ${kind}` : approving ? "Approve" : "Save decision"}
+      reason={decision === "rejected" ? "required" : "optional"} confirm={decision === "rejected"} onSuccess={onSuccess}
+      onError={(error) => adding && error instanceof ApiError && error.code === "conflict"
+        ? `This ${kind} is already in the catalogue. Choose it from the list.` : staffError(error)}
       submit={(data, reason) => staffApi.reviewCatalogue(request.id, {
-        decision, reason, resolved_id: approving ? formText(data, "resolution") : undefined,
+        decision, reason: reason || undefined,
+        ...(adding ? { new_entry: request.kind === "term"
+          ? { season: formText(data, "season"), year: Number(formText(data, "year")) }
+          : { name: formText(data, "entry-name"), code: request.kind === "course" ? formText(data, "entry-code") : undefined } }
+          : approving ? { resolved_id: entry } : {}),
       })}>
       <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as CatalogueDecision)}
         options={[admin ? { value: "approved", label: "Approve" } : { value: "pending_admin", label: "Send to administrator" },
           { value: "rejected", label: "Reject" }]} />
       {approving && <>
         <LoadFeedback {...options} />
-        <Select label="Approved catalogue entry" name="resolution" required defaultValue=""
-          options={[{ value: "", label: "Select an existing entry" }, ...options.data ?? []]} />
-        {!options.busy && options.data?.length === 0 && <p className={surface.muted}>Create or link an eligible catalogue entry in Admin first.</p>}
+        <Select label="Catalogue" value={entry} onChange={(event) => setChoice(event.target.value)}
+          options={[{ value: ADD_NEW, label: `Add as a new ${kind}` },
+            ...(options.data ?? []).map((item) => ({ ...item, label: `Already listed: ${item.label}` }))]} />
+        {adding && request.kind !== "term" && <Input label={request.kind === "course" ? "Course title" : "Name"}
+          name="entry-name" required maxLength={200} defaultValue={request.proposed_name} />}
+        {adding && request.kind === "course" && <Input label="Course code" name="entry-code" required maxLength={80}
+          pattern="[A-Za-z0-9][A-Za-z0-9\s\-]*" defaultValue={request.proposed_code ?? ""} />}
+        {adding && request.kind === "term" && <>
+          <Select label="Season" name="season" defaultValue={seasons.find(({ value }) => value.toLowerCase() === term?.[1].toLowerCase())?.value ?? "Fall"} options={seasons} />
+          <Input label="Year" name="year" type="number" required min={2000} max={2100} defaultValue={term?.[2] ?? ""} />
+        </>}
       </>}
     </MutationForm>
   </Drawer>;
 }
 
 function ReportsQueue() {
+  const router = useRouter();
   const { profile } = useStaffSession();
   const admin = hasStaffAccess(profile, "admin");
   const [programme, setProgramme] = useState("");
@@ -205,7 +235,7 @@ function ReportsQueue() {
     <LoadFeedback {...reports} also={[programmes]} />
     {reports.data && <>
       <StaffList name="Reported resources" items={reports.data.items} rowKey={(item) => item.resource_id}
-        empty="No reported resources need review." columns={[
+        onOpen={(item) => router.push(`/review/${item.resource_id}`)} empty="No reported resources need review." columns={[
           { label: "Resource", cell: (item) => <><Link href={`/review/${item.resource_id}`}>{item.title}</Link>
             <br /><span className={surface.muted}><span className={surface.mono}>{item.course_code}</span> · {item.course_title}</span></> },
           { label: "Programme", cell: (item) => <span title={item.programme_names.join(", ")}>

@@ -6689,8 +6689,12 @@ paths:
       tags:
         - catalogue
       summary: reviewCatalogueRequest
-      description: "CAT5 ADM2 ADM4.  Guard: Reviewer. Student requirements plus administrator role or a current scoped
-        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "CAT5 ADM2 ADM4. Approval needs exactly one of resolved_id (an entry that already exists) or new_entry (add
+        it now). new_entry takes name and code for a course, name for an instructor or type, and season and year for a
+        term. The entry is linked to the programme, or its school for an instructor, and saved with the decision. 409
+        conflict means that course code, term or type already exists. Reason is required for a rejection only. Guard:
+        Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope
+        is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:
@@ -6720,9 +6724,32 @@ paths:
                 resolved_id:
                   type: string
                   format: uuid
+                new_entry:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    code:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                      pattern: ^[A-Za-z0-9][A-Za-z0-9\s-]*$
+                    season:
+                      type: string
+                      enum:
+                        - Spring
+                        - Summer
+                        - Fall
+                        - Winter
+                    year:
+                      type: integer
+                      minimum: 1
+                      maximum: 9999
+                  additionalProperties: false
               required:
                 - decision
-                - reason
               additionalProperties: false
             example:
               decision: pending_admin

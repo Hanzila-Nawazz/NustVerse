@@ -329,8 +329,9 @@ export interface CreateCatalogueRequestInput {
 
 export interface ReviewCatalogueRequestInput {
   decision: CatalogueReviewDecision;
-  reason: string;
+  reason?: string;
   resolved_id?: string;
+  new_entry?: { name?: string; code?: string; season?: Term['season']; year?: number };
 }
 
 

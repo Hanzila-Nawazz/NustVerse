@@ -96,6 +96,10 @@
   animation: nv-library-rise 0.45s var(--ease-out) both;
 }
 
+.openRow {
+  cursor: pointer;
+}
+
 .item + .item {
   border-top: 1px solid var(--card-border);
 }

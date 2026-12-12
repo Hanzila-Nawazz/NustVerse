@@ -5,11 +5,37 @@ import type { OperationInput } from '../validation';
 import type { Campus, School, Programme, Course, CourseDetail, Instructor, Term, ResourceType, CourseOffering, Tag, CatalogueRequest } from '../contracts';
 import { effectivePermissions, reviewsByScope, type Actor } from '../auth';
 import { AppError } from '../errors';
-import { actorTx, listRows, omitNulls } from './context';
+import { actorTx, audit, listRows, omitNulls } from './context';
 const courseFields = 'c.id,c.school_id,s.abbreviation AS school_abbreviation,c.code,c.normalized_code,c.title,c.is_active,c.created_at';
 const programmeFields = 'g.id,g.school_id,s.abbreviation AS school_abbreviation,s.campus_id,g.name,g.duration_years,g.is_active,g.created_at';
 const requestFields = 'q.id,q.resource_id,q.requester_id,p.display_name AS requester_name,q.programme_id,g.name AS programme_name,q.kind,q.proposed_name,q.proposed_code,q.details,q.status,q.resolved_course_id,q.resolved_instructor_id,q.resolved_term_id,q.resolved_resource_type_id,q.reviewed_by,q.reviewed_at,q.review_reason,q.created_at';
 const requestFrom = 'FROM public.catalogue_requests q JOIN public.profiles p ON p.id=q.requester_id JOIN public.programmes g ON g.id=q.programme_id';
+type NewEntry = NonNullable<OperationInput<'reviewCatalogueRequest'>['body']['new_entry']>;
+/** Adds the requested entry, linked to the request's programme or its school, and returns its id. */
+async function addRequestedEntry(tx: PoolClient, actorId: string, request: { kind: string; programme_id: string }, entry: NewEntry, reason: string): Promise<string> {
+  const { name, code, season, year } = entry;
+  const insert = async (table: string, sql: string, values: unknown[]) => {
+    const id = (await tx.query(sql, values)).rows[0].id as string;
+    await audit(tx, actorId, table, id, 'created', reason);
+    return id;
+  };
+  if (request.kind === 'term') {
+    if (!season || !year) throw new AppError(422, 'validation_error');
+    return insert('term', 'INSERT INTO public.terms(season,year) VALUES($1,$2) RETURNING id', [season, year]);
+  }
+  if (!name) throw new AppError(422, 'validation_error');
+  if (request.kind === 'resource_type') return insert('resource_types', 'INSERT INTO public.resource_types(name) VALUES($1) RETURNING id', [name]);
+  const school = (await tx.query('SELECT school_id FROM public.programmes WHERE id=$1 FOR SHARE', [request.programme_id])).rows[0].school_id;
+  if (request.kind === 'instructor') {
+    const id = await insert('instructors', 'INSERT INTO public.instructors(name) VALUES($1) RETURNING id', [name]);
+    await tx.query('INSERT INTO public.instructor_schools(instructor_id,school_id) VALUES($1,$2)', [id, school]);
+    return id;
+  }
+  if (!code) throw new AppError(422, 'validation_error');
+  const id = await insert('courses', 'INSERT INTO public.courses(school_id,code,title) VALUES($1,$2,$3) RETURNING id', [school, code, name]);
+  await tx.query('INSERT INTO public.programme_courses(course_id,programme_id) VALUES($1,$2)', [id, request.programme_id]);
+  return id;
+}
 function active(ctx: RequestContext, include?: boolean) {
   if (include && !ctx.actor?.roles.includes('administrator')) throw new AppError(403, 'forbidden');
   return !include;
@@ -134,6 +160,8 @@ export const operations = {
       const decides = open && actor.roles.includes('administrator') && ['approved','rejected'].includes(b.decision);
       const screens = q.status === 'pending_moderator' && reviewsByScope(actor) && actor.scopes.some(s => s.programme_id === q.programme_id) && ['pending_admin','rejected'].includes(b.decision);
       if (!decides && !screens) throw new AppError(403,'forbidden');
+      let resolvedId = b.resolved_id ?? null;
+      if (b.new_entry) resolvedId = await addRequestedEntry(tx, actor.id, q, b.new_entry, b.reason ?? 'Added from a catalogue request');
       if (b.decision === 'approved') {
         const checks: Record<string,string> = {
           course: `SELECT c.id FROM public.courses c JOIN public.schools s ON s.id=c.school_id JOIN public.campuses a ON a.id=s.campus_id JOIN public.programme_courses pc ON pc.course_id=c.id JOIN public.programmes g ON g.id=pc.programme_id WHERE c.id=$1 AND g.id=$2 AND c.is_active AND s.is_active AND a.is_active AND g.is_active FOR SHARE OF c,s,a,g,pc`,
@@ -141,9 +169,9 @@ export const operations = {
           term: 'SELECT id FROM public.terms WHERE id=$1 AND $2::uuid IS NOT NULL FOR SHARE',
           resource_type: 'SELECT id FROM public.resource_types WHERE id=$1 AND is_active AND $2::uuid IS NOT NULL FOR SHARE',
         };
-        if (!checks[q.kind] || !(await tx.query(checks[q.kind], [b.resolved_id,q.programme_id])).rows.length) throw new AppError(422,'invalid_catalogue_resolution');
+        if (!checks[q.kind] || !(await tx.query(checks[q.kind], [resolvedId,q.programme_id])).rows.length) throw new AppError(422,'invalid_catalogue_resolution');
       }
-      await tx.query('SELECT app_private.review_catalogue_request($1,$2,$3,$4,$5)', [actor.id,input.params.id,b.decision,b.reason,b.resolved_id ?? null]);
+      await tx.query('SELECT app_private.review_catalogue_request($1,$2,$3,$4,$5)', [actor.id,input.params.id,b.decision,b.reason ?? null,resolvedId]);
       return requestById(tx,input.params.id);
     });
   },

@@ -80,6 +80,7 @@
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid #e5eaf1;
   scrollbar-width: thin;
 }
@@ -252,6 +253,10 @@ p.queueNote {
 .table tbody tr {
   transition: background var(--duration-fast) ease;
   animation: nv-staff-row 0.45s var(--ease-out) calc(var(--i, 0) * 30ms) both;
+}
+
+.table tbody .openRow {
+  cursor: pointer;
 }
 
 .table tbody tr:hover {

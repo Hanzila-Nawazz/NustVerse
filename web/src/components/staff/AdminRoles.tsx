@@ -37,7 +37,7 @@ export function AdminRoles() {
     </button> : undefined}>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
-    {list.data && <StaffList name="Roles" items={list.data.items} rowKey={(row) => row.code} empty="No roles found."
+    {list.data && <StaffList name="Roles" items={list.data.items} rowKey={(row) => row.code} empty="No roles found." onOpen={setEditing}
       columns={[
         { label: "Role", width: "14rem", cell: (row) => <div className={roles.name}>
           <button type="button" className={roles.nameButton} onClick={() => setEditing(row)}

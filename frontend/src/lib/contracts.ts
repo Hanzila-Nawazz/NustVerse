@@ -540,8 +540,17 @@ export interface DashboardStats {
   weeks_ago: number;
 }
 
+/** Course, term and instructor chosen for an upload. Omit term_id or instructor_id when not known. */
+export interface OfferingChoice {
+  course_id: string;
+  term_id?: string;
+  instructor_id?: string;
+}
+
 export interface CreateDraftInput {
   offering_id?: string;
+  /** Alternative to offering_id. The matching offering is found or created. */
+  offering?: OfferingChoice;
   resource_type_id?: string;
   title?: string;
   description?: string;
@@ -550,6 +559,8 @@ export interface CreateDraftInput {
 
 export interface UpdateDraftInput {
   offering_id?: string;
+  /** Alternative to offering_id. The matching offering is found or created. */
+  offering?: OfferingChoice;
   resource_type_id?: string;
   title?: string;
   description?: string;

@@ -37,7 +37,7 @@ const unknown = "unknown";
 const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
 type Options = {
   campuses: Campus[]; schools: School[]; terms: Term[];
-  instructors: Instructor[]; types: Option[]; tags: Option[];
+  types: Option[]; tags: Option[];
 };
 
 /** Latest term with an offering for the course, never the unknown term. */
@@ -81,7 +81,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [catalogue, setCatalogue] = useState<Options>();
   const [offerings, setOfferings] = useState<{ course: string; items: Offering[] }>();
-  const [offeringError, setOfferingError] = useState("");
+  const [instructors, setInstructors] = useState<{ school: string; items: Instructor[]; error?: string }>();
   const [quota, setQuota] = useState<Quota>();
   const [loadError, setLoadError] = useState("");
   const [progress, setProgress] = useState("");
@@ -102,11 +102,10 @@ export function ContributeForm({ editId }: { editId?: string }) {
     const signal = controller.signal;
     Promise.all([
       listCatalogue("campuses", {}, signal), listCatalogue("schools", {}, signal),
-      listCatalogue("terms", {}, signal), listCatalogue("instructors", {}, signal),
-      listCatalogue("resource-types", {}, signal), listCatalogue("tags", {}, signal), api.quota(signal),
+      listCatalogue("terms", {}, signal), listCatalogue("resource-types", {}, signal), listCatalogue("tags", {}, signal), api.quota(signal),
       editId ? api.manage(editId, signal) : undefined,
       api.profile(signal).catch(() => undefined),
-    ]).then(async ([campuses, schools, terms, instructors, types, tags, quota, resource, me]) => {
+    ]).then(async ([campuses, schools, terms, types, tags, quota, resource, me]) => {
       if (resource) {
         if (resource.status !== "draft" && resource.status !== "changes_requested") throw new ApiError(409, "invalid_state");
         const offering = resource.offering_id
@@ -131,7 +130,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
         setValues(homeValues(me, schools));
       }
       setProfile(me);
-      setCatalogue({ campuses, schools, terms, instructors, types, tags });
+      setCatalogue({ campuses, schools, terms, types, tags });
       setQuota(quota);
       if (me?.programme_id) {
         listCatalogue("courses", { programme_id: me.programme_id }, signal)
@@ -179,11 +178,21 @@ export function ContributeForm({ editId }: { editId?: string }) {
           upload.current = null;
           return { ...current, term, instructor: people.length === 1 ? people[0] : "" };
         });
-      }).catch((error) => {
-        if (!controller.signal.aborted) setOfferingError(errorMessage(error));
-      });
+      }).catch(() => undefined); // Past offerings only pre-fill the term and instructor.
     return () => controller.abort();
   }, [values.courseCode]);
+
+  useEffect(() => {
+    const school = values.school;
+    if (!school) return;
+    const controller = new AbortController();
+    listCatalogue("instructors", { school_id: school }, controller.signal)
+      .then((items) => { if (!controller.signal.aborted) setInstructors({ school, items }); })
+      .catch((error) => {
+        if (!controller.signal.aborted) setInstructors({ school, items: [], error: errorMessage(error) });
+      });
+    return () => controller.abort();
+  }, [values.school]);
 
   useEffect(() => {
     if (!job || !jobKey) return;
@@ -205,8 +214,22 @@ export function ContributeForm({ editId }: { editId?: string }) {
   }, [job, jobKey, retry]);
 
   const courseOfferings = offerings?.course === values.courseCode ? offerings.items : [];
-  const termOptions = Array.from(new Set(courseOfferings.map((item) => item.term_id ?? unknown)));
-  const instructorOptions = instructorsFor(courseOfferings, values.term);
+  const termOptions = [
+    ...[...(catalogue?.terms ?? [])].sort((a, b) => b.year - a.year ||
+      (seasonOrder[b.season.toLowerCase()] ?? 0) - (seasonOrder[a.season.toLowerCase()] ?? 0))
+      .map((term) => ({ id: term.id, name: termLabel(term.season, term.year) })),
+    { id: unknown, name: "I don't know" },
+  ];
+  // People who taught this course before come first, then everyone else in the school.
+  const taught = new Set(courseOfferings.map((item) => item.instructor_id));
+  const schoolInstructors = instructors?.school === values.school ? instructors : undefined;
+  const people = [...(schoolInstructors?.items ?? [])].sort((a, b) =>
+    Number(taught.has(b.id)) - Number(taught.has(a.id)) || a.name.localeCompare(b.name));
+  for (const item of courseOfferings) {
+    if (item.instructor_id && item.instructor_name && !people.some((person) => person.id === item.instructor_id)
+      && item.instructor_id === values.instructor) people.push({ id: item.instructor_id, name: item.instructor_name });
+  }
+  const instructorOptions = [...people.map(({ id, name }) => ({ id, name })), { id: unknown, name: "Not listed or I don't know" }];
 
   const courseList = useSchoolCourses(values.school, values.courseCode);
   const schoolCourses = courseList.courses.filter((item) => item.school_id === values.school);
@@ -262,10 +285,10 @@ export function ContributeForm({ editId }: { editId?: string }) {
         ...(key === "campus" ? { school: "" } : {}),
         ...(key === "campus" || key === "school" ? { courseCode: "" } : {}),
         ...(key === "campus" || key === "school" || key === "courseCode" ? { term: "" } : {}),
-        ...(["campus", "school", "courseCode", "term"].includes(key) ? { instructor: "" } : {}),
+        ...(["campus", "school", "courseCode"].includes(key) ? { instructor: "" } : {}),
         [key]: value,
       };
-      if (key === "term" && value) {
+      if (key === "term" && value && !next.instructor) {
         const people = instructorsFor(courseOfferings, value);
         if (people.length === 1) next.instructor = people[0];
       }
@@ -273,7 +296,6 @@ export function ContributeForm({ editId }: { editId?: string }) {
     });
     if (["campus", "school", "courseCode"].includes(key)) {
       setOfferings(undefined);
-      setOfferingError("");
     }
     setErrors((current) => ({ ...current, [key]: "" }));
   }
@@ -295,14 +317,12 @@ export function ContributeForm({ editId }: { editId?: string }) {
     const nextErrors: Record<string, string> = {};
     const cleanTitle = title.trim();
     const course = schoolCourses.find((item) => item.id === values.courseCode);
-    const offering = courseOfferings.find((item) =>
-      (item.term_id ?? unknown) === values.term && (item.instructor_id ?? unknown) === values.instructor);
     const type = catalogue.types.find((item) => item.id === values.type);
     if (!values.campus) nextErrors.campus = "Choose a campus.";
     if (!values.school) nextErrors.school = "Choose a school.";
     if (!course) nextErrors.courseCode = "Choose a course.";
     if (!values.term) nextErrors.term = "Choose a term.";
-    if (!offering) nextErrors.instructor = "Choose an available instructor for this course and term.";
+    if (!values.instructor) nextErrors.instructor = "Choose an instructor, or pick Not listed.";
     if (!type) nextErrors.type = "Choose a material type.";
     if (cleanTitle.length < 5 || cleanTitle.length > 120) nextErrors.title = "Use a title between 5 and 120 characters.";
     if (values.notes.trim().length > 10000) nextErrors.notes = "Use up to 10,000 characters.";
@@ -312,13 +332,13 @@ export function ContributeForm({ editId }: { editId?: string }) {
     if (!rights) nextErrors.rights = "Confirm that you hold the sharing rights for this material.";
     setErrors(nextErrors);
     setFailure("");
-    if (Object.keys(nextErrors).length || !offering || !type || !course) {
+    if (Object.keys(nextErrors).length || !type || !course) {
       if (nextErrors.campus || nextErrors.school) setPicking(true);
       const first = Object.keys(nextErrors)[0];
       window.requestAnimationFrame(() => document.getElementById(first === "tags" ? "tags-0" : first)?.focus());
       return;
     }
-    const term = catalogue.terms.find((item) => item.id === offering.term_id);
+    const term = catalogue.terms.find((item) => item.id === values.term);
     let tagIds = tags;
     if (!upload.current && customTags.length) {
       // New tags are created (or matched to existing ones) only when the form is sent.
@@ -337,7 +357,12 @@ export function ContributeForm({ editId }: { editId?: string }) {
       }
     }
     upload.current ??= new ContributionUpload(
-      { title: cleanTitle, description: values.notes.trim(), tag_ids: tagIds, offering_id: offering.id, resource_type_id: type.id },
+      { title: cleanTitle, description: values.notes.trim(), tag_ids: tagIds, resource_type_id: type.id,
+        offering: {
+          course_id: course.id,
+          ...(values.term === unknown ? {} : { term_id: values.term }),
+          ...(values.instructor === unknown ? {} : { instructor_id: values.instructor }),
+        } },
       { content_kind: source === "file" ? "files" : "link", link_url: source === "url" ? url.trim() : undefined, confirm_sharing_rights: rights },
       source === "file" ? files : [],
       { course: `${courseShort(course)} / ${termLabel(term?.season, term?.year)}`, type: type.name,
@@ -400,7 +425,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
           </p>
         ) : null}
         <ul className={`${surface.rows} ${styles.rules}`}>
-          <li><b>Pick the offering.</b> The course, term and instructor the material was used in.</li>
+          <li><b>Pick the course.</b> Add the term and instructor if you know them.</li>
           <li><b>Share only what you may share.</b> No live exam papers or paid material.</li>
           <li><b>Common formats.</b> PDF, DOCX, PPTX, XLSX, JPG, PNG or ZIP, up to {MAX_UPLOAD_FILES} files of {formatBytes(MAX_UPLOAD_BYTES)} each, or a public link.</li>
           <li><b>Review takes a little while.</b> Files are scanned, checked for duplicates and read by a moderator.</li>
@@ -535,16 +560,12 @@ export function ContributeForm({ editId }: { editId?: string }) {
                   </FormField>
                   {courseList.error ? <p className={`${surface.error} ${styles.full}`} role="alert">{courseList.error}</p> : null}
                   {select("type", "Material type", catalogue?.types ?? [], "Choose a material type")}
-                  {select("term", "Term", termOptions.map((id) => {
-                    const term = catalogue?.terms.find((item) => item.id === id);
-                    return { id, name: termLabel(term?.season, term?.year) };
-                  }), values.courseCode && !offerings && !offeringError ? "Loading terms…" : values.courseCode ? "Choose a term" : "Pick a course first")}
-                  {select("instructor", "Instructor", instructorOptions.map((id) => ({
-                    id, name: catalogue?.instructors.find((item) => item.id === id)?.name ?? "Unknown instructor",
-                  })), values.term ? "Choose an instructor" : "Pick a term first")}
-                  {offeringError ? <p className={`${surface.error} ${styles.full}`} role="alert">{offeringError}</p> : null}
-                  {values.courseCode && offerings?.course === values.courseCode && !courseOfferings.length
-                    ? <p className={`${surface.muted} ${styles.full}`}>This course has no offerings yet. Request one below.</p> : null}
+                  {select("term", "Term", termOptions, "Choose a term")}
+                  {select("instructor", "Instructor", values.school ? instructorOptions : [],
+                    !values.school ? "Pick a school first" : schoolInstructors ? "Choose an instructor" : "Loading instructors…")}
+                  {schoolInstructors?.error ? <p className={`${surface.error} ${styles.full}`} role="alert">{schoolInstructors.error}</p> : null}
+                  {values.instructor === unknown
+                    ? <p className={`${surface.muted} ${styles.full}`}>You can still upload. To get the instructor added to the list, send a request at the bottom of this page.</p> : null}
                   <FormField id="title" label="Title" required className={styles.full} error={errors.title}
                     hint={!titleEdited && suggestedTitle ? "Suggested from the course, type and term. Edit it if you like." : undefined}>
                     <input id="title" className={surface.input} placeholder="CS-212 Final exam, Fall 2026" value={title}

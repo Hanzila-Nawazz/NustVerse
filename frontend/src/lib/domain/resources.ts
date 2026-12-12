@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
-import type { ResourceFileView, ResourceRevisionView, ContributionDetail, FileFormat } from '../contracts';
+import type { OfferingChoice, ResourceFileView, ResourceRevisionView, ContributionDetail, FileFormat } from '../contracts';
 import { AppError } from '../errors';
 import { studentSchool } from '../student-email';
 import type { Actor } from '../auth';
 import * as storage from '../minio';
-import { actorTx, listRows, omitNulls } from './context';
+import { actorTx, audit, listRows, omitNulls } from './context';
 
 const summary = 'r.id,r.title,r.status,r.updated_at,r.published_at,c.code AS course_code,c.title AS course_title,t.name AS resource_type_name';
 const summaryFrom = 'FROM public.resources r LEFT JOIN public.course_offerings o ON o.id=r.offering_id LEFT JOIN public.courses c ON c.id=o.course_id LEFT JOIN public.resource_types t ON t.id=r.resource_type_id';
@@ -71,6 +71,30 @@ export async function activeChoices(tx: PoolClient, offeringId?: string | null, 
   if (typeId && !(await tx.query('SELECT id FROM public.resource_types WHERE id=$1 AND is_active FOR SHARE',[typeId])).rows.length) throw new AppError(422,'invalid_catalogue_choice');
 }
 /**
+ * Offering for an uploader's course, term and instructor, created when nobody has used that
+ * combination before. The unique key treats missing values as equal, so it never duplicates.
+ * Callers still run activeChoices and assertUploadSchool, which roll the insert back on refusal.
+ */
+export async function offeringFor(tx: PoolClient, actorId: string, choice: OfferingChoice): Promise<string> {
+  const values = [choice.course_id, choice.term_id ?? null, choice.instructor_id ?? null];
+  const find = async () => (await tx.query<{ id: string }>('SELECT id FROM public.course_offerings WHERE course_id=$1 AND term_id IS NOT DISTINCT FROM $2::uuid AND instructor_id IS NOT DISTINCT FROM $3::uuid', values)).rows[0]?.id;
+  const existing = await find();
+  if (existing) return existing;
+  const created = (await tx.query<{ id: string }>(`INSERT INTO public.course_offerings(course_id,term_id,instructor_id)
+    SELECT c.id,$2::uuid,$3::uuid FROM public.courses c WHERE c.id=$1
+      AND ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM public.terms WHERE id=$2::uuid))
+      AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM public.instructors WHERE id=$3::uuid))
+    ON CONFLICT DO NOTHING RETURNING id`, values)).rows[0]?.id;
+  if (created) {
+    await audit(tx, actorId, 'course_offering', created, 'created', 'Created from a student upload');
+    return created;
+  }
+  // Another upload may have created the same offering in the meantime.
+  const raced = await find();
+  if (!raced) throw new AppError(422, 'invalid_catalogue_choice');
+  return raced;
+}
+/**
  * Upload school lock: a student whose verified email domain maps to a school uploads only
  * for that school or a school approved through a school_change request. A student-pattern address
  * on student.nust.edu.pk is locked by its school suffix. Other central domains (no mapping) and built-in administrators and moderators are not locked.
@@ -118,8 +142,9 @@ export const operations = {
   },
   async createDraft(ctx: RequestContext,input: OperationInput<'createDraft'>) {
     return actorTx(ctx,'Student',false,async(tx,actor)=>{
-      const b=input.body; await activeChoices(tx,b.offering_id,b.resource_type_id); await assertUploadSchool(tx,actor,b.offering_id);
-      const r=(await tx.query('INSERT INTO public.resources(uploader_id,offering_id,resource_type_id,title,description) VALUES($1,$2,$3,$4,$5) RETURNING id',[actor.id,b.offering_id??null,b.resource_type_id??null,b.title??null,b.description??null])).rows[0];
+      const b=input.body,offeringId=b.offering?await offeringFor(tx,actor.id,b.offering):b.offering_id;
+      await activeChoices(tx,offeringId,b.resource_type_id); await assertUploadSchool(tx,actor,offeringId);
+      const r=(await tx.query('INSERT INTO public.resources(uploader_id,offering_id,resource_type_id,title,description) VALUES($1,$2,$3,$4,$5) RETURNING id',[actor.id,offeringId??null,b.resource_type_id??null,b.title??null,b.description??null])).rows[0];
       await replaceTags(tx,r.id,b.tag_ids??[]); return contributionFor(tx,r.id);
     });
   },
@@ -129,8 +154,9 @@ export const operations = {
   async updateDraft(ctx: RequestContext,input: OperationInput<'updateDraft'>) {
     return actorTx(ctx,'Owner',false,async(tx,actor)=>{
       const r=await ownedResource(tx,actor.id,input.params.id);if(!['draft','changes_requested'].includes(r.status))throw new AppError(409,'invalid_state');
-      const b=input.body;await activeChoices(tx,b.offering_id??r.offering_id,b.resource_type_id??r.resource_type_id);await assertUploadSchool(tx,actor,b.offering_id);
-      await tx.query('UPDATE public.resources SET offering_id=$2,resource_type_id=$3,title=$4,description=$5 WHERE id=$1',[r.id,b.offering_id??r.offering_id,b.resource_type_id??r.resource_type_id,b.title??r.title,b.description??r.description]);
+      const b=input.body,offeringId=b.offering?await offeringFor(tx,actor.id,b.offering):b.offering_id;
+      await activeChoices(tx,offeringId??r.offering_id,b.resource_type_id??r.resource_type_id);await assertUploadSchool(tx,actor,offeringId);
+      await tx.query('UPDATE public.resources SET offering_id=$2,resource_type_id=$3,title=$4,description=$5 WHERE id=$1',[r.id,offeringId??r.offering_id,b.resource_type_id??r.resource_type_id,b.title??r.title,b.description??r.description]);
       if(b.tag_ids)await replaceTags(tx,r.id,b.tag_ids);return contributionFor(tx,r.id);
     });
   },

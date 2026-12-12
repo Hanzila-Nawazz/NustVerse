@@ -7,7 +7,7 @@ import { surface } from "@/components/surface/Surface";
 import { FormField as Field } from "./FormField";
 import styles from "./ContributeForm.module.css";
 
-type RequestKind = "course" | "offering" | "instructor";
+type RequestKind = "course" | "instructor";
 
 export function CatalogueRequestForm({ initialName = "" }: { initialName?: string }) {
   const id = useId();
@@ -21,8 +21,8 @@ export function CatalogueRequestForm({ initialName = "" }: { initialName?: strin
     const form = event.currentTarget;
     const data = new FormData(form);
     const body = catalogueProposal(kind, String(data.get("name")), String(data.get("code") ?? ""), String(data.get("details")));
-    if (!body.proposed_name || (kind === "offering" && !String(data.get("details")).trim())) {
-      setError("Enter a name and include the course and term for an offering request.");
+    if (!body.proposed_name) {
+      setError("Enter a name.");
       return;
     }
     setPending(true);
@@ -41,7 +41,7 @@ export function CatalogueRequestForm({ initialName = "" }: { initialName?: strin
 
   return (
     <details className={styles.card}>
-      <summary>Missing a course, offering or instructor? Request it</summary>
+      <summary>Missing a course or instructor? Request it</summary>
       <form onSubmit={submit}>
         <fieldset disabled={pending}>
           <div className={styles.grid}>
@@ -49,7 +49,6 @@ export function CatalogueRequestForm({ initialName = "" }: { initialName?: strin
               <select id={`${id}-kind`} className={surface.select} value={kind}
                 onChange={(event) => { setKind(event.target.value as RequestKind); setSaved(false); }}>
                 <option value="course">Course</option>
-                <option value="offering">Offering</option>
                 <option value="instructor">Instructor</option>
               </select>
             </Field>
@@ -61,10 +60,9 @@ export function CatalogueRequestForm({ initialName = "" }: { initialName?: strin
               <input id={`${id}-code`} className={surface.input} name="code"
                 maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9\s\-]*" />
             </Field> : null}
-            <Field id={`${id}-details`} label={kind === "offering" ? "Course code and term" : "Details"}
-              required={kind === "offering"} className={styles.full}>
+            <Field id={`${id}-details`} label="Details" className={styles.full}>
               <textarea id={`${id}-details`} className={surface.textarea} name="details"
-                required={kind === "offering"} maxLength={kind === "offering" ? 9982 : 10000} />
+                maxLength={10000} />
             </Field>
           </div>
         </fieldset>

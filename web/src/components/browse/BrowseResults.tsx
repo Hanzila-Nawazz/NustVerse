@@ -9,6 +9,7 @@ import { shortCampusName } from "@/lib/campus";
 import type { Page, SearchResult } from "@/lib/api-types";
 import { isSortKey, pageList } from "@/lib/archive";
 import { looksLikeId, resolveSchool } from "@/lib/schoolParam";
+import { useSchoolCourses } from "@/lib/useSchoolCourses";
 import { CatalogueRequestForm } from "@/components/contribute/CatalogueRequestForm";
 import { Card, PageFrame, surface } from "@/components/surface/Surface";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -26,15 +27,14 @@ const searchKeys = {
 const sortNames = { newest: "Newest first", helpful: "Most helpful first", relevance: "Best match first" } as const;
 
 async function browseCatalogue(signal: AbortSignal): Promise<BrowseCatalogue> {
-  const [campuses, schools, programmes, courses, instructors, terms, types] = await Promise.all([
+  const [campuses, schools, programmes, instructors, terms, types] = await Promise.all([
     listCatalogue("campuses", {}, signal), listCatalogue("schools", {}, signal),
-    listCatalogue("programmes", {}, signal), listCatalogue("courses", {}, signal),
-    listCatalogue("instructors", {}, signal), listCatalogue("terms", {}, signal),
-    listCatalogue("resource-types", {}, signal),
+    listCatalogue("programmes", {}, signal), listCatalogue("instructors", {}, signal),
+    listCatalogue("terms", {}, signal), listCatalogue("resource-types", {}, signal),
   ]);
   return {
     campuses: campuses.map(({ id, name }) => ({ id, name: shortCampusName(name) })),
-    schools, programmes, courses, instructors, terms, types,
+    schools, programmes, instructors, terms, types,
   };
 }
 
@@ -73,6 +73,8 @@ export function BrowseResults({ query }: { query: string }) {
     if (home.campus) shown.campus = home.campus;
   }
   const waiting = (useHome && !home) || Boolean(linkedSchool && !catalogue && !filtersError);
+
+  const courseList = useSchoolCourses(shown.school ?? "", shown.course);
 
   const searchParams = new URLSearchParams({ q, sort, page: String(page) });
   for (const [key, apiKey] of Object.entries(searchKeys)) {
@@ -141,7 +143,7 @@ export function BrowseResults({ query }: { query: string }) {
 
   const school = catalogue?.schools.find((item) => item.id === shown.school);
   const campus = catalogue?.campuses.find((item) => item.id === (school?.campus_id ?? shown.campus));
-  const course = catalogue?.courses.find((item) => item.id === shown.course);
+  const course = courseList.courses.find((item) => item.id === shown.course);
   const scope = [course?.code, school?.abbreviation ?? (shown.school === ALL_SCHOOLS || !shown.school ? "All schools" : ""),
     campus?.name, sortNames[sort]].filter(Boolean).join(" · ");
   const heading = count !== undefined ? `${count} ${count === 1 ? "file" : "files"}` : pending ? "Loading files" : "Files";
@@ -152,9 +154,11 @@ export function BrowseResults({ query }: { query: string }) {
         sub="Past papers, lab manuals, notes and slides, filed by course and term." className={styles.searchCard}>
         <BrowseToolbar key={query} q={q} sort={sort} filters={shown} pending={pending} />
         {catalogue ? (
-          <BrowseFilters key={`${query}|${shown.school ?? ""}`} catalogue={catalogue} selected={shown} query={query} pending={pending} />
+          <BrowseFilters key={`${query}|${shown.school ?? ""}`} catalogue={catalogue} courses={courseList.courses}
+            coursesLoading={courseList.loading} selected={shown} query={query} pending={pending} />
         ) : filtersError ? <p className={`${surface.error} ${styles.filterNote}`} role="alert">{filtersError}</p>
           : <Skeleton label="Loading filters…" variant="lines" count={1} className={styles.filterSkeleton} />}
+        {courseList.error ? <p className={`${surface.error} ${styles.filterNote}`} role="alert">{courseList.error}</p> : null}
       </Card>
 
       <Card icon="file" title={<span aria-live="polite">{heading}</span>} sub={scope} index={1} className={styles.results}>

@@ -275,7 +275,8 @@ export type RoleSummary = {
   code: string; name: string; description?: string; is_system: boolean;
   permissions: RolePermission[]; user_count: number; created_at?: string; updated_at?: string;
 };
-export type RoleInput = { name: string; description?: string | null; permissions: RolePermission[]; reason: string };
+export type RoleInput = { name: string; description?: string | null; permissions: RolePermission[]; reason: string;
+  expected?: { name: string; description: string | null; permissions: RolePermission[] } };
 export type ModuleAccess = { view: boolean; edit: boolean; remove: boolean };
 /** GET /me/permissions: effective access per module, plus the built-in staff roles. */
 export type MyPermissions = {

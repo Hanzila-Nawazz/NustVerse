@@ -5,7 +5,7 @@ import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import { createHash } from 'node:crypto';
 import { AppError } from '../errors';
-import { actorTx,listRows,omitNulls,audit,auditFields } from './context';
+import { actorTx,assertUnchanged,listRows,omitNulls,audit,auditFields } from './context';
 import { queue } from './moderation';
 import { purgeObjects,activeChoices } from './resources';
 const catalogue = {
@@ -25,8 +25,10 @@ async function writeCatalogue(ctx: RequestContext,kind: keyof typeof catalogue,b
     let row;
     if(id){
       if(!fields.length)throw new AppError(422,'validation_error');
+      const current=(await tx.query(`SELECT * FROM public.${cfg.table} WHERE id=$1`,[id])).rows[0];
+      if(!current)throw new AppError(404,'not_found');
+      assertUnchanged(body.expected as Record<string,unknown>|undefined,current);
       row=(await tx.query(`UPDATE public.${cfg.table} SET ${fields.map((k,i)=>`${k}=$${i+2}`).join(',')} WHERE id=$1 RETURNING *`,[id,...values])).rows[0];
-      if(!row)throw new AppError(404,'not_found');
     }else{
       row=(await tx.query(`INSERT INTO public.${cfg.table}(${fields.join(',')}) VALUES(${fields.map((_,i)=>`$${i+1}`).join(',')}) RETURNING *`,values)).rows[0];
       if(kind==='Instructor'){
@@ -71,7 +73,10 @@ async function lockedRole(tx: PoolClient,code: string){
   const row=(await tx.query('SELECT is_system FROM public.roles WHERE code=$1 FOR UPDATE',[code])).rows[0];
   if(!row)throw new AppError(404,'not_found');if(row.is_system)throw new AppError(409,'role_locked');
 }
-async function setPermissions(tx: PoolClient,code: string,permissions: {module:string;can_view:boolean;can_edit:boolean;can_remove:boolean}[]){
+type Grant={module:string;can_view:boolean;can_edit:boolean;can_remove:boolean};
+/** One comparable line per area that allows something, in a fixed order. */
+const grants=(permissions: Grant[])=>permissions.filter(p=>p.can_view||p.can_edit||p.can_remove).map(p=>[p.module,p.can_view,p.can_edit,p.can_remove].join(':')).sort();
+async function setPermissions(tx: PoolClient,code: string,permissions: Grant[]){
   await tx.query('DELETE FROM public.role_permissions WHERE role_code=$1',[code]);
   await tx.query(`INSERT INTO public.role_permissions(role_code,module,can_view,can_edit,can_remove)
     SELECT $1,x.module,x.can_view,x.can_edit,x.can_remove FROM jsonb_to_recordset($2::jsonb) AS x(module text,can_view boolean,can_edit boolean,can_remove boolean)
@@ -102,15 +107,22 @@ export const operations = {
     )).rows)}));
   },
   async patchSetting(ctx: RequestContext,input: OperationInput<'patchSetting'>) {
-    const result = await actorTx(ctx,'Admin',false,async (tx,actor) => omitNulls((await tx.query(
-      `SELECT ${settingFields} FROM app_private.patch_app_setting($1,$2,$3::jsonb,$4)`,
-      [actor.id,input.params.key,JSON.stringify(input.body.value),input.body.reason],
-    )).rows[0]));
+    const { expected, value, reason } = input.body;
+    const result = await actorTx(ctx,'Admin',false,async (tx,actor) => {
+      const current = expected && (await tx.query('SELECT value FROM public.app_settings WHERE key=$1',[input.params.key])).rows[0];
+      if (current) assertUnchanged(expected,current);
+      return omitNulls((await tx.query(
+        `SELECT ${settingFields} FROM app_private.patch_app_setting($1,$2,$3::jsonb,$4)`,
+        [actor.id,input.params.key,JSON.stringify(value),reason],
+      )).rows[0]);
+    });
     if (ctx.deps.settings) await invalidateSettings();
     return result;
   },
   async updateTerm(ctx: RequestContext,input: OperationInput<'updateTerm'>) {
     return actorTx(ctx,'Admin',false,async (tx,actor) => {
+      const current = input.body.expected && (await tx.query('SELECT season,year FROM public.terms WHERE id=$1',[input.params.id])).rows[0];
+      if (current) assertUnchanged(input.body.expected,current);
       const { rows } = await tx.query(`UPDATE public.terms SET season=coalesce($2,season),year=coalesce($3,year)
         WHERE id=$1 RETURNING id,season,year,created_at`, [input.params.id,input.body.season ?? null,input.body.year ?? null]);
       if (!rows.length) throw new AppError(404,'not_found');
@@ -122,6 +134,8 @@ export const operations = {
     return actorTx(ctx,'Admin',false,async (tx,actor) => {
       const id = input.params.id, body = input.body;
       await tx.query('SELECT id FROM public.resources WHERE offering_id=$1 ORDER BY id FOR UPDATE',[id]);
+      const current = body.expected && (await tx.query('SELECT term_id,instructor_id FROM public.course_offerings WHERE id=$1',[id])).rows[0];
+      if (current) assertUnchanged(body.expected,current);
       const { rowCount } = await tx.query(`UPDATE public.course_offerings SET
         term_id=CASE WHEN $2 THEN $3 ELSE term_id END,
         instructor_id=CASE WHEN $4 THEN $5 ELSE instructor_id END WHERE id=$1`,
@@ -185,6 +199,11 @@ export const operations = {
     // Scopes belong to the built-in moderator role, or else to a held custom role with review access.
     const holder=(await tx.query(`SELECT r.role_code FROM public.user_roles r WHERE r.user_id=$1 AND (r.role_code='moderator' OR EXISTS(SELECT 1 FROM public.roles c JOIN public.role_permissions p ON p.role_code=c.code WHERE c.code=r.role_code AND NOT c.is_system AND p.module='review' AND (p.can_view OR p.can_edit))) ORDER BY r.role_code<>'moderator',r.role_code LIMIT 1`,[input.params.id])).rows[0];
     if(!holder)throw new AppError(409,'invalid_state');
+    if(input.body.expected){
+      const list=(scopes: {programme_id:string;admission_year:number}[])=>scopes.map(s=>`${s.programme_id}:${s.admission_year}`).sort();
+      const current=(await tx.query('SELECT programme_id,admission_year FROM public.moderator_scopes WHERE user_id=$1',[input.params.id])).rows;
+      assertUnchanged({scopes:list(input.body.expected.scopes)},{scopes:list(current)});
+    }
     const scopes=input.body.scopes,ids=[...new Set(scopes.map(s=>s.programme_id))];
     if((await tx.query('SELECT id FROM public.programmes WHERE id=ANY($1::uuid[]) AND is_active FOR SHARE',[ids])).rows.length!==ids.length)throw new AppError(422,'invalid_catalogue_choice');
     await tx.query('DELETE FROM public.moderator_scopes WHERE user_id=$1',[input.params.id]);
@@ -231,6 +250,10 @@ export const operations = {
   async updateRole(ctx: RequestContext,input: OperationInput<'updateRole'>){
     const {row,holders}=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
       const b=input.body;const code=input.params.code;await lockedRole(tx,code);
+      if(b.expected){
+        const {name,description,permissions}=await roleRow(tx,code) as {name:string;description?:string;permissions:Grant[]};
+        assertUnchanged({...b.expected,...(b.expected.permissions&&{permissions:grants(b.expected.permissions)})},{name,description,permissions:grants(permissions)});
+      }
       if(b.name!==undefined||b.description!==undefined)await tx.query(`UPDATE public.roles SET name=coalesce($2,name),description=CASE WHEN $4 THEN coalesce($3,'') ELSE description END WHERE code=$1`,[code,b.name??null,b.description??null,b.description!==undefined]);
       if(b.permissions)await setPermissions(tx,code,b.permissions);
       await audit(tx,actor.id,'role',roleAuditId(code),'updated',b.reason,{role_code:code});

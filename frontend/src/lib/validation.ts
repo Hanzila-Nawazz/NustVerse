@@ -216,7 +216,9 @@ const upperCode = text(60).regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/);
 const durationYears = z.number().int().min(1).max(32767);
 const named = {name:text(200)};
 const description = text(10000);
-const patch = <T extends z.ZodRawShape>(shape:T) => z.strictObject({...shape,...reason}).refine(v=>Object.keys(v).some(k=>k!=='reason'), 'At least one change required');
+// The values the administrator saw when they opened the entry. A save is refused when any of them has changed since.
+const seen = z.record(z.string().max(60), z.union([z.string(),z.number(),z.boolean(),z.null()])).optional();
+const patch = <T extends z.ZodRawShape>(shape:T) => z.strictObject({...shape,expected:seen,...reason}).refine(v=>Object.keys(v).some(k=>k!=='reason'&&k!=='expected'), 'At least one change required');
 export const createAdminCampusSchema = op(campusSchema,201,empty,z.strictObject({code:upperCode,...named,city:text(200),location:text(500).optional(),...reason}));
 export const updateAdminCampusSchema = op(campusSchema,200,empty,patch({name:named.name.optional(),city:text(200).optional(),location:text(500).nullable().optional(),is_active:z.boolean().optional()}),idParams);
 export const createAdminSchoolSchema = op(schoolSchema,201,empty,z.strictObject({campus_id:uuid,...named,abbreviation:upperCode,...reason}));
@@ -244,12 +246,12 @@ const settingSchema = z.object({
   allowed_values: z.array(z.string()).optional(), description: z.string(), updated_by: uuid.optional(), updated_at: timestamp,
 });
 export const listSettingsSchema = op(z.object({items: z.array(settingSchema)}));
-export const patchSettingSchema = op(settingSchema,200,empty,z.strictObject({value:settingValue,...reason}),z.strictObject({key:settingKey}));
+export const patchSettingSchema = op(settingSchema,200,empty,z.strictObject({value:settingValue,expected:z.strictObject({value:settingValue}).optional(),...reason}),z.strictObject({key:settingKey}));
 export const updateTermSchema = op(termSchema,200,empty,z.strictObject({
-  season:season.optional(),year:z.number().int().min(1).max(9999).optional(),...reason,
+  season:season.optional(),year:z.number().int().min(1).max(9999).optional(),expected:seen,...reason,
 }).refine(b => b.season !== undefined || b.year !== undefined),idParams);
 export const updateOfferingSchema = op(offeringSchema,200,empty,z.strictObject({
-  term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),...reason,
+  term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),expected:seen,...reason,
 }).refine(b => b.term_id !== undefined || b.instructor_id !== undefined),idParams);
 export const createTermSchema = op(termSchema,201,empty,z.strictObject({season,year:z.number().int().min(1).max(9999),...reason}));
 export const createOfferingSchema = op(offeringSchema,201,empty,z.strictObject({course_id:uuid,term_id:uuid.nullable().optional(),instructor_id:uuid.nullable().optional(),...reason}));
@@ -276,10 +278,10 @@ const moduleFlags = z.object({view:z.boolean(),edit:z.boolean(),remove:z.boolean
 export const getMyPermissionsSchema = op(z.object({is_admin:z.boolean(),is_moderator:z.boolean(),has_custom_role:z.boolean(),modules:z.object({browse:moduleFlags,upload:moduleFlags,review:moduleFlags,catalogue:moduleFlags,users:moduleFlags,settings:moduleFlags})}) satisfies z.ZodType<DTO.MyPermissions>);
 export const listRolesSchema = op(z.object({items:z.array(roleSummarySchema)}));
 export const createRoleSchema = op(roleSummarySchema,201,empty,z.strictObject({name:roleName,description:z.string().trim().max(300).optional(),permissions:rolePermissions,...reason}) satisfies z.ZodType<DTO.CreateRoleInput>);
-export const updateRoleSchema = op(roleSummarySchema,200,empty,z.strictObject({name:roleName.optional(),description:z.string().trim().max(300).nullable().optional(),permissions:rolePermissions.optional(),...reason}).refine(v=>v.name!==undefined||v.description!==undefined||v.permissions!==undefined,{message:'Nothing to update'}) satisfies z.ZodType<DTO.UpdateRoleInput>,roleParams);
+export const updateRoleSchema = op(roleSummarySchema,200,empty,z.strictObject({name:roleName.optional(),description:z.string().trim().max(300).nullable().optional(),permissions:rolePermissions.optional(),expected:z.strictObject({name:z.string(),description:z.string().nullable(),permissions:rolePermissions}).partial().optional(),...reason}).refine(v=>v.name!==undefined||v.description!==undefined||v.permissions!==undefined,{message:'Nothing to update'}) satisfies z.ZodType<DTO.UpdateRoleInput>,roleParams);
 export const deleteRoleSchema = op(noBody,204,empty,reasonBody,roleParams);
 export const roleUsersSchema = op(listSchema(adminUserSchema),200,pageQuery,noBody,roleParams);
-export const replaceScopesSchema = op(adminUserSchema,200,empty,z.strictObject({scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100).refine(v=>new Set(v.map(s=>s.programme_id+':'+s.admission_year)).size===v.length),...reason}),idParams);
+export const replaceScopesSchema = op(adminUserSchema,200,empty,z.strictObject({expected:z.strictObject({scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100)}).optional(),scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100).refine(v=>new Set(v.map(s=>s.programme_id+':'+s.admission_year)).size===v.length),...reason}),idParams);
 export const suspendUserSchema = op(adminUserSchema,200,empty,reasonBody,idParams);
 export const unsuspendUserSchema = suspendUserSchema;
 export const adminSupportSchema = op(listSchema(supportRequestSchema.extend({requester_name:z.string(),requester_email:z.email(),reviewer_name:optText})),200,z.strictObject({...page,status:supportRequestSchema.shape.status.optional(),category:supportRequestSchema.shape.category.optional()}));

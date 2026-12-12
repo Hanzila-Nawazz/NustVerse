@@ -68,14 +68,15 @@ export function AdminUsers() {
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {selected && <UserEditor row={selected} roleOptions={roleOptions} reviewCodes={reviewCodes} onClose={() => setSelected(undefined)} onChange={(message) => {
+    {selected && <UserEditor row={selected} roleOptions={roleOptions} reviewCodes={reviewCodes} onClose={() => setSelected(undefined)} onStale={list.reload} onChange={(message) => {
       setNotice(message); list.reload();
     }} />}
   </StaffCard>;
 }
 
-function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
+function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange, onStale }: {
   row: StaffUser; roleOptions: { value: string; label: string }[]; reviewCodes: Set<string>; onClose: () => void; onChange: (message: string) => void;
+  onStale: () => void;
 }) {
   const [user, setUser] = useState(row);
   const [notice, setNotice] = useState("");
@@ -148,27 +149,28 @@ function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
     </details>}
     {reviewer && canEdit && <details className={css.panel}><summary>Review scopes</summary>
       <LoadFeedback {...programmes} />
-      {programmes.data && <ScopeEditor user={user} programmes={programmes.data}
+      {programmes.data && <ScopeEditor user={user} programmes={programmes.data} onStale={onStale}
         onSave={(updated) => { setUser(updated); finish("Review scopes saved."); }} />}
     </details>}
   </Drawer>;
 }
 
-function ScopeEditor({ user, programmes, onSave }: {
-  user: StaffUser; programmes: { label: string; value: string }[]; onSave: (user: StaffUser) => void;
+function ScopeEditor({ user, programmes, onSave, onStale }: {
+  user: StaffUser; programmes: { label: string; value: string }[]; onSave: (user: StaffUser) => void; onStale: () => void;
 }) {
   const [scopes, setScopes] = useState(() => (user.moderator_scopes ?? []).map((scope, index) => ({
     id: index, programme: scope.programme_id, year: String(scope.admission_year),
   })));
   const [nextId, setNextId] = useState(scopes.length);
-  return <MutationForm action="Save scopes" confirm onSuccess={() => undefined}
+  return <MutationForm action="Save scopes" confirm onSuccess={() => undefined} onStale={onStale}
     submit={async (_, reason) => {
       const values: ScopeInput[] = scopes.map((scope) => ({ programme_id: scope.programme, admission_year: Number(scope.year) }));
       if (values.some((scope) => !scope.programme_id)) throw new FormError("Choose a programme for each scope.");
       if (new Set(values.map((scope) => `${scope.programme_id}:${scope.admission_year}`)).size !== values.length) {
         throw new FormError("Each programme and admission year must be unique.");
       }
-      onSave(await staffApi.scopes(user.id, values, reason));
+      onSave(await staffApi.scopes(user.id, values,
+        (user.moderator_scopes ?? []).map(({ programme_id, admission_year }) => ({ programme_id, admission_year })), reason));
     }}>
     {scopes.map((scope, index) => <fieldset key={scope.id} className={css.panel}>
       <legend>Scope {index + 1}</legend>

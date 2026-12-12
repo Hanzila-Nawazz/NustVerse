@@ -7,6 +7,7 @@ import type { RolePermission, RoleSummary } from "@/lib/api-types";
 import {
   countPermissions, grantedPermissions, permissionActions, permissionGrid, roleModules, setAllPermissions,
 } from "@/lib/roles";
+import { ApiError } from "@/lib/api";
 import { staffApi, staffError, type StaffUser } from "@/lib/staffApi";
 import { usePermissions } from "@/lib/staffSession";
 import {
@@ -59,7 +60,7 @@ export function AdminRoles() {
             onClick={() => setDeleting(row)}><AdminIcon name="trash" size={16} /></button>
         </div> }] : []),
       ]} />}
-    {editing && <RoleEditor role={editing === "new" ? undefined : editing} readOnly={!manage} onClose={() => setEditing(undefined)}
+    {editing && <RoleEditor role={editing === "new" ? undefined : editing} readOnly={!manage} onClose={() => setEditing(undefined)} onStale={list.reload}
       onSaved={(role, created) => { setEditing(undefined); done(`${created ? "Created" : "Saved"} ${role.name}.`); }} />}
     {deleting && <Drawer title={`Delete ${deleting.name}`} onClose={() => setDeleting(undefined)}>
       {deleting.user_count > 0 && <p className={surface.muted}>
@@ -72,8 +73,8 @@ export function AdminRoles() {
   </StaffCard>;
 }
 
-function RoleEditor({ role, readOnly, onClose, onSaved }: {
-  role?: RoleSummary; readOnly?: boolean; onClose: () => void; onSaved: (role: RoleSummary, created: boolean) => void;
+function RoleEditor({ role, readOnly, onClose, onSaved, onStale }: {
+  role?: RoleSummary; readOnly?: boolean; onClose: () => void; onStale: () => void; onSaved: (role: RoleSummary, created: boolean) => void;
 }) {
   const locked = !!role?.is_system || !!readOnly;
   const [grid, setGrid] = useState<RolePermission[]>(() => permissionGrid(role?.permissions));
@@ -100,9 +101,11 @@ function RoleEditor({ role, readOnly, onClose, onSaved }: {
       try {
         const saved = await staffApi.saveRole({
           name, description: description || (role ? null : undefined), permissions: grantedPermissions(grid), reason,
+          ...(role && { expected: { name: role.name, description: role.description ?? null, permissions: grantedPermissions(permissionGrid(role.permissions)) } }),
         }, role?.code);
         onSaved(saved, !role);
       } catch (error) {
+        if (error instanceof ApiError && error.code === "stale_edit") onStale();
         setFailure(staffError(error));
       } finally {
         setPending(false);

@@ -10,6 +10,7 @@ import { operations as interactions } from '@/lib/domain/interactions';
 import { operations as moderation } from '@/lib/domain/moderation';
 import { operations as search } from '@/lib/domain/search';
 import { operations as notifications } from '@/lib/domain/notifications';
+import { operations as catalogue } from '../src/lib/domain/catalogue';
 import { operations as admin } from '@/lib/domain/admin';
 import type { RequestContext } from '@/lib/http';
 import { env,id,otherId,context,makeDeps } from './helpers';
@@ -17,7 +18,7 @@ import * as storage from '@/lib/minio';
 const adminId='33333333-3333-4333-8333-333333333333';
 const fourth='44444444-4444-4444-8444-444444444444',fifth='55555555-5555-4555-8555-555555555555';
 const enabled=process.env.LOCAL_INTEGRATION==='true';
-const all={...resources,...interactions,...moderation,...search,...notifications,...admin} as unknown as Record<string,(ctx:RequestContext,input:unknown)=>Promise<unknown>>;
+const all={...resources,...interactions,...moderation,...search,...notifications,...admin,...catalogue} as unknown as Record<string,(ctx:RequestContext,input:unknown)=>Promise<unknown>>;
 const reason='Synthetic integration review';
 type Raw={params?:Record<string,string>;body?:unknown;query?:Record<string,string|undefined>};
 describe.skipIf(!enabled)('remaining API against all migrations in disposable PostgreSQL',()=>{
@@ -222,6 +223,60 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     const term=await call('createTerm',{body:{season:'Winter',year:2027,reason}},adminId);
     const source=await call('createOffering',{body:{course_id:course.id,reason}},adminId),target=await call('createOffering',{body:{course_id:course.id,term_id:term.id,instructor_id:instructor.id,reason}},adminId);
     await call('mergeOfferings',{body:{source_offering_id:source.id,target_offering_id:target.id,reason}},adminId);
+  });
+  it('refuses the second of two saves made from the same opened entry',async()=>{
+    const row=async(list:OperationId,find:string)=>{const {items}=await call(list,{query:{per_page:'100',...(!['adminDomains','listTerms'].includes(list)&&{include_inactive:'true'})}},adminId) as {items:Record<string,unknown>[]};const found=items.find(i=>i.id===find);if(!found)throw new Error(`${list} misses ${find}`);return found;};
+    const campus=await call('createAdminCampus',{body:{code:'STALE',name:'Stale campus',city:'Test',reason}},adminId);
+    const school=await call('createAdminSchool',{body:{campus_id:campus.id,name:'Stale school',abbreviation:'STALE',reason}},adminId);
+    const programme=await call('createAdminProgramme',{body:{school_id:school.id,name:'Stale degree',duration_years:4,reason}},adminId);
+    const course=await call('createAdminCourse',{body:{school_id:school.id,code:'STALE-101',title:'Stale course',reason}},adminId);
+    const instructor=await call('createAdminInstructor',{body:{name:'Stale teacher',school_ids:[school.id],reason}},adminId);
+    const type=await call('createAdminResourceType',{body:{name:'Stale type',reason}},adminId);
+    const tag=await call('createAdminTag',{body:{name:'stale tag',reason}},adminId);
+    const domain=await call('createAdminAllowedDomain',{body:{domain:'stale.example.test',school_id:school.id,reason}},adminId);
+    const term=await call('createTerm',{body:{season:'Winter',year:2039,reason}},adminId);
+    const offering=await call('createOffering',{body:{course_id:course.id,reason}},adminId);
+    // Same lists and fields as the admin screens: what they show must match what the save compares.
+    const cases:[OperationId,OperationId,Record<string,unknown>,string[],Record<string,unknown>,Record<string,unknown>][]=[
+      ['listCampuses','updateAdminCampus',campus,['name','city','location'],{city:'First'},{location:'Second'}],
+      ['listSchools','updateAdminSchool',school,['name','abbreviation'],{name:'First school'},{abbreviation:'SECOND'}],
+      ['listProgrammes','updateAdminProgramme',programme,['name','duration_years'],{duration_years:5},{name:'Second degree'}],
+      ['listCourses','updateAdminCourse',course,['code','title'],{title:'First title'},{code:'STALE-102'}],
+      ['listInstructors','updateAdminInstructor',instructor,['name','description'],{name:'First teacher'},{description:'Second'}],
+      ['listResourceTypes','updateAdminResourceType',type,['name','description'],{name:'First type'},{description:'Second'}],
+      ['listTags','updateAdminTag',tag,['name'],{name:'first tag'},{name:'second tag'}],
+      ['listTags','updateAdminTag',tag,['is_active'],{is_active:false},{is_active:false}],
+      ['adminDomains','updateAdminAllowedDomain',domain,['school_id'],{clear_school:true},{school_id:id}],
+      ['listTerms','updateTerm',term,['season','year'],{year:2040},{season:'Fall'}],
+      ['listOfferings','updateOffering',offering,['term_id','instructor_id'],{term_id:term.id},{instructor_id:instructor.id}],
+    ];
+    for(const [list,update,entry,fields,first,second] of cases){
+      const params={id:entry.id as string},shown=await row(list,params.id);
+      const expected=Object.fromEntries(fields.map(field=>[field,shown[field]??null]));
+      const race=await Promise.allSettled([first,second].map(change=>call(update,{params,body:{...change,expected,reason}},adminId)));
+      expect(race.filter(r=>r.status==='fulfilled'),update).toHaveLength(1);
+      expect(race.find(r=>r.status==='rejected'),update).toMatchObject({reason:{status:409,code:'stale_edit'}});
+      // Opening it again shows the other save, and that version can be edited.
+      const latest=await row(list,params.id);
+      await call(update,{params,body:{...(list==='adminDomains'?{is_active:false}:first),expected:Object.fromEntries(fields.map(field=>[field,latest[field]??null])),reason}},adminId);
+    }
+    await expect(call('updateAdminCourse',{params:{id:course.id as string},body:{title:'X',expected:{unknown:1},reason}},adminId)).rejects.toMatchObject({status:422});
+
+    const grant=(module:string,can_edit=false)=>({module,can_view:true,can_edit,can_remove:false});
+    const role=await call('createRole',{body:{name:'Stale role',permissions:[grant('review'),grant('browse')],reason}},adminId);
+    const opened={name:'Stale role',description:null,permissions:[grant('browse'),grant('review')]};
+    await call('updateRole',{params:{code:role.code as string},body:{permissions:[grant('review',true)],expected:opened,reason}},adminId);
+    await expect(call('updateRole',{params:{code:role.code as string},body:{name:'Other name',expected:opened,reason}},adminId)).rejects.toMatchObject({status:409,code:'stale_edit'});
+
+    const limit=async()=>((await call('listSettings',{},adminId)).items as {key:string;value:unknown}[]).find(s=>s.key==='search.helpful_cap')!.value as number;
+    const value=await limit(),params={key:'search.helpful_cap'};
+    await call('patchSetting',{params,body:{value:value+1,expected:{value},reason}},adminId);
+    await expect(call('patchSetting',{params,body:{value:value+2,expected:{value},reason}},adminId)).rejects.toMatchObject({status:409,code:'stale_edit'});
+    expect(await limit()).toBe(value+1);await call('patchSetting',{params,body:{value,reason}},adminId);
+
+    const before=(await getPool().query('SELECT programme_id,admission_year FROM public.moderator_scopes WHERE user_id=$1',[otherId])).rows;
+    await expect(call('replaceScopes',{params:{id:otherId},body:{scopes:[],expected:{scopes:[]},reason}},adminId)).rejects.toMatchObject({status:409,code:'stale_edit'});
+    await call('replaceScopes',{params:{id:otherId},body:{scopes:before,expected:{scopes:before},reason}},adminId);
   });
   it('protects the last active administrator, replaces scopes, handles suspension and support with audits',async()=>{
     await expect(call('suspendUser',{params:{id:adminId},body:{reason}},adminId)).rejects.toMatchObject({code:'last_active_administrator'});

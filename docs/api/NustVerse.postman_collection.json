@@ -4400,7 +4400,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"city\": \"Synthetic city\",\n  \"location\": \"Synthetic example\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"city\": \"Synthetic city\",\n  \"location\": \"Synthetic example\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4495,7 +4495,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"abbreviation\": \"TEST\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"abbreviation\": \"TEST\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4590,7 +4590,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"duration_years\": 4,\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"duration_years\": 4,\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4685,7 +4685,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"TEST101\",\n  \"title\": \"Synthetic calculus notes\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"code\": \"TEST101\",\n  \"title\": \"Synthetic calculus notes\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4780,7 +4780,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"description\": \"Synthetic example\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"description\": \"Synthetic example\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4875,7 +4875,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"description\": \"Synthetic example\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"description\": \"Synthetic example\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5065,7 +5065,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"is_active\": true,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"name\": \"Synthetic catalogue entry\",\n  \"is_active\": true,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5197,7 +5197,7 @@
                 }
               }
             },
-            "description": "ADM4. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM4. Send expected with the value you opened to be refused with 409 stale_edit when someone changed it since. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": [
@@ -5244,7 +5244,7 @@
                     }
                   }
                 },
-                "description": "ADM4. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+                "description": "ADM4. Send expected with the value you opened to be refused with 409 stale_edit when someone changed it since. Send a typed JSON value and a nonblank reason. The response is the current setting. Unknown keys return 404; invalid values return 422. Value changes are audited. Read the registry for each key’s current bounds and allowed values. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
               },
               "status": "OK",
               "code": 200,
@@ -5294,7 +5294,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"season\": \"Spring\",\n  \"year\": 2026,\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"season\": \"Spring\",\n  \"year\": 2026,\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5342,7 +5342,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"term_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"instructor_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"term_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"instructor_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"expected\": {},\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6079,7 +6079,7 @@
                 }
               }
             },
-            "description": "AUTH5 ADM2 ADM4. Changes name, description or the full permission set. The code never changes. System roles return 409 role_locked. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH5 ADM2 ADM4. Send expected with the values you opened to be refused with 409 stale_edit when someone changed them since. Changes name, description or the full permission set. The code never changes. System roles return 409 role_locked. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -6215,7 +6215,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"scopes\": [],\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "raw": "{\n  \"expected\": {\n    \"scopes\": []\n  },\n  \"scopes\": [],\n  \"reason\": \"Synthetic example for local development\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

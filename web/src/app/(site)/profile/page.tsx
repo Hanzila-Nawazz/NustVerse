@@ -20,7 +20,6 @@ export default async function ProfilePage({ searchParams }: {
   return (
     <>
       <PageHeader
-        width="medium"
         eyebrow="Profile"
         title="Your academic profile."
         lead="Keep your details current so uploads and bookmarks stay attached to the right batch."

@@ -11,6 +11,7 @@ import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { StatusTracker } from "@/components/contribute/StatusTracker";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./ProfileTabs.module.css";
 
 const tabs = [
@@ -192,7 +193,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="library-title">
+    <section className={`${styles.section} reveal`} aria-labelledby="library-title" style={{ ["--i" as string]: 3 }}>
       <div className={styles.head}>
         <div><p className={styles.eyebrow}>Your library</p><h2 id="library-title">Saved and submitted</h2></div>
         <p className={styles.headNote}>Bookmarks and uploads are attached to your verified NUST account.</p>
@@ -211,7 +212,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
       {tabs.map(({ id }) => (
         <div key={id} id={`profile-panel-${id}`} role="tabpanel" aria-labelledby={`profile-tab-${id}`}
           hidden={tab !== id} tabIndex={0} className={styles.panel}>
-          {tab === id && loading ? <p className={styles.empty} role="status">Loading…</p> : null}
+          {tab === id && loading ? <Skeleton label="Loading…" variant="list" count={3} /> : null}
           {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
           {tab === id && id === "notifications" ? <NotificationSettings /> : null}
           {results?.tab === id && !loading ? (

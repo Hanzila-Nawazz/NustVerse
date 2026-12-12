@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import type { Bookmark, Notification, Page, Upload } from "@/lib/api-types";
+import type { Bookmark, CatalogueRequest, CourseFollow, Notification, Page, Upload } from "@/lib/api-types";
 import { formatDate, statusLabels } from "@/lib/archive";
+import { notificationsChanged } from "@/lib/notifications";
+import { NotificationSettings } from "./NotificationSettings";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { StatusTracker } from "@/components/contribute/StatusTracker";
@@ -14,13 +17,31 @@ const tabs = [
   { id: "bookmarks", label: "Saved bookmarks" },
   { id: "uploads", label: "My uploads" },
   { id: "notifications", label: "Notifications" },
+  { id: "requests", label: "Catalogue requests" },
+  { id: "follows", label: "Course follows" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["id"];
 type Results =
   | ({ tab: "bookmarks" } & Page<Bookmark>)
   | ({ tab: "uploads" } & Page<Upload>)
-  | ({ tab: "notifications" } & Page<Notification>);
+  | ({ tab: "notifications" } & Page<Notification>)
+  | ({ tab: "requests" } & Page<CatalogueRequest>)
+  | ({ tab: "follows" } & Page<CourseFollow>);
+
+const emptyLabels: Record<Tab, string> = {
+  bookmarks: "No bookmarks yet. Open a resource in the archive and save it for later.",
+  uploads: "No uploads yet.",
+  notifications: "No notifications yet.",
+  requests: "No catalogue requests yet.",
+  follows: "No followed courses yet.",
+};
+const requestLabels: Record<CatalogueRequest["status"], string> = {
+  pending_moderator: "Awaiting moderator review",
+  pending_admin: "Awaiting administrator review",
+  approved: "Approved",
+  rejected: "Rejected",
+};
 
 const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
   published: "success",
@@ -38,12 +59,13 @@ function notificationLabel(item: Notification) {
   return item.kind.replaceAll("_", " ").replaceAll(".", " ");
 }
 
-export function ProfileTabs() {
-  const [tab, setTab] = useState<Tab>("bookmarks");
+export function ProfileTabs({ initialTab }: { initialTab?: string }) {
+  const [tab, setTab] = useState<Tab>(() => tabs.find(({ id }) => id === initialTab)?.id ?? "bookmarks");
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<Results>();
   const [counts, setCounts] = useState<Partial<Record<Tab, number>>>({});
   const [selected, setSelected] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState<string>();
   const [tracking, setTracking] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const [failure, setFailure] = useState("");
@@ -56,8 +78,11 @@ export function ProfileTabs() {
     const signal = controller.signal;
     const load: Promise<Results> = tab === "bookmarks" ? api.bookmarks(page, signal).then((data) => ({ ...data, tab }))
       : tab === "uploads" ? api.uploads(page, signal).then((data) => ({ ...data, tab }))
+      : tab === "requests" ? api.catalogueRequests(page, signal).then((data) => ({ ...data, tab }))
+      : tab === "follows" ? api.courseFollows(page, signal).then((data) => ({ ...data, tab }))
       : api.notifications(page, signal).then((data) => ({ ...data, tab }));
     load.then((data) => {
+      if (signal.aborted) return;
       setResults(data);
       setCounts((previous) => ({ ...previous, [data.tab]: data.pagination.total }));
       setLoading(false);
@@ -70,11 +95,19 @@ export function ProfileTabs() {
     return () => controller.abort();
   }, [tab, page, reload]);
 
+  useEffect(() => {
+    if (tab !== "notifications") return;
+    function refresh() { setReload((value) => value + 1); }
+    window.addEventListener(notificationsChanged, refresh);
+    return () => window.removeEventListener(notificationsChanged, refresh);
+  }, [tab]);
+
   function show(nextTab: Tab, nextPage: number) {
     if (tab === nextTab && page === nextPage) return;
     setTab(nextTab);
     setPage(nextPage);
     setTracking(undefined);
+    setConfirmDelete(undefined);
     setResults(undefined);
     setLoading(true);
     setFailure("");
@@ -120,6 +153,37 @@ export function ProfileTabs() {
         items: current.items.map((item) => item.id === notification.id ? { ...item, is_read: true } : item),
       } : current);
       setAnnouncement("Notification marked as read.");
+      window.dispatchEvent(new Event(notificationsChanged));
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function deleteDraft(upload: Upload) {
+    setPending(true);
+    setFailure("");
+    try {
+      await api.deleteDraft(upload.id);
+      setConfirmDelete(undefined);
+      setAnnouncement("Draft deleted.");
+      if (results?.items.length === 1 && page > 1) show("uploads", page - 1);
+      else setReload((value) => value + 1);
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function markAllRead() {
+    setPending(true);
+    setFailure("");
+    try {
+      await api.readAllNotifications();
+      setAnnouncement("All notifications marked as read.");
+      window.dispatchEvent(new Event(notificationsChanged));
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -149,8 +213,12 @@ export function ProfileTabs() {
           hidden={tab !== id} tabIndex={0} className={styles.panel}>
           {tab === id && loading ? <p className={styles.empty} role="status">Loading…</p> : null}
           {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+          {tab === id && id === "notifications" ? <NotificationSettings /> : null}
           {results?.tab === id && !loading ? (
             <>
+              {results.tab === "notifications" && results.items.length ? <button type="button"
+                className={`${formStyles.button} ${formStyles.secondary}`} disabled={pending}
+                onClick={() => void markAllRead()}>Mark all as read</button> : null}
               {results.items.length ? (
                 <ul className={styles.list}>
                   {results.tab === "bookmarks" ? results.items.map((item) => (
@@ -184,6 +252,22 @@ export function ProfileTabs() {
                       <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                         aria-expanded={tracking === upload.id}
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
+                      {(upload.status === "draft" || upload.status === "changes_requested") ? (
+                        <div className={styles.itemFooter}>
+                          <Link href={`/contribute?edit=${upload.id}`}
+                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link>
+                          {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button"
+                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
+                            disabled={pending} onClick={() => setConfirmDelete(upload.id)}>Delete draft</button> : null}
+                          {confirmDelete === upload.id ? <div className={formStyles.actions}>
+                            <p>Delete this draft and its files?</p>
+                            <button type="button" className={`${formStyles.button} ${formStyles.primary} ${formStyles.small}`}
+                              disabled={pending} onClick={() => void deleteDraft(upload)}>Confirm deletion</button>
+                            <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
+                              disabled={pending} onClick={() => setConfirmDelete(undefined)}>Cancel</button>
+                          </div> : null}
+                        </div>
+                      ) : null}
                       {tracking === upload.id ? <StatusTracker resourceId={upload.id} headingLevel={4} /> : null}
                     </li>
                   )) : null}
@@ -198,10 +282,28 @@ export function ProfileTabs() {
                         disabled={pending} onClick={() => void markRead(item)}>Mark read</button> : null}
                     </li>
                   )) : null}
+                  {results.tab === "requests" ? results.items.map((item) => (
+                    <li className={styles.item} key={item.id}>
+                      <div className={styles.uploadTop}>
+                        <h3 className={styles.uploadTitle}>{item.proposed_name}</h3>
+                        <Badge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
+                          {requestLabels[item.status]}
+                        </Badge>
+                      </div>
+                      <p className={styles.byline}>{item.proposed_code ? `${item.proposed_code} / ` : ""}{formatDate(item.created_at)}</p>
+                      {item.details ? <p>{item.details}</p> : null}
+                      {item.review_reason ? <p>{item.review_reason}</p> : null}
+                    </li>
+                  )) : null}
+                  {results.tab === "follows" ? results.items.map((item) => (
+                    <li className={styles.item} key={item.course_id}>
+                      <p className={styles.meta}>{item.course_code} / {item.school_abbreviation}</p>
+                      <h3 className={styles.itemTitle}><Link href={`/courses/${item.course_id}`}>{item.course_title}</Link></h3>
+                      <p className={styles.byline}>Followed {formatDate(item.followed_at)}</p>
+                    </li>
+                  )) : null}
                 </ul>
-              ) : <p className={styles.empty}>{id === "bookmarks"
-                ? "No bookmarks yet. Open a resource in the archive and save it for later."
-                : id === "uploads" ? "No uploads yet." : "No notifications yet."}</p>}
+              ) : <p className={styles.empty}>{emptyLabels[id]}</p>}
               {page > 1 || results.pagination.has_more ? (
                 <div className={formStyles.actions}>
                   <button className={`${formStyles.button} ${formStyles.secondary}`} type="button"

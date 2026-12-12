@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, errorMessage, listCatalogue } from "@/lib/api";
-import type { Campus, Profile, Programme, School } from "@/lib/api-types";
+import { api, ApiError, errorMessage, listCatalogue } from "@/lib/api";
+import type { Campus, Profile, Programme, Residence, School } from "@/lib/api-types";
 import { clearSignup, signupName } from "@/lib/auth";
 import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
+import { useSession } from "@/lib/session";
+import { SchoolChangeForm } from "./SchoolChangeForm";
 import { ProfileTabs } from "./ProfileTabs";
 import styles from "./ProfileForm.module.css";
 
 type Values = { fullName: string; batch: string; campus: string; school: string; programme: string };
 type Choices = { campuses: Campus[]; schools: School[]; programmes: Programme[] };
 
-export function ProfileForm({ next }: { next: string }) {
+export function ProfileForm({ next, tab }: { next: string; tab?: string }) {
   const [loaded, setLoaded] = useState<{ profile: Profile; choices: Choices }>();
   const [failure, setFailure] = useState("");
 
@@ -32,14 +34,20 @@ export function ProfileForm({ next }: { next: string }) {
     return () => controller.abort();
   }, []);
 
-  return loaded ? <AcademicProfile {...loaded} next={next} /> : (
+  return loaded ? <AcademicProfile {...loaded} next={next} tab={tab} /> : (
     <p className={failure ? formStyles.error : formStyles.feedback} role={failure ? "alert" : "status"}>
       {failure || "Loading your profile…"}
     </p>
   );
 }
 
-function AcademicProfile({ profile, choices, next }: { profile: Profile; choices: Choices; next: string }) {
+function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; choices: Choices; next: string; tab?: string }) {
+  const user = useSession();
+  const [locked, setLocked] = useState(false);
+  const [privacy, setPrivacy] = useState<{ section: string; residence: Residence | ""; showSection: boolean; showResidence: boolean }>({
+    section: profile.section ?? "", residence: profile.residence ?? "",
+    showSection: profile.show_section, showResidence: profile.show_residence,
+  });
   const [current, setCurrent] = useState(profile);
   const [values, setValues] = useState<Values>(() => {
     const schoolId = profile.school_id ?? profile.locked_school_id ?? "";
@@ -92,12 +100,14 @@ function AcademicProfile({ profile, choices, next }: { profile: Profile; choices
       const result = await api.saveProfile({
         display_name: name, programme_id: values.programme,
         admission_year: current.admission_year ?? admissionYear,
-        show_section: current.show_section, show_residence: current.show_residence,
+        section: privacy.section.trim() || null, residence: privacy.residence || null,
+        show_section: privacy.showSection, show_residence: privacy.showResidence,
       });
       setCurrent(result);
       clearSignup();
       setSaved(true);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "school_locked_to_email_domain") setLocked(true);
       setFailure(errorMessage(error));
     } finally {
       setPending(false);
@@ -161,6 +171,28 @@ function AcademicProfile({ profile, choices, next }: { profile: Profile; choices
                 </select>
               </Field>
             </div>
+            <fieldset className={styles.privacy}>
+              <legend>Profile privacy</legend>
+              <div className={styles.grid}>
+                <Field id="profile-section" label="Section">
+                  <input id="profile-section" className={formStyles.input} maxLength={30} value={privacy.section}
+                    onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, section: event.target.value }); }} />
+                </Field>
+                <Field id="profile-residence" label="Residence">
+                  <select id="profile-residence" className={formStyles.select} value={privacy.residence}
+                    onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, residence: event.target.value as Residence | "" }); }}>
+                    <option value="">Choose residence</option>
+                    <option value="hostellite">Hostellite</option>
+                    <option value="day_scholar">Day scholar</option>
+                  </select>
+                </Field>
+                <label><input type="checkbox" checked={privacy.showSection}
+                  onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, showSection: event.target.checked }); }} /> Show section on public profile</label>
+                <label><input type="checkbox" checked={privacy.showResidence}
+                  onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, showResidence: event.target.checked }); }} /> Show residence on public profile</label>
+              </div>
+              {user && current.is_profile_complete ? <Link href={`/users/${user}`}>View public profile</Link> : null}
+            </fieldset>
           </fieldset>
           {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
           <div className={styles.footer}>
@@ -172,7 +204,9 @@ function AcademicProfile({ profile, choices, next }: { profile: Profile; choices
           </div>
         </form>
       </section>
-      {current.is_profile_complete ? <ProfileTabs /> : null}
+      {current.locked_school_id || locked ? <SchoolChangeForm open={locked}
+        schools={choices.schools.filter((school) => !schools.some((allowedSchool) => allowedSchool.id === school.id))} /> : null}
+      {current.is_profile_complete ? <ProfileTabs initialTab={tab} /> : null}
     </>
   );
 }

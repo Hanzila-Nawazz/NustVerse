@@ -11,7 +11,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contribute" },
 };
 
-export default function ContributePage() {
+export default async function ContributePage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
+  const { edit } = await searchParams;
+  const editId = edit && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(edit) ? edit : undefined;
+  const next = editId ? `/contribute?edit=${editId}` : "/contribute";
   return (
     <>
       <PageHeader
@@ -23,7 +26,7 @@ export default function ContributePage() {
 
       <div className={`container ${styles.body}`}>
         <div className={styles.inner}>
-          <Protected next="/contribute" reason="upload"><ContributeForm /></Protected>
+          <Protected next={next} reason="upload"><ContributeForm key={next} editId={editId} /></Protected>
         </div>
       </div>
     </>

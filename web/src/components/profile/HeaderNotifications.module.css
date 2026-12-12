@@ -1,0 +1,38 @@
+.details {
+  position: relative;
+}
+
+.summary {
+  align-content: center;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  color: var(--text);
+  font-size: 0.93rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.summary:hover {
+  background: var(--tint);
+  color: var(--blue);
+}
+
+.panel {
+  display: grid;
+  gap: 0.6rem;
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2rem));
+  padding: 0.8rem;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+}
+
+@media (max-width: 859px) {
+  .panel {
+    position: static;
+  }
+}

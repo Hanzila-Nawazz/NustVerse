@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfilePage({ searchParams }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; tab?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, tab } = await searchParams;
   const destination = safeNext(typeof next === "string" ? next : undefined, "");
   return (
     <>
@@ -29,7 +29,7 @@ export default async function ProfilePage({ searchParams }: {
       <div className={`container ${styles.body}`}>
         <div className={styles.inner}>
           <Protected next={destination ? `/profile?next=${encodeURIComponent(destination)}` : "/profile"}>
-            <ProfileForm next={destination} />
+            <ProfileForm key={tab} next={destination} tab={tab} />
           </Protected>
         </div>
       </div>

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, errorMessage, listCatalogue, sessionUser } from "@/lib/api";
+import { api, ApiError, errorMessage, listCatalogue, sessionUser } from "@/lib/api";
 import type { Campus, Contribution, Course, Instructor, Offering, Option, Quota, School, Term } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import { ContributionUpload, finalizeContribution, pendingContributionKey, type PendingContribution } from "@/lib/contribution";
@@ -11,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
+import { CatalogueRequestForm } from "./CatalogueRequestForm";
 import { StatusTracker } from "./StatusTracker";
 import styles from "./ContributeForm.module.css";
 
@@ -28,8 +30,9 @@ type Options = {
   instructors: Instructor[]; types: Option[]; tags: Option[];
 };
 
-export function ContributeForm() {
+export function ContributeForm({ editId }: { editId?: string }) {
   const [values, setValues] = useState(initialValues);
+  const [editing, setEditing] = useState<Contribution>();
   const [source, setSource] = useState<Source>("file");
   const [files, setFiles] = useState<File[]>([]);
   const [url, setUrl] = useState("");
@@ -51,7 +54,7 @@ export function ContributeForm() {
   const upload = useRef<ContributionUpload | null>(null);
   const uploadController = useRef<AbortController | null>(null);
   const user = sessionUser();
-  const jobKey = user ? pendingContributionKey(user) : "";
+  const jobKey = user ? pendingContributionKey(user) + (editId ? `.${editId}` : "") : "";
 
   useEffect(() => () => uploadController.current?.abort(), []);
 
@@ -63,14 +66,34 @@ export function ContributeForm() {
       listCatalogue("courses", {}, signal), listCatalogue("terms", {}, signal),
       listCatalogue("instructors", {}, signal), listCatalogue("resource-types", {}, signal),
       listCatalogue("tags", {}, signal), api.quota(signal),
-    ]).then(([campuses, schools, courses, terms, instructors, types, tags, quota]) => {
+      editId ? api.manage(editId, signal) : undefined,
+    ]).then(async ([campuses, schools, courses, terms, instructors, types, tags, quota, resource]) => {
+      if (resource) {
+        if (resource.status !== "draft" && resource.status !== "changes_requested") throw new ApiError(409, "invalid_state");
+        const offering = resource.offering_id
+          ? (await listCatalogue("offerings", {}, signal)).find((item) => item.id === resource.offering_id)
+          : undefined;
+        if (signal.aborted) return;
+        const course = courses.find((item) => item.id === offering?.course_id);
+        setEditing(resource);
+        setValues({
+          campus: schools.find((item) => item.id === course?.school_id)?.campus_id ?? "",
+          school: course?.school_id ?? "", courseCode: course?.id ?? "",
+          term: offering ? offering.term_id ?? unknown : "",
+          instructor: offering ? offering.instructor_id ?? unknown : "",
+          title: resource.title ?? "", notes: resource.description ?? "", type: resource.resource_type_id ?? "",
+        });
+        setSource(resource.current_revision?.content_kind === "link" ? "url" : "file");
+        setUrl(resource.current_revision?.link_url ?? "");
+        setTags(resource.tags.map((tag) => tag.id));
+      }
       setCatalogue({ campuses, schools, courses, terms, instructors, types, tags });
       setQuota(quota);
     }).catch((error) => {
       if (!signal.aborted) setLoadError(errorMessage(error));
     });
     return () => controller.abort();
-  }, []);
+  }, [editId]);
 
   useEffect(() => {
     if (!jobKey) return;
@@ -134,8 +157,12 @@ export function ContributeForm() {
     if (uploading) return;
     upload.current = null;
     setFiles(next);
-    setErrors((current) => ({ ...current, file: validateUploadFiles(next) ?? "" }));
+    setErrors((current) => ({ ...current, file: next.length ? validateUploadFiles(next) ?? "" : "" }));
   }
+
+  const existingFiles = editing?.current_revision?.files ?? [];
+  const keepFiles = source === "file" && files.length === 0 && editing?.status === "draft" &&
+    existingFiles.length > 0 && existingFiles.every((file) => Boolean(file.upload_completed_at));
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,7 +182,7 @@ export function ContributeForm() {
     if (!type) nextErrors.type = "Choose a material type.";
     if (values.notes.trim().length > 10000) nextErrors.notes = "Use up to 10,000 characters.";
     if (tags.length > 5) nextErrors.tags = "Choose up to five tags.";
-    const sourceError = source === "file" ? validateUploadFiles(files) : validateMaterialUrl(url);
+    const sourceError = source === "file" ? keepFiles ? undefined : validateUploadFiles(files) : validateMaterialUrl(url);
     if (sourceError) nextErrors[source] = sourceError;
     if (!rights) nextErrors.rights = "Confirm that you hold the sharing rights for this material.";
     setErrors(nextErrors);
@@ -170,7 +197,8 @@ export function ContributeForm() {
       { content_kind: source === "file" ? "files" : "link", link_url: source === "url" ? url.trim() : undefined, confirm_sharing_rights: rights },
       source === "file" ? files : [],
       { course: `${course.code} / ${termLabel(term?.season, term?.year)}`, type: type.name,
-        source: source === "file" ? files.map((file) => file.name).join(", ") : url.trim() },
+        source: source === "file" ? (keepFiles ? existingFiles : files).map((file) => "name" in file ? file.name : file.original_name).join(", ") : url.trim() },
+      editing ? { id: editing.id, keepRevision: keepFiles ? editing.current_revision?.id : undefined } : undefined,
     );
     const controller = new AbortController();
     uploadController.current = controller;
@@ -192,12 +220,14 @@ export function ContributeForm() {
 
   function resetForm() {
     if (jobKey) sessionStorage.removeItem(jobKey);
-    setValues(initialValues);
-    setSource("file");
-    setFiles([]);
-    setUrl("");
-    setTags([]);
-    setRights(false);
+    if (!editId) {
+      setValues(initialValues);
+      setSource("file");
+      setFiles([]);
+      setUrl("");
+      setTags([]);
+      setRights(false);
+    }
     setErrors({});
     setReceipt(undefined);
     setJob(undefined);
@@ -227,9 +257,11 @@ export function ContributeForm() {
           <button type="button" className={`${formStyles.button} ${formStyles.primary}`}
             onClick={() => { setFailure(""); setRetry((count) => count + 1); }}>Retry submission</button>
           <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
-            onClick={resetForm}>Start another submission</button>
+            onClick={resetForm}>Back to form</button>
         </div> : null}
-        {receipt ? <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
+        {receipt && editId ? <Link className={`${formStyles.button} ${formStyles.secondary}`}
+          href="/profile?tab=uploads">Back to my uploads</Link> : null}
+        {receipt && !editId ? <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
           onClick={resetForm}>Submit another file</button> : null}
         <StatusTracker key={receipt?.reference ?? job.id} resourceId={job.id} initial={receipt?.resource} />
       </section>
@@ -253,12 +285,13 @@ export function ContributeForm() {
     <>
       <form className={styles.card} onSubmit={handleSubmit} noValidate>
         <div className={styles.cardHead}>
-          <div><p className={styles.eyebrow}>Submission</p><h2>Material details</h2></div>
+          <div><p className={styles.eyebrow}>Submission</p><h2>{editId ? "Edit material details" : "Material details"}</h2></div>
           <p className={styles.cardNote}>Fields marked * are required. Files are reviewed before publication.</p>
         </div>
         {!ready ? <p className={loadError ? formStyles.error : formStyles.feedback} role={loadError ? "alert" : "status"}>
           {loadError || "Loading catalogue and upload quota…"}
         </p> : null}
+        {editing?.last_review_reason ? <p>Reviewer feedback: {editing.last_review_reason}</p> : null}
         {quota ? <p role="status">{quota.remaining_today} of {quota.daily_limit} uploads remaining today.</p> : null}
         <fieldset className={formStyles.busyFields} disabled={uploading || !ready}>
           <div className={styles.grid}>
@@ -308,12 +341,16 @@ export function ContributeForm() {
           </fieldset>
           {source === "file" ? (
             <div className={styles.fileField}>
-              <span className={styles.fileLabel} id="file-label">File</span>
+              <span className={styles.fileLabel} id="file-label">{existingFiles.length ? "Replacement files" : "File"}</span>
+              {existingFiles.length ? <p className={formStyles.feedback}>
+                Current files: {existingFiles.map((file) => file.original_name).join(", ")}.
+                {keepFiles ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
+              </p> : null}
               <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
                 onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(event) => { event.preventDefault(); setDragging(false); if (ready) chooseFiles(Array.from(event.dataTransfer.files)); }}>
-                <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple required
+                <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple required={!keepFiles}
                   onChange={(event) => chooseFiles(Array.from(event.target.files ?? []))} aria-invalid={Boolean(errors.file)}
                   aria-labelledby="file-label file-drop-title"
                   aria-describedby={fieldDescribedBy("file", FILE_HINT, errors.file)} />
@@ -348,9 +385,10 @@ export function ContributeForm() {
         <div className={styles.footer}>
           <p className={styles.footerNote}>Uploads are limited to {formatBytes(MAX_UPLOAD_BYTES)} per file.</p>
           <button className={`${formStyles.button} ${formStyles.primary}`} type="submit"
-            disabled={!ready || uploading || quota?.remaining_today === 0}>Submit for review</button>
+            disabled={!ready || uploading || (!editing?.first_submitted_at && quota?.remaining_today === 0)}>{editing?.first_submitted_at ? "Resubmit for review" : "Submit for review"}</button>
         </div>
       </form>
+      <CatalogueRequestForm />
       <StatusTracker />
     </>
   );

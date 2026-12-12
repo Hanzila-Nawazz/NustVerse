@@ -1,7 +1,7 @@
 # NustVerse API core
 
 This directory is the HTTP backend. It has no application pages, layouts, components or browser session.
-All 118 operations across 110 route files are implemented: auth, profiles, catalogue and requests,
+All 120 operations across 112 route files are implemented: auth, profiles, catalogue and requests,
 contributions and signed uploads/downloads, interactions, scoped moderation, search, notifications,
 and catalogue/account/support administration. Contracts remain in `../blueprint/ENDPOINTS.md`
 and each source file's Markdown sibling. Runtime release gates remain explicit below.
@@ -26,7 +26,7 @@ Docker images are intentionally not built by the unit suite. Build only one imag
 
 Copy `.env.example` to ignored `.env.local` and supply process-specific credentials. Leave unused optional
 settings unset. Use a restricted database login, never `postgres`, `supabase_admin` or a service-role key.
-Apply the migrations through `20261206000400` before starting the API. The restricted
+Apply the migrations through `20261212000100` before starting the API. The restricted
 `nustverse_api` role reads identity fields via `app_private.auth_user(uuid)` and uses the existing
 application table, helper and trigger privileges. Its runtime connection works without usage on the
 managed Auth schema.
@@ -52,7 +52,7 @@ signatures, timestamp age and allowed email domains. GoTrue must independently e
 24-hour verification expiry, password policy and the Before User Created hook before signup is opened.
 An environment assertion does not configure GoTrue or prove network isolation.
 
-The OpenAPI document covers all 118 business and operational methods. Every documented business response
+The OpenAPI document covers all 120 business and operational methods. Every documented business response
 passes its Zod output projection before serialization. Swagger includes local traced assets and a CSP nonce,
 with external validation disabled. Auth/error responses are never cached. Unknown API paths return JSON 404;
 HEAD and unsupported methods return JSON 405 with Allow. CORS permits exact configured origins.

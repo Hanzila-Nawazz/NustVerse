@@ -3,7 +3,7 @@
 ## Exports and dependencies
 Import server-only, @supabase/supabase-js and standardwebhooks. Export createAuthClient():SupabaseClient,
 register(input):Promise<{verification_required:true}>, login(input):Promise<SessionTokens>,
-refresh(input):Promise<SessionTokens>, logout(accessToken):Promise<void>, verifyEmail(input):Promise<SessionTokens | {email_change_pending:boolean}>,
+exchangeAzureCode(input):Promise<SessionTokens>, refresh(input):Promise<SessionTokens>, logout(accessToken):Promise<void>, verifyEmail(input):Promise<SessionTokens | {email_change_pending:boolean}>,
 resend(input):Promise<void>, requestPasswordReset(email), requestEmailChange(accessToken,email),
 requestReauthentication(accessToken) and changePassword(accessToken,{password,nonce?}), verifyAuthHook(rawBody:string,headers:Headers):HookPayload.
 Use SUPABASE_URL and server-only SUPABASE_ANON_KEY; auth persistSession=false, autoRefreshToken=false,

@@ -58,6 +58,27 @@
   color: var(--blue);
 }
 
+.provider {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.35rem;
+}
+
+.providerDivider {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.providerDivider::before,
+.providerDivider::after {
+  flex: 1;
+  border-top: 1px solid var(--hairline);
+  content: "";
+}
+
 .form {
   display: flex;
   flex-direction: column;

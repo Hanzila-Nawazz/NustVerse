@@ -6,6 +6,7 @@ import type { GateReason } from "@/lib/auth";
 import { gateMessages, rememberSignup } from "@/lib/auth";
 import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/validation";
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
+import { startMicrosoftSignIn } from "@/lib/microsoft";
 import { useSession } from "@/lib/session";
 import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
@@ -46,6 +47,19 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [domainError, setDomainError] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+
+  async function handleMicrosoftSignIn() {
+    if (pending) return;
+    setPending(true);
+    setFailure("");
+    try {
+      await startMicrosoftSignIn(next);
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -198,6 +212,25 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
   const signedIn = Boolean(user) && !pending;
   const feedback = failure ? <p className={formStyles.error} role="alert">{failure}</p> : null;
+  const microsoft = (
+    <div className={styles.provider}>
+      <button
+        className={`${formStyles.button} ${formStyles.secondary}`}
+        type="button"
+        disabled={pending}
+        onClick={handleMicrosoftSignIn}
+      >
+        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16">
+          <rect width="7.5" height="7.5" fill="#f25022" />
+          <rect x="8.5" width="7.5" height="7.5" fill="#7fba00" />
+          <rect y="8.5" width="7.5" height="7.5" fill="#00a4ef" />
+          <rect x="8.5" y="8.5" width="7.5" height="7.5" fill="#ffb900" />
+        </svg>
+        Sign in with Microsoft
+      </button>
+      <div className={styles.providerDivider}>or</div>
+    </div>
+  );
 
   return (
     <div className={styles.panel}>
@@ -231,6 +264,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           </div>
 
           <div id="auth-panel-signin" role="tabpanel" aria-labelledby="auth-tab-signin" hidden={tab !== "signin"}>
+            {tab === "signin" ? microsoft : null}
             {tab === "signin" ? (
               <form className={styles.form} onSubmit={handleSignIn} noValidate>
                 {feedback}
@@ -331,6 +365,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           </div>
 
           <div id="auth-panel-signup" role="tabpanel" aria-labelledby="auth-tab-signup" hidden={tab !== "signup"}>
+            {tab === "signup" ? microsoft : null}
             {tab === "signup" ? (
               <form className={styles.form} onSubmit={handleSignUp} noValidate>
                 {feedback}

@@ -87,6 +87,7 @@ try:
         assert first.returncode == second.returncode == 0, 'Approved runtime bootstrap failed'
     # Exercise SQL replay independently of the ledger skip, with hosted-style runtime ACLs.
     query('REVOKE USAGE ON SCHEMA auth FROM nustverse_api,nustverse_scanner,nustverse_notification,nustverse_content_check;')
+    query((ROOT / 'supabase/tests/azure_identity_policy.sql').read_text())
     query((ROOT / 'supabase/migrations/20261206000400_add_runtime_auth_lookup.sql').read_text())
     query((ROOT / 'infra/tests/runtime-access.sql').read_text())
     query((ROOT / 'supabase/tests/domain_school_lock.sql').read_text())

@@ -4,15 +4,16 @@
 Import server-only, jose, pg, errors, redis. Export type Guard = Public|Token|Verified|Student|Owner|Reviewer|
 Admin|Appeal|Internal|Hook; Actor {id:string;emailVerified:boolean;complete:boolean;suspended:boolean;
 roles:RoleCode[];scopes:ModeratorScope[]}; authenticate(req):Promise<Actor>; authorize(actor,guard):Promise<void>;
-loadActor(tx,sub,sessionId?):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
+loadActor(tx,sub,sessionId?,requireAzure?):Promise<Actor>; requireOwner(tx,actor,resourceId,revisionId?,fileId?):Promise<void>;
 requireReviewer(tx,actor,resourceId):Promise<void>; invalidateActor(id):Promise<void>.
-Verify Bearer signature, exact issuer/audience, exp, nbf, UUID sub, UUID session_id and supported algorithm allowlist.
+Verify Bearer signature, exact issuer/audience, exp, nbf, iat, UUID sub, UUID session_id and supported algorithm allowlist.
 Require a nonempty protected header `kid` for asymmetric tokens. Resolve it through
 `SUPABASE_JWKS_URL` with the jose remote key set, bounded timeout, TTL and refresh on
 unknown key IDs after a one-second cooldown. `SUPABASE_JWT_ALGORITHMS` defaults to ES256
 and can also allow RS256. HS256 requires APP_ENV=local, an explicit shared secret and no JWKS URL.
 For signed requests, call app_private.auth_session_active to reject revoked or expired sessions. Internal actor reloads may omit sessionId.
-Always check email_confirmed_at via app_private.auth_user(sub) and read current profile/roles from DB. No role from user_metadata or
+Read current profile, roles and effective email verification from PostgreSQL. OAuth sessions require
+a provider-owned Azure identity for the NUST tenant with a verified matching email on an active exact domain. No role from user_metadata or
 raw Kong consumer headers. Token allows absent profile/unverified/suspended for self state/logout only.
 Verified requires confirmed email and no suspension, even before profile completion. Student also requires
 programme_id/admission_year and active student role. Appeal allows suspended existing verified profile.

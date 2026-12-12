@@ -25,6 +25,25 @@ export const operations = {
     return ctx.deps.auth.register(input.body);
   },
   async login(ctx: RequestContext, input: OperationInput<'login'>) { return ctx.deps.auth.login(input.body); },
+  async startAzureOAuth(ctx: RequestContext, input: OperationInput<'startAzureOAuth'>) {
+    const config = ctx.deps.config();
+    const { redirect_origin, code_challenge } = input.body;
+    const origins = [new URL(config.AUTH_CONFIRM_REDIRECT_URL).origin, ...config.CORS_ALLOWED_ORIGINS];
+    if (!origins.includes(redirect_origin)) throw new AppError(422, 'oauth_redirect_not_allowed');
+    const url = new URL(`${config.SUPABASE_JWT_ISSUER.replace(/\/$/, '')}/authorize`);
+    url.search = new URLSearchParams({
+      provider: 'azure',
+      // GoTrue adds openid to the Azure provider's comma-separated scope list.
+      scopes: 'email,profile',
+      redirect_to: new URL('/auth/callback', redirect_origin).href,
+      code_challenge,
+      code_challenge_method: 's256',
+    }).toString();
+    return { authorize_url: url.href };
+  },
+  async finishAzureOAuth(ctx: RequestContext, input: OperationInput<'finishAzureOAuth'>) {
+    return ctx.deps.auth.exchangeAzureCode(input.body);
+  },
   async refreshSession(ctx: RequestContext, input: OperationInput<'refreshSession'>) { return ctx.deps.auth.refresh(input.body); },
   async logout(ctx: RequestContext) { await ctx.deps.auth.logout(accessToken(ctx)); },
   async verifyEmail(ctx: RequestContext, input: OperationInput<'verifyEmail'>) {

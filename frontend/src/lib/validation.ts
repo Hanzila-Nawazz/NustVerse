@@ -57,6 +57,14 @@ const tokenHash = text(4096);
 export const allowedDomainsSchema = op(z.object({ domains: z.array(z.string()) }));
 export const registerSchema = op(verification, 202, empty, z.strictObject({ email, password }));
 export const loginSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ email, password: z.string().min(1).max(128) }));
+export const startAzureOAuthSchema = op(z.object({ authorize_url: z.url() }), 200, empty, z.strictObject({
+  redirect_origin: z.url({ protocol: /^https?$/ }),
+  code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+}));
+export const finishAzureOAuthSchema = op(sessionTokensSchema, 200, empty, z.strictObject({
+  code: z.string().min(1).max(2048),
+  code_verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+}));
 export const refreshSessionSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ refresh_token: text(8192) }));
 export const logoutSchema = op(z.undefined(), 204);
 export const verifyEmailSchema = op(z.union([sessionTokensSchema, z.object({ email_change_pending: z.boolean() })]), 200, empty, z.discriminatedUnion('type', [
@@ -318,7 +326,7 @@ export const schemas = {
   auditLogs: auditLogsSchema,
   stats: statsSchema,
 
-  allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
+  allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, startAzureOAuth: startAzureOAuthSchema, finishAzureOAuth: finishAzureOAuthSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
   getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
   listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,
   createCatalogueRequest: createCatalogueRequestSchema, listMyCatalogueRequests: listMyCatalogueRequestsSchema, catalogueQueue: catalogueQueueSchema, reviewCatalogueRequest: reviewCatalogueRequestSchema,

@@ -8,7 +8,8 @@ Admin listener off; only local127.0.0.1:8000 published. HTTPS required for deplo
 Routes in descending priority, anchored regex paths (Kong ~ prefix), methods explicitly limited:
 1. blocked-internal: ^/api/v1/(auth/hooks/before-user-created|readyz)$, every method,
    request-termination404; no hook leak through public auth exceptions.
-2. auth-public: exact /auth/allowed-domains GET and /auth/register|login|refresh|verify|resend POST
+2. auth-public: exact /auth/allowed-domains GET and POST paths for registration, login, refresh, verification, resend, password reset,
+   and the exact OAuth paths /auth/oauth/azure/start and /auth/oauth/callback
    under /api/v1, no JWT plugin, shared Redis10/min/IP on mutation; domain hints120/min.
 3. operations-public: GET /api/v1/(healthz|openapi.json|docs), no JWT; bounded rate except probes.
 4. protected-api: prefix /api/v1, JWT signature check and exp claim, Redis120/min/IP;

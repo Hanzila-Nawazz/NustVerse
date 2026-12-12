@@ -159,7 +159,7 @@ class InfrastructureTests(unittest.TestCase):
         for path in ['/api/v1/readyz', '/api/v1/readyz/', '/api/v1/auth/hooks/before-user-created', '/api/v1/auth/hooks/before-user-created/']:
             for method in ['GET', 'POST', 'OPTIONS', 'DELETE']:
                 self.assertEqual(match(path, method)['name'], 'blocked-internal')
-        for name in ['register', 'login', 'refresh', 'verify', 'resend', 'password-reset']:
+        for name in ['register', 'login', 'refresh', 'verify', 'resend', 'password-reset', 'oauth/azure/start', 'oauth/callback']:
             self.assertEqual(match('/api/v1/auth/' + name, 'POST')['name'], 'auth-public')
             self.assertEqual(match('/api/v1/auth/' + name + '/extra', 'POST')['name'], 'protected-api')
         for path in ['/api/docs', '/api/docs/']:
@@ -191,7 +191,7 @@ class InfrastructureTests(unittest.TestCase):
                 self.assertIn('request-termination', plugins, path)
             else:
                 self.assertNotIn('jwt', plugins, path)
-        self.assertEqual(count, 118)
+        self.assertEqual(count, 120)
     def test_signed_storage_gateway_is_method_and_host_scoped(self):
         ca = self.path / 'ca.crt'
         ca.write_text('-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----\n')

@@ -308,6 +308,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
   }
 
   const existingFiles = editing?.current_revision?.files ?? [];
+  const unfinished = editing?.status === "draft" && existingFiles.some((file) => !file.upload_completed_at);
   const keepFiles = source === "file" && files.length === 0 && editing?.status === "draft" &&
     existingFiles.length > 0 && existingFiles.every((file) => Boolean(file.upload_completed_at));
 
@@ -657,8 +658,9 @@ export function ContributeForm({ editId }: { editId?: string }) {
                   <div className={styles.fileField}>
                     <span className={surface.srOnly} id="file-label">{existingFiles.length ? "Replacement files" : "Files"}</span>
                     {existingFiles.length ? <p className={surface.muted}>
-                      Current files: {existingFiles.map((file) => file.original_name).join(", ")}.
-                      {keepFiles ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
+                      {unfinished ? "These files did not finish uploading: " : "Current files: "}
+                      {existingFiles.map((file) => file.original_name).join(", ")}.
+                      {unfinished ? " Choose them again, then submit." : editing?.status === "draft" ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
                     </p> : null}
                     <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
                       onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}

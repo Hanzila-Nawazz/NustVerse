@@ -92,6 +92,11 @@ export function UploadStatus({ counts, index }: { counts?: DashboardStats["uploa
                 {reasons[item.id] && open !== item.id ? (
                   <p className={styles.reason}><b>Reviewer feedback.</b> {reasons[item.id]}</p>
                 ) : null}
+                {item.status === "draft" ? (
+                  <p className={styles.reason}>Not submitted yet.{" "}
+                    <IfAllowed area="upload" action="edit"><Link className={surface.link} href={`/contribute?edit=${item.id}`}>Finish upload</Link></IfAllowed>
+                  </p>
+                ) : null}
                 {open === item.id ? <div className={styles.tracker}><StatusTracker resourceId={item.id} headingLevel={4} /></div> : null}
               </li>
             ))}

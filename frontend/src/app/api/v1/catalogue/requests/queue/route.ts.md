@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `catalogueQueue`, guard `Reviewer`, schema `catalogueQueueSchema`.
 - Input: `CatalogueRequestQueueQuery`. Output: `200 ListResponse<CatalogueRequest>`. SRS: CAT5 MOD1 ADM2.
 - Domain call: `operations.catalogueQueue(ctx,input)` from `@/lib/domain/catalogue`.
-- Logic: Moderator programme scopes restrict pending_moderator; administrator pending_admin. An administrator needs a moderator appointment to perform first-stage review.
+- Logic: Moderators see pending_moderator requests in their programme scopes. Administrators see every open request, so a programme without a moderator does not block one.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

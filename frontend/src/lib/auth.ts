@@ -1,5 +1,5 @@
 import 'server-only';
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey, type JWTVerifyOptions } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey, type JWTVerifyOptions } from 'jose';
 import { z } from 'zod';
 import type { RoleCode, ModeratorScope, RoleModule, RolePermission } from './contracts';
 import type { Querier } from './db';
@@ -80,6 +80,10 @@ export async function loadTokenActor(db: Querier, token: string, azureCallback =
   const metadata = claims.app_metadata;
   return loadActor(db, claims.sub, claims.session_id,
     oauthSession || metadata?.provider === 'azure' || metadata?.providers?.includes('azure'));
+}
+/** One browser at a time: ends the student's sessions that are older than the one in this new token. */
+export async function endOtherSessions(db: Querier, token: string): Promise<void> {
+  await db.query('SELECT app_private.end_other_sessions($1)', [z.uuid().parse(decodeJwt(token).session_id)]);
 }
 export async function authorize(actor: Actor | undefined, guard: Guard): Promise<void> {
   if (['Public', 'Internal', 'Hook'].includes(guard)) return;

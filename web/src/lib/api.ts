@@ -11,6 +11,9 @@ import type {
 const accessKey = "nustverse.access";
 const refreshKey = "nustverse.refresh";
 const sessionEvent = "nustverse:session";
+/** Sent when the server ended the session, for example after a sign-in in another browser. */
+export const sessionEndedEvent = "nustverse:session-ended";
+const endedKey = "nustverse.ended";
 export const profileRequiredEvent = "nustverse:profile-required";
 
 type StoredToken = { token: string; user: string };
@@ -79,6 +82,19 @@ function clearSession() {
   window.dispatchEvent(new Event(sessionEvent));
 }
 
+function endSession() {
+  clearSession();
+  sessionStorage.setItem(endedKey, "1");
+  window.dispatchEvent(new Event(sessionEndedEvent));
+}
+
+/** True once after the server ended the session, so the sign-in page can say why it opened. */
+export function takeSessionEnded() {
+  const ended = sessionStorage.getItem(endedKey) !== null;
+  sessionStorage.removeItem(endedKey);
+  return ended;
+}
+
 const messages: Record<string, string> = {
   unauthorized: "Sign in again to continue.",
   email_not_verified: "Verify your NUST email before continuing.",
@@ -97,6 +113,9 @@ const messages: Record<string, string> = {
   forbidden: "You do not have access to this action.",
   not_found: "This item is no longer available.",
   validation_error: "Check the information you entered and try again.",
+  password_weak: "That password is too weak. Use a capital letter, a small letter, a number and a symbol such as ! or @.",
+  password_leaked: "That password is in a list of leaked passwords, so anyone could guess it. Choose a different one.",
+  password_unchanged: "That is already your password. Choose a different one, or go back and sign in with it.",
   invalid_catalogue_choice: "Choose an available option from the catalogue.",
   unresolved_catalogue_choice: "Some catalogue choices still require approval.",
   rate_limited: "Too many requests. Wait a moment and try again.",
@@ -193,8 +212,11 @@ async function renew(expected: StoredToken | null, version: number) {
       if (!isCurrent()) return null;
       storeSession(session);
       return accessToken();
-    } catch {
-      if (isCurrent()) clearSession();
+    } catch (error) {
+      if (!isCurrent()) return null;
+      // A lost connection, a busy server or a rate limit says nothing about the session, so keep it.
+      if (!(error instanceof ApiError) || error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500) throw error;
+      endSession();
       return null;
     }
   })().finally(() => {
@@ -233,7 +255,7 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
         return await sendForSession(replacement.token);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401 &&
-            isCurrent() && accessToken()?.token === replacement.token) clearSession();
+            isCurrent() && accessToken()?.token === replacement.token) endSession();
         throw retryError;
       }
     }
@@ -293,7 +315,10 @@ export const api = {
     post<{ authorize_url: string }>("/auth/oauth/azure/start", { redirect_origin: redirectOrigin, code_challenge: codeChallenge }, { public: true }),
   finishAzureOAuth: (code: string, codeVerifier: string) =>
     post<Session>("/auth/oauth/callback", { code, code_verifier: codeVerifier }, { public: true }),
-  verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
+  verify: (body: Verification) => post<(Session & { password_refused?: string }) | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
+  /** Sets a password with the session an emailed link opened, before that session is stored in this browser. */
+  choosePassword: (session: Session, password: string) =>
+    send<void>("/auth/password", { method: "PATCH", body: { password } }, session.access_token),
   resend: (email: string) => post<{ verification_required: true; email: string }>("/auth/resend", { email }, { public: true }),
   reset: (email: string) => post<{ accepted: true; email: string }>("/auth/password-reset", { email }, { public: true }),
   async logout() {

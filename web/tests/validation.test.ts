@@ -11,7 +11,8 @@ describe("form validation", () => {
   });
 
   it("matches the password rule", () => {
-    expect(validatePassword("Software1")).toBeNull();
+    expect(validatePassword("Software@1")).toBeNull();
+    expect(validatePassword("software@24")).toBe("Your password still needs a capital letter.");
     expect(validatePassword("lettersOnly")).toBeTruthy();
     expect(validatePassword("abc123")).toBeTruthy();
     expect(validatePassword(`1${"a".repeat(128)}`)).toBeTruthy();

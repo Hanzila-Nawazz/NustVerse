@@ -22,6 +22,7 @@ export function makeDeps(handler: QueryHandler = () => [], who: Actor = actor): 
   const tx = {query} as unknown as PoolClient;
   return { db:{query} as unknown as Dependencies['db'], withTx:vi.fn(async fn => fn(tx)) as Dependencies['withTx'], authenticate:vi.fn(async () => who),rateLimit:vi.fn(async () => {}),invalidateActor:vi.fn(async () => {}),afterResponse:vi.fn(),auth:{...authClient,register:vi.fn(async () => ({exists:false})),login:vi.fn(async () => session),refresh:vi.fn(async () => session),logout:vi.fn(async () => {}),verifyEmail:vi.fn(async () => session),resend:vi.fn(async () => {}),requestPasswordReset:vi.fn(async () => {}),requestEmailChange:vi.fn(async () => {}),requestReauthentication:vi.fn(async () => {}),changePassword:vi.fn(async () => {})},config };
 }
-export const session = {access_token:'synthetic-access',refresh_token:'synthetic-refresh',expires_in:3600,token_type:'bearer' as const,user:{id,email_verified:true}};
+// Unsigned test token; only its session_id claim is read.
+export const session = {access_token:'eyJhbGciOiJIUzI1NiJ9.eyJzZXNzaW9uX2lkIjoiMzMzMzMzMzMtMzMzMy00MzMzLTgzMzMtMzMzMzMzMzMzMzMzIn0.c3ludGhldGlj',refresh_token:'synthetic-refresh',expires_in:3600,token_type:'bearer' as const,user:{id,email_verified:true}};
 export function context(deps = makeDeps(), who: Actor = actor): RequestContext { return {requestId:'synthetic-request',signal:new AbortController().signal,deps,actor:who}; }
 export const ownProfile = {id,email:'student@example.test',email_verified:true,has_profile:true,is_profile_complete:true,display_name:'Student',show_section:false,show_residence:false,batch_self_changes:0,is_suspended:false,roles:['student'],avatar_url:null};

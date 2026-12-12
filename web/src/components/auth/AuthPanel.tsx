@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import type { GateReason } from "@/lib/auth";
 import { gateMessages, rememberSignup } from "@/lib/auth";
 import { validateNustEmail } from "@/lib/validation";
-import { api, ApiError, errorMessage, setSession } from "@/lib/api";
+import { api, ApiError, errorMessage, setSession, takeSessionEnded } from "@/lib/api";
 import { startMicrosoftSignIn } from "@/lib/microsoft";
 import { landingCampuses } from "@/lib/landingCatalogue";
 import { useSession } from "@/lib/session";
@@ -76,6 +76,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [domainError, setDomainError] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const [ended, setEnded] = useState(false);
+  useEffect(() => { if (takeSessionEnded()) setEnded(true); }, []);
 
   async function handleMicrosoftSignIn() {
     if (pending) return;
@@ -272,6 +274,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   return (
     <div className={styles.panel}>
+      {ended ? <p className={styles.destination} role="status">You were signed out. NustVerse stays open in one browser at a time, so signing in somewhere else ends the session here.</p> : null}
       {!reason && destination ? <p className={styles.destination}>{destination}</p> : null}
       {reason ? (
         <div className={styles.notice}>

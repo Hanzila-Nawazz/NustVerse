@@ -10,11 +10,18 @@ export function validateNustEmail(value: string, domains?: string[]): string | n
   return null;
 }
 
-export const PASSWORD_HINT = "Use 8 to 128 characters with at least one letter and one number.";
+export const PASSWORD_HINT = "Use at least 8 characters with a capital letter, a small letter, a number and a symbol such as ! or @.";
 
 export function validatePassword(password: string) {
-  return password.length >= 8 && password.length <= 128 &&
-    /[A-Za-z]/.test(password) && /[0-9]/.test(password) ? null : PASSWORD_HINT;
+  if (password.length > 128) return "Use 128 characters or fewer.";
+  const missing = [
+    password.length < 8 && "at least 8 characters",
+    !/[A-Z]/.test(password) && "a capital letter",
+    !/[a-z]/.test(password) && "a small letter",
+    !/[0-9]/.test(password) && "a number",
+    !/[^A-Za-z0-9\s]/.test(password) && "a symbol such as ! or @",
+  ].filter(Boolean);
+  return missing.length ? `Your password still needs ${missing.join(", ")}.` : null;
 }
 
 export function validateMaterialUrl(value: string): string | null {

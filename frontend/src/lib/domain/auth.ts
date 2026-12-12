@@ -1,6 +1,7 @@
 import 'server-only';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
+import { endOtherSessions } from '../auth';
 import { AppError, toAppError } from '../errors';
 import { assertStudentSchool, studentAccount, studentAddresses } from '../student-email';
 async function allowed(ctx: RequestContext, email: string): Promise<boolean> {
@@ -19,6 +20,7 @@ function sendPublicAuthEmail(ctx: RequestContext, operation: string, send: () =>
     }
   });
 }
+const passwordRefusals = ['password_weak', 'password_leaked', 'password_unchanged'] as const;
 /** Mails a link that lets the owner of this exact inbox choose a password, whether or not the address has an account. */
 async function sendPasswordLink(ctx: RequestContext, email: string): Promise<void> {
   const { exists } = await ctx.deps.auth.register({ email });
@@ -37,7 +39,9 @@ export const operations = {
   async login(ctx: RequestContext, input: OperationInput<'login'>) {
     const { email, password } = input.body;
     // The password may have been chosen from the student's other address.
-    return ctx.deps.auth.login({ emails: await studentAddresses(ctx.deps.db, email), password });
+    const session = await ctx.deps.auth.login({ emails: await studentAddresses(ctx.deps.db, email), password });
+    await endOtherSessions(ctx.deps.db, session.access_token);
+    return session;
   },
   async startAzureOAuth(ctx: RequestContext, input: OperationInput<'startAzureOAuth'>) {
     const config = ctx.deps.config();
@@ -56,7 +60,9 @@ export const operations = {
     return { authorize_url: url.href };
   },
   async finishAzureOAuth(ctx: RequestContext, input: OperationInput<'finishAzureOAuth'>) {
-    return ctx.deps.auth.exchangeAzureCode(input.body);
+    const session = await ctx.deps.auth.exchangeAzureCode(input.body);
+    await endOtherSessions(ctx.deps.db, session.access_token);
+    return session;
   },
   async refreshSession(ctx: RequestContext, input: OperationInput<'refreshSession'>) { return ctx.deps.auth.refresh(input.body); },
   async logout(ctx: RequestContext) { await ctx.deps.auth.logout(accessToken(ctx)); },
@@ -70,8 +76,16 @@ export const operations = {
     // A password set before the inbox was confirmed could belong to someone else, so the link holder always chooses it.
     if (input.body.type === 'signup' || input.body.type === 'recovery') {
       if (!('access_token' in verification)) throw new AppError(401, 'unauthorized');
-      await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password });
+      try { await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password }); }
+      catch (error) {
+        const refused = passwordRefusals.find(code => error instanceof AppError && error.code === code);
+        if (!refused) throw error;
+        // The link is spent, so the holder gets the session and sets another password with PATCH /auth/password.
+        // Older sessions end there, once the password is set.
+        return { ...verification, password_refused: refused };
+      }
     }
+    if ('access_token' in verification) await endOtherSessions(ctx.deps.db, verification.access_token);
     return verification;
   },
   async resendVerification(ctx: RequestContext, input: OperationInput<'resendVerification'>) {
@@ -111,6 +125,7 @@ export const operations = {
   },
   async changePassword(ctx: RequestContext, input: OperationInput<'changePassword'>) {
     await ctx.deps.auth.changePassword(accessToken(ctx), input.body);
+    await endOtherSessions(ctx.deps.db, accessToken(ctx));
   },
   async beforeUserCreated(ctx: RequestContext, input: OperationInput<'beforeUserCreated'>) {
     if (!await allowed(ctx, input.body.user.email)) throw new AppError(403, 'email_domain_not_allowed');

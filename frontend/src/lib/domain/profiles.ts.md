@@ -12,6 +12,11 @@ Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serial
 - `changeOwnBatch` (POST /api/v1/me/batch): Call app_private.change_own_batch(actor_id,new_year); one self-change, repeat same value is idempotent, further corrections use support. Return 200 MyProfile. Jobs: none.
 - `getPublicProfile` (GET /api/v1/users/{id}): Select public.profile_directory with published upload/helpful aggregates; section/residence follow visibility; never expose email. Published uploads are listed by GET /api/v1/users/{id}/resources. Return 200 PublicProfile. Jobs: none.
 
+- `createAvatarUploadURL` (POST /api/v1/me/avatar/upload-url): Require a profile, then sign a bound quarantine PUT for `<actor id>/<uuid>`, at most 10 minutes. Return 201 AvatarUploadTarget. No row is written.
+- `setAvatar` (PUT /api/v1/me/avatar): Check key ownership and profile, HEAD (size <= 2 MiB, declared image type), copy to the clean bucket under a new `<actor id>/<uuid>` with an ETag precondition, sniff the clean copy's magic bytes, then update avatar columns under the account lock. Delete the clean copy on any failure before commit; after commit delete the quarantine source and previous avatar best effort. Return 200 MyProfile.
+- `removeAvatar` (DELETE /api/v1/me/avatar): Clear avatar columns, then delete the object best effort. Idempotent. Return 200 MyProfile.
+- Every MyProfile and PublicProfile response replaces the private avatar columns with `avatar_url` (signed GET, at most 300 seconds, or null; a signing failure yields null).
+
 ## Authorization and persistence
 All actor identifiers come from validated JWT sub and current DB status, never request fields.
 Recheck active profile, platform role, course scope and ownership inside write transactions; read endpoints

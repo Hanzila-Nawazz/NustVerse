@@ -80,6 +80,8 @@ export interface MyProfile {
   moderator_scopes?: ModeratorScope[];
   created_at?: string;
   updated_at?: string;
+  /** Short-lived signed GET for the profile picture, or null when none is set. */
+  avatar_url: string | null;
 }
 
 export interface PublicProfile {
@@ -97,6 +99,23 @@ export interface PublicProfile {
   residence?: ResidenceType | string;
   published_resource_count: number;
   helpful_vote_total: number;
+  /** Short-lived signed GET for the profile picture, or null when none is set. */
+  avatar_url: string | null;
+}
+
+export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+export interface AvatarUploadInput {
+  content_type: AvatarContentType;
+  byte_size: number;
+}
+export interface AvatarUploadTarget {
+  /** Pass to PUT /me/avatar after the signed PUT succeeds. */
+  upload_key: string;
+  upload: PresignedPut;
+  expires_at: string;
+}
+export interface SetAvatarInput {
+  upload_key: string;
 }
 
 export interface UpsertProfileInput {

@@ -35,3 +35,8 @@ The live disposable MinIO test proves source overwrite after pinning cannot chan
 ## Runtime settings
 
 The signing functions retain the existing maximum lifetimes as safety ceilings. Caller-selected expiry reflects the latest policy for newly issued URLs.
+
+## Profile avatars - 12 December 2026
+`statAvatarUpload` HEADs a quarantine key and returns size, ETag and the stored Content-Type; a missing object maps to 422 invalid_upload instead of 503. `promoteAvatar` copies quarantine bytes into the clean bucket with an ETag precondition (409 upload_not_finalized on change). The clean copy has no client PUT URL, so `readCleanPrefix` (at most 64 bytes) reads immutable bytes for the magic-byte check. `signAvatarGet` signs a clean inline GET of at most 300 seconds with response-content-type set to the stored image type. Keys keep the `<uuid>/<uuid>` shape that validKey and the Kong signed GET route accept.
+
+Deployment requirement: the next-api MinIO identity needs `s3:PutObject` on the clean bucket for the copy (the policy in infra/minio/init.sh currently grants only GetObject and DeleteObject there). Until that change, PUT /me/avatar returns 503 on the shared stack.

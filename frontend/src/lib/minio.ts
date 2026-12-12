@@ -90,3 +90,52 @@ export async function pinQuarantine(source: string, destination: string, etag: s
   try { await getClients().internal.copyObject(c.STORAGE_QUARANTINE_BUCKET,destination,`/${c.STORAGE_QUARANTINE_BUCKET}/${source}`,conditions); }
   catch(e) { if((e as {code?:string}).code==='PreconditionFailed')throw new AppError(409,'upload_not_finalized');throw new AppError(503,'dependency_unavailable'); }
 }
+
+// Profile pictures. Keys are <profile id>/<uuid> in both buckets; the caller checks ownership.
+export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+const avatarExtension: Record<AvatarContentType, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const missing = (e: unknown) => ['NotFound', 'NoSuchKey'].includes((e as { code?: string }).code ?? '');
+export async function statAvatarUpload(key: string): Promise<{ size: number; etag: string; contentType: string }> {
+  validKey(key);
+  try {
+    const stat = await getClients().internal.statObject(getConfig().STORAGE_QUARANTINE_BUCKET, key);
+    const meta = stat.metaData as Record<string, string> | undefined;
+    return { size: stat.size, etag: stat.etag, contentType: String(meta?.['content-type'] ?? meta?.['Content-Type'] ?? '').toLowerCase() };
+  } catch (e) {
+    // A missing object is a stale or never-used upload key, not an outage.
+    if (missing(e)) throw new AppError(422, 'invalid_upload');
+    throw new AppError(503, 'dependency_unavailable');
+  }
+}
+// Conditional copy pins the HEAD-validated bytes into the clean bucket. The clean bucket has no
+// client PUT URL, so the copy cannot change after the type check below reads it.
+export async function promoteAvatar(source: string, destination: string, etag: string): Promise<void> {
+  validKey(source); validKey(destination);
+  if (!/^[a-f0-9]{32}(?:-[0-9]+)?$/i.test(etag)) throw new AppError(422, 'invalid_upload');
+  const c = getConfig(), conditions = new CopyConditions(); conditions.setMatchETag(etag);
+  try { await getClients().internal.copyObject(c.STORAGE_CLEAN_BUCKET, destination, `/${c.STORAGE_QUARANTINE_BUCKET}/${source}`, conditions); }
+  catch (e) {
+    if ((e as { code?: string }).code === 'PreconditionFailed') throw new AppError(409, 'upload_not_finalized');
+    if (missing(e)) throw new AppError(422, 'invalid_upload');
+    throw new AppError(503, 'dependency_unavailable');
+  }
+}
+export async function readCleanPrefix(key: string, length: number): Promise<Buffer> {
+  validKey(key);
+  if (!Number.isInteger(length) || length < 1 || length > 64) throw new AppError(422, 'validation_error');
+  try {
+    const stream = await getClients().internal.getPartialObject(getConfig().STORAGE_CLEAN_BUCKET, key, 0, length);
+    const chunks: Buffer[] = []; let size = 0;
+    for await (const chunk of stream) { const b = Buffer.from(chunk as Uint8Array); chunks.push(b); size += b.length; if (size >= length) break; }
+    stream.destroy();
+    return Buffer.concat(chunks).subarray(0, length);
+  } catch { throw new AppError(503, 'dependency_unavailable'); }
+}
+export async function signAvatarGet(input: { key: string; contentType: AvatarContentType; expiresAt: Date }): Promise<string> {
+  validKey(input.key);
+  const ext = avatarExtension[input.contentType];
+  if (!ext) throw new AppError(422, 'validation_error');
+  const seconds = ttl(input.expiresAt, 300);
+  try { return await getClients().signing.presignedGetObject(getConfig().STORAGE_CLEAN_BUCKET, input.key, seconds, { 'response-content-type': input.contentType, 'response-content-disposition': `inline; filename="avatar.${ext}"` }); }
+  catch { throw new AppError(503, 'dependency_unavailable'); }
+}

@@ -24,4 +24,4 @@ export function makeDeps(handler: QueryHandler = () => [], who: Actor = actor): 
 }
 export const session = {access_token:'synthetic-access',refresh_token:'synthetic-refresh',expires_in:3600,token_type:'bearer' as const,user:{id,email_verified:true}};
 export function context(deps = makeDeps(), who: Actor = actor): RequestContext { return {requestId:'synthetic-request',signal:new AbortController().signal,deps,actor:who}; }
-export const ownProfile = {id,email:'student@example.test',email_verified:true,has_profile:true,is_profile_complete:true,display_name:'Student',show_section:false,show_residence:false,batch_self_changes:0,is_suspended:false,roles:['student']};
+export const ownProfile = {id,email:'student@example.test',email_verified:true,has_profile:true,is_profile_complete:true,display_name:'Student',show_section:false,show_residence:false,batch_self_changes:0,is_suspended:false,roles:['student'],avatar_url:null};

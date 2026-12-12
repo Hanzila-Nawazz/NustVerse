@@ -167,9 +167,10 @@ export const operations = {
   async completeUpload(ctx: RequestContext,input: OperationInput<'completeUpload'>) {
     return actorTx(ctx,'Owner',false,async(tx,actor)=>{
       const p=input.params;await ownedResource(tx,actor.id,p.id);await editableRevision(tx,p.id,p.revisionId);
-      const f=(await tx.query(`SELECT f.id,f.object_key,f.byte_size,s.created_at,s.expires_at,s.completed_at,clock_timestamp() AS db_now FROM public.resource_files f JOIN public.upload_sessions s ON s.file_id=f.id WHERE f.id=$1 AND f.revision_id=$2 AND s.id=$3 AND s.requested_by=$4 FOR UPDATE OF f,s`,[p.fileId,p.revisionId,input.body.session_id,actor.id])).rows[0];
+      const f=(await tx.query(`SELECT f.id,f.object_key,f.byte_size,s.created_at,s.expires_at,s.completed_at FROM public.resource_files f JOIN public.upload_sessions s ON s.file_id=f.id WHERE f.id=$1 AND f.revision_id=$2 AND s.id=$3 AND s.requested_by=$4 FOR UPDATE OF f,s`,[p.fileId,p.revisionId,input.body.session_id,actor.id])).rows[0];
       if(!f)throw new AppError(404,'not_found');
-      if(new Date(f.db_now).getTime()<=new Date(f.expires_at).getTime()+1000)throw new AppError(409,'upload_not_finalized');
+      // No need to wait for the signed PUT to expire: the checked bytes are copied by ETag to a key
+      // no client can write, so a later PUT on the old link only changes the unused source object.
       if(!f.completed_at){
         const head=await storage.headQuarantine(f.object_key);const modified=head.lastModified.getTime();
         // S3 LastModified has second precision. The signed URL starts in the session's creation second.

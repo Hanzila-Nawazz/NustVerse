@@ -95,12 +95,6 @@ export async function finalizeContribution(
     return api.submit(job.id, job.revision, job.idempotencyKey, signal);
   }
   if (job.files.length) {
-    const expires = Math.max(...job.files.map((file) => Date.parse(file.expires_at))) + 2000;
-    const remaining = expires - Date.now();
-    if (remaining > 0) {
-      onProgress(`Files uploaded. Finalization starts after the signed links expire at ${new Date(expires).toLocaleTimeString()}. Keep this tab open or return to this page in the same tab.`);
-      await wait(remaining, signal);
-    }
     onProgress("Finalizing uploaded files…");
     for (const file of job.files) {
       for (let attempt = 0; ; attempt += 1) {
@@ -109,7 +103,7 @@ export async function finalizeContribution(
           break;
         } catch (error) {
           if (!(error instanceof ApiError) || error.code !== "upload_not_finalized" || attempt >= 3) throw error;
-          await wait(5000, signal);
+          await wait(2000, signal);
         }
       }
     }

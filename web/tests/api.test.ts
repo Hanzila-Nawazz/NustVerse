@@ -141,7 +141,7 @@ describe("API client", () => {
     fetchMock.mockResolvedValueOnce(Response.json({
       error: { code: "email_domain_not_allowed", request_id: "test-id" },
     }, { status: 422 })).mockResolvedValueOnce(Response.json({ message: "rate limit" }, { status: 429 }));
-    await expect(api.register("student@example.test", "Synthetic22")).rejects.toMatchObject({
+    await expect(api.register("student@example.test")).rejects.toMatchObject({
       code: "email_domain_not_allowed", requestId: "test-id",
     });
     await expect(api.login("student@example.test", "Synthetic22")).rejects.toMatchObject({ code: "rate_limited" });

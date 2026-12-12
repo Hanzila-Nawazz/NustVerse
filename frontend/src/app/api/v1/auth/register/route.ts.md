@@ -12,9 +12,9 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 ### POST /api/v1/auth/register (register)
 - Export async function POST(request: NextRequest, context: RouteContext): Promise<Response>.
 - apiRoute operationId `register`, guard `Public`, schema `registerSchema`.
-- Input: `{email,password}`. Output: `202 {verification_required:true,email}`. SRS: AUTH1-5.
+- Input: `{email}`. Output: `202 {verification_required:true,email}`. SRS: AUTH1-5.
 - Domain call: `operations.register(ctx,input)` from `@/lib/domain/auth`.
-- Logic: Validate allowed domain using app_private.is_allowed_registration_email; password >=8 with a letter and number; call Supabase Auth signUp, confirmation required. Use the student address from `canonicalEmail`. Generic response prevents enumeration; an existing account gets a deferred password reset email instead of a change. Auth owns email delivery and default Student role is assigned when profile is created.
+- Logic: Validate allowed domain using app_private.is_allowed_registration_email; call Supabase Auth signUp with a random password that is never shown, confirmation required. The student chooses the password in `verifyEmail`. Use the student address from `canonicalEmail`. Generic response prevents enumeration; an existing account gets a deferred password reset email instead of a change. Auth owns email delivery and default Student role is assigned when profile is created.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

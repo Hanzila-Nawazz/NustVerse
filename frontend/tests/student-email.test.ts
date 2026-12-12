@@ -54,11 +54,11 @@ describe('auth flows use the student address', () => {
   it('gives new and existing accounts the same response and mails a reset link only to the student inbox', async () => {
     const fresh = authDeps(), existing = authDeps();
     vi.mocked(existing.auth.register).mockResolvedValue({ exists: true });
-    const responses = await Promise.all([fresh, existing].map(deps => auth.register(context(deps), { ...noInput, body: credentials })));
+    const responses = await Promise.all([fresh, existing].map(deps => auth.register(context(deps), { ...noInput, body: { email: sibling } })));
     expect(responses[0]).toEqual({ verification_required: true, email: canonical });
     expect(responses[1]).toEqual(responses[0]);
     for (const deps of [fresh, existing]) {
-      expect(deps.auth.register).toHaveBeenCalledExactlyOnceWith({ email: canonical, password: credentials.password });
+      expect(deps.auth.register).toHaveBeenCalledExactlyOnceWith({ email: canonical });
       expect(deps.auth.requestPasswordReset).not.toHaveBeenCalled();
       await runAfterResponse(deps);
       expect(deps.auth.changePassword).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe('auth flows use the student address', () => {
     vi.mocked(deps.auth.register).mockResolvedValue({ exists: true });
     vi.mocked(deps.auth.requestPasswordReset).mockRejectedValue(new AppError(429, 'rate_limited'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await auth.register(context(deps), { ...noInput, body: credentials })).toEqual({ verification_required: true, email: canonical });
+    expect(await auth.register(context(deps), { ...noInput, body: { email: sibling } })).toEqual({ verification_required: true, email: canonical });
     await runAfterResponse(deps);
     expect(JSON.stringify(log.mock.calls)).not.toContain('aakbar');
   });

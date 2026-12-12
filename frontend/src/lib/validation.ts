@@ -60,7 +60,8 @@ const tokenHash = text(4096);
 export const allowedDomainsSchema = op(z.object({ domains: z.array(z.string()) }));
 // email is the inbox to open. It comes from the typed address only, never from whether an account exists.
 const emailedVerification = verification.extend({ email: z.email() });
-export const registerSchema = op(emailedVerification, 202, empty, z.strictObject({ email, password }));
+// No password here: it is chosen by whoever opens the confirmation link, never by whoever typed the address.
+export const registerSchema = op(emailedVerification, 202, empty, z.strictObject({ email }));
 export const loginSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ email, password: z.string().min(1).max(128) }));
 export const startAzureOAuthSchema = op(z.object({ authorize_url: z.url() }), 200, empty, z.strictObject({
   redirect_origin: z.url({ protocol: /^https?$/ }),
@@ -73,8 +74,8 @@ export const finishAzureOAuthSchema = op(sessionTokensSchema, 200, empty, z.stri
 export const refreshSessionSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ refresh_token: text(8192) }));
 export const logoutSchema = op(z.undefined(), 204);
 export const verifyEmailSchema = op(z.union([sessionTokensSchema, z.object({ email_change_pending: z.boolean() })]), 200, empty, z.discriminatedUnion('type', [
-  z.strictObject({ token_hash: tokenHash, type: z.enum(['signup', 'email_change', 'invite', 'magiclink']) }),
-  z.strictObject({ token_hash: tokenHash, type: z.literal('recovery'), password }),
+  z.strictObject({ token_hash: tokenHash, type: z.enum(['email_change', 'invite', 'magiclink']) }),
+  z.strictObject({ token_hash: tokenHash, type: z.enum(['signup', 'recovery']), password }),
 ]));
 export const resendVerificationSchema = op(emailedVerification, 202, empty, z.strictObject({ email }));
 export const requestPasswordResetSchema = op(z.object({ accepted: z.literal(true), email: z.email() }), 202, empty, z.strictObject({ email }));

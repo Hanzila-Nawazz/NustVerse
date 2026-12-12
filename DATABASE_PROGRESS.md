@@ -420,3 +420,10 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - `20261212000800_admin_catalogue_review.sql` replaces `app_private.review_catalogue_request` only. No data, table or endpoint change. Apply it to the hosted database before deploying the API.
 - Web: drafts in Profile and on the dashboard say they were not submitted and link to "Finish upload". The upload form names files that did not finish uploading.
 - Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (33 passed, including an unattended request decided by an administrator); web typecheck, lint, vitest; browser check of the request drawer and both draft messages, no sideways scroll at 390.
+
+## Password chosen on the confirmation link - 12 December 2026
+
+- Auth keeps the first password when an unconfirmed address signs up again, so someone could register a student's address with their own password and wait for the student to open the link. `POST /auth/register` now takes the email only and sends Auth a random password nobody sees. `POST /auth/verify` with type `signup` requires `password` and sets it, like recovery, which also replaces any password already on a pending account.
+- Web: the sign-up form asks for name and email. The link page asks for the password.
+- No migration and no new endpoint. The API and web must be deployed together.
+- Verified: API typecheck, lint, vitest, docs:validate; web typecheck, lint, vitest; `infra/tests/auth_flows.py` against local Auth, including a password planted through the provider that stops working; browser sign-up, link and sign-in. `smoke.py` and `srs_flows.py` were updated but not run.

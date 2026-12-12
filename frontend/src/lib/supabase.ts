@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomBytes } from 'node:crypto';
 import { createClient, type SupabaseClient, type Session, type AuthError } from '@supabase/supabase-js';
 import { Webhook } from 'standardwebhooks';
 import { z } from 'zod';
@@ -64,12 +65,14 @@ export async function exchangeAzureCode(input: { code: string; code_verifier: st
   return azureTokens(session.data, true);
 }
 /** `exists` is for the server only: it must never change the HTTP response. */
-export async function register(input: { email: string; password: string }): Promise<{ exists: boolean }> {
-  const { data, error } = await createAuthClient().auth.signUp({ ...input, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
+export async function register(input: { email: string }): Promise<{ exists: boolean }> {
+  // Auth requires a password at sign-up. This one is never shown or stored; verifyEmail replaces it.
+  const password = `${randomBytes(32).toString('base64url')}aA1!`;
+  const { data, error } = await createAuthClient().auth.signUp({ ...input, password, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
   // Duplicate signup is intentionally indistinguishable from accepted signup.
   if (error?.code !== 'user_already_exists') authError(error);
   if (data.session) throw new AppError(503, 'dependency_unavailable'); // GoTrue confirmation is misconfigured.
-  // GoTrue hides a confirmed account behind a fake user that has no identities. It ignores the typed password.
+  // GoTrue hides a confirmed account behind a fake user that has no identities.
   return { exists: error?.code === 'user_already_exists' || data.user?.identities?.length === 0 };
 }
 /** `fallbackEmail` is tried only when the first address has no verified account with this password. */

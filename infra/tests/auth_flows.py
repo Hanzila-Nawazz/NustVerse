@@ -5,6 +5,7 @@ import html
 import json
 import re
 import secrets
+import subprocess
 import time
 import uuid
 from urllib.parse import parse_qs, urlsplit
@@ -41,6 +42,14 @@ def link(address, kind, previous=None):
     return wait_for_mail(address, read)
 
 
+def provider_signup(email, password):
+    code = """
+const [email,password]=process.argv.slice(1);
+fetch(process.env.SUPABASE_URL+'/auth/v1/signup',{method:'POST',headers:{apikey:process.env.SUPABASE_ANON_KEY,'content-type':'application/json'},body:JSON.stringify({email,password})}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1));
+"""
+    subprocess.run(smoke.COMPOSE + ['exec', '-T', 'next-api', 'node', '-e', code, email, password], check=True, capture_output=True)
+
+
 def student_account():
     """Both addresses of one student lead to one account, proven by the student inbox only."""
     def api(path, body, status=200):
@@ -62,13 +71,20 @@ INSERT INTO public.allowed_email_domains(domain) VALUES ('student.nust.edu.pk') 
     def accounts():
         return int(smoke.sql(f"SELECT count(*) FROM auth.users WHERE email LIKE '{name}.%';", True))
 
-    created = api('/auth/register', {'email': typed, 'password': first}, 202)
+    # Someone else signs up with the student's address at the provider first. Their password must never
+    # work once the student opens the link. The API itself accepts no password before that.
+    planted = secrets.token_hex(16) + 'E5'
+    provider_signup(inbox, planted)
+    api('/auth/register', {'email': typed, 'password': planted}, 422)
+    time.sleep(1.1)
+    created = api('/auth/register', {'email': typed}, 202)
     assert created == {'verification_required': True, 'email': inbox}
-    api('/auth/verify', {'type': 'signup', 'token_hash': link(inbox, 'signup')})
+    api('/auth/verify', {'type': 'signup', 'token_hash': link(inbox, 'signup'), 'password': first})
+    api('/auth/login', {'email': typed, 'password': planted}, 401)
     users = {api('/auth/login', {'email': address, 'password': first})['user']['id'] for address in (typed, inbox)}
     assert len(users) == 1 and accounts() == 1
-    # A repeat sign-up looks the same, ignores the typed password and mails a reset link to the student inbox.
-    assert api('/auth/register', {'email': typed, 'password': ignored}, 202) == created
+    # A repeat sign-up looks the same and mails a reset link to the student inbox.
+    assert api('/auth/register', {'email': typed}, 202) == created
     api('/auth/login', {'email': typed, 'password': ignored}, 401)
     api('/auth/login', {'email': typed, 'password': first})
     session = api('/auth/verify', {'type': 'recovery', 'token_hash': link(inbox, 'recovery'), 'password': chosen})
@@ -78,8 +94,8 @@ INSERT INTO public.allowed_email_domains(domain) VALUES ('student.nust.edu.pk') 
     # An older account verified on the school address keeps signing in with it.
     older = f'{name}.bese23{school}'
     legacy, password = f'{older}@{school}.test', secrets.token_hex(16) + 'D4'
-    api('/auth/register', {'email': f'{older}@student.nust.edu.pk', 'password': password}, 202)
-    api('/auth/verify', {'type': 'signup', 'token_hash': link(f'{older}@student.nust.edu.pk', 'signup')})
+    api('/auth/register', {'email': f'{older}@student.nust.edu.pk'}, 202)
+    api('/auth/verify', {'type': 'signup', 'token_hash': link(f'{older}@student.nust.edu.pk', 'signup'), 'password': password})
     smoke.sql(f"UPDATE auth.users SET email='{legacy}' WHERE email='{older}@student.nust.edu.pk';")
     api('/auth/login', {'email': legacy, 'password': password})
     api('/auth/login', {'email': f'{older}@student.nust.edu.pk', 'password': password}, 401)
@@ -114,13 +130,13 @@ UNION ALL SELECT '{school_b}'::uuid,id,'Auth school B','B' FROM campus;
 INSERT INTO public.programmes(id,school_id,name,duration_years) VALUES ('{programme}','{school_a}','Auth programme',4);
 INSERT INTO public.allowed_email_domains(domain,school_id) VALUES ('{domain}','{school_a}'),('{wrong_domain}','{school_b}');
 """)
-    api('/auth/register', body={'email': address, 'password': old_password}, status=202)
+    api('/auth/register', body={'email': address}, status=202)
     original = link(address, 'signup')
     time.sleep(1.1)
     assert api('/auth/resend', body={'email': address}, status=202) == {'verification_required': True, 'email': address}
     resent = link(address, 'signup', original)
-    api('/auth/verify', body={'type': 'signup', 'token_hash': original}, status=401)
-    first = api('/auth/verify', body={'type': 'signup', 'token_hash': resent})
+    api('/auth/verify', body={'type': 'signup', 'token_hash': original, 'password': old_password}, status=401)
+    first = api('/auth/verify', body={'type': 'signup', 'token_hash': resent, 'password': old_password})
     other = api('/auth/login', body={'email': address, 'password': old_password})
     old_jwt = first['access_token']
 

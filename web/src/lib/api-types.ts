@@ -7,8 +7,8 @@ export type Session = {
 };
 
 export type Verification =
-  | { token_hash: string; type: "signup" | "invite" | "magiclink" | "email_change" }
-  | { token_hash: string; type: "recovery"; password: string };
+  | { token_hash: string; type: "invite" | "magiclink" | "email_change" }
+  | { token_hash: string; type: "signup" | "recovery"; password: string };
 
 export type Page<T> = {
   items: T[];

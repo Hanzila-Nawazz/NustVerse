@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { GateReason } from "@/lib/auth";
 import { gateMessages, rememberSignup } from "@/lib/auth";
-import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/validation";
+import { validateNustEmail } from "@/lib/validation";
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
 import { startMicrosoftSignIn } from "@/lib/microsoft";
 import { landingCampuses } from "@/lib/landingCatalogue";
@@ -63,7 +63,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   // Inbox named by the API. For a student it is the student.nust.edu.pk address.
   const [inbox, setInbox] = useState("");
   const [sent, setSent] = useState(false);
@@ -178,13 +177,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     const emailError = validateNustEmail(email, domains);
     if (emailError) nextErrors["signup-email"] = emailError;
 
-    const passwordError = validatePassword(password);
-    if (passwordError) nextErrors["signup-password"] = passwordError;
-
-    if (confirmPassword !== password) {
-      nextErrors["signup-confirm"] = "The passwords do not match.";
-    }
-
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       focusAfterRender(Object.keys(nextErrors)[0]);
@@ -195,11 +187,9 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     setFailure("");
     const address = email.trim().toLowerCase();
     try {
-      const sentTo = (await api.register(address, password)).email;
+      const sentTo = (await api.register(address)).email;
       rememberSignup(sentTo, fullName.trim());
       setInbox(sentTo);
-      setPassword("");
-      setConfirmPassword("");
       setView("verify-sent");
       focusAfterRender("auth-verification-sent");
     } catch (error) {
@@ -453,51 +443,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   />
                 </Field>
 
-                <Field
-                  id="signup-password"
-                  label="Password"
-                  required
-                  hint={PASSWORD_HINT}
-                  error={errors["signup-password"]}
-                >
-                  <PasswordInput
-                    id="signup-password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    aria-invalid={Boolean(errors["signup-password"])}
-                    aria-describedby={fieldDescribedBy(
-                      "signup-password",
-                      PASSWORD_HINT,
-                      errors["signup-password"],
-                    )}
-                  />
-                </Field>
-
-                <Field
-                  id="signup-confirm"
-                  label="Confirm password"
-                  required
-                  error={errors["signup-confirm"]}
-                >
-                  <PasswordInput
-                    id="signup-confirm"
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    required
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    aria-invalid={Boolean(errors["signup-confirm"])}
-                    aria-describedby={fieldDescribedBy(
-                      "signup-confirm",
-                      undefined,
-                      errors["signup-confirm"],
-                    )}
-                  />
-                </Field>
-
                 <button
                   className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
                   type="submit" disabled={pending || !domains?.length}
@@ -506,8 +451,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 </button>
 
                 <p className={styles.smallPrint}>
-                  Your email must belong to an official NUST domain. Accounts are
-                  only activated after the verification link is opened.
+                  Your email must belong to an official NUST domain. We will email
+                  you a link to choose your password.
                 </p>
               </form>
             ) : null}
@@ -590,7 +535,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           <p className={styles.statusLine}><Icon name="mail" size={15} /> Verification sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
-            Open the link we sent to <strong>{inbox}</strong> before signing in.
+            Open the link we sent to <strong>{inbox}</strong> and choose your password.
           </p>
           {inbox !== typedEmail ? (
             <p className={styles.altLead}>

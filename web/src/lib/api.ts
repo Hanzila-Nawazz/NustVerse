@@ -286,7 +286,7 @@ async function putSigned(upload: UploadTarget["upload"], file: File, signal?: Ab
 export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
   // email in these replies is the inbox to open. Student addresses share one inbox, so it can differ from the typed address.
-  register: (email: string, password: string) => post<{ verification_required: true; email: string }>("/auth/register", { email, password }, { public: true }),
+  register: (email: string) => post<{ verification_required: true; email: string }>("/auth/register", { email }, { public: true }),
   login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, { public: true }),
   startAzureOAuth: (redirectOrigin: string, codeChallenge: string) =>
     post<{ authorize_url: string }>("/auth/oauth/azure/start", { redirect_origin: redirectOrigin, code_challenge: codeChallenge }, { public: true }),

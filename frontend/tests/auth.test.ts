@@ -157,14 +157,18 @@ describe('Supabase boundary and signed hook',()=>{
   });
   it('protects signup/resend enumeration and detects unsafe confirmation settings',async()=>{
     const fetcher=vi.fn<typeof fetch>(async()=>Response.json({user:{id,email:'a@example.test'},session:null}));vi.stubGlobal('fetch',fetcher);
-    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:false});
+    expect(await supabase.register({email:'a@example.test'})).toEqual({exists:false});
+    await supabase.register({email:'a@example.test'});
+    const sent=fetcher.mock.calls.map(([,init])=>JSON.parse(String(init?.body)).password as string);
+    expect(new Set(sent).size).toBe(2); // Every sign-up gets its own unknown password.
+    for(const password of sent) expect(password).toMatch(/^[\w-]{43}aA1!$/);
     fetcher.mockImplementation(async()=>Response.json({id,email:'a@example.test',identities:[]}));
-    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:true});
+    expect(await supabase.register({email:'a@example.test'})).toEqual({exists:true});
     fetcher.mockImplementation(async()=>Response.json({error_code:'user_already_exists',msg:'private'},{status:422}));
-    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:true});
+    expect(await supabase.register({email:'a@example.test'})).toEqual({exists:true});
     await expect(supabase.resend({email:'a@example.test'})).resolves.toBeUndefined();
     fetcher.mockImplementation(async()=>Response.json(authResponse()));
-    await expect(supabase.register({email:'a@example.test',password:'synthetic1'})).rejects.toMatchObject({status:503});
+    await expect(supabase.register({email:'a@example.test'})).rejects.toMatchObject({status:503});
   });
   it('falls back to the typed address only when the student address has no verified account with this password',async()=>{
     const input={email:'x@student.nust.edu.pk',password:'synthetic1',fallbackEmail:'x@seecs.edu.pk'};

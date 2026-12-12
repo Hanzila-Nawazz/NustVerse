@@ -24,8 +24,8 @@ export const operations = {
   async register(ctx: RequestContext, input: OperationInput<'register'>) {
     if (!await allowed(ctx, input.body.email)) throw new AppError(422, 'email_domain_not_allowed');
     const email = await canonicalEmail(ctx.deps.db, input.body.email);
-    const { exists } = await ctx.deps.auth.register({ email, password: input.body.password });
-    // Drop the typed password. Only the owner of this inbox may set one, through the reset link.
+    const { exists } = await ctx.deps.auth.register({ email });
+    // Only the owner of this inbox may set a password, through the reset link.
     if (exists) sendPublicAuthEmail(ctx, 'register', () => ctx.deps.auth.requestPasswordReset(email));
     return { verification_required: true as const, email };
   },
@@ -63,7 +63,8 @@ export const operations = {
       if (rows[0]?.current !== true) throw new AppError(401, 'unauthorized');
     }
     const verification = await ctx.deps.auth.verifyEmail({ type, token_hash });
-    if (input.body.type === 'recovery') {
+    // A password set before the inbox was confirmed could belong to someone else, so the link holder always chooses it.
+    if (input.body.type === 'signup' || input.body.type === 'recovery') {
       if (!('access_token' in verification)) throw new AppError(401, 'unauthorized');
       await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password });
     }

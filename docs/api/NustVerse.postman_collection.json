@@ -189,14 +189,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "AUTH1-5. email in the response is the inbox to open. It depends only on the typed address: a student address on its own school domain becomes the student.nust.edu.pk address. The response is the same when an account exists; the typed password is then ignored and that inbox gets a password reset link. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1-5. Takes the email only; the password is chosen on the confirmation link. email in the response is the inbox to open. It depends only on the typed address: a student address on its own school domain becomes the student.nust.edu.pk address. The response is the same when an account exists; that inbox then gets a password reset link. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -455,14 +455,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token_hash\": \"{{token_hash}}\",\n  \"type\": \"signup\"\n}",
+              "raw": "{\n  \"token_hash\": \"{{token_hash}}\",\n  \"type\": \"email_change\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -504,14 +504,14 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"token_hash\": \"{{token_hash}}\",\n  \"type\": \"signup\"\n}",
+                  "raw": "{\n  \"token_hash\": \"{{token_hash}}\",\n  \"type\": \"email_change\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 },
-                "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+                "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
               },
               "status": "OK",
               "code": 200,
@@ -560,7 +560,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -610,7 +610,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -660,7 +660,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -710,7 +710,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {

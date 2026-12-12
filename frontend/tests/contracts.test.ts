@@ -46,8 +46,8 @@ describe('phase contract parity', () => {
     for(const match of json.matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)) expect(doc.components?.schemas).toHaveProperty(match[1]);
   });
   it('strict inputs prevent mass assignment, duplicate values and invalid approval', () => {
-    expect(schemas.register.body.safeParse({email:'x@example.test',password:'abc12345',roles:['administrator']}).success).toBe(false);
-    expect(schemas.register.body.safeParse({email:'x@example.test',password:'abcdefgh'}).success).toBe(false);
+    expect(schemas.register.body.safeParse({email:'x@example.test',roles:['administrator']}).success).toBe(false);
+    expect(schemas.verifyEmail.body.safeParse({type:'signup',token_hash:'synthetic',password:'abcdefgh'}).success).toBe(false);
     expect(listCoursesSchema.query.safeParse({page:'Infinity'}).success).toBe(false);
     expect(listCoursesSchema.query.safeParse({include_inactive:'false'}).data?.include_inactive).toBe(false);
     expect(reviewCatalogueRequestSchema.body.safeParse({decision:'approved',reason:'Approved'}).success).toBe(false);

@@ -73,8 +73,8 @@ describe('HTTP boundary', () => {
     const operation=vi.fn(async()=>sample(endpoint.operationId));
     const handler=apiRoute(endpoint.operationId,endpoint.guard,schemas[endpoint.operationId],operation,deps);
     const payload=body(endpoint.operationId);
-    const request=new NextRequest(`http://localhost${endpoint.path.replace(/\{(\w+)\}/g,(_m,key)=>key==='role'?'moderator':key==='key'?setting.key:id)+(endpoint.operationId==='suggestions'?'?q=te':'')}`,{method:endpoint.method,headers:{authorization:'Bearer synthetic',...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
-    const response=await handler(request,{params:Promise.resolve(Object.fromEntries([...endpoint.path.matchAll(/\{(\w+)\}/g)].map(m=>[m[1],m[1]==='role'?'moderator':m[1]==='key'?setting.key:id])))});
+    const request=new NextRequest(`http://localhost${endpoint.path.replace(/\{(\w+)\}/g,(_m,key)=>key==='role'?'moderator':key==='code'?'study-lead':key==='key'?setting.key:id)+(endpoint.operationId==='suggestions'?'?q=te':'')}`,{method:endpoint.method,headers:{authorization:'Bearer synthetic',...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
+    const response=await handler(request,{params:Promise.resolve(Object.fromEntries([...endpoint.path.matchAll(/\{(\w+)\}/g)].map(m=>[m[1],m[1]==='role'?'moderator':m[1]==='code'?'study-lead':m[1]==='key'?setting.key:id])))});
     expect(response.status).toBe(endpoint.status);
     expect(operation).toHaveBeenCalledOnce();
     expect(response.headers.get('cache-control')).toBe('no-store');

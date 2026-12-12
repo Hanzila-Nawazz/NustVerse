@@ -1,8 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import campusPhoto from "@/assets/nust-h12-campus.webp";
-import { Logo } from "@/components/Logo";
 import styles from "./AuthShell.module.css";
 
 /**
@@ -13,10 +11,6 @@ export function AuthShell({ title, lead, children }: { title: string; lead?: Rea
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <Link className={styles.back} href="/">
-          <Logo size={26} />
-          <span>NustVerse</span>
-        </Link>
         <div className={styles.intro}>
           <h1 className={styles.title}>{title}</h1>
           {lead ? <p className={styles.lead}>{lead}</p> : null}

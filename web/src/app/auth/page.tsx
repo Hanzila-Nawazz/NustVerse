@@ -26,10 +26,10 @@ export default async function AuthPage({
   const reasonParam = readOne(params.reason);
   const reason = isGateReason(reasonParam) ? reasonParam : null;
   const requestedNext = readOne(params.next);
-  const next = safeNext(requestedNext);
+  const next = safeNext(requestedNext, "/dashboard");
 
   return (
-    <AuthShell title="Sign in" lead="Use your official NUST email to download, bookmark and share course files.">
+    <AuthShell title="Sign in" lead="Use your official NUST email to download, bookmark and upload course files.">
       <AuthPanel reason={reason} next={next} />
     </AuthShell>
   );

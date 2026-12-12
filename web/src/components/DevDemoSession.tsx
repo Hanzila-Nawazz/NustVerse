@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { api, sessionUser, setSession } from "@/lib/api";
+import { api, sessionUser, setSession, subscribeSession } from "@/lib/api";
 
 /** True only on a local `next dev` server that has demo credentials in .env.development.local. */
 export const devDemoEnabled = process.env.NODE_ENV === "development"
@@ -9,30 +9,70 @@ export const devDemoEnabled = process.env.NODE_ENV === "development"
 
 const choiceKey = "nustverse.devDemoAs";
 
+/** Demo sign-in is about to happen (local dev, not switched off by signing out). */
+export function devDemoPending() {
+  if (!devDemoEnabled || typeof window === "undefined") return false;
+  const asked = new URLSearchParams(window.location.search).get("demo");
+  if (asked === "student" || asked === "admin") return true;
+  return localStorage.getItem(choiceKey) !== "off";
+}
+
 /**
- * Local preview helper: signs in a demo account on first page load so every
- * screen can be viewed without typing a password. Add ?demo=admin or
- * ?demo=student to any URL to switch accounts. Production builds drop this
- * code because NODE_ENV is "production" there. Signing out lasts until reload.
+ * Local preview helper: signs in a demo account so every screen can be viewed
+ * without typing a password. ?demo=admin or ?demo=student picks the account.
+ * Signing out switches demo mode off until one of those is used again.
+ * Production builds drop this code because NODE_ENV is "production" there.
  */
 export function DevDemoSession() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "development" || !devDemoEnabled) return;
     const asked = new URLSearchParams(window.location.search).get("demo");
-    const previous = localStorage.getItem(choiceKey) ?? "student";
+    const stored = localStorage.getItem(choiceKey);
+    if (stored === "off" && asked !== "admin" && asked !== "student") return;
+    const previous = stored === "admin" ? "admin" : "student";
     const choice = asked === "admin" || asked === "student" ? asked : previous;
     localStorage.setItem(choiceKey, choice);
+
+    // A real sign-out turns demo mode off, so it stays signed out. Our own
+    // sign-out while switching accounts must not count, or the switch loops.
+    let signedIn = Boolean(sessionUser());
+    let switchingNow = false;
+    const unsubscribe = subscribeSession(() => {
+      const now = Boolean(sessionUser());
+      if (signedIn && !now && !switchingNow) localStorage.setItem(choiceKey, "off");
+      signedIn = now;
+    });
+
     const admin = choice === "admin" && process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL;
     const email = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL : process.env.NEXT_PUBLIC_DEV_DEMO_EMAIL;
     const password = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_PASSWORD : process.env.NEXT_PUBLIC_DEV_DEMO_PASSWORD;
-    const switching = choice !== previous;
-    if (sessionUser() && !switching) return;
+    // Only an explicit ?demo= that names another account switches; the param is removed afterwards.
+    const switching = (asked === "admin" || asked === "student") && stored !== choice;
+    if (sessionUser() && !switching) return unsubscribe;
+    switchingNow = switching;
     const start = switching && sessionUser() ? api.logout().catch(() => undefined) : Promise.resolve();
+    // The local login is rate limited; retry a few times instead of leaving the page stuck.
+    const login = (attempt: number): Promise<void> => api.login(email ?? "", password ?? "").then(setSession, (error: unknown) => {
+      if (attempt >= 4) throw error;
+      return new Promise((resolve) => setTimeout(resolve, 15000 * (attempt + 1))).then(() => login(attempt + 1));
+    });
     start
-      .then(() => api.login(email ?? "", password ?? ""))
-      .then(setSession)
-      .then(() => { if (switching) window.location.reload(); })
-      .catch((error: unknown) => console.error("Demo sign-in failed", error));
+      .then(() => login(0))
+      .then(() => {
+        switchingNow = false;
+        // Drop ?demo= so a reload never starts another switch.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("demo")) {
+          url.searchParams.delete("demo");
+          window.history.replaceState(null, "", url.toString());
+        }
+        if (switching) window.location.reload();
+      })
+      .catch((error: unknown) => {
+        console.error("Demo sign-in failed", error);
+        localStorage.setItem(choiceKey, "off");
+      });
+    return unsubscribe;
   }, []);
   return null;
 }

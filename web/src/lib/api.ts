@@ -4,7 +4,7 @@ import type {
 } from "./api-types";
 import type {
   Bookmark, Catalogue, Contribution, DraftInput, MetadataInput, Notification,
-  Page, Profile, ProfileInput, Quota, ReportCategory, ResourceDetail, ResourceFile,
+  Option, Page, Profile, ProfileInput, Quota, ReportCategory, ResourceDetail, ResourceFile,
   RevisionInput, SearchResult, Session, Upload, UploadTarget, Verification,
 } from "./api-types";
 
@@ -88,6 +88,7 @@ const messages: Record<string, string> = {
   oauth_redirect_not_allowed: "Microsoft sign-in is unavailable from this address.",
   email_domain_not_allowed: "Use an email address from one of the allowed domains.",
   profile_incomplete: "Complete your academic profile to continue.",
+  school_locked: "You can only upload for your own school.",
   inactive_programme: "Choose an active programme from the catalogue.",
   batch_change_requires_dedicated_endpoint: "This profile already has an admission year.",
   school_locked_to_email_domain: "Choose a programme in the school linked to your verified email.",
@@ -321,7 +322,11 @@ export const api = {
   download: (id: string, file: string, disposition: SignedDownload["disposition"] = "attachment", signal?: AbortSignal) =>
     post<SignedDownload>(`/resources/${id}/files/${file}/download-url`, { disposition }, { signal }),
   quota: (signal?: AbortSignal) => request<Quota>("/me/upload-quota", { signal }),
-  dashboardStats: (signal?: AbortSignal) => request<DashboardStats>("/me/dashboard-stats", { signal }),
+  /** Creates or returns a tag by normalised name (POST /tags, 20 per hour per student). */
+  createTag: (name: string) => post<Option & { is_active: boolean }>("/tags", { name }),
+  /** weeksAgo 0 (current week) to 8. The query is only sent for older weeks. */
+  dashboardStats: (signal?: AbortSignal, weeksAgo = 0) =>
+    request<DashboardStats>(weeksAgo > 0 ? `/me/dashboard-stats?weeks_ago=${weeksAgo}` : "/me/dashboard-stats", { signal }),
   createDraft: (body: DraftInput, signal: AbortSignal) => post<Contribution>("/resources/drafts", body, { signal }),
   createRevision: (id: string, body: RevisionInput, signal: AbortSignal) =>
     post<{ id: string }>(`/resources/${id}/revisions`, body, { signal }),

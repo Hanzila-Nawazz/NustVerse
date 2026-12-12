@@ -7,7 +7,7 @@ import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
-import { hasStaffAccess } from "@/lib/staffApi";
+import { can, canOpen } from "@/lib/permissions";
 import { useStaffSession } from "@/lib/staffSession";
 import { useSession } from "@/lib/session";
 import formStyles from "@/components/ui/form.module.css";
@@ -29,13 +29,16 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useSession();
-  const { profile, account } = useStaffSession();
-  const canReview = hasStaffAccess(profile, "review");
-  const canAdmin = hasStaffAccess(profile, "admin");
-  // Profile moves into the account menu once signed in.
+  const { profile, permissions, account } = useStaffSession();
+  const canReview = canOpen(profile, permissions, "review");
+  const canAdmin = canOpen(profile, permissions, "admin");
+  // Upload hides once permissions say this account cannot upload.
+  const canUpload = !permissions || can(permissions, "upload", "edit");
+  // Browse and Upload need a NUST sign-in, so signed-out visitors only get the school list.
   const nav = [
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
-    ...site.nav.filter((item) => !user || item.href !== "/profile"),
+    ...(user ? site.nav.filter((item) => canUpload || item.href !== "/contribute") : []),
+    site.schools,
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
@@ -43,6 +46,8 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  // The sign-in page is the form itself, so it needs no Sign in button.
+  const onAuthPage = pathname.startsWith("/auth");
   const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth") &&
     !pathname.startsWith("/dashboard");
 
@@ -83,7 +88,7 @@ export function SiteHeader() {
       closeMenu();
     }}>
       <div className={`container ${styles.inner}`}>
-        <Link className={styles.brand} href={user ? "/dashboard" : "/"} onClick={closeMenu}>
+        <Link className={styles.brand} href="/" onClick={closeMenu}>
           <Logo />
           <span className={styles.brandText}>
             <span className={styles.brandName}>{site.name}</span>
@@ -112,7 +117,7 @@ export function SiteHeader() {
                   {item.label}
                 </Link>
               </li>
-            )) : (
+            )) : onAuthPage ? null : (
               <li className={styles.drawerOnly}>
                 <Link className={styles.navLink} href={site.signIn.href} onClick={closeMenu}
                   aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
@@ -146,9 +151,8 @@ export function SiteHeader() {
                 ...(canReview ? [{ href: "/review", label: "Review queue" }] : []),
                 ...(canAdmin ? [{ href: "/admin", label: "Administration" }] : []),
               ]} />
-          ) : (
-            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}
-              aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
+          ) : onAuthPage ? null : (
+            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}>
               {site.signIn.label}
             </Link>
           )}

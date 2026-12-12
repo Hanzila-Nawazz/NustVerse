@@ -10,7 +10,9 @@ const optText = z.string().optional();
 const empty = z.strictObject({});
 const noBody = z.undefined();
 const year = z.number().int().min(1900).max(9999);
-const role = z.enum(['student', 'moderator', 'administrator']);
+// System codes plus custom role slugs. Existence is checked against public.roles by the domain.
+export const roleCode = z.string().max(40).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
+const role = roleCode;
 const residence = z.enum(['hostellite', 'day_scholar']);
 const season = z.enum(['Spring', 'Summer', 'Fall', 'Winter']);
 const kind = z.enum(['course', 'instructor', 'term', 'resource_type']);
@@ -100,6 +102,9 @@ export const listTermsSchema = op(listSchema(termSchema), 200, z.strictObject(pa
 export const listResourceTypesSchema = op(listSchema(resourceTypeSchema), 200, z.strictObject(activePage));
 export const listOfferingsSchema = op(listSchema(offeringSchema), 200, z.strictObject({ ...activePage, course_id: uuid.optional(), term_id: uuid.optional(), instructor_id: uuid.optional() }));
 export const listTagsSchema = op(listSchema(tagSchema), 200, z.strictObject({ ...activePage, q: text(200).optional() }));
+// Student tags: letters, digits, hyphen and single spaces; the domain lowercases before create-or-return.
+export const tagName = z.string().trim().min(2).max(24).regex(/^[A-Za-z0-9-]+( [A-Za-z0-9-]+)*$/);
+export const createTagSchema = op(tagSchema, 201, empty, z.strictObject({ name: tagName }) satisfies z.ZodType<DTO.CreateStudentTagInput>);
 export const getCourseSchema = op(courseDetailSchema, 200, empty, noBody, z.strictObject({ id: uuid }));
 export const createCatalogueRequestSchema = op(catalogueRequestSchema, 201, empty, z.strictObject({ resource_id: uuid.optional(), kind, proposed_name: text(200), proposed_code: text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/).optional(), details: text(10000).optional() }));
 export const listMyCatalogueRequestsSchema = op(listSchema(catalogueRequestSchema), 200, z.strictObject({ ...page, resource_id: uuid.optional() }));
@@ -128,8 +133,11 @@ export const resourceDetailSchema = z.object({...resourceFields,files:z.array(fi
 const draftFields = { offering_id:uuid.optional(),resource_type_id:uuid.optional(),title:z.string().trim().max(120).optional(),description:z.string().trim().max(10000).optional(),tag_ids:tags.optional() };
 export const getQuotaSchema = op(z.object({used_today:z.number().int(),daily_limit:z.number().int(),remaining_today:z.number().int(),timezone:z.string(),upload_date:z.iso.date()}));
 const count = z.number().int().nonnegative();
+// How many weeks back the dashboard week starts: 0 is the current week, 8 is the oldest allowed.
+const weeksAgo = z.number().int().min(0).max(8);
+const weeksAgoQuery = z.string().regex(/^(0|[1-9]\d*)$/).transform(Number).pipe(weeksAgo).default(0);
 const dashboardTotals = { new_files: count, downloads: count, bookmarks: count, actions: count };
-export const getDashboardStatsSchema = op(z.object({timezone:z.string(),week_start:z.iso.date(),today:z.iso.date(),days:z.array(z.object({date:z.iso.date(),...dashboardTotals})).length(7),previous_week:z.object(dashboardTotals),new_files_by_hour:z.array(z.array(count).length(24)).length(7),new_files:z.array(z.object({resource_id:uuid,title:z.string(),course_code:z.string(),resource_type_name:optText,published_at:timestamp})).max(8),uploads:z.object({published:count,in_review:count,changes_requested:count,total:count}),followed_courses:count,streak_days:count}) satisfies z.ZodType<DTO.DashboardStats>);
+export const getDashboardStatsSchema = op(z.object({timezone:z.string(),week_start:z.iso.date(),today:z.iso.date(),days:z.array(z.object({date:z.iso.date(),...dashboardTotals})).length(7),previous_week:z.object(dashboardTotals),new_files_by_hour:z.array(z.array(count).length(24)).length(7),new_files:z.array(z.object({resource_id:uuid,title:z.string(),course_code:z.string(),resource_type_name:optText,published_at:timestamp})).max(8),uploads:z.object({published:count,in_review:count,changes_requested:count,total:count}),followed_courses:count,streak_days:count,weeks_ago:weeksAgo}) satisfies z.ZodType<DTO.DashboardStats>,200,z.strictObject({weeks_ago:weeksAgoQuery}));
 export const listMyResourcesSchema = op(listSchema(contributionSummarySchema),200,z.strictObject({...page,status:resourceStatus.optional()}));
 export const createDraftSchema = op(contributionDetailSchema,201,empty,z.strictObject(draftFields));
 export const manageContributionSchema = op(contributionDetailSchema,200,empty,noBody,idParams);
@@ -239,9 +247,23 @@ export const linkInstructorsSchoolsSchema = op(noBody,204,empty,z.strictObject({
 export const unlinkInstructorsSchoolsSchema = op(noBody,204,empty,reasonBody,idParams.extend({schoolId:uuid}));
 const adminUserSchema = z.object({...base,email:z.email(),email_verified:z.boolean(),display_name:z.string(),programme_id:uuid.optional(),programme_name:optText,admission_year:year.optional(),is_suspended:z.boolean(),suspended_at:timestamp.optional(),suspension_reason:optText,roles:z.array(role),moderator_scopes:z.array(scopeSchema).optional()}) satisfies z.ZodType<DTO.AdminUserSummary>;
 export const adminUsersSchema = op(listSchema(adminUserSchema),200,z.strictObject({...page,q:text(200).optional(),role:role.optional(),is_suspended:flag,programme_id:uuid.optional()}));
-const privilegedRole = z.enum(['moderator','administrator']);
+// Any existing role except the default student role, which is never granted or revoked by hand.
+const privilegedRole = roleCode.refine(v => v !== 'student', { message: 'The student role cannot be granted or revoked' });
 export const grantRoleSchema = op(adminUserSchema,200,empty,z.strictObject({role_code:privilegedRole,...reason}),idParams);
 export const revokeRoleSchema = op(noBody,204,empty,reasonBody,idParams.extend({role:privilegedRole}));
+export const roleModule = z.enum(['browse','upload','review','catalogue','users','settings']);
+const rolePermissionSchema = z.strictObject({module:roleModule,can_view:z.boolean(),can_edit:z.boolean(),can_remove:z.boolean()}) satisfies z.ZodType<DTO.RolePermission>;
+const rolePermissions = z.array(rolePermissionSchema).max(6).refine(v=>new Set(v.map(p=>p.module)).size===v.length,{message:'Each module may appear once'});
+const roleSummarySchema = z.object({code:roleCode,name:z.string(),description:optText,is_system:z.boolean(),permissions:z.array(rolePermissionSchema),user_count:z.number().int().nonnegative(),created_at:timestamp.optional(),updated_at:timestamp.optional()}) satisfies z.ZodType<DTO.RoleSummary>;
+const roleParams = z.strictObject({code:roleCode});
+const roleName = text(60).refine(v=>/[a-z0-9]/i.test(v),{message:'Name needs a letter or digit'});
+const moduleFlags = z.object({view:z.boolean(),edit:z.boolean(),remove:z.boolean()});
+export const getMyPermissionsSchema = op(z.object({is_admin:z.boolean(),is_moderator:z.boolean(),has_custom_role:z.boolean(),modules:z.object({browse:moduleFlags,upload:moduleFlags,review:moduleFlags,catalogue:moduleFlags,users:moduleFlags,settings:moduleFlags})}) satisfies z.ZodType<DTO.MyPermissions>);
+export const listRolesSchema = op(z.object({items:z.array(roleSummarySchema)}));
+export const createRoleSchema = op(roleSummarySchema,201,empty,z.strictObject({name:roleName,description:z.string().trim().max(300).optional(),permissions:rolePermissions,...reason}) satisfies z.ZodType<DTO.CreateRoleInput>);
+export const updateRoleSchema = op(roleSummarySchema,200,empty,z.strictObject({name:roleName.optional(),description:z.string().trim().max(300).nullable().optional(),permissions:rolePermissions.optional(),...reason}).refine(v=>v.name!==undefined||v.description!==undefined||v.permissions!==undefined,{message:'Nothing to update'}) satisfies z.ZodType<DTO.UpdateRoleInput>,roleParams);
+export const deleteRoleSchema = op(noBody,204,empty,reasonBody,roleParams);
+export const roleUsersSchema = op(listSchema(adminUserSchema),200,pageQuery,noBody,roleParams);
 export const replaceScopesSchema = op(adminUserSchema,200,empty,z.strictObject({scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100).refine(v=>new Set(v.map(s=>s.programme_id+':'+s.admission_year)).size===v.length),...reason}),idParams);
 export const suspendUserSchema = op(adminUserSchema,200,empty,reasonBody,idParams);
 export const unsuspendUserSchema = suspendUserSchema;
@@ -326,6 +348,11 @@ export const schemas = {
   adminUsers: adminUsersSchema,
   grantRole: grantRoleSchema,
   revokeRole: revokeRoleSchema,
+  listRoles: listRolesSchema,
+  createRole: createRoleSchema,
+  updateRole: updateRoleSchema,
+  deleteRole: deleteRoleSchema,
+  roleUsers: roleUsersSchema,
   replaceScopes: replaceScopesSchema,
   suspendUser: suspendUserSchema,
   unsuspendUser: unsuspendUserSchema,
@@ -338,8 +365,8 @@ export const schemas = {
   stats: statsSchema,
 
   allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, startAzureOAuth: startAzureOAuthSchema, finishAzureOAuth: finishAzureOAuthSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
-  getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, createAvatarUploadURL: createAvatarUploadURLSchema, setAvatar: setAvatarSchema, removeAvatar: removeAvatarSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
-  listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,
+  getMyProfile: getMyProfileSchema, getMyPermissions: getMyPermissionsSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, createAvatarUploadURL: createAvatarUploadURLSchema, setAvatar: setAvatarSchema, removeAvatar: removeAvatarSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
+  listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, createTag: createTagSchema, getCourse: getCourseSchema,
   createCatalogueRequest: createCatalogueRequestSchema, listMyCatalogueRequests: listMyCatalogueRequestsSchema, catalogueQueue: catalogueQueueSchema, reviewCatalogueRequest: reviewCatalogueRequestSchema,
   healthz: healthzSchema, readyz: readyzSchema, openapi: openapiSchema, swagger: swaggerSchema,
 } as const satisfies Record<string, OperationSchema>;

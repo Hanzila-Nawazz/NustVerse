@@ -267,6 +267,14 @@ export const endpoints = [
     "srs": "UPL1 ADM1"
   },
   {
+    "operationId": "createTag",
+    "method": "POST",
+    "path": "/api/v1/tags",
+    "guard": "Student",
+    "status": 201,
+    "srs": "UPL1"
+  },
+  {
     "operationId": "getCourse",
     "method": "GET",
     "path": "/api/v1/catalogue/courses/{id}",
@@ -321,6 +329,14 @@ export const endpoints = [
     "guard": "Student",
     "status": 200,
     "srs": "UPL5-7 RES3-6 NOTF4"
+  },
+  {
+    "operationId": "getMyPermissions",
+    "method": "GET",
+    "path": "/api/v1/me/permissions",
+    "guard": "Verified",
+    "status": 200,
+    "srs": "AUTH5 ADM2"
   },
   {
     "operationId": "listMyResources",
@@ -876,6 +892,46 @@ export const endpoints = [
     "path": "/api/v1/admin/users/{id}/roles/{role}",
     "guard": "Admin",
     "status": 204,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "listRoles",
+    "method": "GET",
+    "path": "/api/v1/admin/roles",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "createRole",
+    "method": "POST",
+    "path": "/api/v1/admin/roles",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "updateRole",
+    "method": "PATCH",
+    "path": "/api/v1/admin/roles/{code}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "deleteRole",
+    "method": "DELETE",
+    "path": "/api/v1/admin/roles/{code}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "roleUsers",
+    "method": "GET",
+    "path": "/api/v1/admin/roles/{code}/users",
+    "guard": "Admin",
+    "status": 200,
     "srs": "AUTH5 ADM2 ADM4"
   },
   {

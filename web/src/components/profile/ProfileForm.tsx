@@ -9,6 +9,7 @@ import { clearSignup, signupName } from "@/lib/auth";
 import { CardHead } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
+import { OptionCombobox } from "@/components/ui/OptionCombobox";
 import formStyles from "@/components/ui/form.module.css";
 import { useSession } from "@/lib/session";
 import { useStaffSession } from "@/lib/staffSession";
@@ -195,11 +196,10 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
                   </select>
                 </Field>
                 <Field id="programme" label="Programme" required error={errors.programme}>
-                  <select id="programme" className={formStyles.select} value={values.programme} onChange={(event) => update("programme", event.target.value)} required
-                    aria-invalid={Boolean(errors.programme)} aria-describedby={fieldDescribedBy("programme", undefined, errors.programme)}>
-                    <option value="">Choose a programme</option>
-                    {programmes.map((programme) => <option key={programme.id} value={programme.id}>{programme.name}</option>)}
-                  </select>
+                  <OptionCombobox id="programme" value={values.programme} onChange={(value) => update("programme", value)} required
+                    invalid={Boolean(errors.programme)} describedBy={fieldDescribedBy("programme", undefined, errors.programme)}
+                    emptyLabel="Choose a programme" placeholder="Type to search programmes" listLabel="Programmes"
+                    options={programmes.map((programme) => ({ value: programme.id, label: programme.name }))} />
                 </Field>
               </div>
             </section>

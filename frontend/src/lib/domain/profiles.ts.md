@@ -38,3 +38,6 @@ Implemented all four profile methods plus separate published-contribution listin
 
 ## Domain school lock (owner decision 29 November 2026)
 Own profile returns optional locked_school_id and approved_school_ids (empty when none); only the verified email domain is used. Upsert calls app_private.assert_profile_school(actor,programme) after active hierarchy validation and before writing; the database trigger repeats enforcement for direct SQL. The programme determines school/campus. A mismatch returns 422 school_locked_to_email_domain with support-request instructions. NULL domain school_id permits any active hierarchy. Approved domain-bound overrides authorize their exact target school. Acquire the academic advisory transaction fence before profile row locks.
+
+## Permissions - 12 December 2026
+`getMyPermissions` (GET /me/permissions, guard Verified) returns `effectivePermissions(actor)` read-only.

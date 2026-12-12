@@ -37,3 +37,12 @@ Settings PATCH accepts exactly value and reason. SQL validates the value type, b
 Reviewer queue, escalated queue and detail optionally serialize `content_check`. Validate normalized scores and thresholds, provider, hold action and check timestamp.
 
 Auth uses the same password policy for signup, recovery and changes. Require the new password only for a recovery callback or password change. Check the optional reauthentication nonce as 6 to 10 digits and preserve leading zeros.
+
+## Custom roles - 12 December 2026
+`roleCode` (slug, max 40) replaces the three-value role enum in profile, admin user and query schemas. grantRole/revokeRole refuse student. New `listRolesSchema`, `createRoleSchema`, `updateRoleSchema`, `deleteRoleSchema` and `roleUsersSchema`; permission arrays allow each module once.
+
+`getMyPermissionsSchema` validates the GET /me/permissions response.
+
+## Student tags
+
+`createTagSchema` (POST /tags) accepts exactly `name`: trimmed, 2-24 characters, letters, digits, hyphen and single spaces (`tagName`). The domain lowercases and collapses spaces before create-or-return, so case variants map to one row.

@@ -1,9 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { can } from "@/lib/permissions";
+import { useSession } from "@/lib/session";
+import { useStaffSession } from "@/lib/staffSession";
 import { site } from "@/lib/site";
 import styles from "./SiteFooter.module.css";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
+  const user = useSession();
+  const { permissions } = useStaffSession();
+  const canUpload = !permissions || can(permissions, "upload", "edit");
 
   return (
     <footer className={styles.footer}>
@@ -11,8 +19,9 @@ export function SiteFooter() {
         <p className={styles.copy}>© {year} {site.name} · Student-built for NUST</p>
         <nav aria-label="Footer">
           <ul className={styles.links}>
-            <li><Link href="/browse">Browse</Link></li>
-            <li><Link href="/contribute">Upload</Link></li>
+            <li><Link href={site.schools.href}>{site.schools.label}</Link></li>
+            {user ? <li><Link href="/browse">Browse</Link></li> : null}
+            {user && canUpload ? <li><Link href="/contribute">Upload</Link></li> : null}
             <li><a href={site.repo}>GitHub</a></li>
             <li><a href={site.apiDocs}>API</a></li>
           </ul>

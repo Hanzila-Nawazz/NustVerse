@@ -127,6 +127,23 @@ Paths are relative to `/api/v1`. All three operations need a verified, active ac
 
 `GET /me/profile`, `PUT /me/profile`, the avatar operations and `GET /users/{id}` return `avatar_url`: a signed inline URL valid for at most 300 seconds, or `null`. Use it directly in an image element without API headers and refetch the profile for a fresh URL. Resource lists and uploader names do not carry avatars. Upload-URL and set operations use the signing rate limit.
 
+## Custom roles
+
+Administrators can define extra roles beside the three built-in ones (student, moderator, administrator).
+
+1. `GET /admin/roles` lists every role with `name`, `code`, `is_system`, its `permissions` rows and `user_count`.
+2. `POST /admin/roles` with `{"name":"Study lead","description":"...","permissions":[{"module":"catalogue","can_view":true,"can_edit":true,"can_remove":false}],"reason":"..."}`. The code is a lowercase hyphen slug of the name; a taken code returns `409 conflict`. Modules: `browse`, `upload`, `review`, `catalogue`, `users`, `settings`.
+3. `PATCH /admin/roles/{code}` changes name, description or the whole permission set. `DELETE /admin/roles/{code}` with `{"reason":"..."}` removes an unused custom role. Built-in roles return `409 role_locked`; a role still held by users returns `409 role_in_use`.
+4. `GET /admin/roles/{code}/users` lists holders. Assign or remove a role with the existing `POST /admin/users/{id}/roles` and `DELETE /admin/users/{id}/roles/{role}`; any code except `student` is accepted.
+
+A holder of a custom role reaches admin and review routes only for the granted module and action: GET is view, POST, PUT and PATCH are edit, DELETE is remove. Anything else returns `403 forbidden`. Role definitions and role grants stay with built-in administrators.
+
+Browse and upload are narrowed too. Once a student holds any custom role, browse (search, resource pages, signed downloads, bookmarks, helpful votes, reports, course pages and follows, public profiles) and upload (drafts, revisions, uploads, submit, metadata edits, own uploads, quota, catalogue requests) come only from that student's custom roles. A signed download counts as view. Profile, notifications, settings, sign-in and dashboard stats stay open. Built-in moderators and administrators keep full access.
+
+`GET /me/permissions` returns `{is_admin, is_moderator, has_custom_role, modules:{browse,upload,review,catalogue,users,settings:{view,edit,remove}}}`. Use it to choose navigation and hide controls; the API still enforces every rule.
+
+Moderator scopes (`PUT /admin/users/{id}/moderator-scopes`) also work for users holding a custom role with review view or edit. They then see the same scoped queues as moderators.
+
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
@@ -142,6 +159,8 @@ Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and relate
 9. `GET /resources/{id}` reads a published resource. `POST /resources/{id}/files/{fileId}/download-url` with `{"disposition":"attachment"}` returns a clean signed URL valid for five minutes by default. Use `inline` for PDF/image preview. Fetch that URL directly without API authorization headers; obtain a new URL after expiry. Reviewers have a separate scoped clean-preview operation. A metadata read contains file metadata, never raw storage credentials.
 
 `PATCH /resources/{id}/metadata` takes the title, optional nullable description and tag IDs. Preserve the current title and description when editing only tags, since omitting the description clears it. A changed title or description on a published resource sends it back to `processing` and temporarily removes it from public reads and search. Content screening runs again on the existing checked revision. Tag-only edits stay published. Submitting a file or link replacement uses a new revision and also takes the resource out of public views until review.
+
+Students may add their own tags while uploading. `POST /tags` with `{"name":"past paper"}` returns `201 Tag`. The name is 2-24 characters of letters, digits, hyphen and single spaces; it is stored lowercase. An existing tag with the same name (any case) is returned instead of a duplicate. A tag an administrator deactivated returns `409 tag_inactive`. Each student may create 20 tags per hour; more return `429 rate_limited` with `Retry-After`. Use the returned `id` in `tag_ids`.
 
 By default, three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for report categories and operation schemas.
 
@@ -172,6 +191,8 @@ Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_mo
 
 `GET /search?q=calculus&page=1&sort=relevance` uses `search.page_size` (default 20, returned in `pagination.per_page`) and accepts only `page` for pagination. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Administrators can tune ranking and fallback at query time. `/search/suggestions?q=ca` returns at most ten suggestions after two characters by default, subject to the live suggestion settings. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
 
+`GET /me/dashboard-stats?weeks_ago=3` returns the student dashboard for a week in the past. `weeks_ago` is an optional whole number from 0 (the current week, the default) to 8; anything else returns 400. `days`, `previous_week` (the week before the selected one), `new_files_by_hour` and `new_files` follow the selected week, and `week_start` is its Monday. `today`, `uploads`, `followed_courses` and `streak_days` always describe the present. The response echoes `weeks_ago`.
+
 ## Errors and retries
 
 Next errors use this JSON envelope and `X-Request-ID`:
@@ -188,6 +209,7 @@ Next errors use this JSON envelope and `X-Request-ID`:
 | 403 `email_not_verified`, `profile_incomplete`, `account_suspended`, `forbidden` | Show the relevant onboarding, support or permission state |
 | 404 `not_found` | Missing, unpublished, inaccessible or private endpoint; do not infer record existence |
 | 409 `conflict`, `invalid_state`, `school_change_domain_changed` | For school requests, re-read the request; avoid duplicate intake/review and resolve a stale domain as described above |
+| 403 `school_locked` | Draft create/update/submit chose an offering outside the student's locked school (verified school email domain, no approved change). Offer only the student's school; built-in administrators and moderators are exempt |
 | 422 `school_locked_to_email_domain` | Retain the current profile; select an allowed programme or request an exact-school override |
 | 409 `upload_not_finalized` | Wait for signed expiry plus one second, then retry completion |
 | 409 `invalid_state`, `idempotency_conflict`, `unresolved_catalogue_choice` | Re-read state and correct the action; preserve submission retry keys |
@@ -208,6 +230,7 @@ Next uses Redis for the following per-minute business limits. These defaults are
 | Authenticated requests | 120 per actor in the actor's highest role bucket |
 | Search and suggestions | 60 per actor, in addition to the role bucket |
 | Clean download and preview signing | 60 per actor, in addition to the role bucket |
+| Student tag creation (`POST /tags`) | 20 per actor per hour, fixed, in addition to the role bucket |
 | Process health and documentation | Independent of Next business limits |
 
 Honor `Retry-After` when supplied; gateway may also expose `RateLimit-*` headers. A gateway and API window can expire at different times, so retry with backoff. The daily upload quota is independent. Do not clear counters to retry a request.
@@ -260,6 +283,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/catalogue/resource-types` | listResourceTypes | Student | UPL1 ADM1 |
 | GET | `/api/v1/catalogue/offerings` | listOfferings | Student | CAT3-4 UPL1 |
 | GET | `/api/v1/catalogue/tags` | listTags | Student | UPL1 ADM1 |
+| POST | `/api/v1/tags` | createTag | Student | UPL1 |
 | GET | `/api/v1/catalogue/courses/{id}` | getCourse | Student | CAT2-4 |
 | POST | `/api/v1/catalogue/requests` | createCatalogueRequest | Student | CAT5 UPL6 |
 | GET | `/api/v1/me/catalogue-requests` | listMyCatalogueRequests | Student | CAT5 UPL6 |
@@ -267,6 +291,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/catalogue/requests/{id}/review` | reviewCatalogueRequest | Reviewer | CAT5 ADM2 ADM4 |
 | GET | `/api/v1/me/upload-quota` | getQuota | Student | UPL8 |
 | GET | `/api/v1/me/dashboard-stats` | getDashboardStats | Student | UPL5-7 RES3-6 NOTF4 |
+| GET | `/api/v1/me/permissions` | getMyPermissions | Verified | AUTH5 ADM2 |
 | GET | `/api/v1/me/resources` | listMyResources | Student | UPL5-7 PER4 |
 | POST | `/api/v1/resources/drafts` | createDraft | Student | UPL1 UPL5-6 |
 | GET | `/api/v1/resources/{id}/manage` | manageContribution | Owner | UPL5-7 CHK3-6 |
@@ -340,6 +365,11 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/admin/users` | adminUsers | Admin | ADM2 SEC7 |
 | POST | `/api/v1/admin/users/{id}/roles` | grantRole | Admin | AUTH5 ADM2 ADM4 |
 | DELETE | `/api/v1/admin/users/{id}/roles/{role}` | revokeRole | Admin | AUTH5 ADM2 ADM4 |
+| GET | `/api/v1/admin/roles` | listRoles | Admin | AUTH5 ADM2 ADM4 |
+| POST | `/api/v1/admin/roles` | createRole | Admin | AUTH5 ADM2 ADM4 |
+| PATCH | `/api/v1/admin/roles/{code}` | updateRole | Admin | AUTH5 ADM2 ADM4 |
+| DELETE | `/api/v1/admin/roles/{code}` | deleteRole | Admin | AUTH5 ADM2 ADM4 |
+| GET | `/api/v1/admin/roles/{code}/users` | roleUsers | Admin | AUTH5 ADM2 ADM4 |
 | PUT | `/api/v1/admin/users/{id}/moderator-scopes` | replaceScopes | Admin | MOD1 ADM2 ADM4 |
 | POST | `/api/v1/admin/users/{id}/suspend` | suspendUser | Admin | ADM2 ADM4 SEC3 |
 | POST | `/api/v1/admin/users/{id}/unsuspend` | unsuspendUser | Admin | ADM2 ADM4 SEC3 |

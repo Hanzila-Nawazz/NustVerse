@@ -504,6 +504,8 @@ export interface DashboardStats {
   uploads: DashboardUploadCounts;
   followed_courses: number;
   streak_days: number;
+  /** Echo of the weeks_ago query: 0 is the current week. */
+  weeks_ago: number;
 }
 
 export interface CreateDraftInput {
@@ -1089,6 +1091,11 @@ export interface CreateTagInput {
   reason: string;
 }
 
+/** Student tag from the upload form: 2-24 chars of letters, digits, hyphen and single spaces; stored lowercase. */
+export interface CreateStudentTagInput {
+  name: string;
+}
+
 export interface UpdateTagInput {
   name?: string;
   is_active?: boolean;
@@ -1096,7 +1103,7 @@ export interface UpdateTagInput {
 }
 
 export interface GrantRoleRequest {
-  role_code: Exclude<RoleCode, "student">;
+  role_code: RoleCode; // any existing code except student
   reason: string;
 }
 
@@ -1136,3 +1143,8 @@ SupportRequestCategory adds school_change. SupportRequest and CreateSupportReque
 
 ## Profile avatars - 12 December 2026
 MyProfile and PublicProfile add `avatar_url: string | null`, a signed inline GET of at most 300 seconds. Storage keys and the stored image type never appear in a DTO. `AvatarUploadInput` is {content_type: AvatarContentType, byte_size: 1..2097152}; `AvatarUploadTarget` is {upload_key, upload: PresignedPut, expires_at}; `SetAvatarInput` is {upload_key}. AvatarContentType is image/jpeg, image/png or image/webp.
+
+## Custom roles - 12 December 2026
+`RoleCode` is a system code or a custom slug. New `SystemRoleCode`, `RoleModule`, `RolePermission`, `RoleSummary`, `CreateRoleInput` and `UpdateRoleInput`. `GrantRoleRequest.role_code` accepts any existing code except student.
+
+`ModuleFlags` {view, edit, remove} and `MyPermissions` {is_admin, is_moderator, has_custom_role, modules} for GET /me/permissions.

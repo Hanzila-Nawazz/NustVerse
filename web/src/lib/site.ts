@@ -5,9 +5,10 @@ export const site = {
     "Past papers, notes, and lab manuals organized by NUST course code. Search verified material from previous batches.",
   nav: [
     { href: "/browse", label: "Browse" },
-    { href: "/contribute", label: "Share" },
-    { href: "/profile", label: "Profile" },
+    { href: "/contribute", label: "Upload" },
   ],
+  /** School list page; the only browse entry that works before sign-in. */
+  schools: { href: "/schools", label: "Schools" },
   signIn: { href: "/auth", label: "Sign in" },
   repo: "https://github.com/Hanzila-Nawazz/NustVerse",
   apiDocs: "https://api.nustverse.tech/api/docs",

@@ -19,6 +19,7 @@ export const adminSections = [
   section("resource-types", "Resource types", "catalogue", "type"),
   section("domains", "Email domains", "catalogue", "domain"),
   section("users", "Users", "people", "users"),
+  section("roles", "Roles", "people", "role"),
   section("support", "Support requests", "people", "support"),
   section("escalated", "Escalated moderation", "moderation", "moderation"),
   section("hidden", "Hidden resources", "moderation", "hidden"),

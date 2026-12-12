@@ -18,7 +18,7 @@ export type Page<T> = {
 export type Option = { id: string; name: string };
 export type Campus = Option;
 export type School = Option & { campus_id: string; abbreviation: string };
-export type Programme = Option & { school_id: string };
+export type Programme = Option & { school_id: string; school_abbreviation?: string; campus_id?: string };
 export type Course = { id: string; school_id: string; code: string; title: string };
 export type CourseDetail = Course & { school_abbreviation?: string; aliases: { id: string; alias: string }[] };
 export type Instructor = Option;
@@ -55,6 +55,8 @@ export type Profile = ProfileInput & {
   is_profile_complete: boolean;
   locked_school_id?: string;
   approved_school_ids?: string[];
+  /** Built-in role codes, for example student, moderator, administrator. */
+  roles?: string[];
   campus_id?: string;
   school_id?: string;
   /** Signed GET valid for at most 300 seconds, or null. Refetch the profile for a fresh URL. */
@@ -242,4 +244,21 @@ export type DashboardStats = {
   uploads: { published: number; in_review: number; changes_requested: number; total: number };
   followed_courses: number;
   streak_days: number;
+  /** Weeks back from the current week (0 to 8). Older local APIs may omit it. */
+  weeks_ago?: number;
+};
+
+/** Areas a custom role can open. Built-in roles keep their fixed behaviour. */
+export type RoleModule = "browse" | "upload" | "review" | "catalogue" | "users" | "settings";
+export type RolePermission = { module: RoleModule; can_view: boolean; can_edit: boolean; can_remove: boolean };
+export type RoleSummary = {
+  code: string; name: string; description?: string; is_system: boolean;
+  permissions: RolePermission[]; user_count: number; created_at?: string; updated_at?: string;
+};
+export type RoleInput = { name: string; description?: string | null; permissions: RolePermission[]; reason: string };
+export type ModuleAccess = { view: boolean; edit: boolean; remove: boolean };
+/** GET /me/permissions: effective access per module, plus the built-in staff roles. */
+export type MyPermissions = {
+  is_admin: boolean; is_moderator: boolean; has_custom_role: boolean;
+  modules: Record<RoleModule, ModuleAccess>;
 };

@@ -130,7 +130,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await search.search(logCtx,{params:{},query:{q:'zzzzxxxxqqqq',page:1,sort:'relevance'},body:undefined});
     expect((await getPool().query("SELECT query FROM public.search_no_results WHERE query='zzzzxxxxqqqq'")).rows).toHaveLength(1);
   });
-  it('reports exact final full search pages using a second-page probe in the same snapshot',async()=>{
+  it('reports exact search totals and final full pages from the window count',async()=>{
     const ids:string[]=[];
     await fixtureTx(async tx=>{
       for(let n=0;n<21;n++){
@@ -142,10 +142,10 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
         await tx.query("UPDATE public.resources SET status='published' WHERE id=$1",[r.id]);
       }
     });
-    const first=await call('search',{query:{q:'Paginationcasezz'}});expect(first.items).toHaveLength(20);expect(first.pagination).toMatchObject({has_more:true});
-    const second=await call('search',{query:{q:'Paginationcasezz',page:'2'}});expect(second.items).toHaveLength(1);expect(second.pagination).toMatchObject({has_more:false});
+    const first=await call('search',{query:{q:'Paginationcasezz'}});expect(first.items).toHaveLength(20);expect(first.pagination).toMatchObject({has_more:true,total:21});
+    const second=await call('search',{query:{q:'Paginationcasezz',page:'2'}});expect(second.items).toHaveLength(1);expect(second.pagination).toMatchObject({has_more:false,total:21});
     await getPool().query('DELETE FROM public.resources WHERE id=$1',[ids.pop()]);
-    const exact=await call('search',{query:{q:'Paginationcasezz'}});expect(exact.items).toHaveLength(20);expect(exact.pagination).toMatchObject({has_more:false});
+    const exact=await call('search',{query:{q:'Paginationcasezz'}});expect(exact.items).toHaveLength(20);expect(exact.pagination).toMatchObject({has_more:false,total:20});
     await getPool().query('DELETE FROM public.resources WHERE id=ANY($1::uuid[])',[ids]);
   });
   it('makes votes/bookmarks idempotent, counts signed downloads and atomically hides on distinct reports',async()=>{

@@ -66,6 +66,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | changePassword | PATCH | /api/v1/auth/password | Verified | {password,nonce?} | 204 | AUTH2 SEC2 | none |
 | beforeUserCreated | POST | /api/v1/auth/hooks/before-user-created | Hook | Supabase {user:{id,email},metadata?:object} | 200 {} or HookError | AUTH1 SEC6-8 | none |
 | getMyProfile | GET | /api/v1/me/profile | Token | none | 200 MyProfile | PROF1-6 AUTH5 | none |
+| getMyPermissions | GET | /api/v1/me/permissions | Verified | none | 200 MyPermissions | AUTH5 ADM2 | none |
 | upsertMyProfile | PUT | /api/v1/me/profile | Verified | UpsertProfileInput | 200 MyProfile | PROF1-6 AUTH5 | none |
 | createAvatarUploadURL | POST | /api/v1/me/avatar/upload-url | Verified | AvatarUploadInput | 201 AvatarUploadTarget | PROF3 SEC5 SEC7 | none |
 | setAvatar | PUT | /api/v1/me/avatar | Verified | SetAvatarInput | 200 MyProfile | PROF3 SEC5 SEC7 | none |
@@ -84,13 +85,14 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | listResourceTypes | GET | /api/v1/catalogue/resource-types | Student | Page | 200 ListResponse<ResourceType> | UPL1 ADM1 | none |
 | listOfferings | GET | /api/v1/catalogue/offerings | Student | OfferingQueryParams | 200 ListResponse<CourseOffering> | CAT3-4 UPL1 | none |
 | listTags | GET | /api/v1/catalogue/tags | Student | Page; q?:string | 200 ListResponse<Tag> | UPL1 ADM1 | none |
+| createTag | POST | /api/v1/tags | Student | CreateStudentTagInput | 201 Tag | UPL1 | none |
 | getCourse | GET | /api/v1/catalogue/courses/{id} | Student | path id:uuid | 200 CourseDetail | CAT2-4 | none |
 | createCatalogueRequest | POST | /api/v1/catalogue/requests | Student | CreateCatalogueRequestInput | 201 CatalogueRequest | CAT5 UPL6 | none |
 | listMyCatalogueRequests | GET | /api/v1/me/catalogue-requests | Student | Page; resource_id?:uuid | 200 ListResponse<CatalogueRequest> | CAT5 UPL6 | none |
 | catalogueQueue | GET | /api/v1/catalogue/requests/queue | Reviewer | CatalogueRequestQueueQuery | 200 ListResponse<CatalogueRequest> | CAT5 MOD1 ADM2 | none |
 | reviewCatalogueRequest | POST | /api/v1/catalogue/requests/{id}/review | Reviewer | ReviewCatalogueRequestInput | 200 CatalogueRequest | CAT5 ADM2 ADM4 | none |
 | getQuota | GET | /api/v1/me/upload-quota | Student | none | 200 UploadQuotaStatus | UPL8 | none |
-| getDashboardStats | GET | /api/v1/me/dashboard-stats | Student | none | 200 DashboardStats | UPL5-7 RES3-6 NOTF4 | none |
+| getDashboardStats | GET | /api/v1/me/dashboard-stats | Student | weeks_ago?:0..8 (default 0) | 200 DashboardStats | UPL5-7 RES3-6 NOTF4 | none |
 | listMyResources | GET | /api/v1/me/resources | Student | Page; status?:ResourceStatus | 200 ListResponse<ContributionSummary> | UPL5-7 PER4 | none |
 | createDraft | POST | /api/v1/resources/drafts | Student | CreateDraftInput | 201 ContributionDetail | UPL1 UPL5-6 | none |
 | manageContribution | GET | /api/v1/resources/{id}/manage | Owner | path id:uuid | 200 ContributionDetail | UPL5-7 CHK3-6 | none |
@@ -162,8 +164,13 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | linkInstructorsSchools | POST | /api/v1/admin/instructors/{id}/schools | Admin | LinkInstructorSchoolRequest | 204 | CAT2-3 CAT6 ADM1 ADM4 | none |
 | unlinkInstructorsSchools | DELETE | /api/v1/admin/instructors/{id}/schools/{schoolId} | Admin | ReasonRequest | 204 | CAT2-3 CAT6 ADM1 ADM4 | none |
 | adminUsers | GET | /api/v1/admin/users | Admin | AdminUserQuery | 200 ListResponse<AdminUserSummary> | ADM2 SEC7 | none |
-| grantRole | POST | /api/v1/admin/users/{id}/roles | Admin | GrantRoleRequest | 200 AdminUserSummary | AUTH5 ADM2 ADM4 | none |
-| revokeRole | DELETE | /api/v1/admin/users/{id}/roles/{role} | Admin | ReasonRequest; role:moderator or administrator | 204 | AUTH5 ADM2 ADM4 | none |
+| grantRole | POST | /api/v1/admin/users/{id}/roles | Admin | GrantRoleRequest (role_code: any existing code except student) | 200 AdminUserSummary | AUTH5 ADM2 ADM4 | none |
+| revokeRole | DELETE | /api/v1/admin/users/{id}/roles/{role} | Admin | ReasonRequest; role: any existing code except student | 204 | AUTH5 ADM2 ADM4 | none |
+| listRoles | GET | /api/v1/admin/roles | Admin | none | 200 {items:RoleSummary[]} | AUTH5 ADM2 | none |
+| createRole | POST | /api/v1/admin/roles | Admin | CreateRoleInput | 201 RoleSummary | AUTH5 ADM2 ADM4 | none |
+| updateRole | PATCH | /api/v1/admin/roles/{code} | Admin | UpdateRoleInput | 200 RoleSummary | AUTH5 ADM2 ADM4 | none |
+| deleteRole | DELETE | /api/v1/admin/roles/{code} | Admin | ReasonRequest | 204 | AUTH5 ADM2 ADM4 | none |
+| roleUsers | GET | /api/v1/admin/roles/{code}/users | Admin | path code; Page | 200 ListResponse<AdminUserSummary> | AUTH5 ADM2 | none |
 | replaceScopes | PUT | /api/v1/admin/users/{id}/moderator-scopes | Admin | ReplaceModeratorScopesRequest | 200 AdminUserSummary | MOD1 ADM2 ADM4 | none |
 | suspendUser | POST | /api/v1/admin/users/{id}/suspend | Admin | ReasonRequest | 200 AdminUserSummary | ADM2 ADM4 SEC3 | none |
 | unsuspendUser | POST | /api/v1/admin/users/{id}/unsuspend | Admin | ReasonRequest | 200 AdminUserSummary | ADM2 ADM4 SEC3 | none |
@@ -202,7 +209,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 124-method inventory.
+Next business route targets and do not add any public application method to the 131-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.
@@ -222,3 +229,13 @@ The moderator queue, escalated queue and reviewer detail include an optional cur
 - PUT /api/v1/me/avatar accepts {upload_key}. A key for another account returns 403 forbidden. A missing object, size over 2 MB, declared type outside the three images, or magic bytes that are not JPEG, PNG or WebP (or disagree with the declared type) return 422 invalid_upload. A copy changed during the check returns 409 upload_not_finalized. The API copies the checked bytes into the private avatar bucket under `<user id>/<uuid>`, verifies the copy, records it on the profile, then deletes the quarantine object and the previous avatar after commit. Returns 200 MyProfile.
 - DELETE /api/v1/me/avatar clears the avatar and deletes the object after commit. It is idempotent and returns 200 MyProfile.
 - MyProfile (GET/PUT /me/profile, POST /me/batch and the avatar operations) and PublicProfile (GET /users/{id}) include `avatar_url`: a signed inline GET of at most 300 seconds with the stored image type, or null. Resource lists and uploader fields do not include avatars.
+
+## Custom roles (owner decision 12 December 2026)
+
+- Migration `20261212000300_custom_roles` adds `roles.name`, `roles.is_system` and `public.role_permissions(role_code, module, can_view, can_edit, can_remove)`. Modules: browse, upload, review, catalogue, users, settings. The three system roles are read-only (409 role_locked on PATCH or DELETE).
+- POST /api/v1/admin/roles derives the code from the name (lowercase slug, at most 40 characters). A taken code returns 409 conflict. DELETE returns 409 role_in_use while any user holds the role. Every write needs a reason and is audited as entity_type `role` with `details.role_code`.
+- grantRole and revokeRole accept any existing role code except student. An unknown code returns 422.
+- Central check (`frontend/src/lib/auth.ts`, `customRoleCheck`, called by `apiRoute` after the guard). Built-in administrators, plain students and scoped built-in moderators on review routes are unchanged. For a custom-role holder, Admin and Reviewer requests map to a module (catalogue: campuses, schools, programmes, courses, instructors, resource-types, tags, domains, terms, offerings, no-result-queries; users: users, roles, support-requests; settings: settings, audit-logs, stats; review: admin moderation, admin resources and every Reviewer route). Student routes map by operation to browse (search, suggestions, resource detail, related, signed download, bookmarks, helpful votes, reports, course pages and follows, public profiles) or upload (drafts, revisions, upload URLs and files, submit, metadata edits, draft deletion, own uploads, quota, catalogue requests). GET or HEAD is view (a signed download is also view), DELETE is remove, other methods are edit. A missing permission or an unmapped admin path returns 403 forbidden. Profile, notifications, settings, auth, catalogue reference lists, dashboard stats and permissions stay open. Role definition writes and grant or revoke of roles stay with built-in administrators.
+- Effective permissions: built-in administrators have every flag. Plain students and built-in moderators keep full browse and upload. A student holding any custom role gets browse and upload only from the OR of the custom roles; the built-in student rows stop applying. GET /api/v1/me/permissions returns these flags plus is_admin, is_moderator and has_custom_role for client navigation.
+- Moderator scopes can belong to the built-in moderator role or to a held custom role with review view or edit (`moderator_scopes.role_code` names the holding role; a trigger checks it). Such holders get the same scoped resource and catalogue queues as moderators.
+

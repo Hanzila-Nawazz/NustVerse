@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContributeForm } from "@/components/contribute/ContributeForm";
+import { UploadGate } from "@/components/contribute/UploadGate";
 import { Protected } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -13,5 +14,5 @@ export default async function ContributePage({ searchParams }: { searchParams: P
   const { edit } = await searchParams;
   const editId = edit && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(edit) ? edit : undefined;
   const next = editId ? `/contribute?edit=${editId}` : "/contribute";
-  return <Protected next={next} reason="upload"><ContributeForm key={next} editId={editId} /></Protected>;
+  return <Protected next={next} reason="upload"><UploadGate><ContributeForm key={next} editId={editId} /></UploadGate></Protected>;
 }

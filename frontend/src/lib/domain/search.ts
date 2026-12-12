@@ -25,9 +25,11 @@ async function searchIn(tx: import('pg').PoolClient,actor: string,q: OperationIn
   const size = (await tx.query("SELECT app_private.setting('search.page_size')::integer AS size")).rows[0].size;
   const args=[q.q ?? '',actor,...filters,q.sort,q.page];
   const ranked='FROM app_private.search_resources($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)';
-  const ids=(await tx.query<{resource_id:string;score:number}>(`SELECT resource_id,score ${ranked}`,args)).rows;
-  const hasMore=ids.length===size &&
-    !!(await tx.query(`SELECT 1 ${ranked} LIMIT 1`,[...args.slice(0,-1),q.page+1])).rows.length;
+  const ids=(await tx.query<{resource_id:string;score:number;match_total:string|number}>(`SELECT resource_id,score,match_total ${ranked}`,args)).rows;
+  // Every row carries the full match count (window count before LIMIT). A page past the
+  // end has no rows, so it reports no total and no further pages.
+  const total=ids.length?Number(ids[0].match_total):undefined;
+  const hasMore=total!==undefined&&q.page*size<total;
   const items=[];
   if(ids.length){
     const rows=(await tx.query(`SELECT ${resourceFields},
@@ -38,5 +40,5 @@ async function searchIn(tx: import('pg').PoolClient,actor: string,q: OperationIn
      ${resourceJoins} WHERE r.id=ANY($2::uuid[]) AND r.status='published'`,[actor,ids.map(r=>r.resource_id)])).rows;
     const byId=new Map(rows.map(r=>[r.id,r]));for(const match of ids){const r=byId.get(match.resource_id);if(r)items.push({...r,score:match.score});}
   }
-  return listResponse(omitNulls(items),q.page,size,undefined,hasMore);
+  return listResponse(omitNulls(items),q.page,size,total,hasMore);
 }

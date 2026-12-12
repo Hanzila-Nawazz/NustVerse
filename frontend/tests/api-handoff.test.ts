@@ -56,6 +56,10 @@ function artifacts() {
     if (endpoint.operationId === 'requestEmailChange') body = {email:'{{new_email}}'};
     if (endpoint.operationId === 'finishAzureOAuth') body = {code:'{{oauth_code}}',code_verifier:'{{code_verifier}}'};
     if (endpoint.operationId === 'changePassword') body = {password:'{{new_password}}'};
+    if (endpoint.operationId === 'createTag') body = {name:'past paper'};
+    if (endpoint.operationId === 'grantRole') body = {role_code:'moderator',reason:values.reason};
+    if (endpoint.operationId === 'createRole') body = {name:'Study lead',description:'Keeps the course catalogue tidy',permissions:[{module:'catalogue',can_view:true,can_edit:true,can_remove:false}],reason:values.reason};
+    if (endpoint.operationId === 'updateRole') body = {permissions:[{module:'catalogue',can_view:true,can_edit:false,can_remove:false}],reason:values.reason};
     if (endpoint.operationId === 'createAvatarUploadURL') body = {content_type:'image/png',byte_size:1024};
     if (endpoint.operationId === 'setAvatar') body = {upload_key:`${uuid}/eeeeeeee-2222-4222-8222-222222222222`};
     if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); if (!media!.examples) media!.example = resolve(body); }
@@ -68,7 +72,7 @@ function artifacts() {
       return {key:p.name,value,disabled:!p.required};
     });
     expect(operationSchema.query.safeParse(Object.fromEntries(query.filter(q=>!q.disabled).map(q=>[q.key,q.value]))).success, `${endpoint.operationId} query`).toBe(true);
-    const urlPath = endpoint.path.replace(/\{(\w+)\}/g,(_,name)=>{ variables.set(name,name==='role'?'moderator':name==='key'?'uploads.daily_limit':uuid);return `{{${name}}}`; });
+    const urlPath = endpoint.path.replace(/\{(\w+)\}/g,(_,name)=>{ variables.set(name,name==='role'?'moderator':name==='code'?'study-lead':name==='key'?'uploads.daily_limit':uuid);return `{{${name}}}`; });
     const privateRoute = ['Hook','Internal'].includes(endpoint.guard);
     const request = {
       method:endpoint.method,
@@ -124,6 +128,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(130);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(137);
   });
 });

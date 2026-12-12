@@ -191,7 +191,7 @@ class InfrastructureTests(unittest.TestCase):
                 self.assertIn('request-termination', plugins, path)
             else:
                 self.assertNotIn('jwt', plugins, path)
-        self.assertEqual(count, 124)
+        self.assertEqual(count, 131)
     def test_signed_storage_gateway_is_method_and_host_scoped(self):
         ca = self.path / 'ca.crt'
         ca.write_text('-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----\n')

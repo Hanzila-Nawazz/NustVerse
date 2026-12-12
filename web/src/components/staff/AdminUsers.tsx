@@ -3,17 +3,28 @@
 import { useState } from "react";
 import { staffApi, type Role, type ScopeInput, type StaffUser } from "@/lib/staffApi";
 import { useStaffSession } from "@/lib/staffSession";
+import { can, reviewRoleCodes } from "@/lib/permissions";
 import { useSession } from "@/lib/session";
 import { surface } from "@/components/surface/Surface";
 import {
-  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList, Status,
+  ComboSelect, Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList, Status,
   label, secondary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
+import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
-const roles = ["student", "moderator", "administrator"] as const;
-const privileged = ["moderator", "administrator"] as const;
+const fallbackRoles: { value: string; label: string }[] = ["student", "moderator", "administrator"].map((value) => ({ value, label: label(value) }));
+
+/** Every role an administrator can pick, custom ones included. Falls back to the built-in roles if the list fails. */
+function useRoleOptions() {
+  const list = useLoad("role options", async (signal) => (await staffApi.roles(signal)).items);
+  return {
+    options: list.data?.map((role) => ({ value: role.code, label: role.name })) ?? fallbackRoles,
+    // Holders of these roles can have moderator scopes: the built-in moderator and any role with review access.
+    reviewCodes: reviewRoleCodes(list.data),
+  };
+}
 
 export function AdminUsers() {
   const [page, setPage] = useState(1);
@@ -28,46 +39,60 @@ export function AdminUsers() {
     is_suspended: suspension ? suspension === "suspended" : undefined,
   }, signal));
   const programmes = useLoad("programmes", (signal) => catalogueChoices("programmes", signal));
+  const { options: roleOptions, reviewCodes } = useRoleOptions();
+  const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   return <StaffCard icon="users" title="Users" sub={q ? `Results for “${q}”` : "Everyone with a NustVerse account"}
     actions={<SearchBox label="Search users" placeholder="Name or email" onSearch={(value) => { setQ(value); setPage(1); }} />}>
     <div className={css.toolbar}>
-      <Select label="Role" value={role} options={[{ value: "", label: "All roles" }, ...roles.map((value) => ({ value, label: label(value) }))]}
+      <Select label="Role" value={role} options={[{ value: "", label: "All roles" }, ...roleOptions]}
         onChange={(event) => { setRole(event.target.value as Role | ""); setPage(1); }} />
       <Select label="Account status" value={suspension} options={[
         { value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" },
       ]} onChange={(event) => { setSuspension(event.target.value); setPage(1); }} />
-      <Select label="Programme" value={programme} options={[{ value: "", label: "All programmes" }, ...programmes.data ?? []]}
-        onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
+      <ComboSelect label="Programme" listLabel="Programmes" value={programme} options={programmes.data ?? []}
+        emptyLabel="All programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
+      <ClearFilters show={!!role || !!suspension || !!programme}
+        onClear={() => { setRole(""); setSuspension(""); setProgramme(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    {programmes.error && <LoadFeedback {...programmes} />}
-    <LoadFeedback {...list} />
+    <LoadFeedback {...list} also={[programmes]} />
     {list.data && <>
       <StaffList name="Users" items={list.data.items} rowKey={(row) => row.id} empty="No users match your filters."
         columns={[
           { label: "Name", cell: (row) => row.display_name || "Profile incomplete" },
           { label: "Email", cell: (row) => row.email, nowrap: true },
           { label: "Programme", cell: (row) => row.programme_name ?? "Unassigned", width: "12rem" },
-          { label: "Roles", cell: (row) => <div className={css.dots}>{row.roles.map((role) => <Status key={role} value={role} />)}</div> },
+          { label: "Roles", cell: (row) => <div className={css.dots}>{row.roles.map((role) => <Status key={role} value={role} name={roleName(role)} />)}</div> },
           { label: "Account", cell: (row) => <Status value={row.is_suspended ? "suspended" : "active"} />, nowrap: true },
           { label: "Action", cell: (row) => <button className={small} aria-label={`Manage ${row.display_name || row.email}`} onClick={() => setSelected(row)}>Manage</button>, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {selected && <UserEditor row={selected} onClose={() => setSelected(undefined)} onChange={(message) => {
+    {selected && <UserEditor row={selected} roleOptions={roleOptions} reviewCodes={reviewCodes} onClose={() => setSelected(undefined)} onChange={(message) => {
       setNotice(message); list.reload();
     }} />}
   </StaffCard>;
 }
 
-function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () => void; onChange: (message: string) => void }) {
+function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
+  row: StaffUser; roleOptions: { value: string; label: string }[]; reviewCodes: Set<string>; onClose: () => void; onChange: (message: string) => void;
+}) {
   const [user, setUser] = useState(row);
   const [notice, setNotice] = useState("");
-  const [role, setRole] = useState<(typeof privileged)[number]>("moderator");
+  const assignable = roleOptions.filter((option) => option.value !== "student");
+  // Every role is a checkbox; saving grants the newly ticked and removes the unticked in one go.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(row.roles));
+  const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   const session = useSession();
-  const { refresh } = useStaffSession();
+  const { refresh, permissions } = useStaffSession();
+  const canEdit = can(permissions, "users", "edit");
+  // Role grants stay with built-in administrators on the server too.
+  const canGrant = !!permissions?.is_admin;
+  const reviewer = user.roles.some((code) => reviewCodes.has(code));
   const ownAccount = session === user.id;
-  const hasRole = user.roles.includes(role);
+  const toGrant = assignable.filter((option) => picked.has(option.value) && !user.roles.includes(option.value)).map((option) => option.value as Role);
+  const toRevoke = user.roles.filter((code) => code !== "student" && !picked.has(code)) as Role[];
+  const changed = toGrant.length + toRevoke.length > 0;
   const programmes = useLoad("active programmes", (signal) => catalogueChoices("programmes", signal));
   function finish(message: string) {
     setNotice(message);
@@ -79,34 +104,52 @@ function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () =>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <dl className={css.meta} aria-label="Account details">
       <div><dt>Email</dt><dd>{user.email}<br /><span className={surface.muted}>{user.email_verified ? "Verified" : "Not verified"}</span></dd></div>
-      <div><dt>Roles</dt><dd>{user.roles.map(label).join(", ")}</dd></div>
+      <div><dt>Roles</dt><dd>{user.roles.map(roleName).join(", ")}</dd></div>
       <div><dt>Account</dt><dd><Status value={user.is_suspended ? "suspended" : "active"} /></dd></div>
       {user.suspension_reason && <div><dt>Suspension reason</dt><dd>{user.suspension_reason}</dd></div>}
     </dl>
-    {!ownAccount && <details className={css.panel} key={String(user.is_suspended)}>
+    {!ownAccount && canEdit && <details className={css.panel} key={String(user.is_suspended)}>
       <summary>{user.is_suspended ? "Unsuspend account" : "Suspend account"}</summary>
       <MutationForm action={user.is_suspended ? "Unsuspend" : "Suspend"} confirm
         submit={async (_, reason) => setUser(await staffApi.suspension(user.id, !user.is_suspended, reason))}
         onSuccess={() => finish(user.is_suspended ? "Account unsuspended." : "Account suspended.")} />
     </details>}
-    <details className={css.panel}><summary>Manage roles</summary>
-      <MutationForm key={`${role}:${hasRole}`} action={hasRole ? "Remove role" : "Add role"} confirm
+    {canGrant && <details className={css.panel}><summary>Manage roles</summary>
+      <MutationForm key={user.roles.join(",")} action="Save roles" confirm
         submit={async (_, reason) => {
-          if (hasRole) {
-            await staffApi.revokeRole(user.id, role, reason);
-            setUser({ ...user, roles: user.roles.filter((value) => value !== role),
-              moderator_scopes: role === "moderator" ? [] : user.moderator_scopes });
-          } else setUser(await staffApi.grantRole(user.id, role, reason));
+          if (!changed) throw new FormError("Tick or untick a role first.");
+          let next = user;
+          for (const code of toGrant) next = await staffApi.grantRole(user.id, code, reason);
+          let roles = next.roles;
+          for (const code of toRevoke) {
+            await staffApi.revokeRole(user.id, code, reason);
+            roles = roles.filter((value) => value !== code);
+          }
+          setUser({ ...next, roles,
+            moderator_scopes: roles.some((code) => reviewCodes.has(code)) ? next.moderator_scopes : [] });
         }} onSuccess={() => finish("Roles updated.")}>
-        <Select label="Privileged role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}
-          options={privileged.map((value) => ({ value, label: label(value) }))} />
-        <p className={surface.muted}>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
+        <fieldset className={css.roleChecks}>
+          <legend>Roles</legend>
+          <label className={css.roleCheck}><input type="checkbox" checked disabled /> Student <span className={surface.muted}>(everyone)</span></label>
+          {assignable.map((option) => <label key={option.value} className={css.roleCheck}>
+            <input type="checkbox" checked={picked.has(option.value)}
+              onChange={(event) => setPicked((current) => {
+                const next = new Set(current);
+                if (event.target.checked) next.add(option.value); else next.delete(option.value);
+                return next;
+              })} />
+            {option.label}
+          </label>)}
+        </fieldset>
+        {changed && <p className={surface.muted}>
+          {[toGrant.length ? `Adds ${toGrant.map(roleName).join(", ")}` : "", toRevoke.length ? `Removes ${toRevoke.map(roleName).join(", ")}` : ""].filter(Boolean).join(". ")}.
+        </p>}
       </MutationForm>
-    </details>
-    {user.roles.includes("moderator") && <details className={css.panel}><summary>Moderator scopes</summary>
+    </details>}
+    {reviewer && canEdit && <details className={css.panel}><summary>Review scopes</summary>
       <LoadFeedback {...programmes} />
       {programmes.data && <ScopeEditor user={user} programmes={programmes.data}
-        onSave={(updated) => { setUser(updated); finish("Moderator scopes saved."); }} />}
+        onSave={(updated) => { setUser(updated); finish("Review scopes saved."); }} />}
     </details>}
   </Drawer>;
 }
@@ -121,6 +164,7 @@ function ScopeEditor({ user, programmes, onSave }: {
   return <MutationForm action="Save scopes" confirm onSuccess={() => undefined}
     submit={async (_, reason) => {
       const values: ScopeInput[] = scopes.map((scope) => ({ programme_id: scope.programme, admission_year: Number(scope.year) }));
+      if (values.some((scope) => !scope.programme_id)) throw new FormError("Choose a programme for each scope.");
       if (new Set(values.map((scope) => `${scope.programme_id}:${scope.admission_year}`)).size !== values.length) {
         throw new FormError("Each programme and admission year must be unique.");
       }
@@ -128,14 +172,13 @@ function ScopeEditor({ user, programmes, onSave }: {
     }}>
     {scopes.map((scope, index) => <fieldset key={scope.id} className={css.panel}>
       <legend>Scope {index + 1}</legend>
-      <Select label="Programme" value={scope.programme} required
+      <ComboSelect label="Programme" listLabel="Programmes" value={scope.programme} required emptyLabel="Select a programme"
         options={[
-          { value: "", label: "Select a programme" },
           ...(scope.programme && !programmes.some((option) => option.value === scope.programme)
             ? [{ value: scope.programme, label: user.moderator_scopes?.find((item) => item.programme_id === scope.programme)?.programme_name ?? "Inactive programme" }] : []),
           ...programmes,
         ]}
-        onChange={(event) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, programme: event.target.value } : item))} />
+        onChange={(next) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, programme: next } : item))} />
       <Input label="Admission year" type="number" min={1900} max={9999} required value={scope.year}
         onChange={(event) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, year: event.target.value } : item))} />
       <button className={secondary} type="button" onClick={() => setScopes((items) => items.filter((item) => item.id !== scope.id))}>Remove scope</button>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { IfAllowed } from "@/lib/staffSession";
+import { courseShort } from "@/lib/courseLabel";
 import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
 import { formatDate, statusLabels } from "@/lib/archive";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -166,7 +168,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                   {results.tab === "bookmarks" ? results.items.map((item) => (
                     <li className={styles.item} key={item.resource_id}>
                       <p className={styles.meta}>
-                        <span className={styles.code}>{item.course_code}</span>
+                        <span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                         <span aria-hidden="true">·</span><span>{item.resource_type_name}</span>
                       </p>
                       <h3 className={styles.itemTitle}>
@@ -176,8 +178,8 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                       <p className={styles.byline}>{item.course_title}</p>
                       <div className={styles.itemFooter}>
                         <span className={styles.savedDate}>Saved {formatDate(item.bookmarked_at)}</span>
-                        <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                          disabled={pending} onClick={() => void remove(item)}>Remove</button>
+                        <IfAllowed area="browse" action="remove"><button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
+                          disabled={pending} onClick={() => void remove(item)}>Remove</button></IfAllowed>
                       </div>
                     </li>
                   )) : null}
@@ -185,7 +187,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                     <li className={styles.item} key={upload.id}>
                       <div className={styles.uploadTop}>
                         <p className={styles.meta}>
-                          <span className={styles.code}>{upload.course_code}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>
+                          <span className={styles.code}>{courseShort({ code: upload.course_code, title: upload.course_title })}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>
                         </p>
                         <Badge tone={statusTone[upload.status] ?? "neutral"}>{statusLabels[upload.status]}</Badge>
                       </div>
@@ -196,8 +198,8 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
                       {(upload.status === "draft" || upload.status === "changes_requested") ? (
                         <div className={styles.itemFooter}>
-                          <Link href={`/contribute?edit=${upload.id}`}
-                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link>
+                          <IfAllowed area="upload" action="edit"><Link href={`/contribute?edit=${upload.id}`}
+                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link></IfAllowed>
                           {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button"
                             className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                             disabled={pending} onClick={() => setConfirmDelete(upload.id)}>Delete draft</button> : null}
@@ -228,7 +230,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                   )) : null}
                   {results.tab === "follows" ? results.items.map((item) => (
                     <li className={styles.item} key={item.course_id}>
-                      <p className={styles.meta}><span className={styles.code}>{item.course_code}</span><span aria-hidden="true">·</span><span>{item.school_abbreviation}</span></p>
+                      <p className={styles.meta}><span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span><span aria-hidden="true">·</span><span>{item.school_abbreviation}</span></p>
                       <h3 className={styles.itemTitle}><Link href={`/courses/${item.course_id}`}>{item.course_title}</Link></h3>
                       <p className={styles.byline}>Followed {formatDate(item.followed_at)}</p>
                     </li>

@@ -800,3 +800,29 @@
     animation: none;
   }
 }
+
+/* Admin user drawer: one checkbox per role. */
+.roleChecks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.roleChecks legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.roleCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.roleCheck input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}

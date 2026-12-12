@@ -19,7 +19,7 @@ function Campus({ campus, wide }: { campus: LandingCampus; wide?: boolean }) {
       <ul className={styles.schools}>
         {campus.schools.map((school, index) => (
           <li key={school.id} style={{ ["--i" as string]: Math.min(index, 12) }}>
-            <Link className={styles.school} href={`/browse?school=${school.id}`}>
+            <Link className={styles.school} href={`/browse?school=${encodeURIComponent(school.abbr)}`}>
               <span className={styles.abbr}>{school.abbr}</span>
               <span className={styles.name}>{school.name}</span>
               <span className={styles.count}>{school.courses.toLocaleString("en-US")}</span>
@@ -58,7 +58,7 @@ export function SchoolIndex() {
   const [main, ...others] = landingCampuses;
 
   return (
-    <section ref={root} className={styles.index} aria-labelledby="schools-title">
+    <section ref={root} id="schools" className={styles.index} aria-labelledby="schools-title">
       <div className={styles.inner}>
         <div className={styles.head} data-index-group>
           <h2 id="schools-title" className={styles.title}>Every school, every campus.</h2>

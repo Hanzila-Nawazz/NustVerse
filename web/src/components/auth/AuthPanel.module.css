@@ -214,3 +214,10 @@
 .terminal .altLead {
   margin-top: 0;
 }
+
+/* Where the visitor lands after signing in; calm, not an error. */
+.destination {
+  margin: 0 0 1.25rem;
+  color: var(--navy);
+  font-weight: 600;
+}

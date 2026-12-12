@@ -1,0 +1,3 @@
+# `frontend/tests/upload-school-lock.test.ts`
+
+Unit tests for the upload school lock (`assertUploadSchool`, used by createDraft, updateDraft and submitResource): a student whose verified email domain maps to a school gets 403 `school_locked` for another school's offering, while the locked school, an approved school change, central domains (no mapping), built-in administrators and moderators, and drafts without an offering pass. createDraft stops before any insert. Also covers search `pagination.total` from the `match_total` window count, `has_more` derived from it, and no total past the last page. Synthetic data and mocked database only.

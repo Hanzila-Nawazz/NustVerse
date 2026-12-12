@@ -4,8 +4,10 @@ import Link from "next/link";
 import { ResourcePreview } from "./ResourcePreview";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { IfAllowed } from "@/lib/staffSession";
 import type { RelatedResource, ReportCategory, ResourceDetail } from "@/lib/api-types";
 import { formatDate, termLabel } from "@/lib/archive";
+import { courseLabel, NO_CODE } from "@/lib/courseLabel";
 import { validateMaterialUrl } from "@/lib/validation";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -139,7 +141,9 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
       <div className={styles.panel}>
         <div className={styles.top}>
           <p className={styles.eyebrow}>
-            {resource ? <><span className={styles.code}>{resource.course_code}</span>
+            {resource ? <>{courseLabel({ code: resource.course_code, title: resource.course_title }).code
+              ? <span className={styles.code}>{resource.course_code}</span>
+              : <>{resource.course_title} ({NO_CODE})</>}
               {` · ${termLabel(resource.term_season, resource.term_year)} · ${resource.resource_type_name}`}</> : "Archive"}
           </p>
           <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="Close resource details">
@@ -221,7 +225,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                 </ul> : null}
                 {related?.items?.length === 0 ? <p>No related resources yet.</p> : null}
               </section>
-              <details className={styles.report} open={reported || undefined}>
+              <IfAllowed area="browse" action="edit"><details className={styles.report} open={reported || undefined}>
                 <summary>Report an issue</summary>
                 {reported || resource.has_reported ? (
                   <p className={styles.reportDone} role="status">Report received. A moderator will review this resource.</p>
@@ -239,7 +243,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                     <button className={surface.secondary} type="submit" disabled={reporting}>Send report</button>
                   </form>
                 )}
-              </details>
+              </details></IfAllowed>
             </>
           )}
         </div>

@@ -27,3 +27,17 @@ export const statusLabels: Record<ResourceStatus, string> = {
   archived: "Archived",
   check_failed: "Check failed",
 };
+
+/** Page buttons: first, last, the current page and its neighbours, with gaps between. */
+export function pageList(page: number, last: number): (number | "gap")[] {
+  const wanted = new Set([1, last, page - 1, page, page + 1].filter((value) => value >= 1 && value <= last));
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  for (const value of sorted) {
+    const previous = out[out.length - 1];
+    if (typeof previous === "number" && value - previous === 2) out.push(previous + 1);
+    else if (typeof previous === "number" && value - previous > 2) out.push("gap");
+    out.push(value);
+  }
+  return out;
+}

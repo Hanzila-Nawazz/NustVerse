@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 124 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 131 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -88,6 +88,11 @@
     {
       "key": "role",
       "value": "moderator",
+      "type": "string"
+    },
+    {
+      "key": "code",
+      "value": "study-lead",
       "type": "string"
     },
     {
@@ -1454,7 +1459,7 @@
             },
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/me/dashboard-stats",
+              "raw": "{{base_url}}/api/v1/me/dashboard-stats?",
               "host": [
                 "{{base_url}}"
               ],
@@ -1464,9 +1469,48 @@
                 "me",
                 "dashboard-stats"
               ],
-              "query": []
+              "query": [
+                {
+                  "key": "weeks_ago",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
             },
             "description": "UPL5-7 RES3-6 NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "getMyPermissions",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "AUTH5 ADM2. Effective view, edit and remove flags per module for navigation. Built-in administrators get every flag. Plain students and built-in moderators keep full browse and upload; a student holding any custom role gets browse and upload only from the custom roles. The API enforces the same rules and returns 403 otherwise. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2612,6 +2656,57 @@
       ]
     },
     {
+      "name": "tags",
+      "item": [
+        {
+          "name": "createTag",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/tags",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tags"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"past paper\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "UPL1. Creates or returns a tag by name. The name is trimmed, lowercased and its spaces collapsed; an existing tag with the same name in any case is returned. A deactivated tag returns 409 tag_inactive. Each student may create 20 tags per hour (429 rate_limited with Retry-After). Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "resources",
       "item": [
         {
@@ -2656,7 +2751,7 @@
                 }
               }
             },
-            "description": "UPL1 UPL5-6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 UPL5-6. A student whose verified email domain maps to a school may only choose offerings of that school or of an approved school change (403 school_locked). Built-in administrators and moderators are not locked. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2738,7 +2833,7 @@
                 }
               }
             },
-            "description": "UPL5-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-6. Changing offering_id applies the same school lock as createDraft (403 school_locked). Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3455,7 +3550,7 @@
                 }
               ]
             },
-            "description": "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. Use pagination.has_more to continue. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. pagination.total is the full match count (absent past the last page); use pagination.has_more to continue. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5639,7 +5734,7 @@
                 },
                 {
                   "key": "role",
-                  "value": "student",
+                  "value": "Synthetic example",
                   "disabled": true
                 },
                 {
@@ -5703,7 +5798,7 @@
                 }
               }
             },
-            "description": "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH5 ADM2 ADM4. role_code may be any existing role except student. An unknown code returns 422. Only system administrators may grant roles. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -5753,7 +5848,229 @@
                 }
               }
             },
-            "description": "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH5 ADM2 ADM4. role may be any role except student. Removing the last active administrator returns 409 last_active_administrator. Only system administrators may revoke roles. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "listRoles",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles"
+              ],
+              "query": []
+            },
+            "description": "AUTH5 ADM2 ADM4. System roles (is_system true, read-only) come first, then custom roles. Each role lists its stored permission rows and user_count. Permissions are enforced only for custom roles. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "createRole",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Study lead\",\n  \"description\": \"Keeps the course catalogue tidy\",\n  \"permissions\": [\n    {\n      \"module\": \"catalogue\",\n      \"can_view\": true,\n      \"can_edit\": true,\n      \"can_remove\": false\n    }\n  ],\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH5 ADM2 ADM4. code is derived from name as a lowercase hyphen slug of at most 40 characters; a taken code returns 409 conflict. Each module appears at most once; rows with no true flag are not stored. Only system administrators may create, change or delete roles. Guard: Admin. Student requirements plus administrator role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "updateRole",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/roles/{{code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles",
+                "{{code}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    {\n      \"module\": \"catalogue\",\n      \"can_view\": true,\n      \"can_edit\": false,\n      \"can_remove\": false\n    }\n  ],\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH5 ADM2 ADM4. Changes name, description or the full permission set. The code never changes. System roles return 409 role_locked. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "deleteRole",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/roles/{{code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles",
+                "{{code}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "AUTH5 ADM2 ADM4. Custom roles only. System roles return 409 role_locked; a role still held by any user returns 409 role_in_use. Guard: Admin. Student requirements plus administrator role.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "roleUsers",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/roles/{{code}}/users?",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles",
+                "{{code}}",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "AUTH5 ADM2 ADM4. Users holding the role, ordered by display name. Unknown code returns 404. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

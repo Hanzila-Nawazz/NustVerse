@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useAllowed } from "@/lib/staffSession";
 import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
+import { courseLabel, NO_CODE } from "@/lib/courseLabel";
 import { formatBytes } from "@/lib/validation";
 import { Icon } from "@/components/ui/Icon";
 import { surface } from "@/components/surface/Surface";
@@ -34,6 +36,9 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
   const link = resource.content_kind === "link";
+  // Adding a vote or bookmark is a browse edit; taking one back is a browse remove.
+  const canAdd = useAllowed("browse", "edit");
+  const canTakeBack = useAllowed("browse", "remove");
   const format = link ? "link" : resource.file_formats[0] ?? "pdf";
 
   async function toggle(kind: "vote" | "bookmark") {
@@ -62,13 +67,20 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
     !link && resource.total_bytes > 0 ? formatBytes(resource.total_bytes) : "",
   ].filter(Boolean);
 
+  const course = courseLabel({ code: resource.course_code, title: resource.course_title });
+
   return (
     <article className={styles.row}>
       <FileMark format={format} />
       <div className={styles.main}>
         <Heading className={styles.heading}>
           {inCourse ? null : (
-            <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
+            <>
+              <Link className={course.code ? styles.code : styles.codeTitle} href={`/courses/${resource.course_id}`}>
+                {course.code ?? course.title}
+              </Link>
+              {course.code ? null : <span className={styles.noCode}>{NO_CODE}</span>}
+            </>
           )}
           <button type="button" className={styles.title} onClick={() => onOpen()} aria-haspopup="dialog">
             {resource.title}
@@ -85,12 +97,12 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
         {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
       </div>
       <div className={styles.actions}>
-        <button className={surface.iconButton} type="button" aria-pressed={voted} disabled={pending}
+        <button className={surface.iconButton} type="button" aria-pressed={voted} disabled={pending || !(voted ? canTakeBack : canAdd)}
           aria-label={`${voted ? "Remove helpful vote" : "Mark as helpful"}, ${helpful} helpful`}
           title="Helpful" onClick={() => void toggle("vote")}>
           <Icon name="heart" size={18} /> <span aria-hidden="true">{helpful}</span>
         </button>
-        <button className={surface.iconButton} type="button" aria-pressed={bookmarked} disabled={pending}
+        <button className={surface.iconButton} type="button" aria-pressed={bookmarked} disabled={pending || !(bookmarked ? canTakeBack : canAdd)}
           aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} title={bookmarked ? "Bookmarked" : "Bookmark"}
           onClick={() => void toggle("bookmark")}>
           <Icon name="bookmark" size={18} />

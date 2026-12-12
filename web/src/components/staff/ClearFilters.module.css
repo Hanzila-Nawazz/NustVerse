@@ -1,0 +1,20 @@
+/* Plain text button beside filter dropdowns, aligned with the select boxes. */
+
+.clear {
+  flex: none;
+  align-self: flex-end;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.clear:hover,
+.clear:focus-visible {
+  text-decoration: underline;
+}

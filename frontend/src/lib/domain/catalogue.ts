@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import type { Campus, School, Programme, Course, CourseDetail, Instructor, Term, ResourceType, CourseOffering, Tag, CatalogueRequest } from '../contracts';
+import { effectivePermissions, reviewsByScope, type Actor } from '../auth';
 import { AppError } from '../errors';
 import { actorTx, listRows, omitNulls } from './context';
 const courseFields = 'c.id,c.school_id,s.abbreviation AS school_abbreviation,c.code,c.normalized_code,c.title,c.is_active,c.created_at';
@@ -13,6 +14,13 @@ function active(ctx: RequestContext, include?: boolean) {
   if (include && !ctx.actor?.roles.includes('administrator')) throw new AppError(403, 'forbidden');
   return !include;
 }
+/** Moderators, administrators and custom roles with catalogue view see every tag; others see shared tags and their own. */
+export function seesAllTags(actor: Actor): boolean {
+  return actor.roles.includes('administrator') || actor.roles.includes('moderator') || effectivePermissions(actor).modules.catalogue.view;
+}
+const TAG_CREATE_LIMIT = 20;
+const TAG_CREATE_WINDOW = 3600;
+export function normaliseTagName(value: string): string { return value.trim().toLowerCase().replace(/\s+/g, ' '); }
 function pattern(value: string): string { return `%${value.replace(/[\\%_]/g, '\\$&')}%`; }
 async function requestById(tx: PoolClient, id: string): Promise<CatalogueRequest> {
   const { rows } = await tx.query(`SELECT ${requestFields} ${requestFrom} WHERE q.id=$1`, [id]);
@@ -63,7 +71,21 @@ export const operations = {
       ORDER BY t.year DESC NULLS LAST,t.season NULLS LAST,c.code,i.name NULLS LAST,o.id`, [q.course_id ?? null,q.term_id ?? null,q.instructor_id ?? null,active({ ...ctx, actor },q.include_inactive)],q));
   },
   async listTags(ctx: RequestContext, input: OperationInput<'listTags'>) {
-    return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null],input.query));
+    // Students see administrator or seeded tags plus their own; staff see every tag.
+    return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) AND ($3 OR created_by IS NULL OR created_by=$4) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null,seesAllTags(actor),actor.id],input.query));
+  },
+  async createTag(ctx: RequestContext, input: OperationInput<'createTag'>) {
+    if (!ctx.actor) throw new AppError(401, 'unauthorized');
+    // Per-student cap on tag creation, on top of the role bucket applied by apiRoute.
+    await ctx.deps.rateLimit(`tags:${ctx.actor.id}`, TAG_CREATE_LIMIT, TAG_CREATE_WINDOW);
+    const name = normaliseTagName(input.body.name);
+    return actorTx(ctx, 'Student', false, async (tx, actor) => {
+      const inserted = await tx.query('INSERT INTO public.tags(name,created_by) VALUES($1,$2) ON CONFLICT ((lower(name))) DO NOTHING RETURNING id,name,is_active,created_at', [name, actor.id]);
+      const row = inserted.rows[0] ?? (await tx.query('SELECT id,name,is_active,created_at FROM public.tags WHERE lower(name)=lower($1)', [name])).rows[0];
+      if (!row) throw new AppError(409, 'conflict');
+      if (!row.is_active) throw new AppError(409, 'tag_inactive');
+      return omitNulls(row) as Tag;
+    });
   },
   async getCourse(ctx: RequestContext, input: OperationInput<'getCourse'>): Promise<CourseDetail> {
     return actorTx(ctx, 'Student', true, async (tx, actor) => {
@@ -99,7 +121,7 @@ export const operations = {
     return actorTx(ctx, 'Reviewer', true, (tx, actor) => listRows<CatalogueRequest>(tx, `SELECT ${requestFields} ${requestFrom}
       WHERE ((q.status='pending_admin' AND $2) OR (q.status='pending_moderator' AND $3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
       AND ($4::text IS NULL OR q.status=$4) AND ($5::uuid IS NULL OR q.programme_id=$5) AND ($6::text IS NULL OR q.kind=$6)
-      ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),actor.roles.includes('moderator'),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
+      ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),reviewsByScope(actor),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
   },
   async reviewCatalogueRequest(ctx: RequestContext, input: OperationInput<'reviewCatalogueRequest'>) {
     return actorTx(ctx, 'Reviewer', false, async (tx, actor) => {
@@ -108,7 +130,7 @@ export const operations = {
       const b = input.body;
       // Match helper stages before touching the resolution row; administrator alone cannot do stage one.
       if (q.status === 'pending_moderator') {
-        if (!actor.roles.includes('moderator') || !actor.scopes.some(s => s.programme_id === q.programme_id) || !['pending_admin','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
+        if (!reviewsByScope(actor) || !actor.scopes.some(s => s.programme_id === q.programme_id) || !['pending_admin','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
       } else if (q.status !== 'pending_admin' || !actor.roles.includes('administrator') || !['approved','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
       if (b.decision === 'approved') {
         const checks: Record<string,string> = {

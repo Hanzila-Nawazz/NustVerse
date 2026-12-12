@@ -1,8 +1,10 @@
 import { ApiError, errorMessage, query, request } from "./api";
 import { clearCatalogueCache } from "./catalogue";
-import type { Format, Page } from "./api-types";
+import type { Format, MyPermissions, Page, RoleInput, RoleSummary } from "./api-types";
 
-export type Role = "student" | "moderator" | "administrator";
+export type SystemRole = "student" | "moderator" | "administrator";
+/** Built-in role codes plus any custom role code created by an administrator. */
+export type Role = SystemRole | (string & {});
 export type StaffArea = "review" | "admin";
 export type ScopeInput = { programme_id: string; admission_year: number };
 export type Scope = ScopeInput & { programme_name: string };
@@ -34,6 +36,10 @@ export function staffError(error: unknown, approvingOwnUpload = false) {
     }
     if (error.code === "last_active_administrator") return "At least one active administrator is required.";
     if (error.code === "invalid_catalogue_resolution") return "Select an active catalogue entry linked to the requested programme or school where required.";
+    if (error.code === "role_locked") return "Built-in roles cannot be changed or deleted.";
+    if (error.code === "role_in_use") return "Remove this role from every user before deleting it.";
+    if (error.code === "conflict") return "A role with this name already exists. Choose another name.";
+    if (error.code === "roles_unavailable") return "Role management is not available on this server yet. Try again after the API update.";
     if (error.code === "school_change_domain_changed") return "The requester's email domain has changed. They must submit a new request.";
   }
   return errorMessage(error);
@@ -122,7 +128,7 @@ type Named = { name: string; is_active: boolean };
 type CatalogueFields = {
   campuses: Named & { code: string; city: string; location?: string };
   schools: Named & { campus_id: string; campus_code?: string; abbreviation: string };
-  programmes: Named & { school_id: string; school_abbreviation?: string; duration_years: number };
+  programmes: Named & { school_id: string; school_abbreviation?: string; campus_id?: string; duration_years: number };
   courses: { title: string; code: string; school_id: string; school_abbreviation?: string; is_active: boolean };
   offerings: {
     course_id: string; course_code: string; course_title: string; term_id?: string;
@@ -144,7 +150,6 @@ type CatalogueFilters = Paging & {
   include_inactive?: boolean; q?: string; school_id?: string; programme_id?: string;
   course_id?: string; campus_id?: string; term_id?: string; instructor_id?: string;
 };
-type PrivilegedRole = Exclude<Role, "student">;
 type LinkPayload =
   | { relation: "aliases"; alias: string }
   | { relation: "programmes"; programme_id: string }
@@ -154,6 +159,7 @@ function resourcePath(id: string) { return `/moderation/resources/${segment(id)}
 
 export const staffApi = {
   profile: (signal?: AbortSignal) => get<StaffProfile>("/me/profile", {}, signal),
+  permissions: (signal?: AbortSignal) => get<MyPermissions>("/me/permissions", {}, signal),
   queue: (filters: Paging & { course_id?: string; school_id?: string }, escalated: boolean, signal?: AbortSignal) =>
     get<Page<QueueItem>>(escalated ? "/admin/moderation/escalated" : "/moderation/queue", filters, signal),
   resource: (id: string, signal?: AbortSignal) => get<ReviewDetail>(resourcePath(id), {}, signal),
@@ -183,10 +189,24 @@ export const staffApi = {
   stats: (signal?: AbortSignal) => get<Stats>("/admin/stats", {}, signal),
   users: (filters: Paging & { q?: string; role?: Role; is_suspended?: boolean; programme_id?: string }, signal?: AbortSignal) =>
     get<Page<StaffUser>>("/admin/users", filters, signal),
-  grantRole: (id: string, role_code: PrivilegedRole, reason: string) =>
+  grantRole: (id: string, role_code: Role, reason: string) =>
     write<StaffUser>("POST", `/admin/users/${segment(id)}/roles`, { role_code, reason }),
-  revokeRole: (id: string, role: PrivilegedRole, reason: string) =>
-    write<void>("DELETE", `/admin/users/${segment(id)}/roles/${role}`, { reason }),
+  revokeRole: (id: string, role: Role, reason: string) =>
+    write<void>("DELETE", `/admin/users/${segment(id)}/roles/${segment(role)}`, { reason }),
+  roles: async (signal?: AbortSignal) => {
+    try {
+      return await get<{ items: RoleSummary[] }>("/admin/roles", {}, signal);
+    } catch (error) {
+      // An API without role management answers 404; show a clear message instead of a generic failure.
+      if (error instanceof ApiError && error.status === 404) throw new ApiError(404, "roles_unavailable", error.requestId);
+      throw error;
+    }
+  },
+  saveRole: (body: RoleInput, code?: string) =>
+    write<RoleSummary>(code ? "PATCH" : "POST", `/admin/roles${code ? `/${segment(code)}` : ""}`, body),
+  deleteRole: (code: string, reason: string) => write<void>("DELETE", `/admin/roles/${segment(code)}`, { reason }),
+  roleUsers: (code: string, page: number, signal?: AbortSignal) =>
+    get<Page<StaffUser>>(`/admin/roles/${segment(code)}/users`, { page }, signal),
   scopes: (id: string, scopes: ScopeInput[], reason: string) =>
     write<StaffUser>("PUT", `/admin/users/${segment(id)}/moderator-scopes`, { scopes, reason }),
   suspension: (id: string, suspend: boolean, reason: string) =>

@@ -10,7 +10,7 @@ const directory = '../docs/api';
 type Shape = { $ref?: string; type?: string | string[]; default?: unknown; const?: unknown; enum?: unknown[]; anyOf?: Shape[]; oneOf?: Shape[]; properties?: Record<string, Shape>; items?: Shape; format?: string; minimum?: number; minLength?: number };
 const uuid = 'eeeeeeee-1111-4111-8111-111111111111';
 const values: Record<string, unknown> = {
-  email: '{{email}}', password: '{{password}}', refresh_token: '{{refresh_token}}', token_hash: '{{token_hash}}',
+  email: '{{email}}', email_to: '{{email}}', password: '{{password}}', refresh_token: '{{refresh_token}}', token_hash: '{{token_hash}}',
   redirect_origin: 'http://127.0.0.1:3001', code_challenge: 'A'.repeat(43),
   title: 'Synthetic calculus notes', display_name: 'Synthetic Student', name: 'Synthetic catalogue entry',
   code: 'TEST101', abbreviation: 'TEST', domain: 'example.test', city: 'Synthetic city',

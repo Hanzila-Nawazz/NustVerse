@@ -5,6 +5,8 @@ import { Pool } from 'pg';
 import { loadActor, loadTokenActor } from '@/lib/auth';
 import { resetConfigForTest } from '@/lib/config';
 import { closePool, getPool, withTx } from '@/lib/db';
+import { operations as admin } from '@/lib/domain/admin';
+import { operations as notifications } from '@/lib/domain/notifications';
 import { operations as profiles } from '@/lib/domain/profiles';
 import { assertUploadSchool } from '@/lib/domain/resources';
 import { studentAccount, studentAddresses, studentSchool } from '@/lib/student-email';
@@ -86,12 +88,23 @@ describe.skipIf(!enabled)('student accounts through restricted API access', () =
     await owner.query('INSERT INTO auth.sessions(id,user_id) VALUES($1,$2)', [siblingSession, sibling]);
     // An unverified address opens nothing but itself.
     expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: sibling, emailVerified: false, hasProfile: false });
+    const save = async (email_to?: string) => notifications.putPreferences(await ctx(), { params: {}, query: {}, body: { email_enabled: true, email_to } });
+    expect(await notifications.getPreferences(await ctx())).toEqual({ user_id: student, email_enabled: true, email_to: email,
+      addresses: [{ email, verified: true }, { email: typed, verified: false }] });
+    await expect(save(typed)).rejects.toMatchObject({ status: 422 });
     await owner.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1', [sibling]);
     const opened = await loadActor(db, sibling, siblingSession);
     expect(opened).toEqual({ ...await loadActor(db, student), linked: true });
     expect(opened).toMatchObject({ id: student, hasProfile: true });
     expect([await studentAccount(db, typed), await studentAccount(db, email)]).toEqual([student, student]);
     await expect(loadActor(db, sibling, randomUUID())).rejects.toMatchObject({ status: 401 });
+    // Email follows the chosen address, and only while it is verified.
+    await expect(save(`other.bese24${suffix}@${domain}`)).rejects.toMatchObject({ status: 422 });
+    expect(await save(typed)).toMatchObject({ email_to: typed, email_enabled: true });
+    expect(await save()).toMatchObject({ email_to: typed });
+    await owner.query('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1', [sibling]);
+    expect(await notifications.getPreferences(await ctx())).toMatchObject({ email_to: email });
+    await owner.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1', [sibling]);
     // Suspension follows the account, and an unverified account is never handed out.
     await owner.query("UPDATE public.profiles SET suspended_at=now(),suspension_reason='Synthetic suspension' WHERE id=$1", [student]);
     expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: student, suspended: true });
@@ -105,5 +118,24 @@ describe.skipIf(!enabled)('student accounts through restricted API access', () =
     await owner.query("INSERT INTO public.profiles(id,display_name,programme_id,admission_year) VALUES($1,'Second profile',$2,2026)", [sibling, programme]);
     expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: sibling });
     expect(await loadActor(db, student)).toMatchObject({ id: student });
+  });
+  it('tells the student when a support request is decided and keeps it in the administrator list', async () => {
+    const reviewer = randomUUID(), asked = randomUUID();
+    await owner.query("INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())", [reviewer, `reviewer.bese24${suffix}@student.nust.edu.pk`]);
+    await owner.query("INSERT INTO public.profiles(id,display_name,programme_id,admission_year) VALUES($1,'Synthetic reviewer',$2,2026)", [reviewer, programme]);
+    await owner.query("INSERT INTO public.user_roles(user_id,role_code) VALUES($1,'administrator') ON CONFLICT DO NOTHING", [reviewer]);
+    await owner.query("INSERT INTO public.support_requests(id,user_id,category,reason) VALUES($1,$2,'feedback','Synthetic feedback')", [asked, student]);
+    const deps = makeDeps(); deps.db = getPool(); deps.withTx = withTx;
+    const staff = context(deps, await loadActor(getPool(), reviewer));
+    await admin.reviewSupport(staff, { params: { id: asked }, query: {}, body: { approve: false, reason: 'Synthetic reason' } });
+    const inbox = await notifications.notifications(await ctx(), { params: {}, query: { page: 1, per_page: 20 }, body: undefined });
+    expect(inbox.items).toContainEqual(expect.objectContaining({ kind: 'request_rejected', entity_id: asked, payload: { status: 'rejected', request: 'feedback' } }));
+    expect((await notifications.notifications(staff, { params: {}, query: { page: 1, per_page: 20 }, body: undefined })).items).toHaveLength(0);
+    // The relay carries resource events only, so this event must not wait in the outbox.
+    expect((await owner.query('SELECT count(*)::int AS n FROM public.event_outbox WHERE entity_id=$1 AND delivered_at IS NULL', [asked])).rows[0].n).toBe(0);
+    const listed = await admin.adminSupport(staff, { params: {}, query: { page: 1, per_page: 100 }, body: undefined });
+    expect(listed.items).toContainEqual(expect.objectContaining({ id: asked, status: 'rejected', reviewer_name: 'Synthetic reviewer', review_reason: 'Synthetic reason' }));
+    const logged = await admin.auditLogs(staff, { params: {}, query: { page: 1, per_page: 20, entity_id: asked }, body: undefined });
+    expect(logged.items).toMatchObject([{ action: 'rejected', entity_name: 'Feedback, Synthetic student' }]);
   });
 });

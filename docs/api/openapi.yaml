@@ -6147,6 +6147,8 @@ paths:
                   reviewed_by:
                     type: string
                     format: uuid
+                  reviewer_name:
+                    type: string
                   reviewed_at:
                     type: string
                     format: date-time
@@ -6339,6 +6341,8 @@ paths:
                         reviewed_by:
                           type: string
                           format: uuid
+                        reviewer_name:
+                          type: string
                         reviewed_at:
                           type: string
                           format: date-time
@@ -6570,6 +6574,8 @@ paths:
                         reviewed_by:
                           type: string
                           format: uuid
+                        reviewer_name:
+                          type: string
                         reviewed_at:
                           type: string
                           format: date-time
@@ -6816,6 +6822,8 @@ paths:
                   reviewed_by:
                     type: string
                     format: uuid
+                  reviewer_name:
+                    type: string
                   reviewed_at:
                     type: string
                     format: date-time
@@ -13491,9 +13499,27 @@ paths:
                     format: uuid
                   email_enabled:
                     type: boolean
+                  email_to:
+                    type: string
+                    format: email
+                  addresses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        email:
+                          type: string
+                          format: email
+                        verified:
+                          type: boolean
+                      required:
+                        - email
+                        - verified
                 required:
                   - user_id
                   - email_enabled
+                  - email_to
+                  - addresses
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -13593,11 +13619,16 @@ paths:
               properties:
                 email_enabled:
                   type: boolean
+                email_to:
+                  type: string
+                  maxLength: 320
+                  format: email
               required:
                 - email_enabled
               additionalProperties: false
             example:
               email_enabled: true
+              email_to: student@example.test
       responses:
         "200":
           description: Success
@@ -13611,9 +13642,27 @@ paths:
                     format: uuid
                   email_enabled:
                     type: boolean
+                  email_to:
+                    type: string
+                    format: email
+                  addresses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        email:
+                          type: string
+                          format: email
+                        verified:
+                          type: boolean
+                      required:
+                        - email
+                        - verified
                 required:
                   - user_id
                   - email_enabled
+                  - email_to
+                  - addresses
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -15026,6 +15075,8 @@ paths:
                           format: uuid
                         actor_name:
                           type: string
+                        entity_name:
+                          type: string
                         action:
                           type: string
                         reason:
@@ -15503,6 +15554,8 @@ paths:
                         entity_id:
                           type: string
                           format: uuid
+                        entity_name:
+                          type: string
                         action:
                           type: string
                         reason:
@@ -23064,6 +23117,8 @@ paths:
                         requester_email:
                           type: string
                           format: email
+                        reviewer_name:
+                          type: string
                       required:
                         - id
                         - created_at
@@ -23438,6 +23493,8 @@ paths:
                         entity_id:
                           type: string
                           format: uuid
+                        entity_name:
+                          type: string
                         action:
                           type: string
                         reason:

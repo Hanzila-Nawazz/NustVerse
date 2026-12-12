@@ -250,7 +250,7 @@ export function NotificationsPage() {
             <dl className={styles.weekStats}>
               <div><dt>Uploads published</dt><dd>{loaded ? week.published : "–"}</dd></div>
               <div><dt>Changes requested</dt><dd>{loaded ? week.changes : "–"}</dd></div>
-              <div><dt>New files in your courses</dt><dd>{loaded ? week.files : "–"}</dd></div>
+              <div><dt>New files in courses you follow</dt><dd>{loaded ? week.files : "–"}</dd></div>
             </dl>
           </section>
           <EmailCard />

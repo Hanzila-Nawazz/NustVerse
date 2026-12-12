@@ -225,12 +225,28 @@ export type CatalogueRequest = CatalogueRequestInput & {
   review_reason?: string;
 };
 
+export type SupportRequest = {
+  id: string;
+  category: "batch_correction" | "school_change" | "account_issue" | "feedback" | "other";
+  requested_year?: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  review_reason?: string;
+  created_at: string;
+};
+
 export type CourseFollow = {
   course_id: string; course_code: string; course_title: string;
   school_abbreviation: string; followed_at: string;
 };
 
-export type NotificationPreferences = { email_enabled: boolean };
+export type NotificationPreferences = {
+  email_enabled: boolean;
+  /** Where email goes now. */
+  email_to: string;
+  /** Every NUST address of the student, the account's own address first. */
+  addresses: { email: string; verified: boolean }[];
+};
 
 /** GET /me/dashboard-stats: this week (Monday to Sunday) in the platform timezone. */
 export type DashboardDay = { date: string; new_files: number; downloads: number; bookmarks: number; actions: number };

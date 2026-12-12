@@ -92,7 +92,7 @@ export type ReviewDetail = ReviewSummary & {
   reports: { reporter_id: string; reporter_name: string; reason: string; created_at: string }[];
 };
 export type AuditEntry = {
-  id: string; actor_id?: string; actor_name?: string; entity_type: string; entity_id: string;
+  id: string; actor_id?: string; actor_name?: string; entity_type: string; entity_id: string; entity_name?: string;
   action: string; reason?: string; details: Record<string, unknown>; created_at: string;
 };
 export type HiddenResource = { id: string; title: string; course_code: string; updated_at: string };
@@ -103,6 +103,7 @@ export type CatalogueRequest = {
   id: string; proposed_name: string; proposed_code?: string; programme_id: string;
   programme_name?: string; requester_name?: string; kind: CatalogueKind; status: CatalogueRequestStatus;
   details?: string; created_at: string; resource_id?: string;
+  reviewer_name?: string; reviewed_at?: string; review_reason?: string;
 };
 
 export type StaffUser = {
@@ -115,7 +116,7 @@ export type SupportCategory = "batch_correction" | "school_change" | "account_is
 export type SupportRequest = {
   id: string; category: SupportCategory; status: SupportStatus; requester_name: string;
   requester_email: string; reason: string; review_reason?: string; requested_year?: number;
-  requested_school_id?: string; created_at: string;
+  requested_school_id?: string; created_at: string; reviewer_name?: string; reviewed_at?: string;
 };
 export type NoResultQuery = { query: string; hit_count: number; last_seen: string };
 export type Stats = {

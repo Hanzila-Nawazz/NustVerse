@@ -1833,7 +1833,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email_enabled\": true\n}",
+              "raw": "{\n  \"email_enabled\": true,\n  \"email_to\": \"{{email}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

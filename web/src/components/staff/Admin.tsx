@@ -18,7 +18,7 @@ import { AdminUsers } from "./AdminUsers";
 import { adminGroups, adminSections, groupExtras, type AdminSection } from "./adminSections";
 import { ResourceQueue } from "./Review";
 import {
-  DateTime, Drawer, Empty, FormError, Input, LoadFeedback, MutationForm, Pagination, Select,
+  DateTime, Decided, Drawer, Empty, FormError, Input, LoadFeedback, MutationForm, Pagination, Select,
   StaffCard, StaffGate, StaffLayout, StaffList, Status, Textarea, formText, label, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
@@ -153,6 +153,9 @@ function HiddenResources() {
   </StaffCard>;
 }
 
+// Every entity type the API writes to the audit log.
+const auditTypes = ["resource", "catalogue_request", "support_request", "user", "role", "app_setting", "course", "courses",
+  "course_offering", "instructor", "instructors", "term", "resource_types", "schools", "programmes", "campuses", "allowed_email_domains"];
 function AuditLog() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ actor_id: "", entity_id: "", entity_type: "", action: "" });
@@ -169,7 +172,8 @@ function AuditLog() {
     }}>
       <Input label="Actor ID" name="actor_id" pattern={uuidPattern} />
       <Input label="Entity ID" name="entity_id" pattern={uuidPattern} />
-      <Input label="Entity type" name="entity_type" maxLength={100} />
+      <Select label="Type" name="entity_type" defaultValue="" options={[{ value: "", label: "All types" },
+        ...auditTypes.map((value) => ({ value, label: label(value) }))]} />
       <Input label="Action" name="action" maxLength={100} />
       <button className={small}>Apply filters</button>
       <button className={small} type="reset" onClick={() => {
@@ -182,7 +186,9 @@ function AuditLog() {
         columns={[
           { label: "Action", cell: (row) => label(row.action) },
           { label: "Actor", cell: (row) => row.actor_name || row.actor_id || "System" },
-          { label: "Entity", cell: (row) => <details><summary>{label(row.entity_type)}</summary><p className={surface.mono}>{row.entity_id}</p></details> },
+          { label: "Entity", cell: (row) => <>{row.entity_type === "resource" && row.entity_name
+            ? <Link href={`/review/${row.entity_id}`}>{row.entity_name}</Link> : row.entity_name ?? <span className={surface.mono}>{row.entity_id}</span>}
+            <br /><span className={surface.muted}>{label(row.entity_type)}</span></>, width: "14rem" },
           { label: "Reason", cell: (row) => row.reason ?? "None recorded", width: "12rem" },
           { label: "When", cell: (row) => <DateTime value={row.created_at} />, nowrap: true },
           { label: "Details", cell: (row) => Object.keys(row.details).length > 0 ? <details>
@@ -217,21 +223,21 @@ const categories: SupportCategory[] = ["batch_correction", "school_change", "acc
 const statuses: SupportStatus[] = ["pending", "approved", "rejected"];
 function SupportRequests() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<SupportStatus | "">("pending");
+  const [status, setStatus] = useState<SupportStatus | "">("");
   const [category, setCategory] = useState<SupportCategory | "">("");
   const [selected, setSelected] = useState<SupportRequest>();
   const [notice, setNotice] = useState("");
   const list = useLoad(`${page}:${status}:${category}`, (signal) => staffApi.support({
     page, status: status || undefined, category: category || undefined,
   }, signal));
-  return <StaffCard icon="support" title="Support requests" sub="Batch corrections, school changes and account issues">
+  return <StaffCard icon="support" title="Support requests" sub="Waiting requests first, then decided ones, newest first">
     <div className={css.toolbar}>
       <Select label="Status" value={status} options={[{ value: "", label: "All statuses" }, ...statuses.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setStatus(event.target.value as SupportStatus | ""); setPage(1); }} />
       <Select label="Category" value={category} options={[{ value: "", label: "All categories" }, ...categories.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setCategory(event.target.value as SupportCategory | ""); setPage(1); }} />
-      <ClearFilters show={status !== "pending" || !!category}
-        onClear={() => { setStatus("pending"); setCategory(""); setPage(1); }} />
+      <ClearFilters show={!!status || !!category}
+        onClear={() => { setStatus(""); setCategory(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
@@ -242,6 +248,7 @@ function SupportRequests() {
           { label: "Requester", cell: (row) => row.requester_name },
           { label: "Status", cell: (row) => <Status value={row.status} />, nowrap: true },
           { label: "Submitted", cell: (row) => <DateTime value={row.created_at} />, nowrap: true },
+          { label: "Decided", cell: (row) => <Decided {...row} /> },
           { label: "Action", cell: (row) => <button className={small} onClick={() => setSelected(row)}>{row.status === "pending" ? "Review" : "View"}</button>, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
@@ -264,6 +271,7 @@ function SupportReview({ row, onClose, onSuccess }: { row: SupportRequest; onClo
       <div><dt>Reason</dt><dd>{row.reason}</dd></div>
       {row.requested_year && <div><dt>Admission year</dt><dd>{row.requested_year}</dd></div>}
       {row.requested_school_id && <div><dt>Requested school</dt><dd>{schools.data?.find((school) => school.value === row.requested_school_id)?.label ?? row.requested_school_id}</dd></div>}
+      {row.reviewed_at && <div><dt>Decided</dt><dd><Decided {...row} /></dd></div>}
       {row.review_reason && <div><dt>Review reason</dt><dd>{row.review_reason}</dd></div>}
     </dl>
     {row.status === "pending" && canDecide && <MutationForm action="Save support decision" confirm={decision === "reject"} onSuccess={onSuccess}

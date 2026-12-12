@@ -42,7 +42,8 @@ describe('feature security boundaries',()=>{
     expect(await interactions.removeBookmark(context(makeDeps()),input)).toEqual({resource_id:id,bookmarked:false});
   });
   it('uses own preferences without creating rows on GET',async()=>{
-    const deps=makeDeps();expect(await notifications.getPreferences(context(deps))).toEqual({user_id:id,email_enabled:true});
+    const deps=makeDeps(sql=>sql.includes('account_addresses')?[{email:'student@example.test',verified:true}]:[{email_to:'student@example.test',email_enabled:true}]);
+    expect(await notifications.getPreferences(context(deps))).toEqual({user_id:id,email_enabled:true,email_to:'student@example.test',addresses:[{email:'student@example.test',verified:true}]});
     expect(vi.mocked(deps.db.query).mock.calls.every(([sql])=>!String(sql).includes('INSERT'))).toBe(true);
   });
   it('rejects submission-header mismatches before touching domain state and applies matching Redis buckets',async()=>{

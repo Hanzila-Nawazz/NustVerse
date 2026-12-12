@@ -445,3 +445,12 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Web: "Add as a new instructor" is the default, with the requested name filled in. An entry with the same name or course code is selected first when it exists.
 - No migration.
 - Web: side panels close when the area outside them is clicked, and a whole row opens its item in Browse, My uploads, Bookmarks and the staff lists.
+
+## Email address choice, request notifications and decision history - 13 December 2026
+
+- `20261213000100_notification_address.sql` adds `notification_preferences.email_to`, `app_private.account_addresses` and `app_private.notification_email`. A student picks which of their verified NUST addresses receives email. Without a choice it goes to the account's own address, as before.
+- `20261213000200_request_decision_notifications.sql` adds triggers that write an inbox notification when a support or catalogue request is approved or rejected. The event is stored as delivered because the relay carries resource events only. Requests decided before this migration get no notification.
+- `GET` and `PUT /me/notification-preferences` return `email_to` and `addresses`. `PUT` accepts `email_to`.
+- `GET /catalogue/requests/queue` now also returns approved and rejected requests: all of them for administrators, those in scope for moderators. Waiting requests come first. Both request lists return `reviewer_name`, and audit logs return `entity_name`.
+- Web: Settings lists both addresses and where email goes. The profile Requests tab also lists support requests. Admin request lists show decided requests with who decided and when.
+- Deploy order matters: the notification worker calls `notification_email` for every resource event. Apply both migrations to the hosted database before deploying.

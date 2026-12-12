@@ -77,6 +77,14 @@ async function setPermissions(tx: PoolClient,code: string,permissions: {module:s
     SELECT $1,x.module,x.can_view,x.can_edit,x.can_remove FROM jsonb_to_recordset($2::jsonb) AS x(module text,can_view boolean,can_edit boolean,can_remove boolean)
     WHERE x.can_view OR x.can_edit OR x.can_remove`,[code,JSON.stringify(permissions)]);
 }
+/** Readable name of the audited row. Ids are unique across tables, so each lookup is tried in turn. */
+const auditName=`coalesce((SELECT r.title FROM public.resources r WHERE r.id=a.entity_id),(SELECT concat_ws(' ',c.code,c.title) FROM public.courses c WHERE c.id=a.entity_id),
+ (SELECT i.name FROM public.instructors i WHERE i.id=a.entity_id),(SELECT concat_ws(' ',t.season,t.year) FROM public.terms t WHERE t.id=a.entity_id),
+ (SELECT t.name FROM public.resource_types t WHERE t.id=a.entity_id),(SELECT x.display_name FROM public.profiles x WHERE x.id=a.entity_id),
+ (SELECT concat_ws(', ',q.proposed_name,x.display_name) FROM public.catalogue_requests q JOIN public.profiles x ON x.id=q.requester_id WHERE q.id=a.entity_id),
+ (SELECT concat_ws(', ',initcap(replace(q.category,'_',' ')),x.display_name) FROM public.support_requests q JOIN public.profiles x ON x.id=q.user_id WHERE q.id=a.entity_id),
+ (SELECT s.name FROM public.schools s WHERE s.id=a.entity_id),(SELECT g.name FROM public.programmes g WHERE g.id=a.entity_id),(SELECT c.name FROM public.campuses c WHERE c.id=a.entity_id),
+ a.details->>'role_code',a.details->>'key')`;
 const supportFields='q.id,q.user_id,q.category,q.requested_year,q.requested_school_id,q.reason,q.status,q.reviewed_by,q.review_reason,q.reviewed_at,q.created_at';
 const noResultSql='SELECT query,count(*)::int AS hit_count,max(created_at) AS last_seen FROM public.search_no_results GROUP BY query ORDER BY hit_count DESC,last_seen DESC,query';
 const settingFields = 'id,key,value_type,value,default_value,min_value::float8 AS min_value,max_value::float8 AS max_value,allowed_values,description,updated_by,updated_at';
@@ -185,7 +193,7 @@ export const operations = {
   });},
   async suspendUser(ctx: RequestContext,input: OperationInput<'suspendUser'>){return accountWrite(ctx,input.params.id,async(tx,actorId)=>{await protectAdmin(tx,input.params.id);await tx.query('UPDATE public.profiles SET suspended_at=coalesce(suspended_at,now()),suspension_reason=$2 WHERE id=$1',[input.params.id,input.body.reason]);await audit(tx,actorId,'user',input.params.id,'suspended',input.body.reason);return user(tx,input.params.id);});},
   async unsuspendUser(ctx: RequestContext,input: OperationInput<'unsuspendUser'>){return accountWrite(ctx,input.params.id,async(tx,actorId)=>{await tx.query('UPDATE public.profiles SET suspended_at=NULL,suspension_reason=NULL WHERE id=$1',[input.params.id]);await audit(tx,actorId,'user',input.params.id,'unsuspended',input.body.reason);return user(tx,input.params.id);});},
-  async adminSupport(ctx: RequestContext,input: OperationInput<'adminSupport'>){return actorTx(ctx,'Admin',true,tx=>listRows(tx,`SELECT ${supportFields},p.display_name AS requester_name,u.email AS requester_email FROM public.support_requests q JOIN public.profiles p ON p.id=q.user_id CROSS JOIN LATERAL app_private.auth_user(q.user_id) u WHERE ($1::text IS NULL OR q.status=$1) AND ($2::text IS NULL OR q.category=$2) ORDER BY q.created_at,q.id`,[input.query.status??null,input.query.category??null],input.query));},
+  async adminSupport(ctx: RequestContext,input: OperationInput<'adminSupport'>){return actorTx(ctx,'Admin',true,tx=>listRows(tx,`SELECT ${supportFields},p.display_name AS requester_name,u.email AS requester_email,v.display_name AS reviewer_name FROM public.support_requests q JOIN public.profiles p ON p.id=q.user_id LEFT JOIN public.profiles v ON v.id=q.reviewed_by CROSS JOIN LATERAL app_private.auth_user(q.user_id) u WHERE ($1::text IS NULL OR q.status=$1) AND ($2::text IS NULL OR q.category=$2) ORDER BY q.status<>'pending',CASE WHEN q.status='pending' THEN q.created_at END,q.reviewed_at DESC,q.id`,[input.query.status??null,input.query.category??null],input.query));},
   async reviewSupport(ctx: RequestContext,input: OperationInput<'reviewSupport'>){
     let affected: string | undefined;
     const result=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
@@ -205,7 +213,7 @@ export const operations = {
     await tx.query('DELETE FROM public.resources WHERE id=$1',[r.id]);await audit(tx,actor.id,'resource',r.id,'removed',input.body.reason,{previous_status:r.status});
   });},
   async noResultQueries(ctx: RequestContext,input: OperationInput<'noResultQueries'>){return actorTx(ctx,'Admin',true,tx=>listRows(tx,noResultSql,[],input.query));},
-  async auditLogs(ctx: RequestContext,input: OperationInput<'auditLogs'>){return actorTx(ctx,'Admin',true,tx=>{const q=input.query;return listRows(tx,`SELECT ${auditFields} FROM public.audit_log a LEFT JOIN public.profiles p ON p.id=a.actor_id WHERE ($1::uuid IS NULL OR a.actor_id=$1) AND ($2::text IS NULL OR a.entity_type=$2) AND ($3::uuid IS NULL OR a.entity_id=$3) AND ($4::text IS NULL OR a.action=$4) ORDER BY a.created_at DESC,a.id DESC`,[q.actor_id??null,q.entity_type??null,q.entity_id??null,q.action??null],q);});},
+  async auditLogs(ctx: RequestContext,input: OperationInput<'auditLogs'>){return actorTx(ctx,'Admin',true,tx=>{const q=input.query;return listRows(tx,`SELECT ${auditFields},${auditName} AS entity_name FROM public.audit_log a LEFT JOIN public.profiles p ON p.id=a.actor_id WHERE ($1::uuid IS NULL OR a.actor_id=$1) AND ($2::text IS NULL OR a.entity_type=$2) AND ($3::uuid IS NULL OR a.entity_id=$3) AND ($4::text IS NULL OR a.action=$4) ORDER BY a.created_at DESC,a.id DESC`,[q.actor_id??null,q.entity_type??null,q.entity_id??null,q.action??null],q);});},
   async stats(ctx: RequestContext){return actorTx(ctx,'Admin',true,async tx=>{
     const users=(await tx.query(`SELECT count(*)::int AS total_users,count(*) FILTER(WHERE app_private.is_active_student(id))::int AS verified_active_users,count(*) FILTER(WHERE suspended_at IS NOT NULL)::int AS suspended_users FROM public.profiles`)).rows[0];
     const resources=(await tx.query(`SELECT count(*) FILTER(WHERE status='published')::int AS published_resources,count(*) FILTER(WHERE status='pending_review')::int AS pending_review_resources,count(*) FILTER(WHERE status='hidden')::int AS hidden_resources,count(*) FILTER(WHERE status='check_failed')::int AS check_failed_resources FROM public.resources`)).rows[0];

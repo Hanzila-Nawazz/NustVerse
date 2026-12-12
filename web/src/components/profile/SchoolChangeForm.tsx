@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { School } from "@/lib/api-types";
@@ -57,7 +58,7 @@ export function SchoolChangeForm({ schools, open, className }: {
           </Field>
         </fieldset>
         {error ? <p role="alert" className={formStyles.error}>{error}</p> : null}
-        {saved ? <p role="status" className={formStyles.feedback}>School change request sent for review.</p> : null}
+        {saved ? <p role="status" className={formStyles.feedback}>School change request sent for review. <Link href="/profile?tab=requests">See your requests</Link></p> : null}
         <button type="submit" className={`${formStyles.button} ${formStyles.primary}`} disabled={pending}>Send request</button>
       </form>
     </details>

@@ -84,9 +84,11 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     expect((await catalogue.listMyCatalogueRequests(await ctx(),{...empty,query:{...page,resource_id:draft}})).items).toHaveLength(1);
     expect((await catalogue.listMyCatalogueRequests(await ctx(otherId),{...empty,query:{...page,resource_id:draft}})).items).toHaveLength(0);
     await expect(catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request.id},body:{decision:'pending_admin',reason:'Bypass denied'}})).rejects.toMatchObject({status:403});
-    expect((await catalogue.catalogueQueue(await ctx(otherId),{...empty,query:page})).items).toHaveLength(1);
+    expect((await catalogue.catalogueQueue(await ctx(otherId),{...empty,query:page})).items[0]).toMatchObject({id:request.id,status:'pending_moderator'});
     const first=await catalogue.reviewCatalogueRequest(await ctx(otherId),{...empty,params:{id:request.id},body:{decision:'pending_admin',reason:'Moderator checked'}});expect(first.reviewed_by).toBe(otherId);
     const second=await catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request.id},body:{decision:'approved',reason:'Admin approved',resolved_id:id}});expect(second.status).toBe('approved');expect(second.resolved_course_id).toBe(id);
+    // Decided requests stay listed for the administrator and the scoped moderator.
+    for(const viewer of [adminId,otherId])expect((await catalogue.catalogueQueue(await ctx(viewer),{...empty,query:{...page,status:'approved'}})).items).toContainEqual(expect.objectContaining({id:request.id,status:'approved'}));
     const audit=await getPool().query('SELECT reason FROM public.audit_log WHERE entity_id=$1 ORDER BY created_at',[request.id]);expect(audit.rows.map(r=>r.reason)).toEqual(['Moderator checked','Admin approved']);
     const unchanged=await getPool().query('SELECT offering_id FROM public.resources WHERE id=$1',[draft]);expect(unchanged.rows[0].offering_id).toBeNull();
   });

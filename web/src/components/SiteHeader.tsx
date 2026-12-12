@@ -32,12 +32,13 @@ export function SiteHeader() {
   const { profile, permissions, account } = useStaffSession();
   const canReview = canOpen(profile, permissions, "review");
   const canAdmin = canOpen(profile, permissions, "admin");
-  // Hide Share once permissions say this account cannot upload; signed-out visitors still see it.
-  const canUpload = !user || !permissions || can(permissions, "upload", "edit");
-  // Profile moves into the account menu once signed in.
+  // Upload hides once permissions say this account cannot upload.
+  const canUpload = !permissions || can(permissions, "upload", "edit");
+  // Browse and Upload need a NUST sign-in, so signed-out visitors only get the school list.
   const nav = [
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
-    ...site.nav.filter((item) => item.href !== "/profile" && (canUpload || item.href !== "/contribute")),
+    ...(user ? site.nav.filter((item) => canUpload || item.href !== "/contribute") : []),
+    site.schools,
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];

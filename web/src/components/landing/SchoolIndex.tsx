@@ -58,7 +58,7 @@ export function SchoolIndex() {
   const [main, ...others] = landingCampuses;
 
   return (
-    <section ref={root} className={styles.index} aria-labelledby="schools-title">
+    <section ref={root} id="schools" className={styles.index} aria-labelledby="schools-title">
       <div className={styles.inner}>
         <div className={styles.head} data-index-group>
           <h2 id="schools-title" className={styles.title}>Every school, every campus.</h2>

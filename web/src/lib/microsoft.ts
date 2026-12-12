@@ -26,7 +26,7 @@ export function takeMicrosoftFlow() {
     return null;
   }
   if (typeof flow?.verifier !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(flow.verifier)) return null;
-  return { verifier: flow.verifier, next: safeNext(typeof flow.next === "string" ? flow.next : undefined) };
+  return { verifier: flow.verifier, next: safeNext(typeof flow.next === "string" ? flow.next : undefined, "/dashboard") };
 }
 
 export function microsoftCallbackError(code: string, description: string) {

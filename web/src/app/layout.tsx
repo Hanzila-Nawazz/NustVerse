@@ -84,8 +84,8 @@ export default function RootLayout({
           <main id="main" tabIndex={-1}>
             {children}
           </main>
+          <SiteFooter />
         </StaffSessionProvider>
-        <SiteFooter />
         <ScrollReveal />
         <DevDemoSession />
       </body>

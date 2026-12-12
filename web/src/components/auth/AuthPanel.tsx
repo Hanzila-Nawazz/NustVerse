@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { GateReason } from "@/lib/auth";
 import { gateMessages, rememberSignup } from "@/lib/auth";
 import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/validation";
@@ -47,6 +48,11 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [signupEmail, setSignupEmail] = useState("");
   const [sent, setSent] = useState(false);
   const user = useSession();
+  const router = useRouter();
+  // Signed in (just now or already): continue to the page that sent them here.
+  useEffect(() => {
+    if (user) router.replace(next);
+  }, [user, next, router]);
   const [domains, setDomains] = useState<string[]>();
   const [domainError, setDomainError] = useState("");
   const [pending, setPending] = useState(false);

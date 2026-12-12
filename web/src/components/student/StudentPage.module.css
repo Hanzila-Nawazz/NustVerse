@@ -20,7 +20,7 @@
 .note {
   padding: var(--space-4) var(--space-5);
   background: var(--surface);
-  border: 1px dashed #b9c6d3;
+  border: 1px dashed var(--control-border);
   border-radius: var(--radius);
   color: var(--muted);
 }

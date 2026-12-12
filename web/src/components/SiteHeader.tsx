@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
 import { api, errorMessage, sessionUser } from "@/lib/api";
 import { hasStaffAccess } from "@/lib/staffApi";
 import { useStaffSession } from "@/lib/staffSession";
@@ -27,6 +28,7 @@ export function SiteHeader() {
   const canAdmin = hasStaffAccess(profile, "admin");
   // Profile moves into the account menu once signed in.
   const nav = [
+    ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
     ...site.nav.filter((item) => !user || item.href !== "/profile"),
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
@@ -35,7 +37,8 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
-  const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth");
+  const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth") &&
+    !pathname.startsWith("/dashboard");
 
   // Lock page scroll behind the mobile drawer.
   useEffect(() => {
@@ -126,10 +129,12 @@ export function SiteHeader() {
                 placeholder="Search courses" aria-label="Search by course code, title, or instructor" />
             </form>
           ) : null}
+          <ThemeToggle />
           {user ? <HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /> : null}
           {user ? (
             <AccountMenu account={account} pending={pending} onSignOut={() => void signOut()}
               links={[
+                { href: "/dashboard", label: "Dashboard" },
                 { href: "/profile", label: "Profile" },
                 { href: "/profile?tab=uploads#library-title", label: "My uploads" },
                 { href: "/profile?tab=bookmarks#library-title", label: "Saved bookmarks" },

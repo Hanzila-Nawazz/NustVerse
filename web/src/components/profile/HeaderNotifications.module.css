@@ -22,7 +22,7 @@
 
 .summary:hover,
 .details[open] > .summary {
-  background: var(--canvas);
+  background: var(--surface-2);
 }
 
 .summary:focus-visible {
@@ -41,10 +41,10 @@
   min-width: 1.15rem;
   height: 1.15rem;
   padding: 0 0.3rem;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--surface);
   border-radius: var(--radius-full);
-  background: var(--blue);
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--on-primary);
   font-family: var(--font-mono);
   font-size: 0.625rem;
   font-weight: 600;

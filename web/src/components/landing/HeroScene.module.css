@@ -1,0 +1,157 @@
+.scene {
+  --mx: 0;
+  --my: 0;
+  --sy: 0;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  max-height: 30rem;
+  /* Keep drifting tiles from widening the page; leave room for glows. */
+  overflow: clip;
+  overflow-clip-margin: 2rem;
+}
+
+.orbA,
+.orbB {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(48px);
+  opacity: 0.55;
+  transform: translate3d(calc(var(--mx) * -30px), calc(var(--my) * -30px), 0);
+}
+
+.orbA {
+  top: 10%;
+  left: 18%;
+  width: 46%;
+  height: 46%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.55), transparent 70%);
+}
+
+.orbB {
+  right: 4%;
+  bottom: 6%;
+  width: 40%;
+  height: 40%;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.4), transparent 70%);
+}
+
+:global([data-theme="light"]) .orbA,
+:global([data-theme="light"]) .orbB {
+  opacity: 0.35;
+}
+
+.layer {
+  position: absolute;
+  transform: translate3d(
+    calc(var(--mx) * var(--depth) * 36px),
+    calc(var(--my) * var(--depth) * 28px - var(--sy) * var(--depth) * 0.12px),
+    0
+  );
+  transition: transform 500ms var(--ease-out);
+}
+
+.float {
+  animation: drift 9s ease-in-out infinite;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(1deg);
+  }
+}
+
+.course,
+.file {
+  border: 1px solid var(--school-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow), 0 16px 36px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--school-glow);
+}
+
+.course {
+  display: grid;
+  gap: 0.2rem;
+  width: 13.5rem;
+  padding: 0.85rem 1rem 0.95rem;
+  border-top: 4px solid var(--school-solid);
+}
+
+.school {
+  justify-self: start;
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: var(--school-bg);
+  color: var(--school-fg);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.code {
+  margin-top: 0.25rem;
+  color: var(--navy);
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.detail {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 14.5rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.fileText {
+  display: grid;
+  min-width: 0;
+}
+
+.fileCode {
+  color: var(--school-fg);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fileTitle {
+  overflow: hidden;
+  color: var(--navy);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .scene {
+    aspect-ratio: 5 / 4;
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .course {
+    width: 10.5rem;
+  }
+
+  .file {
+    width: 11.5rem;
+  }
+
+  .detail {
+    display: none;
+  }
+}

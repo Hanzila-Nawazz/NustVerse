@@ -19,7 +19,7 @@
 }
 
 .dialog::backdrop {
-  background: rgba(13, 34, 58, 0.62);
+  background: var(--overlay);
   animation: nv-fade var(--duration) ease;
 }
 
@@ -234,7 +234,7 @@
   margin-top: 0.8rem;
   padding: 0.7rem;
   background: var(--success-tint);
-  border: 1px solid #b7d7c7;
+  border: 1px solid var(--success-border);
   color: var(--success);
   font-size: 0.9rem;
   border-radius: var(--radius-sm);

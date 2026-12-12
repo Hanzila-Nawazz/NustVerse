@@ -18,30 +18,30 @@
 
 .neutral {
   border-color: var(--hairline);
-  background: #f2f5f8;
+  background: var(--surface-3);
   color: var(--muted);
 }
 
 .blue {
-  border-color: #b9d1ea;
+  border-color: var(--blue-border);
   background: var(--tint);
   color: var(--blue);
 }
 
 .success {
-  border-color: #b7d7c7;
+  border-color: var(--success-border);
   background: var(--success-tint);
   color: var(--success);
 }
 
 .warning {
-  border-color: #e3d1a8;
+  border-color: var(--warning-border);
   background: var(--warning-tint);
   color: var(--warning);
 }
 
 .danger {
-  border-color: #e2bebe;
+  border-color: var(--danger-border);
   background: var(--danger-tint);
   color: var(--danger);
 }

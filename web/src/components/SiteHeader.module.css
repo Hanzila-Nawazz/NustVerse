@@ -3,7 +3,7 @@
   top: 0;
   z-index: 50;
   /* Solid on purpose: backdrop-filter would trap the fixed mobile drawer. */
-  background: var(--surface);
+  background: var(--canvas);
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -75,7 +75,7 @@
   position: fixed;
   inset: var(--sticky-header-height) 0 0;
   z-index: 55;
-  background: rgba(13, 34, 58, 0.36);
+  background: var(--overlay);
   animation: nv-fade var(--duration) ease;
 }
 
@@ -100,13 +100,13 @@
 }
 
 .navLink:hover {
-  color: var(--blue);
-  background: var(--canvas);
+  color: var(--navy);
+  background: var(--surface-2);
 }
 
 .navLink[aria-current="page"] {
   color: var(--blue);
-  box-shadow: inset 2px 0 0 var(--blue);
+  background: var(--tint);
 }
 
 .tools {
@@ -137,7 +137,7 @@
   min-height: 2.375rem;
   padding: 0.4rem 0.75rem 0.4rem 2.1rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--surface);
   font-size: 0.9rem;
   transition: width var(--duration) var(--ease-out), border-color var(--duration-fast) ease,
@@ -168,7 +168,7 @@
 }
 
 .signIn[aria-current="page"] {
-  background: var(--blue-hover);
+  background: var(--primary-hover);
 }
 
 .menuButton {
@@ -178,8 +178,8 @@
   width: 2.5rem;
   height: 2.5rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
   color: var(--navy);
   cursor: pointer;
 }
@@ -253,27 +253,15 @@
   }
 
   .navLink {
-    min-height: var(--sticky-header-height);
-    padding: 0 0.85rem;
-    border-radius: 0;
-  }
-
-  .navLink:hover {
-    background: none;
+    min-height: 2.375rem;
+    padding: 0 0.95rem;
+    border-radius: var(--radius-full);
   }
 
   .navLink[aria-current="page"] {
     box-shadow: none;
-  }
-
-  .navLink[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    right: 0.85rem;
-    bottom: -1px;
-    left: 0.85rem;
-    height: 2px;
-    background: var(--blue);
+    background: var(--tint);
+    color: var(--blue);
   }
 }
 

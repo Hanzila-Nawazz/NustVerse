@@ -35,6 +35,6 @@
 
 .popup li:hover,
 .popup li[aria-selected="true"] {
-  background: var(--blue);
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
 }

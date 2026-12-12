@@ -40,7 +40,7 @@
 }
 
 .separator {
-  color: #9aabbc;
+  color: var(--muted);
 }
 
 .title {
@@ -77,7 +77,7 @@
 
 .bylineSeparator {
   margin-inline: 0.45rem;
-  color: #9aabbc;
+  color: var(--muted);
 }
 
 .footer {
@@ -127,15 +127,15 @@
 }
 
 .download {
-  background: var(--blue);
+  background: var(--primary);
   border-color: var(--blue);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .download:hover {
-  background: var(--blue-hover);
+  background: var(--primary-hover);
   border-color: var(--blue-hover);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 @media (max-width: 420px) {

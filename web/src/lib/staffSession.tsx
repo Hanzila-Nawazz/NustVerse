@@ -5,7 +5,7 @@ import { useSession } from "./session";
 import { staffApi, staffError, type StaffProfile } from "./staffApi";
 
 /** Identity fields that /me/profile already returns, used by the header. */
-export type AccountSummary = { display_name?: string; email?: string; email_verified?: boolean };
+export type AccountSummary = { display_name?: string; email?: string; email_verified?: boolean; avatar_url?: string | null };
 type MeProfile = StaffProfile & AccountSummary;
 type StaffSession = { profile?: StaffProfile; account?: AccountSummary; error?: string; refresh: () => void };
 const StaffContext = createContext<StaffSession>({ refresh: () => undefined });
@@ -27,7 +27,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const profile = user && result?.user === user ? result.profile : undefined;
   return <StaffContext.Provider value={{
     profile,
-    account: profile ? { display_name: profile.display_name, email: profile.email, email_verified: profile.email_verified } : undefined,
+    account: profile ? {
+      display_name: profile.display_name, email: profile.email,
+      email_verified: profile.email_verified, avatar_url: profile.avatar_url,
+    } : undefined,
     error: user && result?.user === user ? result.error : undefined,
     refresh: () => setVersion((value) => value + 1),
   }}>{children}</StaffContext.Provider>;

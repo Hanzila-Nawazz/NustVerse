@@ -9,7 +9,7 @@
   padding: 3px 6px 3px 3px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-full);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--muted);
   cursor: pointer;
   transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
@@ -18,7 +18,7 @@
 .trigger:hover,
 .trigger[aria-expanded="true"] {
   border-color: var(--control-border);
-  background: var(--canvas);
+  background: var(--surface-2);
 }
 
 .trigger:focus-visible {
@@ -118,7 +118,7 @@
 
 .item:hover,
 .item:focus-visible {
-  background: var(--canvas);
+  background: var(--surface-2);
   color: var(--text);
 }
 

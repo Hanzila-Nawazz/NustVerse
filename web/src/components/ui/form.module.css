@@ -6,7 +6,7 @@
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--control-bg);
   color: var(--text);
   font-size: 0.98rem;
   line-height: 1.45;
@@ -68,23 +68,27 @@
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
+    color var(--duration-fast) ease, transform 120ms var(--ease-out), box-shadow var(--duration-fast) ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .primary {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #ffffff;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .primary:hover {
-  background: var(--blue-hover);
-  border-color: var(--blue-hover);
-  color: #ffffff;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--on-primary);
 }
 
 .secondary {
-  background: var(--surface);
+  background: var(--surface-2);
   border-color: var(--control-border);
   color: var(--text);
 }
@@ -149,9 +153,9 @@
 }
 
 .primary:disabled {
-  background: #58779f;
-  border-color: #58779f;
-  opacity: 1;
+  background: var(--primary);
+  border-color: var(--primary);
+  opacity: 0.55;
 }
 
 .busyFields {

@@ -32,8 +32,8 @@
   height: 1.35rem;
   padding-inline: 0.3rem;
   border-radius: var(--radius-full);
-  background: var(--blue);
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--on-primary);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;

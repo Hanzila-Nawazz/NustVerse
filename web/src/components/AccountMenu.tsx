@@ -83,7 +83,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
             setOpen(true);
           }
         }}>
-        <Avatar name={name} email={email} size="md" />
+        <Avatar name={name} email={email} src={account?.avatar_url} size="md" />
         <svg className={styles.chevron} viewBox="0 0 12 8" aria-hidden="true">
           <path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6" />
         </svg>
@@ -91,7 +91,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
       <div ref={menu} id={menuId} className={styles.menu} role="menu" aria-label="Account" data-open={open}
         hidden={!open} onKeyDown={onMenuKey}>
         <div className={styles.identity}>
-          <Avatar name={name} email={email} size="lg" />
+          <Avatar name={name} email={email} src={account?.avatar_url} size="lg" />
           <div className={styles.identityText}>
             <p className={styles.name}>{name || (account ? "Your account" : "Loading account")}</p>
             {email ? <p className={styles.email}>{email}</p> : null}

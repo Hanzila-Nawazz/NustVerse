@@ -36,7 +36,7 @@
   width: 6rem;
   height: 6rem;
   font-size: 2rem;
-  box-shadow: 0 0 0 4px #ffffff, var(--shadow-md);
+  box-shadow: 0 0 0 4px var(--surface);
 }
 
 .image {

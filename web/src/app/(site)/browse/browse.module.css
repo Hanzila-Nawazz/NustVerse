@@ -34,7 +34,7 @@
 .empty {
   padding: var(--space-7) var(--space-5);
   background: var(--surface);
-  border: 1px dashed #b9c6d3;
+  border: 1px dashed var(--control-border);
   border-radius: var(--radius-lg);
   text-align: center;
   animation: nv-fade var(--duration-slow) ease both;
@@ -81,7 +81,7 @@
 }
 
 .perPage {
-  color: #637284;
+  color: var(--muted);
 }
 
 .pager {
@@ -119,7 +119,7 @@
 
 .pageDisabled {
   background: var(--canvas);
-  color: #66778a;
+  color: var(--muted);
   cursor: not-allowed;
 }
 

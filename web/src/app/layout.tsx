@@ -4,6 +4,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StaffSessionProvider } from "@/lib/staffSession";
 import { site } from "@/lib/site";
+import { themeBootScript } from "@/lib/theme";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import "./globals.css";
 
 // Self-hosted Latin subsets. Keeping the font files in the repo makes builds
@@ -57,14 +59,21 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0D223A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f7fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1220" },
+  ],
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    // The boot script sets data-theme and the js class before hydration.
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <a className="skipLink" href="#main">
           Skip to content
@@ -76,6 +85,7 @@ export default function RootLayout({
           </main>
         </StaffSessionProvider>
         <SiteFooter />
+        <ScrollReveal />
       </body>
     </html>
   );

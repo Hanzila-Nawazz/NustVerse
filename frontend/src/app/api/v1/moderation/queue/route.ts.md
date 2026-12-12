@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `moderationQueue`, guard `Reviewer`, schema `moderationQueueSchema`.
 - Input: `Page; course_id?:uuid`. Output: `200 ListResponse<ModerationQueueItem>`. SRS: MOD1-2 MOD7.
 - Domain call: `operations.moderationQueue(ctx,input)` from `@/lib/domain/moderation`.
-- Logic: public.moderation_queue scoped by can_moderate_course or administrator; oldest pending_since/resource_id first. Exclude own uploads from actionable queue, escalation_at exposed; escalated review admin only.
+- Logic: public.moderation_queue scoped by can_moderate_course or administrator; oldest pending_since/resource_id first. Own uploads are listed with is_own_upload true; review_resource refuses to publish them for their uploader, escalation_at exposed; escalated review admin only.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

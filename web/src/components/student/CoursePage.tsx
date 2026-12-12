@@ -8,6 +8,7 @@ import { listCatalogue } from "@/lib/catalogue";
 import type { CourseDetail, Offering, Page, SearchResult } from "@/lib/api-types";
 import { groupCourseMaterials } from "@/lib/student";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StudentPager } from "./StudentPager";
 import styles from "./StudentPage.module.css";
 
@@ -72,41 +73,56 @@ export function CoursePage({ id }: { id: string }) {
 
   const active = search?.page === page ? search : undefined;
   const terms = groupCourseMaterials(offerings ?? [], active?.result?.items ?? []);
+  const followControls = course ? (
+    <div className={styles.follow}>
+      <button type="button" className={`${formStyles.button} ${following ? formStyles.secondary : formStyles.primary}`} aria-pressed={following}
+        disabled={following === undefined || pending} onClick={() => void toggleFollow()}>
+        {following ? "Unfollow course" : "Follow course"}
+      </button>
+      {following === undefined && !followError ? <span className={styles.muted} role="status">Checking follow status…</span> : null}
+      {followError ? <p className={formStyles.error} role="alert">{followError}</p> : null}
+    </div>
+  ) : undefined;
+
   return (
     <>
       <PageHeader eyebrow={course?.code ?? "Catalogue"} title={course?.title ?? "Course"}
-        lead={course?.school_abbreviation ?? "Course offerings and resources"} />
+        lead={course?.school_abbreviation ?? "Course offerings and resources"} actions={followControls}>
+        {course?.aliases.length ? <p className={styles.aliases}>Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
+        {terms.length > 1 ? (
+          <nav className={styles.termNav} aria-label="Terms on this page">
+            <ul>
+              {terms.map(({ label }, index) => (
+                <li key={label}><a href={`#course-term-${index}`}>{label}</a></li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+      </PageHeader>
       <div className={`container ${styles.body}`}>
-        {!course ? <p role={failure ? "alert" : "status"} className={failure ? formStyles.error : formStyles.feedback}>
-          {failure || "Loading course…"}
-        </p> : (
+        {!course ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
+          : <Skeleton label="Loading course…" variant="cards" count={4} />) : (
           <>
-            {course.aliases.length ? <p>Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
-            <div className={formStyles.actions}>
-              <button type="button" className={`${formStyles.button} ${formStyles.primary}`} aria-pressed={following}
-                disabled={following === undefined || pending} onClick={() => void toggleFollow()}>
-                {following ? "Unfollow course" : "Follow course"}
-              </button>
-              {following === undefined && !followError ? <span role="status">Checking follow status…</span> : null}
-              {followError ? <p className={formStyles.error} role="alert">{followError}</p> : null}
-            </div>
-            {!offerings && !offeringError ? <p role="status">Loading offerings…</p> : null}
+            {!offerings && !offeringError ? <Skeleton label="Loading offerings…" variant="lines" count={2} /> : null}
             {offeringError ? <p className={formStyles.error} role="alert">{offeringError}</p> : null}
-            {!active ? <p role="status">Loading course resources…</p> : null}
+            {!active ? <Skeleton label="Loading course resources…" variant="cards" count={4} /> : null}
             {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
-            {offerings?.length === 0 ? <p>No offerings are listed for this course.</p> : null}
-            {active?.result?.items.length === 0 ? <p>No published resources on this page.</p> : null}
+            {offerings?.length === 0 ? <p className={styles.note}>No offerings are listed for this course.</p> : null}
+            {active?.result?.items.length === 0 ? <p className={styles.note}>No published resources on this page.</p> : null}
             {terms.map(({ label, instructors, types }, index) => (
-              <section className={styles.term} key={label} aria-labelledby={`course-term-${index}`}>
-                <h2 id={`course-term-${index}`}>{label}</h2>
-                {instructors.size ? <p>{[...instructors].join(" / ")}</p> : null}
+              <section className={`${styles.term} reveal`} key={label} aria-labelledby={`course-term-${index}`}
+                style={{ ["--i" as string]: Math.min(index, 5) }}>
+                <div className={styles.termHead}>
+                  <h2 id={`course-term-${index}`}>{label}</h2>
+                  {instructors.size ? <p>{[...instructors].join(" / ")}</p> : null}
+                </div>
                 {[...types].map(([type, resources]) => (
                   <div className={styles.group} key={type}>
-                    <h3>{type}</h3>
+                    <h3>{type} <span className={styles.groupCount} aria-hidden="true">{resources.length}</span></h3>
                     <ResourceList resources={resources} headingLevel={4} />
                   </div>
                 ))}
-                {!types.size && active?.result?.items.length ? <p>No resources for this term on this page.</p> : null}
+                {!types.size && active?.result?.items.length ? <p className={styles.muted}>No resources for this term on this page.</p> : null}
               </section>
             ))}
             {active?.result ? <StudentPager page={page} more={active.result.pagination.has_more}

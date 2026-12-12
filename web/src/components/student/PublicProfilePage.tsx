@@ -8,6 +8,8 @@ import { api, errorMessage } from "@/lib/api";
 import type { Page, PublicProfile, Upload } from "@/lib/api-types";
 import { formatDate } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Avatar } from "@/components/ui/Avatar";
 import listStyles from "@/components/profile/ProfileTabs.module.css";
 import { StudentPager } from "./StudentPager";
 import styles from "./StudentPage.module.css";
@@ -41,13 +43,13 @@ export function PublicProfilePage({ id }: { id: string }) {
   return (
     <>
       <PageHeader eyebrow="Student profile" title={profile?.display_name ?? "Student profile"}
-        lead={[profile?.programme_name, profile?.school_abbreviation, profile?.campus_code].filter(Boolean).join(" / ")} />
+        lead={[profile?.programme_name, profile?.school_abbreviation, profile?.campus_code].filter(Boolean).join(" / ")}
+        actions={profile ? <Avatar name={profile.display_name} size="lg" /> : undefined} />
       <div className={`container ${styles.body}`}>
-        {!profile ? <p role={failure ? "alert" : "status"} className={failure ? formStyles.error : formStyles.feedback}>
-          {failure || "Loading profile…"}
-        </p> : (
+        {!profile ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
+          : <Skeleton label="Loading profile…" variant="list" count={3} />) : (
           <>
-            <div className={formStyles.actions}>
+            <div className={`${formStyles.actions} reveal`}>
               {profile.admission_year ? <Badge>Batch {profile.admission_year}</Badge> : null}
               {profile.year_tag ? <Badge>{profile.year_tag}</Badge> : null}
               {profile.section ? <Badge>Section {profile.section}</Badge> : null}
@@ -58,7 +60,7 @@ export function PublicProfilePage({ id }: { id: string }) {
             <section className={listStyles.section} aria-labelledby="published-title">
               <div className={listStyles.head}><h2 id="published-title">Published resources</h2></div>
               <div className={listStyles.panel}>
-                {!active ? <p role="status" className={listStyles.empty}>Loading published resources…</p> : null}
+                {!active ? <Skeleton label="Loading published resources…" variant="list" count={3} /> : null}
                 {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
                 {active?.result?.items.length === 0 ? <p className={listStyles.empty}>No published resources on this page.</p> : null}
                 {active?.result?.items.length ? <ul className={listStyles.list}>

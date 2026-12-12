@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `getPreferences`, guard `Student`, schema `getPreferencesSchema`.
 - Input: `none`. Output: `200 NotificationPreferences`. SRS: NOTF6.
 - Domain call: `operations.getPreferences(ctx,input)` from `@/lib/domain/notifications`.
-- Logic: Read public.notification_preferences, default email_enabled true without mutating GET.
+- Logic: Read public.notification_preferences, default email_enabled true without mutating GET. email_to is the address in use; addresses lists every NUST address of the student.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ### PUT /api/v1/me/notification-preferences (putPreferences)
@@ -22,7 +22,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `putPreferences`, guard `Student`, schema `putPreferencesSchema`.
 - Input: `UpdatePreferencesInput`. Output: `200 NotificationPreferences`. SRS: NOTF6.
 - Domain call: `operations.putPreferences(ctx,input)` from `@/lib/domain/notifications`.
-- Logic: Upsert own public.notification_preferences.email_enabled only.
+- Logic: Upsert own email_enabled and, when sent, email_to, which must be a verified address of the student (422 otherwise).
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

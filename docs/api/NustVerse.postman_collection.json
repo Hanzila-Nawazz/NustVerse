@@ -1833,7 +1833,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email_enabled\": true\n}",
+              "raw": "{\n  \"email_enabled\": true,\n  \"email_to\": \"{{email}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4006,7 +4006,7 @@
                 }
               }
             },
-            "description": "MOD3-7 ADM4. Review a held item with published or rejected. Rejection requires a reason and retains private files. A changes_requested decision on a held item returns 409 invalid_state. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD3-7 ADM4. Review a held item with published or rejected. Rejection requires a reason and retains private files. A changes_requested decision on a held item returns 409 invalid_state. An administrator who is not the uploader can restore a hidden or archived resource with published; 409 conflict means the same file was uploaded again since. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -4220,7 +4220,7 @@
                 }
               ]
             },
-            "description": "ADM3 MOD5.  Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM3 MOD5. Hidden and archived resources, latest change first. hidden_resources in the admin stats counts the same list. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

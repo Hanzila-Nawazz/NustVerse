@@ -234,6 +234,12 @@ export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
   </div>;
 }
 
+/** Who decided a request and when, or "Waiting". */
+export function Decided({ reviewer_name, reviewed_at }: { reviewer_name?: string; reviewed_at?: string }) {
+  if (!reviewed_at) return <span className={surface.muted}>Waiting</span>;
+  return <>{reviewer_name ?? "An administrator"}<br /><span className={surface.muted}><DateTime value={reviewed_at} /></span></>;
+}
+
 export function Pagination({ value, onPage }: { value: Page<unknown>["pagination"]; onPage: (page: number) => void }) {
   const { page, total, has_more } = value;
   if (page <= 1 && !has_more) return null;

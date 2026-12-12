@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 import { openFromRow } from "@/lib/pointer";
 import { IfAllowed } from "@/lib/staffSession";
 import { courseShort } from "@/lib/courseLabel";
-import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
+import type { Bookmark, CatalogueRequest, CourseFollow, Page, SupportRequest, Upload } from "@/lib/api-types";
 import { formatDate, requestLabels, statusLabels } from "@/lib/archive";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
@@ -19,7 +19,7 @@ import styles from "./ProfileTabs.module.css";
 const tabs = [
   { id: "bookmarks", label: "Saved bookmarks" },
   { id: "uploads", label: "My uploads" },
-  { id: "requests", label: "Catalogue requests" },
+  { id: "requests", label: "Requests" },
   { id: "follows", label: "Course follows" },
 ] as const;
 
@@ -27,14 +27,19 @@ type Tab = (typeof tabs)[number]["id"];
 type Results =
   | ({ tab: "bookmarks" } & Page<Bookmark>)
   | ({ tab: "uploads" } & Page<Upload>)
-  | ({ tab: "requests" } & Page<CatalogueRequest>)
+  | ({ tab: "requests"; support: SupportRequest[] } & Page<CatalogueRequest>)
   | ({ tab: "follows" } & Page<CourseFollow>);
 
 const emptyLabels: Record<Tab, string> = {
   bookmarks: "No bookmarks yet. Open a resource in the archive and save it for later.",
   uploads: "No uploads yet.",
-  requests: "No catalogue requests yet.",
+  requests: "No requests yet. School changes and missing catalogue entries you ask for appear here.",
   follows: "No followed courses yet.",
+};
+
+const supportLabels: Record<SupportRequest["category"], string> = {
+  school_change: "School change", batch_correction: "Admission year change", account_issue: "Account issue",
+  feedback: "Feedback", other: "Support request",
 };
 
 const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
@@ -64,12 +69,14 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
     const signal = controller.signal;
     const load: Promise<Results> = tab === "bookmarks" ? api.bookmarks(page, signal).then((data) => ({ ...data, tab }))
       : tab === "uploads" ? api.uploads(page, signal).then((data) => ({ ...data, tab }))
-      : tab === "requests" ? api.catalogueRequests(page, signal).then((data) => ({ ...data, tab }))
+      : tab === "requests" ? Promise.all([api.catalogueRequests(page, signal), api.supportRequests(1, signal)])
+          .then(([data, support]) => ({ ...data, tab, support: page === 1 ? support.items : [] }))
       : api.courseFollows(page, signal).then((data) => ({ ...data, tab }));
     load.then((data) => {
       if (signal.aborted) return;
       setResults(data);
-      setCounts((previous) => ({ ...previous, [data.tab]: data.pagination.total }));
+      setCounts((previous) => ({ ...previous, [data.tab]: data.tab === "requests" && page > 1 ? previous.requests
+        : (data.pagination.total ?? 0) + (data.tab === "requests" ? data.support.length : 0) }));
       setLoading(false);
     }).catch((error) => {
       if (!signal.aborted) {
@@ -170,7 +177,7 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
           {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
           {results?.tab === id && !loading ? (
             <>
-              {results.items.length ? (
+              {results.items.length || (results.tab === "requests" && results.support.length) ? (
                 <ul className={styles.list}>
                   {results.tab === "bookmarks" ? results.items.map((item) => (
                     <li className={`${styles.item} ${styles.openRow}`} key={item.resource_id}
@@ -225,6 +232,19 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
                       {tracking === upload.id ? <StatusTracker resourceId={upload.id} headingLevel={4} /> : null}
                     </li>
                   )) : null}
+                  {results.tab === "requests" ? results.support.map((item) => (
+                    <li className={styles.item} key={item.id}>
+                      <div className={styles.uploadTop}>
+                        <h3 className={styles.uploadTitle}>{supportLabels[item.category]}</h3>
+                        <Badge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
+                          {item.status === "approved" ? "Approved" : item.status === "rejected" ? "Not accepted" : "Waiting for an administrator"}
+                        </Badge>
+                      </div>
+                      <p className={styles.byline}>{item.requested_year ? `${item.requested_year} · ` : ""}{formatDate(item.created_at)}</p>
+                      <p>{item.reason}</p>
+                      {item.review_reason ? <p>Reviewer: {item.review_reason}</p> : null}
+                    </li>
+                  )) : null}
                   {results.tab === "requests" ? results.items.map((item) => (
                     <li className={styles.item} key={item.id}>
                       <div className={styles.uploadTop}>
@@ -235,7 +255,7 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
                       </div>
                       <p className={styles.byline}>{item.proposed_code ? `${item.proposed_code} · ` : ""}{formatDate(item.created_at)}</p>
                       {item.details ? <p>{item.details}</p> : null}
-                      {item.review_reason ? <p>{item.review_reason}</p> : null}
+                      {item.review_reason ? <p>Reviewer: {item.review_reason}</p> : null}
                     </li>
                   )) : null}
                   {results.tab === "follows" ? results.items.map((item) => (

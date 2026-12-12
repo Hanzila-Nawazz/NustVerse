@@ -13,7 +13,7 @@ import {
 import type { Page } from "@/lib/api-types";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import {
-  ComboSelect, DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
+  ComboSelect, DateTime, Decided, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
   StaffLayout, StaffList, Status, formText, label, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
@@ -117,17 +117,15 @@ function CatalogueQueue() {
   const queue = useLoad(`${page}:${programme}:${status}:${kind}`, (signal) => staffApi.catalogueRequests({
     page, status: status || undefined, kind: kind || undefined, programme_id: programme,
   }, signal));
-  const stages = [
-    ...(admin || profile?.roles.includes("moderator") ? ["pending_moderator"] : []),
-    ...(admin ? ["pending_admin"] : []),
-  ];
-  return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types reported by students">
+  const stages = ["pending_moderator", "pending_admin", "approved", "rejected"];
+  const open = (row: CatalogueRequest) => row.status === "pending_moderator" || (admin && row.status === "pending_admin");
+  return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types. Waiting requests first, then decided ones">
     <div className={css.toolbar}>
       <ComboSelect label="Programme scope" listLabel="Programmes" value={programme} options={programmes.data ?? []}
         emptyLabel="All accessible programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
       <Select label="Request type" value={kind} options={[{ value: "", label: "All types" }, ...kindOptions]}
         onChange={(event) => { setKind(event.target.value as CatalogueKind | ""); setPage(1); }} />
-      <Select label="Stage" value={status} options={[{ value: "", label: "All accessible stages" }, ...stages.map((stage) => ({ value: stage, label: label(stage) }))]}
+      <Select label="Stage" value={status} options={[{ value: "", label: "All stages" }, ...stages.map((stage) => ({ value: stage, label: label(stage) }))]}
         onChange={(event) => { setStatus(event.target.value as CatalogueRequestStatus | ""); setPage(1); }} />
       <ClearFilters show={!!programme || !!kind || !!status}
         onClear={() => { setProgramme(""); setKind(""); setStatus(""); setPage(1); }} />
@@ -135,17 +133,18 @@ function CatalogueQueue() {
     {notice && <p role="status">{notice}</p>}
     <LoadFeedback {...queue} also={[programmes]} />
     {queue.data && <>
-      <StaffList name="Catalogue requests" rowKey={(row) => row.id} items={queue.data.items} empty="No catalogue requests need your review." onOpen={setSelected}
+      <StaffList name="Catalogue requests" rowKey={(row) => row.id} items={queue.data.items} empty="No catalogue requests yet." onOpen={setSelected}
         columns={[
           { label: "Request", cell: (row) => [row.proposed_code, row.proposed_name].filter(Boolean).join(" · ") },
           { label: "Type", cell: (row) => label(row.kind) },
           { label: "Programme", cell: (row) => row.programme_name ?? "Unspecified" },
           { label: "Stage", cell: (row) => <Status value={row.status} />, nowrap: true },
-          { label: "Action", cell: (row) => <button className={small} aria-label={`Review ${row.proposed_name}`} onClick={() => setSelected(row)}>Review</button>, nowrap: true },
+          { label: "Decided", cell: (row) => row.status === "pending_admin" ? <Decided /> : <Decided {...row} /> },
+          { label: "Action", cell: (row) => <button className={small} aria-label={`${open(row) ? "Review" : "View"} ${row.proposed_name}`} onClick={() => setSelected(row)}>{open(row) ? "Review" : "View"}</button>, nowrap: true },
         ]} />
       <Pagination value={queue.data.pagination} onPage={setPage} />
     </>}
-    {selected && <CatalogueReview request={selected} admin={admin} onClose={() => setSelected(undefined)} onSuccess={() => {
+    {selected && <CatalogueReview request={selected} admin={admin} open={open(selected)} onClose={() => setSelected(undefined)} onSuccess={() => {
       setSelected(undefined); setNotice("Catalogue decision saved."); queue.reload();
     }} />}
   </StaffCard>;
@@ -154,11 +153,11 @@ function CatalogueQueue() {
 const resolutionSections = { course: "courses", instructor: "instructors", term: "terms", resource_type: "resource-types" } as const;
 const ADD_NEW = "new";
 const seasons = ["Spring", "Summer", "Fall", "Winter"].map((value) => ({ value, label: value }));
-function CatalogueReview({ request, admin, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; onClose: () => void; onSuccess: () => void }) {
+function CatalogueReview({ request, admin, open, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; open: boolean; onClose: () => void; onSuccess: () => void }) {
   // Administrators decide at either stage; moderators pass a request on or reject it.
   const [decision, setDecision] = useState<CatalogueDecision>(admin ? "approved" : "pending_admin");
   const [choice, setChoice] = useState<string>();
-  const approving = decision === "approved";
+  const approving = open && decision === "approved";
   const kind = label(request.kind).toLowerCase();
   const options = useLoad(String(approving), (signal) => approving
     ? catalogueChoices(resolutionSections[request.kind], signal, request.kind === "course" ? { programme_id: request.programme_id } : {})
@@ -178,8 +177,10 @@ function CatalogueReview({ request, admin, onClose, onSuccess }: { request: Cata
       <div><dt>From</dt><dd>{request.requester_name ?? "Requester"} · {request.programme_name ?? "Programme"}</dd></div>
       <div><dt>Sent</dt><dd><DateTime value={request.created_at} /></dd></div>
       {request.details && <div><dt>Details</dt><dd>{request.details}</dd></div>}
+      {request.reviewed_at && <div><dt>{request.status === "pending_admin" ? "Sent on by" : "Decided"}</dt><dd><Decided {...request} /></dd></div>}
+      {request.review_reason && <div><dt>Review reason</dt><dd>{request.review_reason}</dd></div>}
     </dl>
-    <MutationForm action={adding ? `Approve and add ${kind}` : approving ? "Approve" : "Save decision"}
+    {open && <MutationForm action={adding ? `Approve and add ${kind}` : approving ? "Approve" : "Save decision"}
       reason={decision === "rejected" ? "required" : "optional"} confirm={decision === "rejected"} onSuccess={onSuccess}
       onError={(error) => adding && error instanceof ApiError && error.code === "conflict"
         ? `This ${kind} is already in the catalogue. Choose it from the list.` : staffError(error)}
@@ -207,7 +208,7 @@ function CatalogueReview({ request, admin, onClose, onSuccess }: { request: Cata
           <Input label="Year" name="year" type="number" required min={2000} max={2100} defaultValue={term?.[2] ?? ""} />
         </>}
       </>}
-    </MutationForm>
+    </MutationForm>}
   </Drawer>;
 }
 
@@ -251,7 +252,7 @@ function ReportsQueue() {
         ]} />
       <Pagination value={reports.data.pagination} onPage={setPage} />
     </>}
-    {admin && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
+    {admin && <Link className={surface.link} href="/admin/hidden">View hidden and archived</Link>}
     {dismissing && <Drawer title={`Dismiss reports: ${dismissing.title}`} onClose={() => setDismissing(undefined)}>
       <p className={surface.muted}>The resource stays {dismissing.status}. {dismissing.report_count === 1
         ? "Its open report is" : `Its ${dismissing.report_count} open reports are`} marked resolved with your reason.</p>
@@ -287,9 +288,9 @@ function ResourceScreen({ id }: { id: string }) {
   const item = resource.data;
   return <StaffLayout area="Review" title={item?.title ?? "Resource review"} nav={reviewNav} active="/review">
     <div className={css.buttons}><Link className={small} href="/review">Back to queue</Link>
-      {admin && <Link className={small} href="/admin/hidden">Hidden resources</Link>}</div>
+      {admin && <Link className={small} href="/admin/hidden">Hidden and archived</Link>}</div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    {removed ? <Link className={surface.link} href="/admin/hidden">Return to hidden resources</Link> : <>
+    {removed ? <Link className={surface.link} href="/admin/hidden">Return to hidden and archived</Link> : <>
       <LoadFeedback {...resource} />
       {item && <div className={css.reviewColumns}>
         <div className={css.stack}>
@@ -420,7 +421,9 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
   const options: ReviewDecision[] = item.status === "pending_review"
     ? ["published", ...(item.content_check?.action === "hold" ? [] : ["changes_requested" as const]), "rejected"]
     : item.status === "published" ? ["hidden", "archived"]
-    : item.status === "hidden" ? (admin ? ["published", "archived"] : ["archived"]) : [];
+    : item.status === "hidden" ? (admin ? ["published", "archived"] : ["archived"])
+    : item.status === "archived" && admin ? ["published"] : [];
+  const restorable = item.status === "hidden" || item.status === "archived";
   const [decision, setDecision] = useState<ReviewDecision>(options[0]);
   const [remove, setRemove] = useState(false);
   if (item.is_own_upload && item.status === "pending_review") {
@@ -428,15 +431,18 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
   }
   if (!options.length) return <Empty><p>No review actions are available in this state.</p></Empty>;
   const required = decision === "changes_requested" || decision === "rejected";
-  return <StaffCard icon="moderation" title="Review decision" sub="Approve, request changes or reject">
+  return <StaffCard icon="moderation" title="Review decision"
+    sub={restorable ? "Restore puts it back in the archive for students" : "Approve, request changes or reject"}>
     <MutationForm action="Save decision" reason={required ? "required" : "optional"}
       confirm={["rejected", "hidden", "archived"].includes(decision)}
-      onError={(error) => staffError(error, decision === "published" && item.is_own_upload)}
+      onError={(error) => restorable && error instanceof ApiError && error.code === "conflict"
+        ? "The same file was uploaded again since. Archive or remove the newer copy first."
+        : staffError(error, decision === "published" && item.is_own_upload)}
       submit={(_, reason) => staffApi.review(item.resource_id, { decision, reason: reason || undefined })} onSuccess={onSuccess}>
       <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as ReviewDecision)}
-        options={options.map((value) => ({ value, label: item.status === "hidden" && value === "published" ? "Restore" : decisionLabels[value] }))} />
+        options={options.map((value) => ({ value, label: restorable && value === "published" ? "Restore" : decisionLabels[value] }))} />
     </MutationForm>
-    {admin && item.status === "hidden" && (remove
+    {admin && restorable && (remove
       ? <MutationForm action="Permanently remove" confirm onSuccess={onRemoved} submit={(_, reason) => staffApi.removeResource(item.resource_id, reason)} />
       : <div><button type="button" className={small} onClick={() => setRemove(true)}>Remove permanently</button></div>)}
   </StaffCard>;

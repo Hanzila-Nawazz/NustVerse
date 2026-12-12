@@ -116,7 +116,7 @@ function ActivityChart({ days, todayIndex }: { days: DashboardStats["days"]; tod
       </svg>
       <div className={styles.axis}>{dayNames.map((name) => <span key={name}>{name}</span>)}</div>
       <div className={styles.legend}>
-        <span><i className={styles.legendBar} />New files in your courses</span>
+        <span><i className={styles.legendBar} />New files in courses you follow</span>
         <span><i className={styles.legendLine} />Your activity</span>
       </div>
     </div>
@@ -133,7 +133,7 @@ function DotMap({ grid }: { grid: number[][] }) {
       <div className={styles.mapHours} aria-hidden="true">
         {["12a", "", "4a", "", "8a", "", "12p", "", "4p", "", "8p", ""].map((label, i) => <span key={i}>{label}</span>)}
       </div>
-      <div className={styles.mapGrid} role="img" aria-label="New files in your courses by day and time of day">
+      <div className={styles.mapGrid} role="img" aria-label="New files in courses you follow by day and time of day">
         {bins.map((day, d) => (
           <div key={dayNames[d]} className={styles.mapDay}>
             {day.map((n, b) => <i key={b} data-level={level(n)} style={{ ["--i" as string]: d + b / 3 }} />)}
@@ -166,7 +166,7 @@ function clock(iso: string, timeZone: string) {
   }
 }
 
-/** Seven day buttons; picking one lists that day's new files in your courses. Arrows step back up to 8 weeks. */
+/** Seven day buttons; picking one lists that day's new files in courses you follow. Arrows step back up to 8 weeks. */
 function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onOpen }: {
   data: DashboardStats; loading: boolean; refreshing: boolean; weeksAgo: number; weekName: string;
   onWeek: (weeksAgo: number) => void; onOpen?: (id: string) => void;
@@ -235,7 +235,7 @@ function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onO
           </ol>
         ) : !loading ? (
           <p className={styles.dayEmpty}>
-            {day?.new_files ? "" : "Nothing new in your courses on this day."}
+            {day?.new_files ? "" : "Nothing new in courses you follow on this day."}
           </p>
         ) : null}
         {unlisted > 0 && !loading ? (
@@ -329,7 +329,7 @@ export function Dashboard() {
           <span className={styles.glassTile} aria-hidden="true"><Icon name="book" size={30} /></span>
           <div className={styles.glassCard}>
             <span className={styles.glassNumber}><CountUp value={newThisWeek} /></span>
-            <span className={styles.glassText}>new {newThisWeek === 1 ? "file" : "files"} in your courses this week</span>
+            <span className={styles.glassText}>new {newThisWeek === 1 ? "file" : "files"} in courses you follow this week</span>
           </div>
         </section>
 
@@ -354,7 +354,7 @@ export function Dashboard() {
         <Card icon="layers" title="Activity" sub="New files and your actions per day" index={5} range={range}>
           <ActivityChart days={data.days} todayIndex={todayIndex} />
         </Card>
-        <Card icon="clock" title="New files map" sub="When files appear in your courses" index={6} range={range} className={styles.mapCard}>
+        <Card icon="clock" title="New files map" sub="When files appear in courses you follow" index={6} range={range} className={styles.mapCard}>
           <DotMap grid={data.new_files_by_hour} />
         </Card>
       </div>

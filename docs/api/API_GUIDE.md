@@ -174,7 +174,7 @@ By default, three distinct reports auto-hide a published resource. Helpful votes
 | `published` | Eligible students can view the resource, find it in search and request clean signed downloads. |
 | `changes_requested`, `rejected` | Review the outcome and reason when available. |
 | `check_failed` | The check exhausted its retry policy. Create and submit a new revision to retry. |
-| `hidden`, `archived` | Removed from student visibility. |
+| `hidden`, `archived` | Removed from student visibility. An administrator other than the uploader can restore either one with a `published` review decision. `GET /admin/resources/hidden` lists both. |
 
 The Go file worker verifies signatures, runs ClamAV and exact-hash checks, checks for similar titles, and extracts bounded text. The Python worker scores title, description, extracted text, supported images and rendered PDF pages. Links are screened using text supplied with the resource. The workers do not fetch the linked page. Each automated stage uses up to four attempts by default. The packaged text model is strongest on English and may miss abusive Roman Urdu.
 

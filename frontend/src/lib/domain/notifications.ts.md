@@ -11,8 +11,8 @@ Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serial
 - `unreadCount` (GET /api/v1/me/notifications/unread-count): Own notifications read_at IS NULL. Return 200 UnreadCountResponse. Jobs: none.
 - `readNotification` (POST /api/v1/me/notifications/{id}/read): Own-row idempotent update coalesce(read_at,now()); cross-user 404. Return 200 {id:uuid,read_at:timestamp}. Jobs: none.
 - `readAllNotifications` (POST /api/v1/me/notifications/read-all): Update only caller unread notifications. Return 200 MarkAllReadResponse. Jobs: none.
-- `getPreferences` (GET /api/v1/me/notification-preferences): Read public.notification_preferences, default email_enabled true without mutating GET. Return 200 NotificationPreferences. Jobs: none.
-- `putPreferences` (PUT /api/v1/me/notification-preferences): Upsert own public.notification_preferences.email_enabled only. Return 200 NotificationPreferences. Jobs: none.
+- `getPreferences` (GET /api/v1/me/notification-preferences): Read public.notification_preferences, default email_enabled true without mutating GET. email_to is the address in use and addresses lists every NUST address of the student. Return 200 NotificationPreferences. Jobs: none.
+- `putPreferences` (PUT /api/v1/me/notification-preferences): Upsert own email_enabled and, when sent, email_to, which must be a verified address of the student (422 otherwise). Return 200 NotificationPreferences. Jobs: none.
 - `listFollows` (GET /api/v1/me/course-follows): Own public.course_follows with courses. Return 200 ListResponse<CourseFollowItem>. Jobs: none.
 - `follow` (PUT /api/v1/courses/{id}/follow): Insert public.course_follows idempotently for active course. Return 200 {course_id:uuid,following:true}. Jobs: none.
 - `unfollow` (DELETE /api/v1/courses/{id}/follow): Delete own public.course_follows idempotently. Return 200 {course_id:uuid,following:false}. Jobs: none.

@@ -18,7 +18,7 @@ import { AdminUsers } from "./AdminUsers";
 import { adminGroups, adminSections, groupExtras, type AdminSection } from "./adminSections";
 import { ResourceQueue } from "./Review";
 import {
-  DateTime, Drawer, Empty, FormError, Input, LoadFeedback, MutationForm, Pagination, Select,
+  DateTime, Decided, Drawer, Empty, FormError, Input, LoadFeedback, MutationForm, Pagination, Select,
   StaffCard, StaffGate, StaffLayout, StaffList, Status, Textarea, formText, label, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
@@ -99,7 +99,7 @@ function Overview() {
     { href: "/review", label: "Resources waiting for review", count: data?.pending_review_resources, icon: "queue" },
     { href: "/admin/support", label: "Support requests", count: data?.pending_support_requests, icon: "support" },
     { href: "/review/catalogue", label: "Catalogue requests", count: catalogueRequests, icon: "inbox" },
-    { href: "/admin/hidden", label: "Hidden resources", count: data?.hidden_resources, icon: "hidden" },
+    { href: "/admin/hidden", label: "Hidden and archived", count: data?.hidden_resources, icon: "hidden" },
   ];
   return <>
     {stats.error ? <LoadFeedback {...stats} /> : null}
@@ -117,7 +117,7 @@ function Overview() {
         <Numbers items={[["Total", data?.total_users], ["Verified", data?.verified_active_users], ["Suspended", data?.suspended_users]]} />
       </StaffCard>
       <StaffCard icon="file" title="Content" sub="Resources in the archive" index={2}>
-        <Numbers items={[["Published", data?.published_resources], ["Hidden", data?.hidden_resources], ["Failed checks", data?.check_failed_resources]]} />
+        <Numbers items={[["Published", data?.published_resources], ["Hidden or archived", data?.hidden_resources], ["Failed checks", data?.check_failed_resources]]} />
       </StaffCard>
     </div>
     <StaffCard icon="overview" title="Sections" sub="Open a section to manage it" index={3}>
@@ -138,14 +138,15 @@ function HiddenResources() {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const list = useLoad(page, (signal) => staffApi.hidden(page, signal));
-  return <StaffCard icon="hidden" title="Hidden resources" sub="Taken out of the archive by moderators or reports">
+  return <StaffCard icon="hidden" title="Hidden and archived" sub="Students cannot see these. Open one to restore it or remove it permanently.">
     <LoadFeedback {...list} />
     {list.data && <>
-      <StaffList name="Hidden resources" items={list.data.items} rowKey={(row) => row.id} empty="No hidden resources."
+      <StaffList name="Hidden and archived resources" items={list.data.items} rowKey={(row) => row.id} empty="No hidden or archived resources."
         onOpen={(row) => router.push(`/review/${row.id}`)}
         columns={[
           { label: "Resource", cell: (row) => <Link href={`/review/${row.id}`}>{row.title}</Link> },
           { label: "Course", cell: (row) => <span className={surface.mono}>{row.course_code}</span>, nowrap: true },
+          { label: "Status", cell: (row) => <Status value={row.status} />, nowrap: true },
           { label: "Updated", cell: (row) => <DateTime value={row.updated_at} />, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
@@ -153,6 +154,9 @@ function HiddenResources() {
   </StaffCard>;
 }
 
+// Every entity type the API writes to the audit log.
+const auditTypes = ["resource", "catalogue_request", "support_request", "user", "role", "app_setting", "course", "courses",
+  "course_offering", "instructor", "instructors", "term", "resource_types", "schools", "programmes", "campuses", "allowed_email_domains"];
 function AuditLog() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ actor_id: "", entity_id: "", entity_type: "", action: "" });
@@ -169,7 +173,8 @@ function AuditLog() {
     }}>
       <Input label="Actor ID" name="actor_id" pattern={uuidPattern} />
       <Input label="Entity ID" name="entity_id" pattern={uuidPattern} />
-      <Input label="Entity type" name="entity_type" maxLength={100} />
+      <Select label="Type" name="entity_type" defaultValue="" options={[{ value: "", label: "All types" },
+        ...auditTypes.map((value) => ({ value, label: label(value) }))]} />
       <Input label="Action" name="action" maxLength={100} />
       <button className={small}>Apply filters</button>
       <button className={small} type="reset" onClick={() => {
@@ -182,7 +187,9 @@ function AuditLog() {
         columns={[
           { label: "Action", cell: (row) => label(row.action) },
           { label: "Actor", cell: (row) => row.actor_name || row.actor_id || "System" },
-          { label: "Entity", cell: (row) => <details><summary>{label(row.entity_type)}</summary><p className={surface.mono}>{row.entity_id}</p></details> },
+          { label: "Entity", cell: (row) => <>{row.entity_type === "resource" && row.entity_name
+            ? <Link href={`/review/${row.entity_id}`}>{row.entity_name}</Link> : row.entity_name ?? <span className={surface.mono}>{row.entity_id}</span>}
+            <br /><span className={surface.muted}>{label(row.entity_type)}</span></>, width: "14rem" },
           { label: "Reason", cell: (row) => row.reason ?? "None recorded", width: "12rem" },
           { label: "When", cell: (row) => <DateTime value={row.created_at} />, nowrap: true },
           { label: "Details", cell: (row) => Object.keys(row.details).length > 0 ? <details>
@@ -217,21 +224,21 @@ const categories: SupportCategory[] = ["batch_correction", "school_change", "acc
 const statuses: SupportStatus[] = ["pending", "approved", "rejected"];
 function SupportRequests() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<SupportStatus | "">("pending");
+  const [status, setStatus] = useState<SupportStatus | "">("");
   const [category, setCategory] = useState<SupportCategory | "">("");
   const [selected, setSelected] = useState<SupportRequest>();
   const [notice, setNotice] = useState("");
   const list = useLoad(`${page}:${status}:${category}`, (signal) => staffApi.support({
     page, status: status || undefined, category: category || undefined,
   }, signal));
-  return <StaffCard icon="support" title="Support requests" sub="Batch corrections, school changes and account issues">
+  return <StaffCard icon="support" title="Support requests" sub="Waiting requests first, then decided ones, newest first">
     <div className={css.toolbar}>
       <Select label="Status" value={status} options={[{ value: "", label: "All statuses" }, ...statuses.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setStatus(event.target.value as SupportStatus | ""); setPage(1); }} />
       <Select label="Category" value={category} options={[{ value: "", label: "All categories" }, ...categories.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setCategory(event.target.value as SupportCategory | ""); setPage(1); }} />
-      <ClearFilters show={status !== "pending" || !!category}
-        onClear={() => { setStatus("pending"); setCategory(""); setPage(1); }} />
+      <ClearFilters show={!!status || !!category}
+        onClear={() => { setStatus(""); setCategory(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
@@ -242,6 +249,7 @@ function SupportRequests() {
           { label: "Requester", cell: (row) => row.requester_name },
           { label: "Status", cell: (row) => <Status value={row.status} />, nowrap: true },
           { label: "Submitted", cell: (row) => <DateTime value={row.created_at} />, nowrap: true },
+          { label: "Decided", cell: (row) => <Decided {...row} /> },
           { label: "Action", cell: (row) => <button className={small} onClick={() => setSelected(row)}>{row.status === "pending" ? "Review" : "View"}</button>, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
@@ -264,6 +272,7 @@ function SupportReview({ row, onClose, onSuccess }: { row: SupportRequest; onClo
       <div><dt>Reason</dt><dd>{row.reason}</dd></div>
       {row.requested_year && <div><dt>Admission year</dt><dd>{row.requested_year}</dd></div>}
       {row.requested_school_id && <div><dt>Requested school</dt><dd>{schools.data?.find((school) => school.value === row.requested_school_id)?.label ?? row.requested_school_id}</dd></div>}
+      {row.reviewed_at && <div><dt>Decided</dt><dd><Decided {...row} /></dd></div>}
       {row.review_reason && <div><dt>Review reason</dt><dd>{row.review_reason}</dd></div>}
     </dl>
     {row.status === "pending" && canDecide && <MutationForm action="Save support decision" confirm={decision === "reject"} onSuccess={onSuccess}

@@ -8,8 +8,8 @@ import { AppError } from '../errors';
 import { actorTx, audit, listRows, omitNulls } from './context';
 const courseFields = 'c.id,c.school_id,s.abbreviation AS school_abbreviation,c.code,c.normalized_code,c.title,c.is_active,c.created_at';
 const programmeFields = 'g.id,g.school_id,s.abbreviation AS school_abbreviation,s.campus_id,g.name,g.duration_years,g.is_active,g.created_at';
-const requestFields = 'q.id,q.resource_id,q.requester_id,p.display_name AS requester_name,q.programme_id,g.name AS programme_name,q.kind,q.proposed_name,q.proposed_code,q.details,q.status,q.resolved_course_id,q.resolved_instructor_id,q.resolved_term_id,q.resolved_resource_type_id,q.reviewed_by,q.reviewed_at,q.review_reason,q.created_at';
-const requestFrom = 'FROM public.catalogue_requests q JOIN public.profiles p ON p.id=q.requester_id JOIN public.programmes g ON g.id=q.programme_id';
+const requestFields = 'q.id,q.resource_id,q.requester_id,p.display_name AS requester_name,q.programme_id,g.name AS programme_name,q.kind,q.proposed_name,q.proposed_code,q.details,q.status,q.resolved_course_id,q.resolved_instructor_id,q.resolved_term_id,q.resolved_resource_type_id,q.reviewed_by,v.display_name AS reviewer_name,q.reviewed_at,q.review_reason,q.created_at';
+const requestFrom = 'FROM public.catalogue_requests q JOIN public.profiles p ON p.id=q.requester_id JOIN public.programmes g ON g.id=q.programme_id LEFT JOIN public.profiles v ON v.id=q.reviewed_by';
 type NewEntry = NonNullable<OperationInput<'reviewCatalogueRequest'>['body']['new_entry']>;
 /** Adds the requested entry, linked to the request's programme or its school, and returns its id. */
 async function addRequestedEntry(tx: PoolClient, actorId: string, request: { kind: string; programme_id: string }, entry: NewEntry, reason: string): Promise<string> {
@@ -145,9 +145,9 @@ export const operations = {
   async catalogueQueue(ctx: RequestContext, input: OperationInput<'catalogueQueue'>) {
     const q = input.query;
     return actorTx(ctx, 'Reviewer', true, (tx, actor) => listRows<CatalogueRequest>(tx, `SELECT ${requestFields} ${requestFrom}
-      WHERE ((q.status IN ('pending_moderator','pending_admin') AND $2) OR (q.status='pending_moderator' AND $3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
+      WHERE ($2 OR ($3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
       AND ($4::text IS NULL OR q.status=$4) AND ($5::uuid IS NULL OR q.programme_id=$5) AND ($6::text IS NULL OR q.kind=$6)
-      ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),reviewsByScope(actor),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
+      ORDER BY q.status NOT IN ('pending_moderator','pending_admin'),CASE WHEN q.reviewed_at IS NULL OR q.status='pending_admin' THEN q.created_at END,q.reviewed_at DESC,q.id`, [actor.id,actor.roles.includes('administrator'),reviewsByScope(actor),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
   },
   async reviewCatalogueRequest(ctx: RequestContext, input: OperationInput<'reviewCatalogueRequest'>) {
     return actorTx(ctx, 'Reviewer', false, async (tx, actor) => {

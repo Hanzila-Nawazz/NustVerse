@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage, sessionUser } from "@/lib/api";
-import type { Campus, Profile, Quota, School } from "@/lib/api-types";
+import type { Campus, NotificationPreferences, Profile, Quota, School } from "@/lib/api-types";
 import { listCatalogue } from "@/lib/catalogue";
 import { Card, cardStyles } from "@/components/ui/Card";
 import { Icon, type IconName } from "@/components/ui/Icon";
@@ -29,6 +29,7 @@ export function SettingsPage() {
   const [loaded, setLoaded] = useState<Loaded>();
   const [failure, setFailure] = useState("");
   const [active, setActive] = useState(sections[0].id);
+  const [preferences, setPreferences] = useState<NotificationPreferences>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,10 +70,10 @@ export function SettingsPage() {
         </nav>
         <div className={styles.settingsCards}>
           {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-          <div id="notifications" className={styles.anchor}><EmailNotificationsCard /></div>
+          <div id="notifications" className={styles.anchor}><EmailNotificationsCard preferences={preferences} onChange={setPreferences} /></div>
           <div id="privacy" className={styles.anchor}><PrivacyCard loaded={loaded} onSaved={(profile) =>
             setLoaded((current) => current && { ...current, profile })} /></div>
-          <div id="account" className={styles.anchor}><AccountCard email={loaded?.profile.email} /></div>
+          <div id="account" className={styles.anchor}><AccountCard email={loaded?.profile.email} preferences={preferences} /></div>
           <div id="school" className={styles.anchor}><SchoolCard loaded={loaded} /></div>
           <div id="uploads" className={styles.anchor}><UploadsCard /></div>
         </div>
@@ -111,44 +112,61 @@ function SwitchRow({ label, hint, checked, disabled, onChange }: {
   );
 }
 
-/** Email preference. Saves as soon as the switch changes. */
-function EmailNotificationsCard() {
-  const [enabled, setEnabled] = useState<boolean>();
+/** Email on or off, and which verified address receives it. Saves as soon as a choice changes. */
+function EmailNotificationsCard({ preferences, onChange: setPreferences }: {
+  preferences?: NotificationPreferences; onChange: (value: NotificationPreferences | undefined) => void;
+}) {
+  const enabled = preferences?.email_enabled;
+  const group = useId();
   const [status, setStatus] = useState<Status>();
   const request = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    api.notificationPreferences(controller.signal).then(({ email_enabled }) => {
-      if (!controller.signal.aborted) setEnabled(email_enabled);
+    api.notificationPreferences(controller.signal).then((value) => {
+      if (!controller.signal.aborted) setPreferences(value);
     }).catch((error) => {
       if (!controller.signal.aborted) setStatus({ tone: "error", text: errorMessage(error) });
     });
     return () => controller.abort();
-  }, []);
+  }, [setPreferences]);
 
-  async function change(next: boolean) {
-    const previous = enabled;
+  async function change(next: { email_enabled?: boolean; email_to?: string }) {
+    if (!preferences) return;
+    const previous = preferences;
     const ticket = ++request.current;
-    setEnabled(next);
+    setPreferences({ ...preferences, ...next });
     setStatus({ tone: "saving", text: "Saving…" });
     try {
-      const saved = await api.saveNotificationPreferences({ email_enabled: next });
+      const saved = await api.saveNotificationPreferences({ email_enabled: preferences.email_enabled, ...next });
       if (ticket !== request.current) return;
-      setEnabled(saved.email_enabled);
-      setStatus({ tone: "saved", text: saved.email_enabled ? "Saved. Emails are on." : "Saved. Emails are off." });
+      setPreferences(saved);
+      setStatus({ tone: "saved", text: saved.email_enabled ? `Saved. Email goes to ${saved.email_to}.` : "Saved. Emails are off." });
     } catch (error) {
       if (ticket !== request.current) return;
-      setEnabled(previous);
+      setPreferences(previous);
       setStatus({ tone: "error", text: errorMessage(error) });
     }
   }
 
   return (
-    <Card icon="bell" title="Notifications" sub="Email goes to your verified NUST address" titleId="notifications-settings-title">
+    <Card icon="bell" title="Notifications" sub="What we email you, and where" titleId="notifications-settings-title">
       <SwitchRow label="Email me about my uploads"
         hint="When a reviewer asks for changes or does not accept something you shared. Everything else stays in your notifications inbox."
-        checked={enabled ?? false} disabled={enabled === undefined || status?.tone === "saving"} onChange={(value) => void change(value)} />
+        checked={enabled ?? false} disabled={enabled === undefined || status?.tone === "saving"} onChange={(value) => void change({ email_enabled: value })} />
+      {preferences && preferences.addresses.length > 1 ? (
+        <fieldset className={styles.addresses} disabled={!enabled || status?.tone === "saving"}>
+          <legend>Send email to</legend>
+          {preferences.addresses.map(({ email, verified }) => (
+            <label key={email}>
+              <input type="radio" name={group} checked={preferences.email_to === email} disabled={!verified}
+                onChange={() => void change({ email_to: email })} />
+              <span>{email}</span>
+              {verified ? null : <span className={styles.settingHint}>Verify it under Account first</span>}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <StatusLine status={status} fallback={enabled === undefined ? "Loading your preference…" : ""} />
       <Link className={styles.cardLink} href="/notifications">Open notifications <Icon name="arrow" size={15} /></Link>
     </Card>
@@ -197,10 +215,13 @@ function PrivacyCard({ loaded, onSaved }: { loaded?: Loaded; onSaved: (profile: 
   );
 }
 
-function AccountCard({ email }: { email?: string }) {
+function AccountCard({ email: own, preferences }: { email?: string; preferences?: NotificationPreferences }) {
+  const addresses = preferences?.addresses ?? (own ? [{ email: own, verified: true }] : []);
+  // Each address has its own password. The link goes to the address the student reads mail at.
+  const email = preferences?.email_to ?? own;
   const router = useRouter();
   const [status, setStatus] = useState<Status>();
-  const [busy, setBusy] = useState<"reset" | "out">();
+  const [busy, setBusy] = useState<"reset" | "verify" | "out">();
 
   async function resetPassword() {
     if (!email) return;
@@ -209,6 +230,19 @@ function AccountCard({ email }: { email?: string }) {
     try {
       await api.reset(email);
       setStatus({ tone: "saved", text: `Reset link sent to ${email}.` });
+    } catch (error) {
+      setStatus({ tone: "error", text: errorMessage(error) });
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  async function verify(address: string) {
+    setBusy("verify");
+    setStatus({ tone: "saving", text: "Sending…" });
+    try {
+      await api.register(address);
+      setStatus({ tone: "saved", text: `Link sent to ${address}. Open it and choose a password for that address.` });
     } catch (error) {
       setStatus({ tone: "error", text: errorMessage(error) });
     } finally {
@@ -231,11 +265,16 @@ function AccountCard({ email }: { email?: string }) {
     <Card icon="user" title="Account" sub="Your sign-in details" titleId="account-settings-title" index={2}>
       <dl className={styles.facts}>
         <div>
-          <dt>NUST email</dt>
-          <dd>
-            <span className={styles.ellipsis} title={email}>{email ?? "Loading…"}</span>
-            {email ? <span className={styles.verified}><Icon name="check" size={14} /> Verified</span> : null}
-          </dd>
+          <dt>{addresses.length > 1 ? "NUST emails that open this account" : "NUST email"}</dt>
+          {addresses.length ? addresses.map((address) => (
+            <dd key={address.email}>
+              <span className={styles.ellipsis} title={address.email}>{address.email}</span>
+              {address.verified ? <span className={styles.verified}><Icon name="check" size={14} /> Verified</span> : (
+                <button type="button" className={styles.verifyLink} disabled={!!busy}
+                  aria-label={`Verify ${address.email}`} onClick={() => void verify(address.email)}>Verify</button>
+              )}
+            </dd>
+          )) : <dd>Loading…</dd>}
         </div>
       </dl>
       <div className={styles.buttonRow}>
@@ -248,7 +287,7 @@ function AccountCard({ email }: { email?: string }) {
           {busy === "out" ? "Signing out…" : "Sign out"}
         </button>
       </div>
-      <StatusLine status={status} fallback="We email you a link to set a new password." />
+      <StatusLine status={status} fallback={addresses.length > 1 ? `The password link goes to ${email}. Each address has its own password.` : "We email you a link to set a new password."} />
     </Card>
   );
 }

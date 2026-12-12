@@ -289,6 +289,7 @@ export interface CatalogueRequest {
   resolved_term_id?: string;
   resolved_resource_type_id?: string;
   reviewed_by?: string;
+  reviewer_name?: string;
   reviewed_at?: string;
   review_reason?: string;
   created_at: string;
@@ -941,10 +942,14 @@ export interface MarkAllReadResponse {
 export interface NotificationPreferences {
   user_id: string;
   email_enabled: boolean;
+  /** Where email goes now. */
+  email_to: string;
+  addresses: { email: string; verified: boolean }[];
 }
 
 export interface UpdatePreferencesInput {
   email_enabled: boolean;
+  email_to?: string;
 }
 
 export interface CourseFollowItem {
@@ -1009,6 +1014,7 @@ export interface AuditLogEntry {
   actor_name?: string;
   entity_type: string;
   entity_id: string;
+  entity_name?: string;
   action: string;
   reason?: string;
   details: Record<string, unknown>;

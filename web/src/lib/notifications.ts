@@ -17,6 +17,16 @@ function eventStatus(item: Notification): string | undefined {
   return item.kind === "status" && typeof state === "string" ? state : undefined;
 }
 
+const requestNames: Record<string, string> = {
+  school_change: "school change", batch_correction: "admission year change", account_issue: "account help",
+  feedback: "feedback", other: "support", course: "course", instructor: "instructor", term: "term", resource_type: "file type",
+};
+
+/** True when a support or catalogue request of the reader was decided. */
+export function isRequestNotification(item: Notification) {
+  return item.kind === "request_approved" || item.kind === "request_rejected";
+}
+
 /** True for notifications about the reader's own uploads. */
 export function isUploadNotification(item: Notification) {
   return eventStatus(item) !== undefined;
@@ -30,6 +40,7 @@ export function isCourseNotification(item: Notification) {
 export function notificationTone(item: Notification): NotificationTone {
   if (isCourseNotification(item)) return "course";
   if (item.kind === "moderator_queue_item") return "review";
+  if (isRequestNotification(item)) return item.kind === "request_approved" ? "published" : "rejected";
   const status = eventStatus(item);
   if (status === "published") return "published";
   if (status === "changes_requested") return "changes";
@@ -48,6 +59,10 @@ export function notificationLabel(item: Notification) {
 
 /** Headline for a notification row. */
 export function notificationTitle(item: Notification) {
+  if (isRequestNotification(item)) {
+    const request = requestNames[String(item.payload.request)] ?? "support";
+    return typeof item.payload.name === "string" ? `${request} ${item.payload.name}` : request;
+  }
   return item.resource_title ?? item.course_title ?? "A resource";
 }
 
@@ -59,6 +74,11 @@ export function notificationSentence(item: Notification): { before: string; titl
   const title = notificationTitle(item);
   if (item.payload.unavailable) return { before: "", title: "This item", after: " is no longer available" };
   if (isCourseNotification(item)) return { before: "", title, after: " was added to a course you follow" };
+  if (isRequestNotification(item)) {
+    const after = item.kind === "request_approved" ? " was approved" : " was not accepted";
+    return typeof item.payload.name === "string" ? { before: "Your request to add ", title, after }
+      : { before: "Your ", title: `${title} request`, after };
+  }
   if (item.kind === "moderator_queue_item") return { before: "", title, after: " is waiting in your review queue" };
   switch (eventStatus(item)) {
     case "published": return { before: "Your upload ", title, after: " was published" };
@@ -96,6 +116,7 @@ export type NotificationTarget =
 export function notificationTarget(item: Notification): NotificationTarget | undefined {
   if (item.payload.unavailable) return undefined;
   if (item.kind === "moderator_queue_item") return { kind: "href", href: "/review" };
+  if (isRequestNotification(item)) return { kind: "href", href: "/profile?tab=requests" };
   if (item.resource_id) {
     const current = item.payload.status ?? item.payload.to;
     // Uploads waiting on the author open the upload editor. The detail drawer

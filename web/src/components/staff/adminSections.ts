@@ -22,7 +22,7 @@ export const adminSections = [
   section("roles", "Roles", "people", "role"),
   section("support", "Support requests", "people", "support"),
   section("escalated", "Escalated moderation", "moderation", "moderation"),
-  section("hidden", "Hidden resources", "moderation", "hidden"),
+  section("hidden", "Hidden and archived", "moderation", "hidden"),
   section("settings", "Runtime settings", "settings", "settings"),
   section("audit", "Audit logs", "settings", "audit"),
   section("no-result-queries", "No-result search queries", "settings", "search"),

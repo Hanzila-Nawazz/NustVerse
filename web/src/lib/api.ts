@@ -1,6 +1,6 @@
 import type {
   AvatarContentType, AvatarUploadTarget, DashboardStats, CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow,
-  NotificationPreferences, PublicProfile, RelatedResource, SearchSuggestion, SignedDownload,
+  NotificationPreferences, PublicProfile, RelatedResource, SearchSuggestion, SignedDownload, SupportRequest,
 } from "./api-types";
 import type {
   Bookmark, Catalogue, Contribution, DraftInput, MetadataInput, Notification,
@@ -356,6 +356,8 @@ export const api = {
   createCatalogueRequest: (body: CatalogueRequestInput) => post<CatalogueRequest>("/catalogue/requests", body),
   catalogueRequests: (page: number, signal?: AbortSignal) =>
     request<Page<CatalogueRequest>>(query("/me/catalogue-requests", { page }), { signal }),
+  supportRequests: (page: number, signal?: AbortSignal) =>
+    request<Page<SupportRequest>>(query("/me/support-requests", { page }), { signal }),
   publicProfile: (id: string, signal?: AbortSignal) => request<PublicProfile>(`/users/${id}`, { signal }),
   publicResources: (id: string, page: number, signal?: AbortSignal) =>
     request<Page<Upload>>(query(`/users/${id}/resources`, { page }), { signal }),
@@ -363,7 +365,7 @@ export const api = {
     request<Contribution>(`/resources/${id}/draft`, { method: "PATCH", body, signal }),
   deleteDraft: (id: string) => request<void>(`/resources/${id}/draft`, { method: "DELETE" }),
   notificationPreferences: (signal?: AbortSignal) => request<NotificationPreferences>("/me/notification-preferences", { signal }),
-  saveNotificationPreferences: (body: NotificationPreferences) =>
+  saveNotificationPreferences: (body: { email_enabled: boolean; email_to?: string }) =>
     request<NotificationPreferences>("/me/notification-preferences", { method: "PUT", body }),
   unreadCount: (signal?: AbortSignal) => request<{ unread_count: number }>("/me/notifications/unread-count", { signal }),
   readAllNotifications: () => post<{ marked_count: number }>("/me/notifications/read-all"),

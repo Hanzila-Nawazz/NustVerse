@@ -57,7 +57,7 @@ export function AdminUsers() {
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} also={[programmes]} />
     {list.data && <>
-      <StaffList name="Users" items={list.data.items} rowKey={(row) => row.id} empty="No users match your filters."
+      <StaffList name="Users" items={list.data.items} rowKey={(row) => row.id} empty="No users match your filters." onOpen={setSelected}
         columns={[
           { label: "Name", cell: (row) => row.display_name || "Profile incomplete" },
           { label: "Email", cell: (row) => row.email, nowrap: true },

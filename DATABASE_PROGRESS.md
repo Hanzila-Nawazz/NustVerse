@@ -437,3 +437,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Not covered: two addresses that already have separate profiles are not merged. A password reset signs out only the sessions of the address it was done on.
 - Deploy order matters: every signed-in request calls `student_account`, so the API fails without the migration.
 - Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (34 passed); web typecheck, lint, vitest (53 passed); `infra/tests/auth_flows.py` through Kong, Auth and Mailpit; browser sign-up with a `seecs.edu.pk` address. Microsoft sign-in is not testable locally. `smoke.py` and `srs_flows.py --catalogue-sharing-only` passed sign-up, link and sign-in, then stopped at the profile step because the synthetic catalogue is no longer in this local database.
+
+## Approving a catalogue request adds the entry - 13 December 2026
+
+- Approving used to need an entry that already existed, so a request for a missing instructor could not be approved from the request. `POST /catalogue/requests/{id}/review` now accepts `new_entry` instead of `resolved_id` and adds the course, instructor, term or type in the same transaction. Instructors are linked to the programme's school and courses to the programme.
+- A reason is required for a rejection only.
+- Web: "Add as a new instructor" is the default, with the requested name filled in. An entry with the same name or course code is selected first when it exists.
+- No migration.
+- Web: side panels close when the area outside them is clicked, and a whole row opens its item in Browse, My uploads, Bookmarks and the staff lists.

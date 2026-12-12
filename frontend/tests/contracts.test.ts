@@ -52,6 +52,8 @@ describe('phase contract parity', () => {
     expect(listCoursesSchema.query.safeParse({include_inactive:'false'}).data?.include_inactive).toBe(false);
     expect(reviewCatalogueRequestSchema.body.safeParse({decision:'approved',reason:'Approved'}).success).toBe(false);
     expect(reviewCatalogueRequestSchema.body.safeParse({decision:'approved',reason:'Approved',resolved_id:id}).success).toBe(true);
+    expect(reviewCatalogueRequestSchema.body.safeParse({decision:'approved',new_entry:{name:'New instructor'}}).success).toBe(true);
+    for (const body of [{decision:'approved',resolved_id:id,new_entry:{name:'Both'}},{decision:'rejected'},{decision:'rejected',reason:'No',new_entry:{name:'Extra'}},{decision:'approved',new_entry:{name:'X',is_active:true}}]) expect(reviewCatalogueRequestSchema.body.safeParse(body).success).toBe(false);
     expect(createSupportSchema.body.safeParse({category:'feedback',requested_year:2026,reason:'Feedback'}).success).toBe(false);
   });
   it('response projection strips private fields and rejects wrong types', () => {

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { OptionCombobox } from "@/components/ui/OptionCombobox";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { openFromRow, useBackdropClose } from "@/lib/pointer";
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/surface/Surface";
 import { useSession } from "@/lib/session";
@@ -213,8 +214,9 @@ export function LoadFeedback({ busy, error, reload, also = [] }: LoadState & { a
 
 type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string };
 /** Table as divided rows; scrolls sideways inside its card on small screens. */
-export function StaffList<T>({ name, items, rowKey, columns, empty }: {
-  name: string; items: T[]; rowKey: (item: T) => string; columns: Column<T>[]; empty: string;
+/** `onOpen` makes the whole row clickable. Keep a link or button in the row for keyboard users. */
+export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
+  name: string; items: T[]; rowKey: (item: T) => string; columns: Column<T>[]; empty: string; onOpen?: (item: T) => void;
 }) {
   if (!items.length) return <Empty><p>{empty}</p></Empty>;
   return <div className={css.scroller} tabIndex={0} role="region" aria-label={name}>
@@ -222,7 +224,8 @@ export function StaffList<T>({ name, items, rowKey, columns, empty }: {
       <caption className={surface.srOnly}>{name}</caption>
       <thead><tr>{columns.map((column) => <th key={column.label} scope="col" style={column.width ? { minWidth: column.width } : undefined}>
         {column.label}</th>)}</tr></thead>
-      <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}>
+      <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}
+        className={onOpen ? css.openRow : undefined} onClick={onOpen ? (event) => openFromRow(event, () => onOpen(item)) : undefined}>
         {columns.map((column, index) => index === 0
           ? <th key={column.label} scope="row">{column.cell(item)}</th>
           : <td key={column.label} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
@@ -244,6 +247,7 @@ export function Pagination({ value, onPage }: { value: Page<unknown>["pagination
 export function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const backdrop = useBackdropClose(onClose);
   useEffect(() => {
     const dialog = ref.current;
     const trigger = document.activeElement;
@@ -254,7 +258,7 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
     };
   }, []);
 
-  return <dialog ref={ref} className={drawer.dialog} aria-labelledby={heading}
+  return <dialog ref={ref} className={drawer.dialog} aria-labelledby={heading} {...backdrop}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className={drawer.panel}>
       <div className={drawer.top}><h2 id={heading} className={drawer.title}>{title}</h2>

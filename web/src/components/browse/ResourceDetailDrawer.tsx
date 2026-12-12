@@ -8,6 +8,7 @@ import { IfAllowed } from "@/lib/staffSession";
 import type { RelatedResource, ReportCategory, ResourceDetail } from "@/lib/api-types";
 import { formatDate, termLabel } from "@/lib/archive";
 import { courseLabel, NO_CODE } from "@/lib/courseLabel";
+import { useBackdropClose } from "@/lib/pointer";
 import { validateMaterialUrl } from "@/lib/validation";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -42,6 +43,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
   onRelated: (id: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose(onClose);
   const closeRef = useRef<HTMLButtonElement>(null);
   const downloadHeadingRef = useRef<HTMLHeadingElement>(null);
   const [resource, setResource] = useState<ResourceDetail>();
@@ -136,7 +138,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
   const safeLink = link && !validateMaterialUrl(link) ? link : null;
 
   return (
-    <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="resource-drawer-title"
+    <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="resource-drawer-title" {...backdrop}
       onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className={styles.panel}>
         <div className={styles.top}>

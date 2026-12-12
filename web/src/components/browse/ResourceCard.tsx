@@ -7,6 +7,7 @@ import { useAllowed } from "@/lib/staffSession";
 import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import { courseLabel, NO_CODE } from "@/lib/courseLabel";
+import { openFromRow } from "@/lib/pointer";
 import { formatBytes } from "@/lib/validation";
 import { Icon } from "@/components/ui/Icon";
 import { surface } from "@/components/surface/Surface";
@@ -70,7 +71,7 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
   const course = courseLabel({ code: resource.course_code, title: resource.course_title });
 
   return (
-    <article className={styles.row}>
+    <article className={styles.row} onClick={(event) => openFromRow(event, () => onOpen())}>
       <FileMark format={format} />
       <div className={styles.main}>
         <Heading className={styles.heading}>

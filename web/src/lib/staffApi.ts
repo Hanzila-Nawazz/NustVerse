@@ -184,7 +184,10 @@ export const staffApi = {
   removeResource: (id: string, reason: string) => write<void>("DELETE", `/admin/resources/${segment(id)}`, { reason }),
   catalogueRequests: (filters: Paging & { programme_id?: string; status?: CatalogueRequestStatus; kind?: CatalogueKind }, signal?: AbortSignal) =>
     get<Page<CatalogueRequest>>("/catalogue/requests/queue", filters, signal),
-  reviewCatalogue: (id: string, body: { decision: CatalogueDecision; reason: string; resolved_id?: string }) =>
+  reviewCatalogue: (id: string, body: {
+    decision: CatalogueDecision; reason?: string; resolved_id?: string;
+    new_entry?: { name?: string; code?: string; season?: string; year?: number };
+  }) =>
     write<CatalogueRequest>("POST", `/catalogue/requests/${segment(id)}/review`, body),
   catalogue: <K extends CatalogueSection>(section: K, filters: CatalogueFilters, signal?: AbortSignal) =>
     get<Page<CatalogueRow<K>>>(section === "domains" ? "/admin/domains" : `/catalogue/${section}`, filters, signal),

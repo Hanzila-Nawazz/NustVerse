@@ -196,7 +196,7 @@
                 }
               }
             },
-            "description": "AUTH1-5.  Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1-5. email in the response is the inbox to open. It depends only on the typed address: a student address on its own school domain becomes the student.nust.edu.pk address. The response is the same when an account exists; the typed password is then ignored and that inbox gets a password reset link. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -236,7 +236,7 @@
                 }
               }
             },
-            "description": "AUTH2-4.  Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH2-4. A student may use the school address or the student.nust.edu.pk address. Older accounts verified on the school address still work. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -760,7 +760,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for an eligible pending signup. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for an eligible pending signup. email is the inbox to open, derived as in register. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -800,7 +800,7 @@
                 }
               }
             },
-            "description": "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. The callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH2-4. Returns 202 with accepted:true regardless of account existence or provider delivery. email is the inbox to open, derived as in register; an older account on the typed school address also gets its own link. The callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify. Guard: Public. \nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -847,7 +847,7 @@
                 }
               }
             },
-            "description": "AUTH1 AUTH3-4. Sends a confirmation to the current and new inboxes. The new address must use an active allowed domain and match the existing school or an override bound to that domain. Both confirmations are required before the address changes. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH1 AUTH3-4. Sends a confirmation to the current and new inboxes. The new address must use an active allowed domain and match the existing school or an override bound to that domain. Both confirmations are required before the address changes. A student school address means the matching student.nust.edu.pk address; nothing is sent when the account already uses it. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 202. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1048,7 +1048,7 @@
               ],
               "query": []
             },
-            "description": "PROF1-6 AUTH5. Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id. avatar_url is a signed inline GET valid for at most 300 seconds, or null. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. Private onboarding constraints: locked_school_id is omitted when the verified domain has no school mapping, except that a student-pattern address on student.nust.edu.pk takes the school from its suffix; approved_school_ids contains exact-school overrides for the current verified domain. Neither field is public profile data. School and campus derive from programme_id. avatar_url is a signed inline GET valid for at most 300 seconds, or null. Guard: Token. Valid JWT; profile and verification may be incomplete.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -1095,7 +1095,7 @@
                 }
               }
             },
-            "description": "PROF1-6 AUTH5. With a mapped verified domain, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "PROF1-6 AUTH5. With a mapped verified domain or a student-pattern address on student.nust.edu.pk, programme must belong to that school or an approved exact-school override. A NULL mapping imposes no school restriction; inactive mappings retain their lock. Mismatch returns 422 school_locked_to_email_domain. School and campus derive from programme_id. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

@@ -6,7 +6,7 @@ import { resetConfigForTest } from '@/lib/config';
 import { getPool } from '@/lib/db';
 import { operations } from '@/lib/domain/auth';
 import { apiRoute } from '@/lib/http';
-import { refresh } from '@/lib/supabase';
+import { login, refresh } from '@/lib/supabase';
 import { schemas } from '@/lib/validation';
 import { actor, actorRow, env, id, makeDeps, otherId, result } from './helpers';
 
@@ -139,6 +139,20 @@ describe('Microsoft OAuth routes', () => {
     const response = await finish(post(path, { code: 'auth-code', code_verifier: verifier }), route);
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ error: { code: 'azure_identity_required' } });
+  });
+
+  it('accepts a password sign-in to an account with a linked Azure identity only while the Azure policy passes', async () => {
+    const jwt = await accessToken('password');
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+      access_token: jwt, refresh_token: 'refresh', expires_in: 60, token_type: 'bearer',
+      user: { id, email_confirmed_at: '2026-12-12T00:00:00Z', app_metadata: { provider: 'azure', providers: ['azure', 'email'] } },
+    }));
+    vi.stubGlobal('fetch', fetcher);
+    const credentials = { email: 'x.bese24seecs@student.nust.edu.pk', password: 'synthetic1' };
+    await expect(login(credentials)).resolves.toMatchObject({ access_token: jwt, user: { id, email_verified: true } });
+    query.mockResolvedValue(result([{ ...profileBeforeOnboarding, has_azure_identity: true, azure_policy_error: 'azure_tenant_not_allowed' }]));
+    await expect(login(credentials)).rejects.toMatchObject({ status: 403, code: 'azure_tenant_not_allowed' });
+    expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('/auth/v1/logout?scope=local');
   });
 
   it('keeps provider-verified sessions refreshable without an email confirmation timestamp', async () => {

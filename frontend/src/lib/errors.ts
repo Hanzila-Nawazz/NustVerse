@@ -6,6 +6,9 @@ export class AppError extends Error {
     this.name = 'AppError';
   }
 }
+export function schoolLocked(): AppError {
+  return new AppError(422, 'school_locked_to_email_domain', { next_action: 'Submit a school_change support request with requested_school_id and reason; wait for administrator approval.' });
+}
 export class AzurePolicyError extends AppError {
   constructor(code: string) { super(403, code); }
 }
@@ -32,7 +35,7 @@ export function toAppError(error: unknown, operationId = ''): AppError {
   const e = error as { code?: string; name?: string; constraint?: string; message?: string } | null;
   const sqlCode = typeof e?.code === 'string' ? e.code : '';
   if (sqlCode === '23514' && e?.constraint === 'auth_email_change_allowed_domain') return new AppError(422, 'email_domain_not_allowed');
-  if (sqlCode === '23514' && e?.constraint === 'profiles_email_domain_school_lock') return new AppError(422, 'school_locked_to_email_domain', { next_action: 'Submit a school_change support request with requested_school_id and reason; wait for administrator approval.' });
+  if (sqlCode === '23514' && e?.constraint === 'profiles_email_domain_school_lock') return schoolLocked();
   const status = ({ '23505': 409, '23514': 422, '23503': 422, '22P02': 400, '42501': 403, P0002: 404 } as Record<string, number>)[sqlCode];
   if (status) return new AppError(status, ({ 409: 'conflict', 422: 'validation_error', 400: 'bad_request', 403: 'forbidden', 404: 'not_found' })[status as 409]);
   const helper = sqlCode === 'P0001' && helperErrors[operationId]?.[e?.message ?? ''];

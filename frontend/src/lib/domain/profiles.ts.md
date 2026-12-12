@@ -41,3 +41,7 @@ Own profile returns optional locked_school_id and approved_school_ids (empty whe
 
 ## Permissions - 12 December 2026
 `getMyPermissions` (GET /me/permissions, guard Verified) returns `effectivePermissions(actor)` read-only.
+
+## Student address lock (owner decision 12 December 2026)
+A verified student-pattern address on student.nust.edu.pk has no domain mapping. `studentSchool` supplies its
+locked_school_id and `assertStudentSchool` runs after app_private.assert_profile_school in Upsert. See `student-email.ts`.

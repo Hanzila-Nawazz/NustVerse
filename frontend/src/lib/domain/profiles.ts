@@ -6,6 +6,7 @@ import type { OperationInput } from '../validation';
 import { effectivePermissions, type Actor } from '../auth';
 import type { MyProfile, PublicProfile, AvatarUploadTarget } from '../contracts';
 import { AppError } from '../errors';
+import { assertStudentSchool, studentSchool } from '../student-email';
 import { settingDefaults } from '../settings';
 import * as storage from '../minio';
 import { actorTx, omitNulls } from './context';
@@ -52,7 +53,8 @@ async function ownProfile(tx: PoolClient, actor: Actor): Promise<Omit<MyProfile,
     LEFT JOIN public.programmes g ON g.id=p.programme_id LEFT JOIN public.schools s ON s.id=g.school_id
     LEFT JOIN public.campuses c ON c.id=s.campus_id LEFT JOIN public.profile_directory d ON d.id=u.id`, [actor.id]);
   if (!rows[0]) throw new AppError(401, 'unauthorized');
-  return omitNulls({ ...rows[0], id: actor.id, email_verified: actor.emailVerified, has_profile: actor.hasProfile, is_profile_complete: actor.complete, is_suspended: actor.suspended, roles: actor.roles, moderator_scopes: actor.scopes });
+  const locked_school_id = rows[0].locked_school_id ?? (actor.emailVerified ? await studentSchool(tx, rows[0].email) : null);
+  return omitNulls({ ...rows[0], locked_school_id, id: actor.id, email_verified: actor.emailVerified, has_profile: actor.hasProfile, is_profile_complete: actor.complete, is_suspended: actor.suspended, roles: actor.roles, moderator_scopes: actor.scopes });
 }
 const profileFor = (ctx: RequestContext) => async (tx: PoolClient, actor: Actor): Promise<MyProfile> => withAvatarURL(ctx, await ownProfile(tx, actor));
 export const operations = {
@@ -67,10 +69,11 @@ export const operations = {
       const admissionYear = body.admission_year ?? old?.admission_year;
       if (!programme || !admissionYear) throw new AppError(422, 'validation_error');
       if (old?.admission_year && body.admission_year !== undefined && old.admission_year !== body.admission_year) throw new AppError(409, 'batch_change_requires_dedicated_endpoint');
-      const hierarchy = await tx.query(`SELECT g.id FROM public.programmes g JOIN public.schools s ON s.id=g.school_id JOIN public.campuses c ON c.id=s.campus_id
-        WHERE g.id=$1 AND g.is_active AND s.is_active AND c.is_active FOR SHARE OF g,s,c`, [programme]);
+      const hierarchy = await tx.query(`SELECT g.id,g.school_id,(SELECT u.email FROM app_private.auth_user($2) u WHERE u.email_confirmed_at IS NOT NULL) AS email FROM public.programmes g JOIN public.schools s ON s.id=g.school_id JOIN public.campuses c ON c.id=s.campus_id
+        WHERE g.id=$1 AND g.is_active AND s.is_active AND c.is_active FOR SHARE OF g,s,c`, [programme, actor.id]);
       if (!hierarchy.rows.length) throw new AppError(422, 'inactive_programme');
       await tx.query('SELECT app_private.assert_profile_school($1,$2)', [actor.id, programme]);
+      await assertStudentSchool(tx, actor.id, hierarchy.rows[0].email, hierarchy.rows[0].school_id);
       await tx.query(`INSERT INTO public.profiles(id,display_name,programme_id,admission_year,section,residence,show_section,show_residence)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET display_name=EXCLUDED.display_name,
         programme_id=EXCLUDED.programme_id,admission_year=EXCLUDED.admission_year,

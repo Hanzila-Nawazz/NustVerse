@@ -16,12 +16,12 @@ describe('Auth domain orchestration',()=>{
     const deps=makeDeps(sql=>sql.includes('is_allowed_registration_email')?[{allowed:false}]:[{domain:'example.test'}]);
     expect(await auth.allowedDomains(context(deps))).toEqual({domains:['example.test']});
     await expect(auth.register(context(deps),{...noInput,body:{email:'a@bad.test',password:'synthetic1'}})).rejects.toMatchObject({status:422});
-    expect(await auth.resendVerification(context(deps),{...noInput,body:{email:'a@bad.test'}})).toEqual({verification_required:true});
+    expect(await auth.resendVerification(context(deps),{...noInput,body:{email:'a@bad.test'}})).toEqual({verification_required:true,email:'a@bad.test'});
     await vi.mocked(deps.afterResponse).mock.calls[0][0]();
     expect(deps.auth.resend).not.toHaveBeenCalled();
     await expect(auth.beforeUserCreated(context(deps),{...noInput,body:{user:{id,email:'a@bad.test'}}})).rejects.toMatchObject({status:403});
     const good=makeDeps(()=>[{allowed:true}]);
-    expect(await auth.register(context(good),{...noInput,body:{email:'a@example.test',password:'synthetic1'}})).toEqual({verification_required:true});
+    expect(await auth.register(context(good),{...noInput,body:{email:'a@example.test',password:'synthetic1'}})).toEqual({verification_required:true,email:'a@example.test'});
     expect(await auth.beforeUserCreated(context(good),{...noInput,body:{user:{id,email:'a@example.test'}}})).toEqual({});
     await auth.resendVerification(context(good),{...noInput,body:{email:'a@example.test'}});
     expect(good.auth.resend).not.toHaveBeenCalled();
@@ -41,7 +41,7 @@ describe('Auth domain orchestration',()=>{
     vi.mocked(deps.auth.requestPasswordReset).mockRejectedValue(new AppError(429,'rate_limited',{secret:'private'}));
     const log=vi.spyOn(console,'error').mockImplementation(()=>{});
     try {
-      expect(await auth.requestPasswordReset(context(deps),{...noInput,body:{email:'a@example.test'}})).toEqual({accepted:true});
+      expect(await auth.requestPasswordReset(context(deps),{...noInput,body:{email:'a@example.test'}})).toEqual({accepted:true,email:'a@example.test'});
       expect(deps.auth.requestPasswordReset).not.toHaveBeenCalled();
       await vi.mocked(deps.afterResponse).mock.calls[0][0]();
       expect(deps.auth.requestPasswordReset).toHaveBeenCalledWith('a@example.test');

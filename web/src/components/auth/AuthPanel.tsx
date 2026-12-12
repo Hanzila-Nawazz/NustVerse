@@ -64,7 +64,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
+  // Inbox named by the API. For a student it is the student.nust.edu.pk address.
+  const [inbox, setInbox] = useState("");
   const [sent, setSent] = useState(false);
   const user = useSession();
   const router = useRouter();
@@ -194,9 +195,9 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     setFailure("");
     const address = email.trim().toLowerCase();
     try {
-      await api.register(address, password);
-      rememberSignup(address, fullName.trim());
-      setSignupEmail(address);
+      const sentTo = (await api.register(address, password)).email;
+      rememberSignup(sentTo, fullName.trim());
+      setInbox(sentTo);
       setPassword("");
       setConfirmPassword("");
       setView("verify-sent");
@@ -226,7 +227,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     setFailure("");
     try {
       const address = email.trim().toLowerCase();
-      await (view === "forgot" ? api.reset(address) : api.resend(address));
+      setInbox((await (view === "forgot" ? api.reset(address) : api.resend(address))).email);
       setSent(true);
       focusAfterRender("auth-email-sent");
     } catch (error) {
@@ -240,6 +241,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     ? "Use your NUST email, for example name@seecs.edu.pk."
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
   const signedIn = Boolean(user) && !pending;
+  const typedEmail = email.trim().toLowerCase();
   const destination = destinationLine(next);
   // A sign-in that raced another session change is not the visitor's mistake; hide it once signed in.
   const feedback = failure && !user ? <p className={formStyles.error} role="alert">{failure}</p> : null;
@@ -537,9 +539,11 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             <div id="auth-email-sent" className={styles.confirmation} role="status" tabIndex={-1}>
               <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
               <p>
-                Check the inbox for {email.trim().toLowerCase()}. The link
-                expires in 24 hours.
+                Open the link we sent to <strong>{inbox}</strong>. It expires in 24 hours.
               </p>
+              {view === "forgot" && inbox !== typedEmail ? (
+                <p>If you first signed up with {typedEmail}, check that inbox too.</p>
+              ) : null}
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleEmailOnly} noValidate>
@@ -586,9 +590,13 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           <p className={styles.statusLine}><Icon name="mail" size={15} /> Verification sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
-            We sent a verification link to <strong>{signupEmail}</strong>. Open
-            it to activate your account before signing in.
+            Open the link we sent to <strong>{inbox}</strong> before signing in.
           </p>
+          {inbox !== typedEmail ? (
+            <p className={styles.altLead}>
+              That is your student inbox. You can sign in with either address.
+            </p>
+          ) : null}
           <div className={formStyles.actions}>
             <button
               className={`${formStyles.button} ${formStyles.primary}`}

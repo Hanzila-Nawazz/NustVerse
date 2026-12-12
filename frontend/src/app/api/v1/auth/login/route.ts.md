@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `login`, guard `Public`, schema `loginSchema`.
 - Input: `{email,password}`. Output: `200 SessionTokens`. SRS: AUTH2-4.
 - Domain call: `operations.login(ctx,input)` from `@/lib/domain/auth`.
-- Logic: Supabase signInWithPassword; do not issue application access to an unverified account; generic invalid-credentials error.
+- Logic: Supabase signInWithPassword with the student address first, then the typed address; do not issue application access to an unverified account; generic invalid-credentials error.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

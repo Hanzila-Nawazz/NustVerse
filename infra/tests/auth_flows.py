@@ -41,6 +41,53 @@ def link(address, kind, previous=None):
     return wait_for_mail(address, read)
 
 
+def student_account():
+    """Both addresses of one student lead to one account, proven by the student inbox only."""
+    def api(path, body, status=200):
+        return smoke.request('/api/v1' + path, 'POST', body, None, status)[0]
+
+    # The address pattern reads a suffix that starts with a letter and follows the two-digit year.
+    school = 'q' + secrets.token_hex(4)
+    name = 's' + secrets.token_hex(4)
+    typed, inbox = f'{name}.bese24{school}@{school}.test', f'{name}.bese24{school}@student.nust.edu.pk'
+    first, ignored, chosen = [secrets.token_hex(16) + tail for tail in ('A1', 'B2', 'C3')]
+    smoke.sql(f"""
+WITH campus AS (INSERT INTO public.campuses(code,name,city)
+VALUES ('{school.upper()}','Synthetic student campus {school}','Test') RETURNING id),
+school AS (INSERT INTO public.schools(campus_id,name,abbreviation)
+SELECT id,'Synthetic student school','{school.upper()}' FROM campus RETURNING id)
+INSERT INTO public.allowed_email_domains(domain,school_id) SELECT '{school}.test',id FROM school;
+INSERT INTO public.allowed_email_domains(domain) VALUES ('student.nust.edu.pk') ON CONFLICT DO NOTHING;
+""")
+    def accounts():
+        return int(smoke.sql(f"SELECT count(*) FROM auth.users WHERE email LIKE '{name}.%';", True))
+
+    created = api('/auth/register', {'email': typed, 'password': first}, 202)
+    assert created == {'verification_required': True, 'email': inbox}
+    api('/auth/verify', {'type': 'signup', 'token_hash': link(inbox, 'signup')})
+    users = {api('/auth/login', {'email': address, 'password': first})['user']['id'] for address in (typed, inbox)}
+    assert len(users) == 1 and accounts() == 1
+    # A repeat sign-up looks the same, ignores the typed password and mails a reset link to the student inbox.
+    assert api('/auth/register', {'email': typed, 'password': ignored}, 202) == created
+    api('/auth/login', {'email': typed, 'password': ignored}, 401)
+    api('/auth/login', {'email': typed, 'password': first})
+    session = api('/auth/verify', {'type': 'recovery', 'token_hash': link(inbox, 'recovery'), 'password': chosen})
+    assert {session['user']['id']} == users and accounts() == 1
+    for address in (typed, inbox):
+        api('/auth/login', {'email': address, 'password': chosen})
+    # An older account verified on the school address keeps signing in with it.
+    older = f'{name}.bese23{school}'
+    legacy, password = f'{older}@{school}.test', secrets.token_hex(16) + 'D4'
+    api('/auth/register', {'email': f'{older}@student.nust.edu.pk', 'password': password}, 202)
+    api('/auth/verify', {'type': 'signup', 'token_hash': link(f'{older}@student.nust.edu.pk', 'signup')})
+    smoke.sql(f"UPDATE auth.users SET email='{legacy}' WHERE email='{older}@student.nust.edu.pk';")
+    api('/auth/login', {'email': legacy, 'password': password})
+    api('/auth/login', {'email': f'{older}@student.nust.edu.pk', 'password': password}, 401)
+    api('/auth/password-reset', {'email': legacy}, 202)
+    link(legacy, 'recovery')
+    print('PASS: one account per student across sign-up, sign-in, repeat sign-up and older school-address accounts', flush=True)
+
+
 def run():
     def api(path, method='POST', body=None, token=None, status=200, error=None):
         data, headers = smoke.request('/api/v1' + path, method, body, token, status)
@@ -70,7 +117,7 @@ INSERT INTO public.allowed_email_domains(domain,school_id) VALUES ('{domain}','{
     api('/auth/register', body={'email': address, 'password': old_password}, status=202)
     original = link(address, 'signup')
     time.sleep(1.1)
-    assert api('/auth/resend', body={'email': address}, status=202) == {'verification_required': True}
+    assert api('/auth/resend', body={'email': address}, status=202) == {'verification_required': True, 'email': address}
     resent = link(address, 'signup', original)
     api('/auth/verify', body={'type': 'signup', 'token_hash': original}, status=401)
     first = api('/auth/verify', body={'type': 'signup', 'token_hash': resent})
@@ -79,7 +126,7 @@ INSERT INTO public.allowed_email_domains(domain,school_id) VALUES ('{domain}','{
 
     known = api('/auth/password-reset', body={'email': address}, status=202)
     unknown = api('/auth/password-reset', body={'email': f'missing@{domain}'}, status=202)
-    assert known == unknown == {'accepted': True}
+    assert known == {'accepted': True, 'email': address} and unknown == {'accepted': True, 'email': f'missing@{domain}'}
     recovery = {'type': 'recovery', 'token_hash': link(address, 'recovery'), 'password': reset_password}
     api('/auth/verify', body=dict(recovery, password='weak'), status=422)
     api('/auth/verify', body=dict(recovery, token_hash='invalid'), status=401)
@@ -131,3 +178,4 @@ INSERT INTO public.allowed_email_domains(domain,school_id) VALUES ('{domain}','{
 
 if __name__ == '__main__':
     run()
+    student_account()

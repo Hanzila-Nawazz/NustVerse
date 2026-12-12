@@ -403,3 +403,13 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - The student's catalogue requests (`GET /me/catalogue-requests`) sit in their own card, labelled as not files. The count rings are replaced by one line of totals.
 - Review > Resource queue and the escalated list now say that the reader's own uploads are not listed. The catalogue request queue does not hide the reviewer's own requests, so it has no such line.
 - Verified: web typecheck, lint and vitest. Playwright at 1440 and 390 wide with no sideways scroll.
+
+## One account per student - 12 December 2026
+
+- Owner decision: for students, the same prefix is the same person and the same account. `frontend/src/lib/student-email.ts` maps a student-pattern address on its own school domain to `<local>@student.nust.edu.pk`, the Microsoft sign-in address, for register, login, resend, password reset and email change. Staff, mismatched suffixes and abbreviations shared by two schools stay as typed.
+- Register for an existing confirmed account ignores the typed password and mails a reset link to the student inbox. Register, resend and password reset return `email`, the inbox to open, derived from the typed address only. Login falls back to the typed address for older accounts.
+- The school lock now covers student-pattern addresses on `student.nust.edu.pk`, with the same approved overrides. It is enforced in the API (profile, uploads, email change). No migration: the database triggers still cover mapped domains only, and `nustverse_api` is the only writer of profiles.
+- Password sessions on accounts with a linked Azure identity now pass through `loadTokenActor`, the same as refresh.
+- Not covered: existing duplicate accounts are not merged, and a student with only an older school-address account who signs up again gets a second, separate account.
+- Verified: API typecheck, lint, vitest (603 passed, opt-in integration suites skipped), docs:validate; `scripts/test-api-core.sh` as `nustverse_api` (32 passed, including the Azure identity and suffix lock cases); infra unittest (12); web typecheck, lint, vitest (52). Local API rebuilt: `infra/tests/auth_flows.py` passed, plus a `seecs.edu.pk` sign-up through Kong and Mailpit (one Auth user after two sign-ups, both addresses sign in) and a browser check of the sign-up and reset text. Test users removed. Microsoft sign-in is not testable locally.
+- Follow-up: Auth keeps the first password when an unconfirmed address signs up again, so someone can pre-register a student address and wait for the student to open the link. This existed before; it now also applies through the school address.

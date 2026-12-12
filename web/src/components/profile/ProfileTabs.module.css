@@ -97,6 +97,7 @@
 }
 
 .item {
+  overflow-wrap: anywhere;
   padding: 0.9rem 1rem;
   background: var(--surface);
   border: 1px solid var(--hairline);

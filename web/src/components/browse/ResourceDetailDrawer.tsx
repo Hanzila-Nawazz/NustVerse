@@ -27,7 +27,8 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
   onHidden?: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const downloadRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const downloadHeadingRef = useRef<HTMLHeadingElement>(null);
   const [resource, setResource] = useState<ResourceDetail>();
   const [loadError, setLoadError] = useState("");
   const [downloadError, setDownloadError] = useState("");
@@ -62,7 +63,9 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
   }, [id]);
 
   useEffect(() => {
-    if (resource && focusDownload) downloadRef.current?.scrollIntoView({ block: "nearest" });
+    if (resource && focusDownload && document.activeElement === closeRef.current) {
+      downloadHeadingRef.current?.focus();
+    }
   }, [resource, focusDownload]);
 
   async function download(file: string) {
@@ -119,7 +122,7 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
           <p className={styles.eyebrow}>
             {resource ? `${resource.course_code} / ${termLabel(resource.term_season, resource.term_year)} / ${resource.resource_type_name}` : "Archive"}
           </p>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="Close resource details">
+          <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="Close resource details">
             <span aria-hidden="true">×</span>
           </button>
         </div>
@@ -164,9 +167,9 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
                   ) : null)}
                 </section>
               ) : null}
-              <section ref={downloadRef} className={styles.downloadBlock} aria-labelledby="drawer-download">
+              <section className={styles.downloadBlock} aria-labelledby="drawer-download">
                 <div>
-                  <h3 id="drawer-download">Download</h3>
+                  <h3 ref={downloadHeadingRef} id="drawer-download" tabIndex={-1}>Download</h3>
                   <p>{hidden ? "This resource has been hidden for review." : "Downloads are limited to verified NUST students."}</p>
                   {downloadError ? <p className={formStyles.error} role="alert">{downloadError}</p> : null}
                   {downloaded ? <p role="status">Download requested.</p> : null}

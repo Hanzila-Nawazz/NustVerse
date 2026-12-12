@@ -184,7 +184,7 @@ export function ProfileTabs() {
                       <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                         aria-expanded={tracking === upload.id}
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
-                      {tracking === upload.id ? <StatusTracker resourceId={upload.id} /> : null}
+                      {tracking === upload.id ? <StatusTracker resourceId={upload.id} headingLevel={4} /> : null}
                     </li>
                   )) : null}
                   {results.tab === "notifications" ? results.items.map((item) => (

@@ -1,4 +1,5 @@
 .card {
+  overflow-wrap: anywhere;
   padding: 1.1rem 1.15rem;
   background: var(--surface);
   border: 1px solid var(--hairline);

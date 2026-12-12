@@ -27,9 +27,9 @@ const stages = [
   },
 ] as const;
 
-type StatusTrackerProps = { resourceId?: string; initial?: Contribution };
+type StatusTrackerProps = { resourceId?: string; initial?: Contribution; headingLevel?: 2 | 4 };
 
-export function StatusTracker({ resourceId, initial }: StatusTrackerProps) {
+export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusTrackerProps) {
   const [status, setStatus] = useState(initial);
   const [failure, setFailure] = useState("");
   const resourceKey = resourceId ?? initial?.id;
@@ -67,13 +67,15 @@ export function StatusTracker({ resourceId, initial }: StatusTrackerProps) {
     : status?.status === "check_failed" ? 1 : undefined;
   const failed = status?.status === "check_failed" || status?.status === "rejected" ||
     status?.status === "changes_requested";
+  const Title = headingLevel === 4 ? "h4" : "h2";
+  const StageTitle = headingLevel === 4 ? "h5" : "h3";
 
   return (
     <section className={styles.tracker} aria-labelledby="tracker-title">
       <div className={styles.head}>
         <div>
           <p className={styles.eyebrow}>Review pipeline</p>
-          <h2 id="tracker-title">What happens after you submit</h2>
+          <Title id="tracker-title" className={styles.title}>What happens after you submit</Title>
         </div>
         <p className={styles.lead}>
           Every file moves through four stages before students can download it.
@@ -106,7 +108,7 @@ export function StatusTracker({ resourceId, initial }: StatusTrackerProps) {
                 {String(index + 1).padStart(2, "0")}
               </span>
               <div className={styles.stageBody}>
-                <h3>{stage.title}</h3>
+                <StageTitle className={styles.stageTitle}>{stage.title}</StageTitle>
                 <p>{stage.detail}</p>
               </div>
               <Badge tone={tone}>{label}</Badge>

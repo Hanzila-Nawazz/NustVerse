@@ -150,11 +150,11 @@ export function HeroScroll() {
   }, []);
 
   return (
-    <section ref={section} className={styles.hero} data-animated="false" aria-labelledby="hero-title">
+    <section ref={section} className={styles.hero} data-explain="landing.hero" data-animated="false" aria-labelledby="hero-title">
       <div ref={stage} className={styles.stage}>
         <p ref={word} className={styles.bigWord} aria-hidden="true">NUSTVERSE</p>
 
-        <div className={styles.phone}>
+        <div className={styles.phone} data-explain="landing.phone">
           <div className={styles.screen}>
             <div className={styles.statusBar} aria-hidden="true">
               <span>9:41</span>
@@ -174,7 +174,7 @@ export function HeroScroll() {
             </div>
             <ul className={styles.list} aria-label="Example files in CS-212">
               {files.map((file, index) => (
-                <li key={file.title} ref={(node) => { slots.current[index] = node; }} className={styles.slot}>
+                <li key={file.title} ref={(node) => { slots.current[index] = node; }} className={styles.slot} data-explain="landing.sampleFile">
                   <span className={styles.skeleton} aria-hidden="true"><i /><i /></span>
                   <span className={styles.slotRow}><Row file={file} /></span>
                 </li>
@@ -185,24 +185,24 @@ export function HeroScroll() {
 
         {files.map((file, index) => (
           <div key={file.title} ref={(node) => { cards.current[index] = node; }} className={styles.card}
-            aria-hidden="true">
+            data-explain="landing.sampleFile" aria-hidden="true">
             <Row file={file} />
           </div>
         ))}
 
-        <div className={styles.intro}>
+        <div className={styles.intro} data-explain="landing.intro">
           <h1 id="hero-title" className={styles.title}>Course files from every NUST school.</h1>
           <p className={styles.lead}>Past papers, notes, slides and lab manuals from earlier batches. Every file is checked by a moderator.</p>
           <div className={styles.actions}>
             {signedIn ? <>
-              <Link className={styles.primary} href="/dashboard">Open your dashboard</Link>
-              <Link className={styles.secondary} href="/browse">Browse courses</Link>
+              <Link className={styles.primary} data-explain="landing.dashboard" href="/dashboard">Open your dashboard</Link>
+              <Link className={styles.secondary} data-explain="landing.browse" href="/browse">Browse courses</Link>
             </> : <>
-              <Link className={styles.primary} href="/auth?tab=signup">Create account</Link>
-              <Link className={styles.secondary} href={site.signIn.href}>Sign in</Link>
+              <Link className={styles.primary} data-explain="landing.signup" href="/auth?tab=signup">Create account</Link>
+              <Link className={styles.secondary} data-explain="landing.signin" href={site.signIn.href}>Sign in</Link>
             </>}
           </div>
-          <p className={styles.totals}>
+          <p className={styles.totals} data-explain="landing.totals">
             {landingTotals.courses.toLocaleString("en-US")} courses · {landingTotals.schools} schools · {landingTotals.campuses} campuses
           </p>
         </div>

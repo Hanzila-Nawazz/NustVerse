@@ -48,19 +48,19 @@ function weekLabel(weekStart: string, weeksAgo: number) {
   return `Week of ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
 }
 
-function Card({ icon, title, sub, className, children, index, range = "This week" }: {
+function Card({ icon, title, sub, className, children, index, range = "This week", explain }: {
   icon: Parameters<typeof Icon>[0]["name"]; title: string; sub: string; className?: string; children: ReactNode; index: number;
-  range?: string;
+  range?: string; explain?: string;
 }) {
   return (
-    <section className={`${styles.card} ${className ?? ""}`} style={{ ["--i" as string]: index }} aria-label={title}>
+    <section data-explain={explain} className={`${styles.card} ${className ?? ""}`} style={{ ["--i" as string]: index }} aria-label={title}>
       <header className={styles.cardHead}>
         <span className={styles.tile}><Icon name={icon} size={16} /></span>
         <span className={styles.cardTitles}>
           <span className={styles.cardTitle}>{title}</span>
           <span className={styles.cardSub}>{sub}</span>
         </span>
-        <span className={styles.range}>{range}</span>
+        <span className={styles.range} data-explain="dashboard.range">{range}</span>
       </header>
       {children}
     </section>
@@ -84,8 +84,8 @@ function AreaChart({ values }: { values: number[] }) {
           <stop offset="1" stopColor="#2f7bf5" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path className={styles.areaFill} d={`${line} L${width},${height} L0,${height} Z`} fill="url(#nv-area)" />
-      <path className={styles.areaLine} d={line} />
+      <path className={styles.areaFill} data-explain="dashboard.downloadsChart" d={`${line} L${width},${height} L0,${height} Z`} fill="url(#nv-area)" />
+      <path className={styles.areaLine} data-explain="dashboard.downloadsChart" d={line} />
     </svg>
   );
 }
@@ -106,18 +106,18 @@ function ActivityChart({ days, todayIndex }: { days: DashboardStats["days"]; tod
         {days.map((day, i) => {
           const barHeight = Math.max(4, (day.new_files / max) * (height - 28));
           return (
-            <rect key={day.date} className={i === todayIndex || busiest.has(i) ? styles.barHot : styles.bar}
+            <rect key={day.date} data-explain="dashboard.activityBar" className={i === todayIndex || busiest.has(i) ? styles.barHot : styles.bar}
               x={slot * i + slot * 0.28} y={height - 8 - barHeight} width={slot * 0.44} height={barHeight} rx="6"
               style={{ ["--i" as string]: i }} />
           );
         })}
-        <path className={styles.activityLine} d={monotonePath(points)} />
-        {points.map(([x, y], i) => <circle key={days[i].date} className={styles.dot} cx={x} cy={y} r="4.5" />)}
+        <path className={styles.activityLine} data-explain="dashboard.activityLine" d={monotonePath(points)} />
+        {points.map(([x, y], i) => <circle key={days[i].date} data-explain="dashboard.activityLine" className={styles.dot} cx={x} cy={y} r="4.5" />)}
       </svg>
-      <div className={styles.axis}>{dayNames.map((name) => <span key={name}>{name}</span>)}</div>
+      <div className={styles.axis} data-explain="dashboard.activityDays">{dayNames.map((name) => <span key={name}>{name}</span>)}</div>
       <div className={styles.legend}>
-        <span><i className={styles.legendBar} />New files in courses you follow</span>
-        <span><i className={styles.legendLine} />Your activity</span>
+        <span data-explain="dashboard.activityBar"><i className={styles.legendBar} />New files in courses you follow</span>
+        <span data-explain="dashboard.activityLine"><i className={styles.legendLine} />Your activity</span>
       </div>
     </div>
   );
@@ -130,18 +130,18 @@ function DotMap({ grid }: { grid: number[][] }) {
   const level = (n: number) => (n === 0 ? 0 : n / max > 0.66 ? 3 : n / max > 0.33 ? 2 : 1);
   return (
     <div className={styles.map}>
-      <div className={styles.mapHours} aria-hidden="true">
+      <div className={styles.mapHours} data-explain="dashboard.mapHours" aria-hidden="true">
         {["12a", "", "4a", "", "8a", "", "12p", "", "4p", "", "8p", ""].map((label, i) => <span key={i}>{label}</span>)}
       </div>
       <div className={styles.mapGrid} role="img" aria-label="New files in courses you follow by day and time of day">
         {bins.map((day, d) => (
           <div key={dayNames[d]} className={styles.mapDay}>
-            {day.map((n, b) => <i key={b} data-level={level(n)} style={{ ["--i" as string]: d + b / 3 }} />)}
-            <span>{dayNames[d]}</span>
+            {day.map((n, b) => <i key={b} data-explain="dashboard.mapCell" data-level={level(n)} style={{ ["--i" as string]: d + b / 3 }} />)}
+            <span data-explain="dashboard.mapDay">{dayNames[d]}</span>
           </div>
         ))}
       </div>
-      <div className={styles.mapLegend}>
+      <div className={styles.mapLegend} data-explain="dashboard.mapLegend">
         <span><i data-level="3" />High</span><span><i data-level="2" />Medium</span><span><i data-level="1" />Low</span>
       </div>
     </div>
@@ -189,40 +189,40 @@ function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onO
     : "";
 
   return (
-    <section className={styles.timeline} style={{ ["--i" as string]: 1 }} aria-labelledby="week-title" aria-busy={refreshing}>
+    <section className={styles.timeline} data-explain="dashboard.week" style={{ ["--i" as string]: 1 }} aria-labelledby="week-title" aria-busy={refreshing}>
       <header className={styles.timelineHead}>
         <h2 id="week-title">{weeksAgo ? weekName : "New this week"}</h2>
         <span className={styles.weekNav}>
-          <button type="button" className={styles.weekArrow} data-dir="older" aria-label="Show the week before"
+          <button type="button" className={styles.weekArrow} data-explain="dashboard.weekOlder" data-dir="older" aria-label="Show the week before"
             disabled={loading || weeksAgo >= maxWeeksAgo} onClick={() => onWeek(weeksAgo + 1)}>
             <Icon name="arrow" size={14} />
           </button>
-          <button type="button" className={styles.weekArrow} aria-label="Show the week after"
+          <button type="button" className={styles.weekArrow} data-explain="dashboard.weekNewer" aria-label="Show the week after"
             disabled={loading || weeksAgo <= 0} onClick={() => onWeek(weeksAgo - 1)}>
             <Icon name="arrow" size={14} />
           </button>
         </span>
       </header>
-      <div className={styles.days} role="tablist" aria-label={weeksAgo ? `Day of the ${weekName.charAt(0).toLowerCase()}${weekName.slice(1)}` : "Day of this week"}>
+      <div className={styles.days} data-explain="dashboard.days" role="tablist" aria-label={weeksAgo ? `Day of the ${weekName.charAt(0).toLowerCase()}${weekName.slice(1)}` : "Day of this week"}>
         {data.days.map((d, i) => {
           const future = todayIndex >= 0 && i > todayIndex;
           return (
-            <button key={d.date} type="button" role="tab" className={styles.day}
+            <button key={d.date} type="button" role="tab" data-explain="dashboard.day" className={styles.day}
               aria-selected={i === index} data-today={i === todayIndex} disabled={future || loading}
               onClick={() => setPicked({ week: data.week_start, index: i })}>
               <span className={styles.dayName}>{dayNames[i]}</span>
-              <span className={styles.dayCount}>{future ? "" : d.new_files}</span>
+              <span className={styles.dayCount} data-explain="dashboard.dayCount">{future ? "" : d.new_files}</span>
             </button>
           );
         })}
       </div>
       <div className={styles.dayPanel} role="tabpanel" aria-label={label} key={index}>
-        <p className={styles.dayLabel}>{loading ? "Loading this week" : label}</p>
+        <p className={styles.dayLabel} data-explain="dashboard.dayLabel">{loading ? "Loading this week" : label}</p>
         {files.length ? (
           <ol className={styles.lines}>
             {files.map((file, i) => (
               <li key={file.resource_id} style={{ ["--i" as string]: i }}>
-                <button type="button" className={styles.line} disabled={!onOpen} onClick={() => onOpen?.(file.resource_id)}>
+                <button type="button" className={styles.line} data-explain="dashboard.dayFile" disabled={!onOpen} onClick={() => onOpen?.(file.resource_id)}>
                   <span className={styles.lineTime}>{clock(file.published_at, data.timezone)}</span>
                   <span className={styles.lineCode}>{courseShort({ code: file.course_code })}</span>
                   <span className={styles.lineTitle}>
@@ -234,16 +234,16 @@ function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onO
             ))}
           </ol>
         ) : !loading ? (
-          <p className={styles.dayEmpty}>
+          <p className={styles.dayEmpty} data-explain="dashboard.dayEmpty">
             {day?.new_files ? "" : "Nothing new in courses you follow on this day."}
           </p>
         ) : null}
         {unlisted > 0 && !loading ? (
-          <Link className={styles.more} href="/browse?sort=newest">
+          <Link className={styles.more} data-explain="dashboard.dayMore" href="/browse?sort=newest">
             {files.length ? `${unlisted} more` : `${unlisted} new ${unlisted === 1 ? "file" : "files"}`} in Browse
           </Link>
         ) : null}
-        {!loading && !data.followed_courses ? <Link className={styles.more} href="/browse">Find courses to follow</Link> : null}
+        {!loading && !data.followed_courses ? <Link className={styles.more} data-explain="dashboard.followCourses" href="/browse">Find courses to follow</Link> : null}
       </div>
     </section>
   );
@@ -310,24 +310,24 @@ export function Dashboard() {
   return (
     <div className={styles.page} data-loading={loading} data-refreshing={refreshing}>
       <div className={styles.top}>
-        <section className={styles.banner} style={{ ["--i" as string]: 0 }} aria-labelledby="dash-title">
+        <section className={styles.banner} data-explain="dashboard.welcome" style={{ ["--i" as string]: 0 }} aria-labelledby="dash-title">
           <Image src={campusPhoto} alt="" fill priority placeholder="blur" sizes="(min-width: 1100px) 66vw, 100vw"
             className={styles.bannerPhoto} />
           <div className={styles.bannerShade} />
           <div className={styles.bannerText}>
-            <span className={styles.kicker}>{greeting()}</span>
+            <span className={styles.kicker} data-explain="dashboard.greeting">{greeting()}</span>
             <h1 id="dash-title" className={styles.bannerTitle}>
               {firstName ? <>Welcome back,<br />{firstName}</> : <>Welcome back</>}
             </h1>
-            <p className={styles.bannerLead}>
+            <p className={styles.bannerLead} data-explain="dashboard.followed">
               {data.followed_courses
                 ? `You follow ${data.followed_courses} ${data.followed_courses === 1 ? "course" : "courses"}. New files land here first.`
                 : "Follow your courses to see new files here first."}
             </p>
-            <Link className={styles.whiteButton} href="/browse">Browse your courses <Icon name="arrow" size={16} /></Link>
+            <Link className={styles.whiteButton} data-explain="dashboard.browseCourses" href="/browse">Browse your courses <Icon name="arrow" size={16} /></Link>
           </div>
           <span className={styles.glassTile} aria-hidden="true"><Icon name="book" size={30} /></span>
-          <div className={styles.glassCard}>
+          <div className={styles.glassCard} data-explain="dashboard.newThisWeek">
             <span className={styles.glassNumber}><CountUp value={newThisWeek} /></span>
             <span className={styles.glassText}>new {newThisWeek === 1 ? "file" : "files"} in courses you follow this week</span>
           </div>
@@ -337,35 +337,35 @@ export function Dashboard() {
           onWeek={setWeeksAgo} onOpen={setSelected} />
       </div>
 
-      {failed ? <p className={styles.notice} role="status">Weekly stats are not available right now. Showing an empty week.</p> : null}
+      {failed ? <p className={styles.notice} data-explain="dashboard.failed" role="status">Weekly stats are not available right now. Showing an empty week.</p> : null}
 
       <UploadStatus counts={loading || failed ? undefined : data.uploads} index={2} />
 
       <div className={styles.charts}>
-        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={4} range={range}>
+        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={4} range={range} explain="dashboard.downloads">
           <div className={styles.big}>
-            <span className={styles.bigNumber}><CountUp value={downloads} /></span>
-            <span className={styles.delta} data-up={downloads >= data.previous_week.downloads}>
+            <span className={styles.bigNumber} data-explain="dashboard.downloadsCount"><CountUp value={downloads} /></span>
+            <span className={styles.delta} data-explain="dashboard.downloadsChange" data-up={downloads >= data.previous_week.downloads}>
               {change(downloads, data.previous_week.downloads, shownWeeksAgo > 0)}
             </span>
           </div>
           <AreaChart values={data.days.map((day) => day.downloads + day.bookmarks)} />
         </Card>
-        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={5} range={range}>
+        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={5} range={range} explain="dashboard.activity">
           <ActivityChart days={data.days} todayIndex={todayIndex} />
         </Card>
-        <Card icon="clock" title="New files map" sub="When files appear in courses you follow" index={6} range={range} className={styles.mapCard}>
+        <Card icon="clock" title="New files map" sub="When files appear in courses you follow" index={6} range={range} className={styles.mapCard} explain="dashboard.map">
           <DotMap grid={data.new_files_by_hour} />
         </Card>
       </div>
 
-      <section className={styles.strip} style={{ ["--i" as string]: 7 }} aria-label="Streak">
-        <span className={styles.trophy}><Icon name="star" size={20} /></span>
+      <section className={styles.strip} data-explain="dashboard.streak" style={{ ["--i" as string]: 7 }} aria-label="Streak">
+        <span className={styles.trophy} data-explain="dashboard.streakTrophy"><Icon name="star" size={20} /></span>
         <span className={styles.stripText}>
-          <b>{data.streak_days > 0 ? `You're on a ${data.streak_days}-day streak!` : "Start a streak today"}</b>
-          <em>Downloads, saves, helpful votes and uploads all count.</em>
+          <b data-explain="dashboard.streakCount">{data.streak_days > 0 ? `You're on a ${data.streak_days}-day streak!` : "Start a streak today"}</b>
+          <em data-explain="dashboard.streakRules">Downloads, saves, helpful votes and uploads all count.</em>
         </span>
-        <ol className={styles.week} aria-label="Active days this week">
+        <ol className={styles.week} data-explain="dashboard.streakDays" aria-label="Active days this week">
           {dayNames.map((name, i) => (
             <li key={name} data-on={activeDays[i]}>
               <Icon name="star" size={16} />
@@ -373,7 +373,7 @@ export function Dashboard() {
             </li>
           ))}
         </ol>
-        <IfAllowed area="upload" action="edit"><Link className={styles.blackButton} href="/contribute">Upload material <Icon name="arrow" size={16} /></Link></IfAllowed>
+        <IfAllowed area="upload" action="edit"><Link className={styles.blackButton} data-explain="dashboard.uploadButton" href="/contribute">Upload material <Icon name="arrow" size={16} /></Link></IfAllowed>
       </section>
       {selected ? <ResourceDetailDrawer id={selected} onClose={() => setSelected(undefined)} /> : null}
     </div>

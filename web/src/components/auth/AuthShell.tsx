@@ -11,7 +11,7 @@ export function AuthShell({ title, lead, children }: { title: string; lead?: Rea
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <div className={styles.intro}>
+        <div className={styles.intro} data-explain="auth.intro">
           <h1 className={styles.title}>{title}</h1>
           {lead ? <p className={styles.lead}>{lead}</p> : null}
         </div>

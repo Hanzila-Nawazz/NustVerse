@@ -43,23 +43,23 @@ export function SchoolChangeForm({ schools, open, className }: {
 
   if (!schools.length) return null;
   return (
-    <details className={className ?? styles.card} open={open || undefined}>
-      <summary>Request a school change</summary>
+    <details className={className ?? styles.card} data-explain="schoolChange.form" open={open || undefined}>
+      <summary data-explain="schoolChange.summary">Request a school change</summary>
       <form className={styles.form} onSubmit={submit}>
         <fieldset className={formStyles.busyFields} disabled={pending}>
-          <Field id="requested-school" label="Requested school" required>
+          <Field id="requested-school" label="Requested school" required explain="schoolChange.school">
             <select id="requested-school" name="school" className={formStyles.select} required defaultValue="">
               <option value="">Choose a school</option>
               {schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
             </select>
           </Field>
-          <Field id="school-change-reason" label="Reason for change" required>
+          <Field id="school-change-reason" label="Reason for change" required explain="schoolChange.reason">
             <textarea id="school-change-reason" name="reason" className={formStyles.textarea} maxLength={2000} required />
           </Field>
         </fieldset>
-        {error ? <p role="alert" className={formStyles.error}>{error}</p> : null}
-        {saved ? <p role="status" className={formStyles.feedback}>School change request sent for review. <Link href="/profile?tab=requests">See your requests</Link></p> : null}
-        <button type="submit" className={`${formStyles.button} ${formStyles.primary}`} disabled={pending}>Send request</button>
+        {error ? <p role="alert" className={formStyles.error} data-explain="schoolChange.error">{error}</p> : null}
+        {saved ? <p role="status" className={formStyles.feedback} data-explain="schoolChange.saved">School change request sent for review. <Link href="/profile?tab=requests">See your requests</Link></p> : null}
+        <button type="submit" className={`${formStyles.button} ${formStyles.primary}`} data-explain="schoolChange.send" disabled={pending}>Send request</button>
       </form>
     </details>
   );

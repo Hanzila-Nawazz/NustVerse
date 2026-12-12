@@ -33,11 +33,11 @@ export function ResourcePreview({ resourceId, files }: { resourceId: string; fil
 
   if (!available.length) return null;
   return (
-    <section className={styles.section} aria-labelledby="drawer-preview">
+    <section className={styles.section} data-explain="drawer.preview" aria-labelledby="drawer-preview">
       <h3 id="drawer-preview">Preview</h3>
       <div className={styles.buttons}>
         {available.map((item) => (
-          <button key={item.id} type="button" aria-pressed={selected === item.id}
+          <button key={item.id} type="button" data-explain="drawer.previewButton" aria-pressed={selected === item.id}
             className={`${surface.secondary} ${surface.small}`}
             onClick={() => {
               setPreview(undefined);
@@ -49,13 +49,13 @@ export function ResourcePreview({ resourceId, files }: { resourceId: string; fil
         ))}
       </div>
       {file && !current ? <p role="status">Loading preview…</p> : null}
-      {current?.error ? <p className={surface.error} role="alert">{current.error}</p> : null}
+      {current?.error ? <p className={surface.error} data-explain="drawer.previewError" role="alert">{current.error}</p> : null}
       {file && current?.signed ? previewType(file.detected_format) === "pdf" ? (
-        <iframe className={styles.pdfPreview} title={`Preview of ${file.original_name}`}
+        <iframe className={styles.pdfPreview} data-explain="drawer.previewFrame" title={`Preview of ${file.original_name}`}
           src={current.signed.url} referrerPolicy="no-referrer" />
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element -- Short-lived private URLs must bypass the image optimizer. */
-        <img className={styles.imagePreview} src={current.signed.url} alt={`Preview of ${file.original_name}`}
+        <img className={styles.imagePreview} data-explain="drawer.previewFrame" src={current.signed.url} alt={`Preview of ${file.original_name}`}
           referrerPolicy="no-referrer" onError={() => setPreview({
             file: file.id, error: "Could not display this image. Try reopening the preview or downloading the file.",
           })} />

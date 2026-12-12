@@ -90,36 +90,36 @@ export function VerifyPanel() {
     <div className={styles.panel}>
       {proof === undefined ? <p role="status">Checking your verification link…</p> : null}
       {proof === null && !confirmation ? (
-        <div className={styles.altView}>
+        <div className={styles.altView} data-explain="auth.noLink">
           <p className={styles.altLead}>Open the link in your NUST inbox to confirm your email.</p>
-          <Link className={styles.textButton} href="/auth">Back to sign in</Link>
+          <Link className={styles.textButton} data-explain="auth.back" href="/auth">Back to sign in</Link>
         </div>
       ) : null}
       {confirmation ? (
-        <div className={styles.confirmation} role="status">
+        <div className={styles.confirmation} data-explain="auth.confirmation" role="status">
           <p className={styles.statusLine}><Icon name="mail" size={15} /> Email confirmation</p>
           <p>{confirmation}</p>
-          <Link className={styles.textButton} href="/profile">Open profile</Link>
+          <Link className={styles.textButton} data-explain="auth.openProfile" href="/profile">Open profile</Link>
         </div>
       ) : null}
       {proof && !confirmation ? (
         <form className={styles.form} onSubmit={submit} noValidate>
           {proof.type === "signup" || proof.type === "recovery" ? (
-            <Field id="new-password" label={proof.type === "signup" ? "Password" : "New password"} required hint={PASSWORD_HINT}>
+            <Field id="new-password" label={proof.type === "signup" ? "Password" : "New password"} required hint={PASSWORD_HINT} explain="auth.newPassword">
               <PasswordInput id="new-password" autoComplete="new-password" required aria-describedby="new-password-hint"
                 value={password} onChange={(event) => setPassword(event.target.value)} />
             </Field>
           ) : null}
           {proof.type === "signup" || proof.type === "recovery" ? (
-            <Field id="repeat-password" label="Confirm password" required error={mismatch}>
+            <Field id="repeat-password" label="Confirm password" required error={mismatch} explain="auth.repeatPassword">
               <PasswordInput id="repeat-password" autoComplete="new-password" required
                 aria-invalid={mismatch ? true : undefined} aria-describedby={mismatch ? "repeat-password-error" : undefined}
                 value={repeated} onChange={(event) => { setRepeated(event.target.value); setMismatch(""); }} />
             </Field>
           ) : null}
-          {error ? <p className={formStyles.error} role="alert">{error}</p> : null}
-          {spent ? <Link className={styles.textButton} href="/auth">Get a new link</Link> : null}
-          <button className={`${formStyles.button} ${formStyles.primary}`} type="submit" disabled={pending}>
+          {error ? <p className={formStyles.error} data-explain="auth.error" role="alert">{error}</p> : null}
+          {spent ? <Link className={styles.textButton} data-explain="auth.newLink" href="/auth">Get a new link</Link> : null}
+          <button className={`${formStyles.button} ${formStyles.primary}`} data-explain="auth.verifySubmit" type="submit" disabled={pending}>
             {proof.type === "signup" ? "Create account" : proof.type === "recovery" ? "Reset password" : "Verify email"}
           </button>
         </form>

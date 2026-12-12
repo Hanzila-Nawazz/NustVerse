@@ -15,12 +15,12 @@ import styles from "./Account.module.css";
 
 type Status = { tone: "saving" | "saved" | "error"; text: string };
 
-const sections: { id: string; label: string; icon: IconName }[] = [
-  { id: "notifications", label: "Notifications", icon: "bell" },
-  { id: "privacy", label: "Privacy", icon: "lock" },
-  { id: "account", label: "Account", icon: "user" },
-  { id: "school", label: "School", icon: "home" },
-  { id: "uploads", label: "Uploads", icon: "upload" },
+const sections: { id: string; label: string; icon: IconName; explain: string }[] = [
+  { id: "notifications", label: "Notifications", icon: "bell", explain: "settings.navNotifications" },
+  { id: "privacy", label: "Privacy", icon: "lock", explain: "settings.navPrivacy" },
+  { id: "account", label: "Account", icon: "user", explain: "settings.navAccount" },
+  { id: "school", label: "School", icon: "home", explain: "settings.navSchool" },
+  { id: "uploads", label: "Uploads", icon: "upload", explain: "settings.navUploads" },
 ];
 
 type Loaded = { profile: Profile; schools: School[]; campuses: Campus[] };
@@ -55,12 +55,12 @@ export function SettingsPage() {
   return (
     <div className={cardStyles.page}>
       <div className={styles.settingsLayout}>
-        <nav className={styles.sectionNav} aria-label="Settings sections">
+        <nav className={styles.sectionNav} data-explain="settings.nav" aria-label="Settings sections">
           <p className={styles.sectionNavTitle}>Settings</p>
           <ul>
             {sections.map((section) => (
               <li key={section.id}>
-                <a href={`#${section.id}`} aria-current={active === section.id ? "true" : undefined}
+                <a href={`#${section.id}`} data-explain={section.explain} aria-current={active === section.id ? "true" : undefined}
                   onClick={() => setActive(section.id)}>
                   <Icon name={section.icon} size={16} /> {section.label}
                 </a>
@@ -69,7 +69,7 @@ export function SettingsPage() {
           </ul>
         </nav>
         <div className={styles.settingsCards}>
-          {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+          {failure ? <p className={formStyles.error} data-explain="settings.error" role="alert">{failure}</p> : null}
           <div id="notifications" className={styles.anchor}><EmailNotificationsCard preferences={preferences} onChange={setPreferences} /></div>
           <div id="privacy" className={styles.anchor}><PrivacyCard loaded={loaded} onSaved={(profile) =>
             setLoaded((current) => current && { ...current, profile })} /></div>
@@ -84,7 +84,7 @@ export function SettingsPage() {
 
 function StatusLine({ status, fallback }: { status?: Status; fallback?: string }) {
   return (
-    <p className={status?.tone === "error" ? styles.statusError : styles.status}
+    <p className={status?.tone === "error" ? styles.statusError : styles.status} data-explain="settings.status"
       role={status?.tone === "error" ? "alert" : "status"}>
       {status?.tone === "saved" ? <Icon name="check" size={14} /> : null}
       {status?.text ?? fallback}
@@ -93,13 +93,15 @@ function StatusLine({ status, fallback }: { status?: Status; fallback?: string }
 }
 
 /** One labelled toggle switch row. */
-function SwitchRow({ label, hint, checked, disabled, onChange }: {
+function SwitchRow({ label, hint, checked, disabled, onChange, explain }: {
   label: string; hint: string; checked: boolean; disabled: boolean; onChange: (value: boolean) => void;
+  /** Key of the focus mode text in lib/explain. */
+  explain: string;
 }) {
   const id = useId();
   const hintId = useId();
   return (
-    <div className={styles.settingRow}>
+    <div className={styles.settingRow} data-explain={explain}>
       <div className={styles.settingText}>
         <label htmlFor={id} className={styles.settingLabel}>{label}</label>
         <p id={hintId} className={styles.settingHint}>{hint}</p>
@@ -150,25 +152,25 @@ function EmailNotificationsCard({ preferences, onChange: setPreferences }: {
   }
 
   return (
-    <Card icon="bell" title="Notifications" sub="What we email you, and where" titleId="notifications-settings-title">
-      <SwitchRow label="Email me about my uploads"
+    <Card icon="bell" title="Notifications" sub="What we email you, and where" titleId="notifications-settings-title" explain="settings.notifications">
+      <SwitchRow label="Email me about my uploads" explain="settings.emailSwitch"
         hint="When a reviewer asks for changes or does not accept something you shared. Everything else stays in your notifications inbox."
         checked={enabled ?? false} disabled={enabled === undefined || status?.tone === "saving"} onChange={(value) => void change({ email_enabled: value })} />
       {preferences && preferences.addresses.length > 1 ? (
-        <fieldset className={styles.addresses} disabled={!enabled || status?.tone === "saving"}>
+        <fieldset className={styles.addresses} data-explain="settings.emailTo" disabled={!enabled || status?.tone === "saving"}>
           <legend>Send email to</legend>
           {preferences.addresses.map(({ email, verified }) => (
             <label key={email}>
               <input type="radio" name={group} checked={preferences.email_to === email} disabled={!verified}
                 onChange={() => void change({ email_to: email })} />
               <span>{email}</span>
-              {verified ? null : <span className={styles.settingHint}>Verify it under Account first</span>}
+              {verified ? null : <span className={styles.settingHint} data-explain="settings.unverified">Verify it under Account first</span>}
             </label>
           ))}
         </fieldset>
       ) : null}
       <StatusLine status={status} fallback={enabled === undefined ? "Loading your preference…" : ""} />
-      <Link className={styles.cardLink} href="/notifications">Open notifications <Icon name="arrow" size={15} /></Link>
+      <Link className={styles.cardLink} data-explain="settings.openNotifications" href="/notifications">Open notifications <Icon name="arrow" size={15} /></Link>
     </Card>
   );
 }
@@ -200,15 +202,15 @@ function PrivacyCard({ loaded, onSaved }: { loaded?: Loaded; onSaved: (profile: 
   }
 
   return (
-    <Card icon="lock" title="Privacy" sub="What other students see on your public profile" titleId="privacy-settings-title" index={1}>
-      <SwitchRow label="Show my section" hint={profile?.section ? `Section ${profile.section}` : "No section set yet. Add it on your profile."}
+    <Card icon="lock" title="Privacy" sub="What other students see on your public profile" titleId="privacy-settings-title" index={1} explain="settings.privacy">
+      <SwitchRow label="Show my section" explain="settings.showSection" hint={profile?.section ? `Section ${profile.section}` : "No section set yet. Add it on your profile."}
         checked={profile?.show_section ?? false} disabled={!ready || saving} onChange={(value) => void change("show_section", value)} />
-      <SwitchRow label="Show my residence"
+      <SwitchRow label="Show my residence" explain="settings.showResidence"
         hint={profile?.residence ? (profile.residence === "hostellite" ? "Hostellite" : "Day scholar") : "No residence set yet. Add it on your profile."}
         checked={profile?.show_residence ?? false} disabled={!ready || saving} onChange={(value) => void change("show_residence", value)} />
       <StatusLine status={status}
         fallback={!profile ? "Loading…" : !ready ? "Complete your profile to change these." : ""} />
-      <Link className={styles.cardLink} href={sessionUser() ? `/users/${sessionUser()}` : "/profile"}>
+      <Link className={styles.cardLink} data-explain="settings.publicProfile" href={sessionUser() ? `/users/${sessionUser()}` : "/profile"}>
         View your public profile <Icon name="arrow" size={15} />
       </Link>
     </Card>
@@ -262,15 +264,15 @@ function AccountCard({ email: own, preferences }: { email?: string; preferences?
   }
 
   return (
-    <Card icon="user" title="Account" sub="Your sign-in details" titleId="account-settings-title" index={2}>
-      <dl className={styles.facts}>
+    <Card icon="user" title="Account" sub="Your sign-in details" titleId="account-settings-title" index={2} explain="settings.account">
+      <dl className={styles.facts} data-explain="settings.emails">
         <div>
           <dt>{addresses.length > 1 ? "NUST emails that open this account" : "NUST email"}</dt>
           {addresses.length ? addresses.map((address) => (
             <dd key={address.email}>
               <span className={styles.ellipsis} title={address.email}>{address.email}</span>
-              {address.verified ? <span className={styles.verified}><Icon name="check" size={14} /> Verified</span> : (
-                <button type="button" className={styles.verifyLink} disabled={!!busy}
+              {address.verified ? <span className={styles.verified} data-explain="settings.verified"><Icon name="check" size={14} /> Verified</span> : (
+                <button type="button" className={styles.verifyLink} data-explain="settings.verifyAddress" disabled={!!busy}
                   aria-label={`Verify ${address.email}`} onClick={() => void verify(address.email)}>Verify</button>
               )}
             </dd>
@@ -278,11 +280,11 @@ function AccountCard({ email: own, preferences }: { email?: string; preferences?
         </div>
       </dl>
       <div className={styles.buttonRow}>
-        <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
+        <button type="button" className={`${formStyles.button} ${formStyles.secondary}`} data-explain="settings.changePassword"
           disabled={!email || !!busy} onClick={() => void resetPassword()}>
           <Icon name="lock" size={16} /> Change password
         </button>
-        <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${styles.danger}`}
+        <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${styles.danger}`} data-explain="settings.signOut"
           disabled={!!busy} onClick={() => void signOut()}>
           {busy === "out" ? "Signing out…" : "Sign out"}
         </button>
@@ -301,8 +303,8 @@ function SchoolCard({ loaded }: { loaded?: Loaded }) {
   const others = loaded?.schools.filter((item) => !allowed.has(item.id)) ?? [];
 
   return (
-    <Card icon="home" title="School" sub="Your school decides which courses you see first" titleId="school-settings-title" index={3}>
-      <dl className={styles.facts}>
+    <Card icon="home" title="School" sub="Your school decides which courses you see first" titleId="school-settings-title" index={3} explain="settings.school">
+      <dl className={styles.facts} data-explain="settings.currentSchool">
         <div>
           <dt>Current school</dt>
           <dd>{!loaded ? "Loading…" : [school?.name, campus?.name].filter(Boolean).join(" · ") || "Not set yet"}</dd>
@@ -311,7 +313,7 @@ function SchoolCard({ loaded }: { loaded?: Loaded }) {
       {loaded && profile?.locked_school_id && others.length ? (
         <SchoolChangeForm open={false} schools={others} className={styles.changeSchool} />
       ) : loaded ? (
-        <p className={styles.settingHint}>
+        <p className={styles.settingHint} data-explain="settings.schoolNote">
           Your school is not locked to your email domain. Change it on your <Link href="/profile">profile</Link>.
         </p>
       ) : null}
@@ -332,19 +334,19 @@ function UploadsCard() {
 
   const share = quota && quota.daily_limit ? Math.min(1, quota.used_today / quota.daily_limit) : 0;
   return (
-    <Card icon="upload" title="Uploads" sub="Today's upload allowance" titleId="uploads-settings-title" index={4}>
-      {failure ? <p className={styles.statusError} role="alert">{failure}</p> : null}
+    <Card icon="upload" title="Uploads" sub="Today's upload allowance" titleId="uploads-settings-title" index={4} explain="settings.uploads">
+      {failure ? <p className={styles.statusError} data-explain="settings.error" role="alert">{failure}</p> : null}
       <div className={styles.quota}>
-        <p className={styles.quotaNumbers}>
+        <p className={styles.quotaNumbers} data-explain="settings.quotaCount">
           <b>{quota ? quota.used_today : "–"}</b> of {quota ? quota.daily_limit : "–"} used today
         </p>
-        <p className={styles.settingHint}>{quota ? `${quota.remaining_today} left. The count starts again each day.` : "Loading…"}</p>
-        <div className={styles.bar} role="progressbar" aria-label="Uploads used today"
+        <p className={styles.settingHint} data-explain="settings.quotaLeft">{quota ? `${quota.remaining_today} left. The count starts again each day.` : "Loading…"}</p>
+        <div className={styles.bar} data-explain="settings.quotaBar" role="progressbar" aria-label="Uploads used today"
           aria-valuemin={0} aria-valuemax={quota?.daily_limit ?? 0} aria-valuenow={quota?.used_today ?? 0}>
           <span style={{ transform: `scaleX(${share})` }} />
         </div>
       </div>
-      <IfAllowed area="upload" action="edit"><Link className={styles.cardLink} href="/contribute">Share material <Icon name="arrow" size={15} /></Link></IfAllowed>
+      <IfAllowed area="upload" action="edit"><Link className={styles.cardLink} data-explain="settings.shareLink" href="/contribute">Share material <Icon name="arrow" size={15} /></Link></IfAllowed>
     </Card>
   );
 }

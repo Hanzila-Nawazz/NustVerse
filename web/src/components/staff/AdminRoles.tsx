@@ -32,31 +32,31 @@ export function AdminRoles() {
     list.reload();
   }
 
-  return <StaffCard icon="role" title="Roles" sub="Built-in roles and custom roles with chosen permissions"
-    actions={manage ? <button type="button" className={primary} onClick={() => setEditing("new")}>
+  return <StaffCard icon="role" title="Roles" explain="admin.roles" sub="Built-in roles and custom roles with chosen permissions"
+    actions={manage ? <button type="button" className={primary} data-explain="admin.role-add" onClick={() => setEditing("new")}>
       <AdminIcon name="plus" size={16} />Add role
     </button> : undefined}>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
     {list.data && <StaffList name="Roles" items={list.data.items} rowKey={(row) => row.code} empty="No roles found." onOpen={setEditing}
       columns={[
-        { label: "Role", width: "14rem", cell: (row) => <div className={roles.name}>
+        { label: "Role", explain: "admin.role-col-role", width: "14rem", cell: (row) => <div className={roles.name}>
           <button type="button" className={roles.nameButton} onClick={() => setEditing(row)}
             aria-label={`${row.is_system ? "View" : "Open"} ${row.name}`}>{row.name}</button>
-          {row.is_system && <span className={roles.builtIn}><AdminIcon name="lock" size={14} />Built-in</span>}
+          {row.is_system && <span className={roles.builtIn} data-explain="admin.role-builtin"><AdminIcon name="lock" size={14} />Built-in</span>}
           {row.description && <span className={surface.muted}>{row.description}</span>}
         </div> },
-        { label: "Permissions", nowrap: true, cell: (row) => <span className={surface.mono}>
+        { label: "Permissions", explain: "admin.role-col-permissions", nowrap: true, cell: (row) => <span className={surface.mono}>
           {countPermissions(row.permissions)} of {totalCells}</span> },
-        { label: "Users", nowrap: true, cell: (row) => <button type="button" className={surface.link}
+        { label: "Users", explain: "admin.role-col-users", nowrap: true, cell: (row) => <button type="button" className={surface.link}
           aria-label={`Show users with ${row.name}`} onClick={() => setMembers(row)}>
           {row.user_count.toLocaleString("en-PK")} {row.user_count === 1 ? "user" : "users"}
         </button> },
         // Built-in roles cannot change; the lock and "Built-in" line already say so, so they get no actions.
-        ...(manage ? [{ label: "Actions", nowrap: true, cell: (row: RoleSummary) => row.is_system ? null : <div className={css.actions}>
-          <button type="button" className={surface.iconButton} aria-label={`Edit ${row.name}`} title="Edit"
+        ...(manage ? [{ label: "Actions", explain: "admin.role-col-actions", nowrap: true, cell: (row: RoleSummary) => row.is_system ? null : <div className={css.actions}>
+          <button type="button" className={surface.iconButton} data-explain="admin.role-edit" aria-label={`Edit ${row.name}`} title="Edit"
             onClick={() => setEditing(row)}><AdminIcon name="edit" size={16} /></button>
-          <button type="button" className={surface.iconButton} aria-label={`Delete ${row.name}`} title="Delete"
+          <button type="button" className={surface.iconButton} data-explain="admin.role-delete" aria-label={`Delete ${row.name}`} title="Delete"
             onClick={() => setDeleting(row)}><AdminIcon name="trash" size={16} /></button>
         </div> }] : []),
       ]} />}
@@ -66,7 +66,7 @@ export function AdminRoles() {
       {deleting.user_count > 0 && <p className={surface.muted}>
         {deleting.user_count === 1 ? "1 user still holds" : `${deleting.user_count} users still hold`} this role.
         Remove it from every user before deleting it.</p>}
-      <MutationForm action="Delete role" confirm submit={(_, reason) => staffApi.deleteRole(deleting.code, reason)}
+      <MutationForm explain="admin.role-delete-save" action="Delete role" confirm submit={(_, reason) => staffApi.deleteRole(deleting.code, reason)}
         onSuccess={() => { const name = deleting.name; setDeleting(undefined); done(`Deleted ${name}.`); }} />
     </Drawer>}
     {members && <RoleUsers role={members} onClose={() => setMembers(undefined)} onChange={() => list.reload()} />}
@@ -112,22 +112,22 @@ function RoleEditor({ role, readOnly, onClose, onSaved, onStale }: {
       }
     }}>
       <fieldset className={css.fields} disabled={locked || pending}>
-        <Input label="Name" name="name" defaultValue={role?.name} maxLength={60} required />
-        <Textarea label="Description" name="description" defaultValue={role?.description} maxLength={300} />
-        <fieldset className={roles.grid}>
+        <Input label="Name" explain="admin.role-name" name="name" defaultValue={role?.name} maxLength={60} required />
+        <Textarea label="Description" explain="admin.role-description" name="description" defaultValue={role?.description} maxLength={300} />
+        <fieldset className={roles.grid} data-explain="admin.role-grid">
           <legend>Permissions</legend>
           {!locked && <div className={css.buttons}>
-            <button type="button" className={small} onClick={() => setGrid(setAllPermissions(true))}>Enable all</button>
-            <button type="button" className={small} onClick={() => setGrid(setAllPermissions(false))}>Clear all</button>
+            <button type="button" className={small} data-explain="admin.role-enable-all" onClick={() => setGrid(setAllPermissions(true))}>Enable all</button>
+            <button type="button" className={small} data-explain="admin.role-clear-all" onClick={() => setGrid(setAllPermissions(false))}>Clear all</button>
           </div>}
           <table className={roles.table}>
             <caption className={surface.srOnly}>Permissions by area</caption>
-            <thead><tr><th scope="col">Area</th>{permissionActions.map((action) => <th key={action.key} scope="col">{action.label}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Area</th>{permissionActions.map((action) => <th key={action.key} scope="col" data-explain={`admin.role-action.${action.key.replace("can_", "")}`}>{action.label}</th>)}</tr></thead>
             <tbody>{grid.map((row, index) => {
               const area = roleModules[index].label;
               return <tr key={row.module}>
-                <th scope="row">{area}</th>
-                {permissionActions.map((action) => <td key={action.key}>
+                <th scope="row" data-explain={`admin.role-area.${row.module}`}>{area}</th>
+                {permissionActions.map((action) => <td key={action.key} data-explain={`admin.perm.${row.module}.${action.key.replace("can_", "")}`}>
                   <input type="checkbox" className={roles.toggle} checked={row[action.key]}
                     aria-label={`${area}: ${action.label}`} onChange={(event) => toggle(index, action.key, event.target.checked)} />
                 </td>)}
@@ -139,9 +139,9 @@ function RoleEditor({ role, readOnly, onClose, onSaved, onStale }: {
       </fieldset>
       {failure && <p className={surface.error} role="alert">{failure}</p>}
       <div className={css.buttons}>
-        {locked ? <button type="button" className={secondary} onClick={onClose}>Close</button> : <>
-          <button type="button" className={secondary} disabled={pending} onClick={onClose}>Discard</button>
-          <button className={primary} disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+        {locked ? <button type="button" className={secondary} data-explain="admin.role-close" onClick={onClose}>Close</button> : <>
+          <button type="button" className={secondary} data-explain="admin.role-discard" disabled={pending} onClick={onClose}>Discard</button>
+          <button className={primary} data-explain="admin.role-save" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         </>}
       </div>
     </form>
@@ -160,22 +160,22 @@ function RoleUsers({ role, onClose, onChange }: { role: RoleSummary; onClose: ()
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
     {list.data && <>
-      {list.data.items.length ? <ul className={roles.members} aria-label={`Users with ${role.name}`}>
+      {list.data.items.length ? <ul className={roles.members} data-explain="admin.role-members" aria-label={`Users with ${role.name}`}>
         {list.data.items.map((row) => <li key={row.id}>
           <div className={roles.member}>
             <strong>{row.display_name || "Profile incomplete"}</strong>
             <span className={surface.muted}>{row.email}</span>
           </div>
           <Status value={row.is_suspended ? "suspended" : "active"} />
-          <button type="button" className={small} disabled={!removable}
+          <button type="button" className={small} data-explain="admin.role-member-remove" disabled={!removable}
             aria-label={`Remove ${role.name} from ${row.display_name || row.email}`} onClick={() => setRemoving(row)}>Remove</button>
         </li>)}
       </ul> : <Empty><p>No users hold this role.</p></Empty>}
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {removing && <section className={css.panel} aria-label="Remove role">
+    {removing && <section className={css.panel} data-explain="admin.role-revoke" aria-label="Remove role">
       <h3>Remove {role.name} from {removing.display_name || removing.email}</h3>
-      <MutationForm key={removing.id} action="Remove role" confirm
+      <MutationForm key={removing.id} explain="admin.role-revoke-save" action="Remove role" confirm
         submit={(_, reason) => staffApi.revokeRole(removing.id, role.code, reason)}
         onSuccess={() => {
           setNotice(`Removed ${role.name} from ${removing.display_name || removing.email}.`);

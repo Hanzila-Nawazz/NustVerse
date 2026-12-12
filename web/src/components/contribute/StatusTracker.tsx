@@ -9,11 +9,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./StatusTracker.module.css";
 
 const stages = [
-  { title: "Quarantined", detail: "Held in an isolated bucket and never served directly." },
-  { title: "Malware and hash scan", detail: "ClamAV checks the file and its SHA-256 is compared with existing uploads." },
-  { title: "Content check", detail: "AI models and a word list look for abusive language and nudity. A flagged file waits for a moderator's decision." },
-  { title: "Moderator review", detail: "A moderator checks the course, term, instructor and sharing rights." },
-  { title: "Published", detail: "The file appears in the archive with a signed download link." },
+  { title: "Quarantined", detail: "Held in an isolated bucket and never served directly.", explain: "tracker.quarantine" },
+  { title: "Malware and hash scan", detail: "ClamAV checks the file and its SHA-256 is compared with existing uploads.", explain: "tracker.scan" },
+  { title: "Content check", detail: "AI models and a word list look for abusive language and nudity. A flagged file waits for a moderator's decision.", explain: "tracker.content" },
+  { title: "Moderator review", detail: "A moderator checks the course, term, instructor and sharing rights.", explain: "tracker.moderator" },
+  { title: "Published", detail: "The file appears in the archive with a signed download link.", explain: "tracker.published" },
 ] as const;
 
 // The last review reason describes these states. After a resubmission it is out of date.
@@ -80,18 +80,18 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
     <>
       {resourceKey && !status && !failure ? <Skeleton label="Loading submission status…" variant="lines" count={3} /> : null}
       {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
-      {status ? <p className={styles.current} role="status">
-        <StatusDot tone={held ? "danger" : resourceTone(status.status)}>{held ? heldLabel : statusLabels[status.status]}</StatusDot>
+      {status ? <p className={styles.current} data-explain="tracker.current" role="status">
+        <StatusDot explain="tracker.status" tone={held ? "danger" : resourceTone(status.status)}>{held ? heldLabel : statusLabels[status.status]}</StatusDot>
         {status.last_review_reason && reviewed.includes(status.status)
-          ? <span className={surface.muted}>Reviewer: {status.last_review_reason}</span> : null}
+          ? <span className={surface.muted} data-explain="tracker.reason">Reviewer: {status.last_review_reason}</span> : null}
       </p> : null}
-      {held ? <div className={styles.held}>
+      {held ? <div className={styles.held} data-explain="tracker.held">
         <p><strong>The automatic check found:</strong></p>
         <ul>{flags.map((flag) => <li key={flag}>{found[flag]}</li>)}</ul>
         <p>Other students cannot see this upload. A moderator will open it and either approve or reject it, and you will get the decision in your notifications.</p>
         <p>The check can be wrong. If your upload is fine, you do not need to do anything.</p>
       </div> : null}
-      <ol className={`${surface.rows} ${styles.list}`}>
+      <ol className={`${surface.rows} ${styles.list}`} data-explain="tracker.steps">
         {stages.map((stage, index) => {
           const state = activeStage === undefined ? "pending"
             : index < activeStage ? "done" : index === activeStage ? "active" : "pending";
@@ -99,12 +99,12 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
           const label = flagged ? "Flagged" : state === "done" ? "Done" : state === "active" ? status?.status === "rejected" ? statusLabels.rejected : failed ? "Needs attention" : "In progress" : "Waiting";
           const tone: Tone = flagged ? "danger" : state === "done" ? "success" : state === "active" ? status?.status === "rejected" ? "danger" : failed ? "warning" : "blue" : "neutral";
           return (
-            <li className={styles.stage} data-state={state} key={stage.title}>
+            <li className={styles.stage} data-explain={stage.explain} data-state={state} key={stage.title}>
               <div className={styles.stageBody}>
                 <StageTitle className={styles.stageTitle}>{stage.title}</StageTitle>
                 <p>{stage.detail}</p>
               </div>
-              {resourceKey ? <StatusDot tone={tone}>{label}</StatusDot> : null}
+              {resourceKey ? <StatusDot explain="tracker.stageState" tone={tone}>{label}</StatusDot> : null}
             </li>
           );
         })}
@@ -115,7 +115,7 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
   // Inside profile rows the tracker sits in an existing card: no card of its own.
   if (headingLevel === 4) {
     return (
-      <section className={styles.inline} aria-label="Review progress">
+      <section className={styles.inline} data-explain="tracker.inline" aria-label="Review progress">
         <h4 className={styles.inlineTitle}>Review progress</h4>
         {body}
       </section>
@@ -123,7 +123,7 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
   }
   return (
     <Card icon="layers" title="What happens after you submit" sub="Every file passes these checks before it is listed"
-      index={3} id="tracker">
+      index={3} id="tracker" explain="tracker.card">
       {body}
     </Card>
   );

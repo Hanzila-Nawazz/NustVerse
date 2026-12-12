@@ -74,7 +74,7 @@ export function SearchCombobox({ id, initial = "", className, placeholder }: {
             }
           }
         }} />
-      <ul id={listId} role="listbox" aria-label="Search suggestions" className={styles.popup} hidden={!expanded}>
+      <ul id={listId} role="listbox" aria-label="Search suggestions" className={styles.popup} data-explain="browse.suggestions" hidden={!expanded}>
         {items.map((item, index) => (
           <li key={`${item.kind}-${item.id}`} id={`${listId}-${index}`} role="option"
             aria-selected={active === index} onMouseDown={(event) => event.preventDefault()}
@@ -84,7 +84,7 @@ export function SearchCombobox({ id, initial = "", className, placeholder }: {
         ))}
       </ul>
       {open && canSuggest && !expanded ? (
-        <p className={styles.popup} role="status">{response?.error ?? (response ? "No suggestions." : "Loading suggestions…")}</p>
+        <p className={styles.popup} data-explain="browse.suggestions" role="status">{response?.error ?? (response ? "No suggestions." : "Loading suggestions…")}</p>
       ) : null}
     </div>
   );

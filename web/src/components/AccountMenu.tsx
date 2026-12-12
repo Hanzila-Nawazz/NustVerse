@@ -73,7 +73,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
 
   return (
     <div className={styles.root} ref={root}>
-      <button ref={trigger} type="button" className={styles.trigger} data-account-trigger
+      <button ref={trigger} type="button" className={styles.trigger} data-explain="header.account" data-account-trigger
         aria-haspopup="menu" aria-expanded={open} aria-controls={menuId}
         aria-label={name ? `Account menu for ${name}` : "Account menu"}
         onClick={() => setOpen((value) => !value)}
@@ -90,7 +90,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
       </button>
       <div ref={menu} id={menuId} className={styles.menu} role="menu" aria-label="Account" data-open={open}
         hidden={!open} onKeyDown={onMenuKey}>
-        <div className={styles.identity}>
+        <div className={styles.identity} data-explain="header.identity">
           <Avatar name={name} email={email} src={account?.avatar_url} size="lg" />
           <div className={styles.identityText}>
             <p className={styles.name}>{name || (account ? "Your account" : "Loading account")}</p>
@@ -99,7 +99,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
         </div>
         <div className={styles.group} role="none">
           {links.map((link) => (
-            <Link key={link.href} className={styles.item} href={link.href} role="menuitem" tabIndex={-1}
+            <Link key={link.href} className={styles.item} data-explain={`nav.${link.href}`} href={link.href} role="menuitem" tabIndex={-1}
               onClick={() => close(false)}>
               {link.label}
             </Link>
@@ -109,7 +109,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
           <div className={styles.group} role="group" aria-label="Staff">
             <p className={styles.groupLabel} aria-hidden="true">Staff</p>
             {staffLinks.map((link) => (
-              <Link key={link.href} className={styles.item} href={link.href} role="menuitem" tabIndex={-1}
+              <Link key={link.href} className={styles.item} data-explain={`nav.${link.href}`} href={link.href} role="menuitem" tabIndex={-1}
                 onClick={() => close(false)}>
                 {link.label}
               </Link>
@@ -117,7 +117,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
           </div>
         ) : null}
         <div className={styles.group} role="none">
-          <button type="button" className={`${styles.item} ${styles.signOut}`} role="menuitem" tabIndex={-1}
+          <button type="button" className={`${styles.item} ${styles.signOut}`} data-explain="header.signOut" role="menuitem" tabIndex={-1}
             disabled={pending} onClick={() => { close(true); onSignOut(); }}>
             Sign out
           </button>

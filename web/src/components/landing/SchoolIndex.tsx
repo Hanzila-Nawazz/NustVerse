@@ -8,23 +8,23 @@ import styles from "./SchoolIndex.module.css";
 function Campus({ campus, wide }: { campus: LandingCampus; wide?: boolean }) {
   const headingId = `campus-${campus.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <section className={wide ? `${styles.campus} ${styles.wide}` : styles.campus} data-index-group
+    <section className={wide ? `${styles.campus} ${styles.wide}` : styles.campus} data-explain="landing.campus" data-index-group
       aria-labelledby={headingId}>
       <header className={styles.campusHead}>
         <h3 id={headingId} className={styles.campusName}>{campus.name}</h3>
-        <span className={styles.campusMeta}>
+        <span className={styles.campusMeta} data-explain="landing.campusMeta">
           {campus.city} · {campus.schools.length} {campus.schools.length === 1 ? "school" : "schools"}
         </span>
       </header>
       <ul className={styles.schools}>
         {campus.schools.map((school, index) => (
           <li key={school.id} style={{ ["--i" as string]: Math.min(index, 12) }}>
-            <Link className={styles.school} href={`/browse?school=${encodeURIComponent(school.abbr)}`}>
+            <Link className={styles.school} data-explain="landing.school" href={`/browse?school=${encodeURIComponent(school.abbr)}`}>
               <span className={styles.abbr}>{school.abbr}</span>
               <span className={styles.name}>{school.name}</span>
-              <span className={styles.count}>{school.courses.toLocaleString("en-US")}</span>
+              <span className={styles.count} data-explain="landing.schoolCount">{school.courses.toLocaleString("en-US")}</span>
               {school.codes.length ? (
-                <span className={styles.codes} aria-hidden="true">{school.codes.join("  ·  ")}</span>
+                <span className={styles.codes} data-explain="landing.schoolCodes" aria-hidden="true">{school.codes.join("  ·  ")}</span>
               ) : null}
             </Link>
           </li>
@@ -58,7 +58,7 @@ export function SchoolIndex() {
   const [main, ...others] = landingCampuses;
 
   return (
-    <section ref={root} id="schools" className={styles.index} aria-labelledby="schools-title">
+    <section ref={root} id="schools" className={styles.index} data-explain="landing.schools" aria-labelledby="schools-title">
       <div className={styles.inner}>
         <div className={styles.head} data-index-group>
           <h2 id="schools-title" className={styles.title}>Every school, every campus.</h2>

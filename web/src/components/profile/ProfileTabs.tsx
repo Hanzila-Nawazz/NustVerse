@@ -17,10 +17,10 @@ import { Card } from "@/components/ui/Card";
 import styles from "./ProfileTabs.module.css";
 
 const tabs = [
-  { id: "bookmarks", label: "Saved bookmarks" },
-  { id: "uploads", label: "My uploads" },
-  { id: "requests", label: "Requests" },
-  { id: "follows", label: "Course follows" },
+  { id: "bookmarks", label: "Saved bookmarks", explain: "profile.tabBookmarks" },
+  { id: "uploads", label: "My uploads", explain: "profile.tabUploads" },
+  { id: "requests", label: "Requests", explain: "profile.tabRequests" },
+  { id: "follows", label: "Course follows", explain: "profile.tabFollows" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["id"];
@@ -163,15 +163,15 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
   return (
     <div id="library" ref={section} className={styles.section}>
     <Card icon="bookmark" title="Saved and submitted" titleId="library-title" index={3}
-      sub="Bookmarks, uploads, requests and followed courses on your account">
-      <div className={styles.tabs} role="tablist" aria-label="Profile library">
+      sub="Bookmarks, uploads, requests and followed courses on your account" explain="profile.library">
+      <div className={styles.tabs} data-explain="profile.tabs" role="tablist" aria-label="Profile library">
         {tabs.map((item, index) => (
           <button key={item.id} id={`profile-tab-${item.id}`} role="tab" type="button"
             aria-selected={tab === item.id} aria-controls={`profile-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1}
-            className={styles.tab} disabled={pending} onClick={() => show(item.id, 1)}
+            className={styles.tab} data-explain={item.explain} disabled={pending} onClick={() => show(item.id, 1)}
             onKeyDown={(event) => handleTabKey(event, index)}>
             {item.label}
-            {counts[item.id] !== undefined ? <span className={styles.tabCount}>{counts[item.id]}</span> : null}
+            {counts[item.id] !== undefined ? <span className={styles.tabCount} data-explain="profile.tabCount">{counts[item.id]}</span> : null}
           </button>
         ))}
       </div>
@@ -179,58 +179,58 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
         <div key={id} id={`profile-panel-${id}`} role="tabpanel" aria-labelledby={`profile-tab-${id}`}
           hidden={tab !== id} tabIndex={0} className={styles.panel}>
           {tab === id && loading ? <Skeleton label="Loading…" variant="list" count={3} /> : null}
-          {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+          {tab === id && failure ? <p className={formStyles.error} data-explain="profile.error" role="alert">{failure}</p> : null}
           {results?.tab === id && !loading ? (
             <>
               {results.items.length || (results.tab === "requests" && results.support.length) ? (
                 <ul className={styles.list}>
                   {results.tab === "bookmarks" ? results.items.map((item) => (
-                    <li className={`${styles.item} ${styles.openRow}`} key={item.resource_id}
+                    <li className={`${styles.item} ${styles.openRow}`} data-explain="profile.bookmarkRow" key={item.resource_id}
                       onClick={(event) => openFromRow(event, () => setSelected(item.resource_id))}>
                       <p className={styles.meta}>
                         <span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                         <span aria-hidden="true">·</span><span>{item.resource_type_name}</span>
                       </p>
                       <h3 className={styles.itemTitle}>
-                        <button type="button" className={styles.titleButton} onClick={() => setSelected(item.resource_id)}
+                        <button type="button" className={styles.titleButton} data-explain="profile.bookmarkTitle" onClick={() => setSelected(item.resource_id)}
                           aria-haspopup="dialog">{item.title}</button>
                       </h3>
                       <p className={styles.byline}>{item.course_title}</p>
                       <div className={styles.itemFooter}>
-                        <span className={styles.savedDate}>Saved {formatDate(item.bookmarked_at)}</span>
+                        <span className={styles.savedDate} data-explain="profile.savedDate">Saved {formatDate(item.bookmarked_at)}</span>
                         <IfAllowed area="browse" action="remove"><button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                          disabled={pending} onClick={() => void remove(item)}>Remove</button></IfAllowed>
+                          data-explain="profile.bookmarkRemove" disabled={pending} onClick={() => void remove(item)}>Remove</button></IfAllowed>
                       </div>
                     </li>
                   )) : null}
                   {results.tab === "uploads" ? results.items.map((upload) => (
-                    <li className={`${styles.item} ${styles.openRow}`} id={`upload-${upload.id}`} key={upload.id}
+                    <li className={`${styles.item} ${styles.openRow}`} data-explain="profile.uploadRow" id={`upload-${upload.id}`} key={upload.id}
                       onClick={(event) => openFromRow(event, () => setTracking(upload.id))}>
                       <div className={styles.uploadTop}>
                         <p className={styles.meta}>
                           <span className={styles.code}>{courseShort({ code: upload.course_code, title: upload.course_title })}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>
                         </p>
-                        <Badge tone={isHeld(upload) ? "danger" : statusTone[upload.status] ?? "neutral"}>{isHeld(upload) ? heldLabel : statusLabels[upload.status]}</Badge>
+                        <Badge explain="profile.uploadBadge" tone={isHeld(upload) ? "danger" : statusTone[upload.status] ?? "neutral"}>{isHeld(upload) ? heldLabel : statusLabels[upload.status]}</Badge>
                       </div>
                       <h3 className={styles.uploadTitle}>{upload.title ?? "Untitled draft"}</h3>
-                      <p className={styles.byline}>Updated {formatDate(upload.updated_at)} · Reference <span className={styles.ref}>{upload.id}</span></p>
-                      {upload.status === "draft" ? <p>Not submitted, so reviewers cannot see it yet. Finish the upload to send it for review.</p> : null}
+                      <p className={styles.byline} data-explain="profile.uploadUpdated">Updated {formatDate(upload.updated_at)} · Reference <span className={styles.ref} data-explain="profile.uploadRef">{upload.id}</span></p>
+                      {upload.status === "draft" ? <p data-explain="profile.uploadDraft">Not submitted, so reviewers cannot see it yet. Finish the upload to send it for review.</p> : null}
                       <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                        aria-expanded={tracking === upload.id}
+                        data-explain="profile.viewStatus" aria-expanded={tracking === upload.id}
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
                       {(upload.status === "draft" || upload.status === "changes_requested") ? (
                         <div className={styles.itemFooter}>
-                          <IfAllowed area="upload" action="edit"><Link href={`/contribute?edit=${upload.id}`}
+                          <IfAllowed area="upload" action="edit"><Link href={`/contribute?edit=${upload.id}`} data-explain={upload.status === "draft" ? "profile.finishUpload" : "profile.editUpload"}
                             className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>{upload.status === "draft" ? "Finish upload" : "Edit upload"}</Link></IfAllowed>
-                          {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button"
+                          {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button" data-explain="profile.deleteDraft"
                             className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                             disabled={pending} onClick={() => setConfirmDelete(upload.id)}>Delete draft</button> : null}
-                          {confirmDelete === upload.id ? <div className={formStyles.actions}>
+                          {confirmDelete === upload.id ? <div className={formStyles.actions} data-explain="profile.confirmDelete">
                             <p>Delete this draft and its files?</p>
                             <button type="button" className={`${formStyles.button} ${formStyles.primary} ${formStyles.small}`}
-                              disabled={pending} onClick={() => void deleteDraft(upload)}>Confirm deletion</button>
+                              data-explain="profile.confirmDeleteButton" disabled={pending} onClick={() => void deleteDraft(upload)}>Confirm deletion</button>
                             <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                              disabled={pending} onClick={() => setConfirmDelete(undefined)}>Cancel</button>
+                              data-explain="profile.cancelDelete" disabled={pending} onClick={() => setConfirmDelete(undefined)}>Cancel</button>
                           </div> : null}
                         </div>
                       ) : null}
@@ -238,45 +238,45 @@ export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string
                     </li>
                   )) : null}
                   {results.tab === "requests" ? results.support.map((item) => (
-                    <li className={styles.item} key={item.id}>
+                    <li className={styles.item} data-explain="profile.supportRow" key={item.id}>
                       <div className={styles.uploadTop}>
                         <h3 className={styles.uploadTitle}>{supportLabels[item.category]}</h3>
-                        <Badge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
+                        <Badge explain="profile.supportBadge" tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
                           {item.status === "approved" ? "Approved" : item.status === "rejected" ? "Not accepted" : "Waiting for an administrator"}
                         </Badge>
                       </div>
                       <p className={styles.byline}>{item.requested_year ? `${item.requested_year} · ` : ""}{formatDate(item.created_at)}</p>
-                      <p>{item.reason}</p>
-                      {item.review_reason ? <p>Reviewer: {item.review_reason}</p> : null}
+                      <p data-explain="profile.requestReason">{item.reason}</p>
+                      {item.review_reason ? <p data-explain="profile.reviewNote">Reviewer: {item.review_reason}</p> : null}
                     </li>
                   )) : null}
                   {results.tab === "requests" ? results.items.map((item) => (
-                    <li className={styles.item} key={item.id}>
+                    <li className={styles.item} data-explain="profile.requestRow" key={item.id}>
                       <div className={styles.uploadTop}>
                         <h3 className={styles.uploadTitle}>{item.proposed_name}</h3>
-                        <Badge tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
+                        <Badge explain="profile.requestBadge" tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
                           {requestLabels[item.status]}
                         </Badge>
                       </div>
                       <p className={styles.byline}>{item.proposed_code ? `${item.proposed_code} · ` : ""}{formatDate(item.created_at)}</p>
-                      {item.details ? <p>{item.details}</p> : null}
-                      {item.review_reason ? <p>Reviewer: {item.review_reason}</p> : null}
+                      {item.details ? <p data-explain="profile.requestReason">{item.details}</p> : null}
+                      {item.review_reason ? <p data-explain="profile.reviewNote">Reviewer: {item.review_reason}</p> : null}
                     </li>
                   )) : null}
                   {results.tab === "follows" ? results.items.map((item) => (
-                    <li className={styles.item} key={item.course_id}>
+                    <li className={styles.item} data-explain="profile.followRow" key={item.course_id}>
                       <p className={styles.meta}><span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span><span aria-hidden="true">·</span><span>{item.school_abbreviation}</span></p>
-                      <h3 className={styles.itemTitle}><Link href={`/courses/${item.course_id}`}>{item.course_title}</Link></h3>
+                      <h3 className={styles.itemTitle}><Link href={`/courses/${item.course_id}`} data-explain="profile.followLink">{item.course_title}</Link></h3>
                       <p className={styles.byline}>Followed {formatDate(item.followed_at)}</p>
                     </li>
                   )) : null}
                 </ul>
-              ) : <p className={styles.empty}>{emptyLabels[id]}</p>}
+              ) : <p className={styles.empty} data-explain="profile.empty">{emptyLabels[id]}</p>}
               {page > 1 || results.pagination.has_more ? (
-                <div className={formStyles.actions}>
-                  <button className={`${formStyles.button} ${formStyles.secondary}`} type="button"
+                <div className={formStyles.actions} data-explain="pager.nav">
+                  <button className={`${formStyles.button} ${formStyles.secondary}`} type="button" data-explain="pager.previous"
                     disabled={pending || page === 1} onClick={() => show(id, page - 1)}>Previous</button>
-                  <button className={`${formStyles.button} ${formStyles.secondary}`} type="button"
+                  <button className={`${formStyles.button} ${formStyles.secondary}`} type="button" data-explain="pager.next"
                     disabled={pending || page >= 500 || !results.pagination.has_more} onClick={() => show(id, page + 1)}>Next</button>
                 </div>
               ) : null}

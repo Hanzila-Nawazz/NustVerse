@@ -42,7 +42,7 @@ export function ProfileForm({ next, tab, upload }: { next: string; tab?: string;
   }, []);
 
   return loaded ? <AcademicProfile {...loaded} next={next} tab={tab} upload={upload} /> : failure ? (
-    <p className={formStyles.error} role="alert">{failure}</p>
+    <p className={formStyles.error} data-explain="profile.error" role="alert">{failure}</p>
   ) : (
     <div className={styles.layout}>
       <Skeleton label="Loading your profile…" variant="lines" count={4} className={styles.identitySkeleton} />
@@ -152,22 +152,22 @@ function AcademicProfile({ profile, choices, next, tab, upload }: { profile: Pro
         />
       </div>
       <div className={styles.main}>
-        {!current.is_profile_complete ? <div className={styles.banner}>
+        {!current.is_profile_complete ? <div className={styles.banner} data-explain="profile.banner">
           <p className={styles.bannerTitle}>Complete your academic details</p>
           <p>Your NUST email is verified. Finish the details below to unlock uploads, bookmarks and helpful votes.</p>
         </div> : null}
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           <fieldset className={formStyles.busyFields} disabled={pending}>
-            <section className={styles.card} aria-labelledby="profile-card-title" style={{ ["--i" as string]: 1 }}>
+            <section className={styles.card} data-explain="profile.student" aria-labelledby="profile-card-title" style={{ ["--i" as string]: 1 }}>
               <CardHead icon="user" title="Student details" titleId="profile-card-title"
                 sub="Shown on your uploads and keeps bookmarks tied to your batch" />
               <div className={styles.grid}>
-                <Field id="fullName" label="Full name" required error={errors.fullName}>
+                <Field id="fullName" label="Full name" required error={errors.fullName} explain="profile.fullName">
                   <input id="fullName" className={formStyles.input} name="fullName" autoComplete="name" required
                     value={values.fullName} maxLength={120} onChange={(event) => update("fullName", event.target.value)}
                     aria-invalid={Boolean(errors.fullName)} aria-describedby={fieldDescribedBy("fullName", undefined, errors.fullName)} />
                 </Field>
-                <Field id="profile-email" label="Verified NUST email">
+                <Field id="profile-email" label="Verified NUST email" explain="profile.emailField">
                   <div className={styles.emailRow}>
                     <input id="profile-email" className={formStyles.input} type="email" value={current.email} readOnly
                       aria-describedby="profile-email-hint" />
@@ -176,26 +176,26 @@ function AcademicProfile({ profile, choices, next, tab, upload }: { profile: Pro
                     <Icon name="check" size={14} /> Verified. This address is locked to your NUST account.
                   </p>
                 </Field>
-                <Field id="batch" label="Batch" required hint="Use your four-digit admission year." error={errors.batch}>
+                <Field id="batch" label="Batch" required hint="Use your four-digit admission year." error={errors.batch} explain="profile.batch">
                   <input id="batch" className={formStyles.input} name="batch" inputMode="numeric" maxLength={4} required
                     placeholder="2026" value={values.batch} readOnly={current.admission_year !== undefined}
                     onChange={(event) => update("batch", event.target.value)}
                     aria-invalid={Boolean(errors.batch)} aria-describedby={fieldDescribedBy("batch", true, errors.batch)} />
                 </Field>
-                <Field id="profile-campus" label="Campus" required>
+                <Field id="profile-campus" label="Campus" required explain="profile.campus">
                   <select id="profile-campus" className={formStyles.select} value={values.campus} onChange={(event) => update("campus", event.target.value)} required>
                     <option value="">Choose a campus</option>
                     {campuses.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
                   </select>
                 </Field>
-                <Field id="profile-school" label="School" required>
+                <Field id="profile-school" label="School" required explain="profile.school">
                   <select id="profile-school" className={formStyles.select} value={values.school} onChange={(event) => update("school", event.target.value)} required>
                     <option value="">Choose a school</option>
                     {schools.filter((school) => school.campus_id === values.campus).map((school) =>
                       <option key={school.id} value={school.id}>{school.abbreviation}</option>)}
                   </select>
                 </Field>
-                <Field id="programme" label="Programme" required error={errors.programme}>
+                <Field id="programme" label="Programme" required error={errors.programme} explain="profile.programme">
                   <OptionCombobox id="programme" value={values.programme} onChange={(value) => update("programme", value)} required
                     invalid={Boolean(errors.programme)} describedBy={fieldDescribedBy("programme", undefined, errors.programme)}
                     emptyLabel="Choose a programme" placeholder="Type to search programmes" listLabel="Programmes"
@@ -203,17 +203,17 @@ function AcademicProfile({ profile, choices, next, tab, upload }: { profile: Pro
                 </Field>
               </div>
             </section>
-            <div className={styles.card} style={{ ["--i" as string]: 2 }}>
+            <div className={styles.card} data-explain="profile.privacy" style={{ ["--i" as string]: 2 }}>
             <CardHead icon="home" title="Section and residence"
               sub={<>Optional. Choose whether they show on your public profile in <Link href="/settings#privacy">Settings</Link></>} />
             <fieldset className={styles.privacy}>
               <legend className="srOnly">Section and residence</legend>
               <div className={styles.grid}>
-                <Field id="profile-section" label="Section">
+                <Field id="profile-section" label="Section" explain="profile.section">
                   <input id="profile-section" className={formStyles.input} maxLength={30} value={privacy.section}
                     onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, section: event.target.value }); }} />
                 </Field>
-                <Field id="profile-residence" label="Residence">
+                <Field id="profile-residence" label="Residence" explain="profile.residence">
                   <select id="profile-residence" className={formStyles.select} value={privacy.residence}
                     onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, residence: event.target.value as Residence | "" }); }}>
                     <option value="">Choose residence</option>
@@ -225,17 +225,17 @@ function AcademicProfile({ profile, choices, next, tab, upload }: { profile: Pro
             </fieldset>
             </div>
           </fieldset>
-          <div className={styles.saveBar} data-saved={saved || undefined}>
+          <div className={styles.saveBar} data-explain="profile.saveBar" data-saved={saved || undefined}>
             <div className={styles.saveText}>
-              {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-              <p className={styles.status} role="status">{saved ? "Profile saved." : ""}</p>
+              {failure ? <p className={formStyles.error} data-explain="profile.error" role="alert">{failure}</p> : null}
+              <p className={styles.status} data-explain="profile.saved" role="status">{saved ? "Profile saved." : ""}</p>
               {!saved && !failure ? <p className={styles.saveHint}>{pending ? "Saving your changes…" : "Changes apply to new uploads and your public profile."}</p> : null}
             </div>
             <div className={styles.saveActions}>
               {saved && current.is_profile_complete && next ? (
-                <Link className={`${formStyles.button} ${formStyles.secondary}`} href={next}>Continue</Link>
+                <Link className={`${formStyles.button} ${formStyles.secondary}`} data-explain="profile.continue" href={next}>Continue</Link>
               ) : null}
-              <button className={`${formStyles.button} ${formStyles.primary}`} type="submit" disabled={pending}>
+              <button className={`${formStyles.button} ${formStyles.primary}`} data-explain="profile.save" type="submit" disabled={pending}>
                 {pending ? <span className={styles.spinner} aria-hidden="true" /> : null}
                 Save profile
               </button>

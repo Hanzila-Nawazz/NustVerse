@@ -22,15 +22,17 @@ type CardProps = {
   className?: string;
   children?: ReactNode;
   as?: "section" | "div" | "aside";
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
 };
 
 /** White card with the navy icon tile, a title and a muted sub line. */
-export function Card({ icon, title, sub, actions, level = 2, id, index = 0, className, children, as = "section" }: CardProps) {
+export function Card({ icon, title, sub, actions, level = 2, id, index = 0, className, children, as = "section", explain }: CardProps) {
   const Heading = level === 1 ? "h1" : level === 3 ? "h3" : "h2";
   const Tag = as;
   const headingId = id ? `${id}-title` : undefined;
   return (
-    <Tag id={id} className={`${styles.card} ${className ?? ""}`} style={{ ["--i" as string]: index } as CSSProperties}
+    <Tag id={id} data-explain={explain} className={`${styles.card} ${className ?? ""}`} style={{ ["--i" as string]: index } as CSSProperties}
       aria-labelledby={headingId}>
       <header className={styles.head}>
         <span className={styles.tile} aria-hidden="true">{isValidElement(icon) ? icon : <Icon name={icon as IconName} size={16} />}</span>
@@ -48,6 +50,6 @@ export function Card({ icon, title, sub, actions, level = 2, id, index = 0, clas
 export type Tone = "success" | "warning" | "danger" | "blue" | "neutral";
 
 /** Status as a small coloured dot followed by plain text. */
-export function StatusDot({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={styles.status} data-tone={tone}>{children}</span>;
+export function StatusDot({ tone = "neutral", children, explain }: { tone?: Tone; children: ReactNode; explain?: string }) {
+  return <span className={styles.status} data-tone={tone} data-explain={explain}>{children}</span>;
 }

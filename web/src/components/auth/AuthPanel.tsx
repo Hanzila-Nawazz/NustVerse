@@ -24,9 +24,9 @@ type AuthPanelProps = {
 type Tab = "signin" | "signup";
 type View = "form" | "forgot" | "resend" | "verify-sent";
 
-const tabs: { id: Tab; label: string }[] = [
-  { id: "signin", label: "Sign in" },
-  { id: "signup", label: "Create account" },
+const tabs: { id: Tab; label: string; explain: string }[] = [
+  { id: "signin", label: "Sign in", explain: "auth.tabSignin" },
+  { id: "signup", label: "Create account", explain: "auth.tabSignup" },
 ];
 
 function focusAfterRender(id: string | undefined) {
@@ -251,11 +251,12 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const signedIn = Boolean(user) && !pending;
   const destination = destinationLine(next);
   // A sign-in that raced another session change is not the visitor's mistake; hide it once signed in.
-  const feedback = failure && !user ? <p className={formStyles.error} role="alert">{failure}</p> : null;
+  const feedback = failure && !user ? <p className={formStyles.error} data-explain="auth.error" role="alert">{failure}</p> : null;
   const microsoft = (
     <div className={styles.provider}>
       <button
         className={`${formStyles.button} ${formStyles.secondary}`}
+        data-explain="auth.microsoft"
         type="button"
         disabled={pending}
         onClick={handleMicrosoftSignIn}
@@ -274,10 +275,10 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   return (
     <div className={styles.panel}>
-      {ended ? <p className={styles.destination} role="status">You were signed out. NustVerse stays open in one browser at a time, so signing in somewhere else ends the session here.</p> : null}
-      {!reason && destination ? <p className={styles.destination}>{destination}</p> : null}
+      {ended ? <p className={styles.destination} data-explain="auth.ended" role="status">You were signed out. NustVerse stays open in one browser at a time, so signing in somewhere else ends the session here.</p> : null}
+      {!reason && destination ? <p className={styles.destination} data-explain="auth.destination">{destination}</p> : null}
       {reason ? (
-        <div className={styles.notice}>
+        <div className={styles.notice} data-explain="auth.notice">
           <p className={styles.noticeLabel}>Verified access required</p>
           <p>{gateMessages[reason]}</p>
         </div>
@@ -285,11 +286,12 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {view === "form" && !signedIn ? (
         <>
-          <div className={styles.tabs} role="tablist" aria-label="Account access">
+          <div className={styles.tabs} data-explain="auth.tabs" role="tablist" aria-label="Account access">
             {tabs.map((item) => (
               <button
                 key={item.id}
                 id={`auth-tab-${item.id}`}
+                data-explain={item.explain}
                 type="button"
                 role="tab"
                 className={styles.tab}
@@ -313,6 +315,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 <Field
                   id="signin-email"
                   label="NUST email"
+                  explain="auth.email"
                   required
                   hint={emailHint}
                   error={errors["signin-email"]}
@@ -341,6 +344,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 <Field
                   id="signin-password"
                   label="Password"
+                  explain="auth.password"
                   required
                   error={errors["signin-password"]}
                 >
@@ -363,12 +367,14 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 <div className={styles.actions}>
                   <button
                     className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
+                    data-explain="auth.signInButton"
                     type="submit" disabled={pending}
                   >
                     Sign in
                   </button>
                   <button
                     className={styles.textButton}
+                    data-explain="auth.forgot"
                     type="button"
                     disabled={pending}
                     onClick={() => {
@@ -387,6 +393,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   Need to verify your email?{" "}
                   <button
                     className={styles.inlineLink}
+                    data-explain="auth.resend"
                     type="button"
                     disabled={pending}
                     onClick={() => {
@@ -412,6 +419,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 <Field
                   id="signup-name"
                   label="Full name"
+                  explain="auth.fullName"
                   required
                   error={errors["signup-name"]}
                 >
@@ -436,6 +444,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 <Field
                   id="signup-email"
                   label="NUST email"
+                  explain="auth.email"
                   required
                   hint={emailHint}
                   error={errors["signup-email"]}
@@ -463,12 +472,13 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
                 <button
                   className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
+                  data-explain="auth.signUpButton"
                   type="submit" disabled={pending || !domains?.length}
                 >
                   Create account
                 </button>
 
-                <p className={styles.smallPrint}>
+                <p className={styles.smallPrint} data-explain="auth.smallPrint">
                   Your email must belong to an official NUST domain. We will email
                   you a link to choose your password.
                 </p>
@@ -482,6 +492,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
         <div className={styles.altView}>
           <button
             className={styles.textButton}
+            data-explain="auth.back"
             type="button"
             disabled={pending}
             onClick={backToSignIn}
@@ -499,7 +510,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           </p>
 
           {sent ? (
-            <div id="auth-email-sent" className={styles.confirmation} role="status" tabIndex={-1}>
+            <div id="auth-email-sent" className={styles.confirmation} data-explain="auth.sent" role="status" tabIndex={-1}>
               <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
               <p>
                 Open the link we sent to <strong>{inbox}</strong>. It expires in 24 hours.
@@ -511,6 +522,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               <Field
                 id={view === "forgot" ? "forgot-email" : "resend-email"}
                 label="NUST email"
+                explain="auth.email"
                 required
                 hint={emailHint}
                 error={errors[view === "forgot" ? "forgot-email" : "resend-email"]}
@@ -536,6 +548,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               </Field>
               <button
                 className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
+                data-explain={view === "forgot" ? "auth.sendReset" : "auth.sendVerification"}
                 type="submit" disabled={pending}
               >
                 {view === "forgot" ? "Send reset link" : "Resend verification email"}
@@ -546,7 +559,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       ) : null}
 
       {view === "verify-sent" && !signedIn ? (
-        <div className={styles.terminal}>
+        <div className={styles.terminal} data-explain="auth.checkInbox">
           <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
@@ -556,10 +569,11 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             If you already have an account, for example from Microsoft sign-in, the link sets a password for it.
           </p>
           {feedback}
-          {sent ? <p role="status">Requested again. Wait a minute between tries, and open the newest email.</p> : null}
+          {sent ? <p data-explain="auth.again" role="status">Requested again. Wait a minute between tries, and open the newest email.</p> : null}
           <div className={formStyles.actions}>
             <button
               className={`${formStyles.button} ${formStyles.primary}`}
+              data-explain="auth.sendAgain"
               type="button"
               disabled={pending} onClick={() => void sendLinkAgain()}
             >
@@ -567,6 +581,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             </button>
             <button
               className={`${formStyles.button} ${formStyles.secondary}`}
+              data-explain="auth.back"
               type="button"
               onClick={backToSignIn}
             >
@@ -577,7 +592,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       ) : null}
 
       {signedIn ? (
-        <div className={styles.terminal}>
+        <div className={styles.terminal} data-explain="auth.signedIn">
           <p className={styles.statusLine} data-tone="success"><Icon name="check" size={15} /> Signed in</p>
           <h2 id="auth-signed-in" className={styles.altTitle} tabIndex={-1}>You are signed in.</h2>
           <p className={styles.altLead}>
@@ -586,12 +601,14 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           <div className={formStyles.actions}>
             <Link
               className={`${formStyles.button} ${formStyles.primary}`}
+              data-explain="auth.continue"
               href={next}
             >
               Continue
             </Link>
             <Link
               className={`${formStyles.button} ${formStyles.secondary}`}
+              data-explain="auth.openProfile"
               href="/profile"
             >
               Open profile

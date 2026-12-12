@@ -16,14 +16,14 @@ export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <div className={`container ${styles.row}`}>
-        <p className={styles.copy}>© {year} {site.name} · Student-built for NUST</p>
+        <p className={styles.copy} data-explain="footer.copy">© {year} {site.name} · Student-built for NUST</p>
         <nav aria-label="Footer">
           <ul className={styles.links}>
-            <li><Link href={site.schools.href}>{site.schools.label}</Link></li>
-            {user ? <li><Link href="/browse">Browse</Link></li> : null}
-            {user && canUpload ? <li><Link href="/contribute">Upload</Link></li> : null}
-            <li><a href={site.repo}>GitHub</a></li>
-            <li><a href={site.apiDocs}>API</a></li>
+            <li><Link data-explain="footer.schools" href={site.schools.href}>{site.schools.label}</Link></li>
+            {user ? <li><Link data-explain="footer.browse" href="/browse">Browse</Link></li> : null}
+            {user && canUpload ? <li><Link data-explain="footer.upload" href="/contribute">Upload</Link></li> : null}
+            <li><a data-explain="footer.github" href={site.repo}>GitHub</a></li>
+            <li><a data-explain="footer.api" href={site.apiDocs}>API</a></li>
           </ul>
         </nav>
       </div>

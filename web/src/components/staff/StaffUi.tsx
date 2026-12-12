@@ -39,8 +39,13 @@ export function statusTone(value: string): Tone {
 }
 
 /** Status as a dot and plain text. */
-export function Status({ value, name }: { value: string; name?: string }) {
-  return <StatusDot tone={statusTone(value)}>{name ?? label(value)}</StatusDot>;
+export function Status({ value, name, explain }: { value: string; name?: string; explain?: string }) {
+  return <StatusDot tone={statusTone(value)} explain={explain}>{name ?? label(value)}</StatusDot>;
+}
+
+/** Gives a small part the focus mode text of `explain` without changing the layout around it. */
+export function Mark({ explain, children }: { explain?: string; children: ReactNode }) {
+  return explain ? <span data-explain={explain} style={{ display: "contents" }}>{children}</span> : <>{children}</>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -48,18 +53,20 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** White card with an admin icon tile; the standard frame for every staff list. */
-export function StaffCard({ icon, title, sub, actions, children, index = 0, id }: {
+export function StaffCard({ icon, title, sub, actions, children, index = 0, id, explain }: {
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
   icon: AdminIconName; title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; index?: number; id?: string;
 }) {
-  return <Card icon={<AdminIcon name={icon} size={16} />} title={title} sub={sub} actions={actions} index={index} id={id}>
+  return <Card icon={<AdminIcon name={icon} size={16} />} title={title} sub={sub} actions={actions} index={index} id={id} explain={explain}>
     {children}
   </Card>;
 }
 
 /** Compact search field for a card header. */
-export function SearchBox({ label: name, placeholder, onSearch }: { label: string; placeholder?: string; onSearch: (q: string) => void }) {
+export function SearchBox({ label: name, placeholder, onSearch, explain }: { label: string; placeholder?: string; onSearch: (q: string) => void; explain?: string }) {
   const id = useId();
-  return <form className={css.search} role="search" onSubmit={(event) => {
+  return <form className={css.search} role="search" data-explain={explain} onSubmit={(event) => {
     event.preventDefault();
     onSearch(formText(new FormData(event.currentTarget), "q"));
   }}>
@@ -84,7 +91,7 @@ export function StaffGate({ area, children }: { area: StaffArea; children: React
   const denied = !!profile;
   return <PageFrame>
     <StaffCard icon={area === "admin" ? "settings" : "moderation"} title={area === "admin" ? "Administration" : "Review"}
-      sub={denied ? "Restricted to authorised staff" : "Staff area"}>
+      sub={denied ? "Restricted to authorised staff" : "Staff area"} explain="staff.no-access">
       {denied ? <Empty><h2>You do not have access</h2><p>This area is restricted to authorised staff.</p>
         <Link className={secondary} href="/">Return to the homepage</Link></Empty>
         : error ? <Empty><p className={surface.error} role="alert">{error}</p><button className={secondary} onClick={refresh}>Try again</button></Empty>
@@ -93,8 +100,8 @@ export function StaffGate({ area, children }: { area: StaffArea; children: React
   </PageFrame>;
 }
 
-export type NavItem = { href: string; label: string; icon?: AdminIconName };
-export type NavGroup = { key: string; label: string; icon: AdminIconName; href: string };
+export type NavItem = { href: string; label: string; icon?: AdminIconName; explain?: string };
+export type NavGroup = { key: string; label: string; icon: AdminIconName; href: string; explain?: string };
 
 /** Staff page frame: a small title, optional group tabs, then section tabs, then the content. */
 export function StaffLayout({ title, area, nav, active, groups, activeGroup, children }: {
@@ -112,16 +119,16 @@ export function StaffLayout({ title, area, nav, active, groups, activeGroup, chi
   return <PageFrame>
     <div className={css.bar}>
       <div className={css.barTop}>
-        <p className={css.barTitle}><span className={css.barArea}>{area}</span><span aria-hidden="true"> · </span>{title}</p>
+        <p className={css.barTitle} data-explain="staff.title"><span className={css.barArea}>{area}</span><span aria-hidden="true"> · </span>{title}</p>
         {groups ? <nav aria-label={`${area} groups`} className={css.groups}>
-          {groups.map((group) => <Link key={group.key} href={group.href} className={css.group}
+          {groups.map((group) => <Link key={group.key} href={group.href} className={css.group} data-explain={group.explain}
             aria-current={group.key === activeGroup ? "true" : undefined}>
             <AdminIcon name={group.icon} size={16} />{group.label}
           </Link>)}
         </nav> : null}
       </div>
       {nav.length > 1 || !groups ? <nav ref={tabs} aria-label={`${area} sections`} className={css.tabs}>
-        {nav.map((item) => <Link key={item.href} href={item.href} className={css.tab}
+        {nav.map((item) => <Link key={item.href} href={item.href} className={css.tab} data-explain={item.explain}
           aria-current={item.href === active ? "page" : undefined}>
           {item.icon ? <AdminIcon name={item.icon} size={16} /> : null}{item.label}
         </Link>)}
@@ -131,19 +138,19 @@ export function StaffLayout({ title, area, nav, active, groups, activeGroup, chi
   </PageFrame>;
 }
 
-function StaffField({ id, label: name, required, children }: { id: string; label: string; required?: boolean; children: ReactNode }) {
-  return <div className={css.field}>
+function StaffField({ id, label: name, required, explain, children }: { id: string; label: string; required?: boolean; explain?: string; children: ReactNode }) {
+  return <div className={css.field} data-explain={explain}>
     <label className={surface.label} htmlFor={id}>{name}{required ? <span className={css.required} aria-hidden="true"> *</span> : null}</label>
     {children}
   </div>;
 }
 
 type Option = { value: string; label: string };
-export function Select({ label: name, options, ...props }: Omit<ComponentProps<"select">, "id" | "children"> & {
-  label: string; options: Option[];
+export function Select({ label: name, options, explain, ...props }: Omit<ComponentProps<"select">, "id" | "children"> & {
+  label: string; options: Option[]; explain?: string;
 }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <select {...props} id={id} className={surface.select}>
       {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
     </select>
@@ -151,28 +158,28 @@ export function Select({ label: name, options, ...props }: Omit<ComponentProps<"
 }
 
 /** Searchable stand-in for Select when the list is long (programmes). */
-export function ComboSelect({ label: name, options, value, onChange, required, emptyLabel, listLabel }: {
+export function ComboSelect({ label: name, options, value, onChange, required, emptyLabel, listLabel, explain }: {
   label: string; options: Option[]; value: string; onChange: (value: string) => void;
-  required?: boolean; emptyLabel?: string; listLabel?: string;
+  required?: boolean; emptyLabel?: string; listLabel?: string; explain?: string;
 }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={required}>
+  return <StaffField id={id} label={name} required={required} explain={explain}>
     <OptionCombobox id={id} options={options} value={value} onChange={onChange} required={required}
       emptyLabel={emptyLabel} clearable={!required} listLabel={listLabel ?? name}
       placeholder={`Type to search ${(listLabel ?? name).toLowerCase()}`} />
   </StaffField>;
 }
 
-export function Input({ label: name, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string }) {
+export function Input({ label: name, explain, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string; explain?: string }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <input {...props} id={id} className={surface.input} />
   </StaffField>;
 }
 
-export function Textarea({ label: name, ...props }: Omit<ComponentProps<"textarea">, "id"> & { label: string }) {
+export function Textarea({ label: name, explain, ...props }: Omit<ComponentProps<"textarea">, "id"> & { label: string; explain?: string }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <textarea {...props} id={id} className={surface.textarea} />
   </StaffField>;
 }
@@ -208,12 +215,12 @@ type LoadState = { busy: boolean; error?: string; reload: () => void };
 export function LoadFeedback({ busy, error, reload, also = [] }: LoadState & { also?: LoadState[] }) {
   const failed = [{ busy, error, reload }, ...also].filter((load) => load.error);
   if (failed.length) return <div className={css.feedback}><p className={surface.error} role="alert">{failed[0].error}</p>
-    <button className={small} onClick={() => failed.forEach((load) => load.reload())}>Try again</button></div>;
+    <button className={small} data-explain="staff.retry" onClick={() => failed.forEach((load) => load.reload())}>Try again</button></div>;
   if (busy) return <Skeleton label="Loading…" variant="lines" count={4} />;
   return null;
 }
 
-type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string };
+type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string; explain?: string };
 /** Table as divided rows; scrolls sideways inside its card on small screens. */
 /** `onOpen` makes the whole row clickable. Keep a link or button in the row for keyboard users. */
 export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
@@ -223,13 +230,13 @@ export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
   return <div className={css.scroller} tabIndex={0} role="region" aria-label={name}>
     <table className={css.table}>
       <caption className={surface.srOnly}>{name}</caption>
-      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" style={column.width ? { minWidth: column.width } : undefined}>
+      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" data-explain={column.explain} style={column.width ? { minWidth: column.width } : undefined}>
         {column.label}</th>)}</tr></thead>
       <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}
         className={onOpen ? css.openRow : undefined} onClick={onOpen ? (event) => openFromRow(event, () => onOpen(item)) : undefined}>
         {columns.map((column, index) => index === 0
-          ? <th key={column.label} scope="row">{column.cell(item)}</th>
-          : <td key={column.label} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
+          ? <th key={column.label} scope="row" data-explain={column.explain}>{column.cell(item)}</th>
+          : <td key={column.label} data-explain={column.explain} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
       </tr>)}</tbody>
     </table>
   </div>;
@@ -244,10 +251,10 @@ export function Decided({ reviewer_name, reviewed_at }: { reviewer_name?: string
 export function Pagination({ value, onPage }: { value: Page<unknown>["pagination"]; onPage: (page: number) => void }) {
   const { page, total, has_more } = value;
   if (page <= 1 && !has_more) return null;
-  return <div className={css.pagination}>
-    <button type="button" className={small} disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+  return <div className={css.pagination} data-explain="staff.pagination">
+    <button type="button" className={small} data-explain="staff.page-prev" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
     <p role="status">Page {page}{total !== undefined ? ` · ${total} total` : ""}</p>
-    <button type="button" className={small} disabled={!has_more || page >= 500} onClick={() => onPage(page + 1)}>Next</button>
+    <button type="button" className={small} data-explain="staff.page-next" disabled={!has_more || page >= 500} onClick={() => onPage(page + 1)}>Next</button>
   </div>;
 }
 
@@ -267,9 +274,9 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
 
   return <dialog ref={ref} className={drawer.dialog} aria-labelledby={heading} {...backdrop}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
-    <div className={drawer.panel}>
+    <div className={drawer.panel} data-explain="staff.drawer">
       <div className={drawer.top}><h2 id={heading} className={drawer.title}>{title}</h2>
-        <button type="button" className={drawer.close} onClick={onClose} aria-label="Close panel">
+        <button type="button" className={drawer.close} data-explain="staff.drawer-close" onClick={onClose} aria-label="Close panel">
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none"
             stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         </button>
@@ -283,7 +290,9 @@ export function formText(data: FormData, key: string) {
   return String(data.get(key) ?? "").trim();
 }
 
-export function MutationForm({ children, action, reason = "required", reasonLength = [1, 2000], confirm, submit, onSuccess, onError, onStale }: {
+export function MutationForm({ children, action, reason = "required", reasonLength = [1, 2000], confirm, submit, onSuccess, onError, onStale, explain }: {
+  /** Key of the focus mode text of the save button. */
+  explain?: string;
   children?: ReactNode; action: string; reason?: "required" | "optional" | "none"; reasonLength?: [number, number]; confirm?: boolean;
   submit: (data: FormData, reason: string) => Promise<unknown>;
   onSuccess: () => void; onError?: (error: unknown) => string;
@@ -334,21 +343,21 @@ export function MutationForm({ children, action, reason = "required", reasonLeng
   }}>
     <fieldset className={css.fields} disabled={pending || !!confirmation}>
       {children}
-      {reason !== "none" && <Textarea label="Reason" name="reason" required={reason === "required"} minLength={reasonLength[0]} maxLength={reasonLength[1]} />}
+      {reason !== "none" && <Textarea label="Reason" name="reason" explain="staff.reason" required={reason === "required"} minLength={reasonLength[0]} maxLength={reasonLength[1]} />}
     </fieldset>
     {failure && <p className={surface.error} role="alert">{failure}</p>}
-    {confirmation ? <div className={css.confirm}>
+    {confirmation ? <div className={css.confirm} data-explain="staff.confirm-box">
       <p>Confirm this action to continue.</p>
       <div className={css.buttons}>
-        <button ref={confirmButton} className={primary} type="button" disabled={pending} onClick={() => void save(confirmation)}>
+        <button ref={confirmButton} className={primary} type="button" data-explain="staff.confirm" disabled={pending} onClick={() => void save(confirmation)}>
           {pending ? "Saving…" : `Confirm ${action.toLowerCase()}`}
         </button>
-        <button className={secondary} type="button" disabled={pending} onClick={() => {
+        <button className={secondary} type="button" data-explain="staff.confirm-cancel" disabled={pending} onClick={() => {
           setConfirmation(undefined);
           requestAnimationFrame(() => submitButton.current?.focus());
         }}>Cancel</button>
       </div>
-    </div> : <div><button ref={submitButton} className={primary} disabled={pending}>{pending ? "Saving…" : action}</button></div>}
+    </div> : <div><button ref={submitButton} className={primary} data-explain={explain ?? "staff.submit"} disabled={pending}>{pending ? "Saving…" : action}</button></div>}
   </form>;
 }
 

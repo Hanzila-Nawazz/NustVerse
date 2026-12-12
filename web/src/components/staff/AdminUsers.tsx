@@ -81,7 +81,8 @@ function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
   const [user, setUser] = useState(row);
   const [notice, setNotice] = useState("");
   const assignable = roleOptions.filter((option) => option.value !== "student");
-  const [role, setRole] = useState<Role>(assignable.find((option) => option.value === "moderator")?.value ?? assignable[0]?.value ?? "moderator");
+  // Every role is a checkbox; saving grants the newly ticked and removes the unticked in one go.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(row.roles));
   const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   const session = useSession();
   const { refresh, permissions } = useStaffSession();
@@ -90,7 +91,9 @@ function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
   const canGrant = !!permissions?.is_admin;
   const reviewer = user.roles.some((code) => reviewCodes.has(code));
   const ownAccount = session === user.id;
-  const hasRole = user.roles.includes(role);
+  const toGrant = assignable.filter((option) => picked.has(option.value) && !user.roles.includes(option.value)).map((option) => option.value as Role);
+  const toRevoke = user.roles.filter((code) => code !== "student" && !picked.has(code)) as Role[];
+  const changed = toGrant.length + toRevoke.length > 0;
   const programmes = useLoad("active programmes", (signal) => catalogueChoices("programmes", signal));
   function finish(message: string) {
     setNotice(message);
@@ -113,17 +116,35 @@ function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
         onSuccess={() => finish(user.is_suspended ? "Account unsuspended." : "Account suspended.")} />
     </details>}
     {canGrant && <details className={css.panel}><summary>Manage roles</summary>
-      <MutationForm key={`${role}:${hasRole}`} action={hasRole ? "Remove role" : "Add role"} confirm
+      <MutationForm key={user.roles.join(",")} action="Save roles" confirm
         submit={async (_, reason) => {
-          if (hasRole) {
-            await staffApi.revokeRole(user.id, role, reason);
-            const roles = user.roles.filter((value) => value !== role);
-            setUser({ ...user, roles,
-              moderator_scopes: roles.some((code) => reviewCodes.has(code)) ? user.moderator_scopes : [] });
-          } else setUser(await staffApi.grantRole(user.id, role, reason));
+          if (!changed) throw new FormError("Tick or untick a role first.");
+          let next = user;
+          for (const code of toGrant) next = await staffApi.grantRole(user.id, code, reason);
+          let roles = next.roles;
+          for (const code of toRevoke) {
+            await staffApi.revokeRole(user.id, code, reason);
+            roles = roles.filter((value) => value !== code);
+          }
+          setUser({ ...next, roles,
+            moderator_scopes: roles.some((code) => reviewCodes.has(code)) ? next.moderator_scopes : [] });
         }} onSuccess={() => finish("Roles updated.")}>
-        <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={assignable} />
-        <p className={surface.muted}>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
+        <fieldset className={css.roleChecks}>
+          <legend>Roles</legend>
+          <label className={css.roleCheck}><input type="checkbox" checked disabled /> Student <span className={surface.muted}>(everyone)</span></label>
+          {assignable.map((option) => <label key={option.value} className={css.roleCheck}>
+            <input type="checkbox" checked={picked.has(option.value)}
+              onChange={(event) => setPicked((current) => {
+                const next = new Set(current);
+                if (event.target.checked) next.add(option.value); else next.delete(option.value);
+                return next;
+              })} />
+            {option.label}
+          </label>)}
+        </fieldset>
+        {changed && <p className={surface.muted}>
+          {[toGrant.length ? `Adds ${toGrant.map(roleName).join(", ")}` : "", toRevoke.length ? `Removes ${toRevoke.map(roleName).join(", ")}` : ""].filter(Boolean).join(". ")}.
+        </p>}
       </MutationForm>
     </details>}
     {reviewer && canEdit && <details className={css.panel}><summary>Review scopes</summary>

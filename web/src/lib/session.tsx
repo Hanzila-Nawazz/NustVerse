@@ -6,7 +6,7 @@ import { profileRequiredEvent, sessionUser, subscribeSession } from "./api";
 import { authGateHref, type GateReason } from "./auth";
 import styles from "@/components/ui/form.module.css";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { devDemoEnabled } from "@/components/DevDemoSession";
+import { devDemoPending } from "@/components/DevDemoSession";
 
 export function useSession() {
   return useSyncExternalStore(subscribeSession, sessionUser, () => undefined);
@@ -24,7 +24,7 @@ export function Protected({ children, next, reason }: {
 
   useEffect(() => {
     // Local demo mode signs in by itself, so wait instead of opening sign in.
-    if (user === null && !devDemoEnabled) router.replace(gate);
+    if (user === null && !devDemoPending()) router.replace(gate);
   }, [gate, router, user]);
 
   useEffect(() => {
@@ -37,5 +37,5 @@ export function Protected({ children, next, reason }: {
   return user
     ? <div key={user} className={styles.protected}>{children}</div>
     : <Skeleton className={styles.gate} variant="cards" count={3}
-      label={user === null ? (devDemoEnabled ? "Signing in the demo account…" : "Opening sign in…") : "Checking your session…"} />;
+      label={user === null ? (devDemoPending() ? "Signing in the demo account…" : "Opening sign in…") : "Checking your session…"} />;
 }

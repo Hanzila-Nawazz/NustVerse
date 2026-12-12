@@ -37,7 +37,7 @@ export function SiteHeader() {
   // Profile moves into the account menu once signed in.
   const nav = [
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
-    ...site.nav.filter((item) => (!user || item.href !== "/profile") && (canUpload || item.href !== "/contribute")),
+    ...site.nav.filter((item) => item.href !== "/profile" && (canUpload || item.href !== "/contribute")),
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];

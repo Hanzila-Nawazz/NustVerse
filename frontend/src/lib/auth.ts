@@ -86,8 +86,8 @@ export async function authorize(actor: Actor | undefined, guard: Guard): Promise
   if (actor.suspended) throw new AppError(403, 'account_suspended');
   if (guard === 'Verified') return;
   if (!actor.complete || !actor.roles.includes('student')) throw new AppError(403, 'profile_incomplete');
-  // Coarse gate. Custom roles pass with any admin-module or review permission (mirrors app_private.has_role);
-  // customRoleCheck then narrows the request to one module and action.
+  // Coarse gate. Custom roles pass with any admin-module or review permission; customRoleCheck then narrows the
+  // request to one module and action. Database helpers repeat the module check with app_private.has_permission.
   if (guard === 'Admin' && !actor.roles.includes('administrator') && !customAccess(actor, adminModules)) throw new AppError(403, 'forbidden');
   if (guard === 'Reviewer' && !actor.roles.includes('administrator') && !(actor.roles.includes('moderator') && actor.scopes.length)
     && !customAccess(actor, adminModules) && !customAccess(actor, ['review'])) throw new AppError(403, 'forbidden');

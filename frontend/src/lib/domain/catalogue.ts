@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import type { Campus, School, Programme, Course, CourseDetail, Instructor, Term, ResourceType, CourseOffering, Tag, CatalogueRequest } from '../contracts';
-import { reviewsByScope } from '../auth';
+import { effectivePermissions, reviewsByScope, type Actor } from '../auth';
 import { AppError } from '../errors';
 import { actorTx, listRows, omitNulls } from './context';
 const courseFields = 'c.id,c.school_id,s.abbreviation AS school_abbreviation,c.code,c.normalized_code,c.title,c.is_active,c.created_at';
@@ -13,6 +13,10 @@ const requestFrom = 'FROM public.catalogue_requests q JOIN public.profiles p ON 
 function active(ctx: RequestContext, include?: boolean) {
   if (include && !ctx.actor?.roles.includes('administrator')) throw new AppError(403, 'forbidden');
   return !include;
+}
+/** Moderators, administrators and custom roles with catalogue view see every tag; others see shared tags and their own. */
+export function seesAllTags(actor: Actor): boolean {
+  return actor.roles.includes('administrator') || actor.roles.includes('moderator') || effectivePermissions(actor).modules.catalogue.view;
 }
 const TAG_CREATE_LIMIT = 20;
 const TAG_CREATE_WINDOW = 3600;
@@ -67,7 +71,8 @@ export const operations = {
       ORDER BY t.year DESC NULLS LAST,t.season NULLS LAST,c.code,i.name NULLS LAST,o.id`, [q.course_id ?? null,q.term_id ?? null,q.instructor_id ?? null,active({ ...ctx, actor },q.include_inactive)],q));
   },
   async listTags(ctx: RequestContext, input: OperationInput<'listTags'>) {
-    return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null],input.query));
+    // Students see administrator or seeded tags plus their own; staff see every tag.
+    return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) AND ($3 OR created_by IS NULL OR created_by=$4) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null,seesAllTags(actor),actor.id],input.query));
   },
   async createTag(ctx: RequestContext, input: OperationInput<'createTag'>) {
     if (!ctx.actor) throw new AppError(401, 'unauthorized');

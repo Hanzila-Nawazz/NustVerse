@@ -154,6 +154,8 @@ Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and relate
 
 `PATCH /resources/{id}/metadata` takes the title, optional nullable description and tag IDs. Preserve the current title and description when editing only tags, since omitting the description clears it. A changed title or description on a published resource sends it back to `processing` and temporarily removes it from public reads and search. Content screening runs again on the existing checked revision. Tag-only edits stay published. Submitting a file or link replacement uses a new revision and also takes the resource out of public views until review.
 
+Students may add their own tags while uploading. `POST /tags` with `{"name":"past paper"}` returns `201 Tag`. The name is 2-24 characters of letters, digits, hyphen and single spaces; it is stored lowercase. An existing tag with the same name (any case) is returned instead of a duplicate. A tag an administrator deactivated returns `409 tag_inactive`. Each student may create 20 tags per hour; more return `429 rate_limited` with `Retry-After`. Use the returned `id` in `tag_ids`.
+
 By default, three distinct reports auto-hide a published resource. Helpful votes and bookmarks are reversible, one per user/resource. See OpenAPI for report categories and operation schemas.
 
 ## Content checks and moderation
@@ -219,6 +221,7 @@ Next uses Redis for the following per-minute business limits. These defaults are
 | Authenticated requests | 120 per actor in the actor's highest role bucket |
 | Search and suggestions | 60 per actor, in addition to the role bucket |
 | Clean download and preview signing | 60 per actor, in addition to the role bucket |
+| Student tag creation (`POST /tags`) | 20 per actor per hour, fixed, in addition to the role bucket |
 | Process health and documentation | Independent of Next business limits |
 
 Honor `Retry-After` when supplied; gateway may also expose `RateLimit-*` headers. A gateway and API window can expire at different times, so retry with backoff. The daily upload quota is independent. Do not clear counters to retry a request.
@@ -271,6 +274,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/catalogue/resource-types` | listResourceTypes | Student | UPL1 ADM1 |
 | GET | `/api/v1/catalogue/offerings` | listOfferings | Student | CAT3-4 UPL1 |
 | GET | `/api/v1/catalogue/tags` | listTags | Student | UPL1 ADM1 |
+| POST | `/api/v1/tags` | createTag | Student | UPL1 |
 | GET | `/api/v1/catalogue/courses/{id}` | getCourse | Student | CAT2-4 |
 | POST | `/api/v1/catalogue/requests` | createCatalogueRequest | Student | CAT5 UPL6 |
 | GET | `/api/v1/me/catalogue-requests` | listMyCatalogueRequests | Student | CAT5 UPL6 |

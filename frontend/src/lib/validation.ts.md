@@ -40,3 +40,7 @@ Auth uses the same password policy for signup, recovery and changes. Require the
 
 ## Custom roles - 12 December 2026
 `roleCode` (slug, max 40) replaces the three-value role enum in profile, admin user and query schemas. grantRole/revokeRole refuse student. New `listRolesSchema`, `createRoleSchema`, `updateRoleSchema`, `deleteRoleSchema` and `roleUsersSchema`; permission arrays allow each module once.
+
+## Student tags
+
+`createTagSchema` (POST /tags) accepts exactly `name`: trimmed, 2-24 characters, letters, digits, hyphen and single spaces (`tagName`). The domain lowercases and collapses spaces before create-or-return, so case variants map to one row.

@@ -46,6 +46,7 @@ const operationNotes: Record<string,string> = {
   setAvatar:'upload_key must come from POST /me/avatar/upload-url for this account (403 forbidden otherwise). The stored object must be at most 2097152 bytes and its magic bytes must be JPEG, PNG or WebP and match the declared type; otherwise 422 invalid_upload. SVG and other formats are rejected. Replaces any previous avatar. Uses the signing rate limit.',
   removeAvatar:'Clears the avatar and deletes its private object. Idempotent; returns the profile with avatar_url null.',
   getPublicProfile:'avatar_url is a signed inline GET valid for at most 300 seconds, or null. Request the profile again for a fresh URL.',
+  createTag:'Creates or returns a tag by name. The name is trimmed, lowercased and its spaces collapsed; an existing tag with the same name in any case is returned. A deactivated tag returns 409 tag_inactive. Each student may create 20 tags per hour (429 rate_limited with Retry-After).',
   listRoles:'System roles (is_system true, read-only) come first, then custom roles. Each role lists its stored permission rows and user_count. Permissions are enforced only for custom roles.',
   createRole:'code is derived from name as a lowercase hyphen slug of at most 40 characters; a taken code returns 409 conflict. Each module appears at most once; rows with no true flag are not stored. Only system administrators may create, change or delete roles.',
   updateRole:'Changes name, description or the full permission set. The code never changes. System roles return 409 role_locked.',

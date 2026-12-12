@@ -84,6 +84,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | listResourceTypes | GET | /api/v1/catalogue/resource-types | Student | Page | 200 ListResponse<ResourceType> | UPL1 ADM1 | none |
 | listOfferings | GET | /api/v1/catalogue/offerings | Student | OfferingQueryParams | 200 ListResponse<CourseOffering> | CAT3-4 UPL1 | none |
 | listTags | GET | /api/v1/catalogue/tags | Student | Page; q?:string | 200 ListResponse<Tag> | UPL1 ADM1 | none |
+| createTag | POST | /api/v1/tags | Student | CreateStudentTagInput | 201 Tag | UPL1 | none |
 | getCourse | GET | /api/v1/catalogue/courses/{id} | Student | path id:uuid | 200 CourseDetail | CAT2-4 | none |
 | createCatalogueRequest | POST | /api/v1/catalogue/requests | Student | CreateCatalogueRequestInput | 201 CatalogueRequest | CAT5 UPL6 | none |
 | listMyCatalogueRequests | GET | /api/v1/me/catalogue-requests | Student | Page; resource_id?:uuid | 200 ListResponse<CatalogueRequest> | CAT5 UPL6 | none |
@@ -207,7 +208,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 129-method inventory.
+Next business route targets and do not add any public application method to the 130-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

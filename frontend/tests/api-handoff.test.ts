@@ -128,6 +128,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(137);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(138);
   });
 });

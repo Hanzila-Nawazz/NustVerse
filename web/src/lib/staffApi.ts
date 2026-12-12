@@ -71,6 +71,13 @@ type ReviewSummary = {
   resource_type_name: string; is_escalated: boolean; content_check?: ContentCheck;
 };
 export type QueueItem = ReviewSummary & { pending_since: string; duplicate_count: number; file_count: number };
+export type ReportCategory = "wrong_course" | "duplicate" | "broken_file_or_link" | "copyright" | "inappropriate" | "other";
+export type ReportedResource = {
+  resource_id: string; title: string; status: "published" | "hidden"; uploader_id: string; uploader_name: string;
+  course_id: string; course_code: string; course_title: string; programme_names: string[];
+  report_count: number; first_reported_at: string; last_reported_at: string;
+  latest_reasons: { category?: ReportCategory; details?: string; created_at: string }[];
+};
 export type ReviewFile = {
   id: string; original_name: string; byte_size: number; detected_format?: Format;
   storage_state: "quarantine" | "clean" | "deleted"; antivirus_result: string;
@@ -162,6 +169,8 @@ export const staffApi = {
   permissions: (signal?: AbortSignal) => get<MyPermissions>("/me/permissions", {}, signal),
   queue: (filters: Paging & { course_id?: string; school_id?: string }, escalated: boolean, signal?: AbortSignal) =>
     get<Page<QueueItem>>(escalated ? "/admin/moderation/escalated" : "/moderation/queue", filters, signal),
+  reports: (filters: Paging & { programme_id?: string }, signal?: AbortSignal) =>
+    get<Page<ReportedResource>>("/moderation/reports", filters, signal),
   resource: (id: string, signal?: AbortSignal) => get<ReviewDetail>(resourcePath(id), {}, signal),
   history: (id: string, page: number, signal?: AbortSignal) =>
     get<Page<AuditEntry>>(`${resourcePath(id)}/history`, { page }, signal),

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 131 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 132 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -3787,6 +3787,55 @@
               "body": "{\n  \"items\": [\n    {\n      \"resource_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"title\": \"Synthetic calculus notes\",\n      \"status\": \"pending_review\",\n      \"uploader_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"uploader_name\": \"Synthetic Student\",\n      \"course_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n      \"course_code\": \"MA101\",\n      \"course_title\": \"Calculus\",\n      \"school_abbreviation\": \"TEST\",\n      \"resource_type_name\": \"Notes\",\n      \"content_kind\": \"files\",\n      \"file_count\": 1,\n      \"duplicate_count\": 0,\n      \"content_check\": {\n        \"provider\": \"local\",\n        \"text_score\": 0.92,\n        \"flagged\": true,\n        \"text_threshold\": 0.85,\n        \"image_threshold\": 0.85,\n        \"action\": \"hold\",\n        \"checked_at\": \"2026-12-06T12:00:00Z\"\n      },\n      \"pending_since\": \"2026-12-06T12:00:00Z\",\n      \"escalation_at\": \"2026-12-09T12:00:00Z\",\n      \"is_escalated\": false,\n      \"is_own_upload\": false\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"per_page\": 20,\n    \"has_more\": false\n  }\n}"
             }
           ]
+        },
+        {
+          "name": "listReports",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moderation/reports?",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moderation",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "programme_id",
+                  "value": "eeeeeeee-1111-4111-8111-111111111111",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "MOD5 RES6. Published or hidden resources with student reports, most reports first, then the oldest first report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
         },
         {
           "name": "moderationDetail",

@@ -14310,6 +14310,225 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicError"
+  /api/v1/moderation/reports:
+    get:
+      operationId: listReports
+      tags:
+        - moderation
+      summary: listReports
+      description: "MOD5 RES6. Published or hidden resources with student reports, most reports first, then the oldest first
+        report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to
+        courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters.
+        Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment.
+        Resource scope is checked per operation; self-approval is forbidden."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 20
+          required: false
+          name: per_page
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: programme_id
+          in: query
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        resource_id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - published
+                            - hidden
+                        uploader_id:
+                          type: string
+                          format: uuid
+                        uploader_name:
+                          type: string
+                        course_id:
+                          type: string
+                          format: uuid
+                        course_code:
+                          type: string
+                        course_title:
+                          type: string
+                        programme_names:
+                          type: array
+                          items:
+                            type: string
+                        report_count:
+                          type: integer
+                          minimum: 1
+                        first_reported_at:
+                          type: string
+                          format: date-time
+                        last_reported_at:
+                          type: string
+                          format: date-time
+                        latest_reasons:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              category:
+                                type: string
+                                enum:
+                                  - wrong_course
+                                  - duplicate
+                                  - broken_file_or_link
+                                  - copyright
+                                  - inappropriate
+                                  - other
+                              details:
+                                type: string
+                                maxLength: 200
+                              created_at:
+                                type: string
+                                format: date-time
+                            required:
+                              - created_at
+                          maxItems: 3
+                      required:
+                        - resource_id
+                        - title
+                        - status
+                        - uploader_id
+                        - uploader_name
+                        - course_id
+                        - course_code
+                        - course_title
+                        - programme_names
+                        - report_count
+                        - first_reported_at
+                        - last_reported_at
+                        - latest_reasons
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
+                      has_more:
+                        type: boolean
+                    required:
+                      - page
+                      - per_page
+                      - has_more
+                required:
+                  - items
+                  - pagination
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
   /api/v1/moderation/resources/{id}:
     get:
       operationId: moderationDetail

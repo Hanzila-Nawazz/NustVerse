@@ -1,22 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useStaffSession } from "@/lib/staffSession";
 import {
   allStaffPages, hasStaffAccess, staffApi, staffError, type CatalogueDecision, type CatalogueKind,
-  type CatalogueRequest, type CatalogueRequestStatus, type QueueItem, type ReviewDecision,
+  type CatalogueRequest, type CatalogueRequestStatus, type QueueItem, type ReportedResource, type ReviewDecision,
   type ReviewDetail, type ReviewFile,
 } from "@/lib/staffApi";
 import type { Page } from "@/lib/api-types";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import {
-  ComboSelect, DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
-  StaffLayout, StaffList, Status, formText, label, primary, small, useLoad, type NavItem,
+  ComboSelect, DateTime, Drawer, Empty, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
+  StaffLayout, StaffList, Status, formText, label, small, useLoad, type NavItem,
 } from "./StaffUi";
-import { catalogueChoices, uuidPattern } from "./catalogueChoices";
+import { catalogueChoices } from "./catalogueChoices";
 import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
@@ -30,7 +29,7 @@ export function ReviewHome({ section }: { section: "queue" | "catalogue" | "repo
   const active = reviewNav[section === "queue" ? 0 : section === "catalogue" ? 1 : 2];
   return <StaffGate area="review">
     <StaffLayout area="Review" title={active.label} active={active.href} nav={reviewNav}>
-      {section === "queue" ? <ResourceQueue /> : section === "catalogue" ? <CatalogueQueue /> : <ReportLookup />}
+      {section === "queue" ? <ResourceQueue /> : section === "catalogue" ? <CatalogueQueue /> : <ReportsQueue />}
     </StaffLayout>
   </StaffGate>;
 }
@@ -179,19 +178,50 @@ function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRe
   </Drawer>;
 }
 
-function ReportLookup() {
+function ReportsQueue() {
   const { profile } = useStaffSession();
-  const router = useRouter();
-  return <StaffCard icon="report" title="Reports" sub="Open a resource by ID to see its reports and moderation history. Access follows your programme scope.">
-    <form className={css.toolbar} onSubmit={(event) => {
-      event.preventDefault();
-      router.push(`/review/${encodeURIComponent(formText(new FormData(event.currentTarget), "resource"))}`);
-    }}>
-      <Input label="Resource ID" name="resource" required pattern={uuidPattern} />
-      <button className={primary}>Open resource</button>
-    </form>
-    {hasStaffAccess(profile, "admin") && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
+  const admin = hasStaffAccess(profile, "admin");
+  const [programme, setProgramme] = useState("");
+  const [page, setPage] = useState(1);
+  const programmes = useLoad("programmes", async (signal) =>
+    admin ? catalogueChoices("programmes", signal) : programmeOptions(profile));
+  const reports = useLoad(`${page}:${programme}`, (signal) =>
+    staffApi.reports({ page, programme_id: programme || undefined }, signal));
+  return <StaffCard icon="report" title="Reported resources"
+    sub="Resources students reported, most reports first. Access follows your programme scope.">
+    <div className={css.toolbar}>
+      <ComboSelect label="Programme scope" listLabel="Programmes" value={programme} options={programmes.data ?? []}
+        emptyLabel="All accessible programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
+      <ClearFilters show={!!programme} onClear={() => { setProgramme(""); setPage(1); }} />
+    </div>
+    <LoadFeedback {...reports} also={[programmes]} />
+    {reports.data && <>
+      <StaffList name="Reported resources" items={reports.data.items} rowKey={(item) => item.resource_id}
+        empty="No reported resources need review." columns={[
+          { label: "Resource", cell: (item) => <><Link href={`/review/${item.resource_id}`}>{item.title}</Link>
+            <br /><span className={surface.muted}><span className={surface.mono}>{item.course_code}</span> · {item.course_title}</span></> },
+          { label: "Programme", cell: (item) => <span title={item.programme_names.join(", ")}>
+            {item.programme_names[0] ?? "Unlinked"}{item.programme_names.length > 1 ? ` +${item.programme_names.length - 1} more` : ""}</span> },
+          { label: "Reports", cell: (item) => item.report_count, nowrap: true },
+          { label: "Latest reason", cell: (item) => <LatestReason reason={item.latest_reasons[0]} /> },
+          { label: "Status", cell: (item) => <Status value={item.status} />, nowrap: true },
+          { label: "Action", cell: (item) => <Link className={small} href={`/review/${item.resource_id}`}
+            aria-label={`Review ${item.title}`}>Review</Link>, nowrap: true },
+        ]} />
+      <Pagination value={reports.data.pagination} onPage={setPage} />
+    </>}
+    {admin && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
   </StaffCard>;
+}
+
+function LatestReason({ reason }: { reason?: ReportedResource["latest_reasons"][number] }) {
+  if (!reason) return null;
+  return <>
+    {reason.category && <strong>{label(reason.category)}</strong>}
+    {reason.category && reason.details && " · "}
+    {reason.details && <span className={surface.muted}>{reason.details.length > 90 ? `${reason.details.slice(0, 89)}…` : reason.details}</span>}
+    <br /><span className={surface.muted}><DateTime value={reason.created_at} /></span>
+  </>;
 }
 
 export function ReviewResource({ id }: { id: string }) {

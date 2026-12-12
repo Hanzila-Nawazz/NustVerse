@@ -35,6 +35,7 @@ const operationNotes: Record<string,string> = {
   updateDraft:'Changing offering_id applies the same school lock as createDraft (403 school_locked).',
   submitResource:'Accepts asynchronous processing. File checks run before content screening, then the resource enters pending_review. Search and student downloads require publication.',
   editMetadata:'Editing published title or description returns the resource to processing for content checks and review. Tag-only edits stay published.',
+  listReports:'Published or hidden resources with student reports, most reports first, then the oldest first report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters.',
   moderationQueue:'Oldest pending items first, excluding your own uploads. Optional course_id and school_id filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review with action hold until approval or rejection.',
   escalated:'Administrator-only queue of items past escalation_at. Supports the same filters and content_check result as the moderator queue.',
   moderationDetail:'Includes the current revision’s content check result when available. Missing modality scores mean no input was scored for that modality.',

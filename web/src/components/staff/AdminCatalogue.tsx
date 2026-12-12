@@ -1,0 +1,274 @@
+"use client";
+
+import { useState } from "react";
+import type { CataloguePayload, CatalogueRow, CatalogueSection } from "@/lib/staffApi";
+import { staffApi } from "@/lib/staffApi";
+import form from "@/components/ui/form.module.css";
+import {
+  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, Select, StaffList,
+  Status, Textarea, formText, primary, secondary, useLoad,
+} from "./StaffUi";
+import { catalogueChoices, catalogueLabel } from "./catalogueChoices";
+import css from "./Staff.module.css";
+
+type FieldSpec = {
+  name: string; label: string; max?: number; min?: number; pattern?: string;
+  fixed?: boolean; optional?: boolean; options?: string[]; choices?: CatalogueSection;
+  multiple?: boolean; textarea?: boolean;
+};
+const name: FieldSpec = { name: "name", label: "Name", max: 200 };
+const description: FieldSpec = { name: "description", label: "Description", max: 10000, optional: true, textarea: true };
+const school: FieldSpec = { name: "school_id", label: "School", choices: "schools", fixed: true };
+const upperCode = "[A-Z0-9]+(-[A-Z0-9]+)*";
+const fields: Record<CatalogueSection, FieldSpec[]> = {
+  campuses: [{ name: "code", label: "Campus code", max: 60, pattern: upperCode, fixed: true }, name,
+    { name: "city", label: "City", max: 200 }, { name: "location", label: "Location", max: 500, optional: true }],
+  schools: [{ name: "campus_id", label: "Campus", choices: "campuses", fixed: true },
+    name, { name: "abbreviation", label: "Abbreviation", max: 60, pattern: upperCode }],
+  programmes: [school, name, { name: "duration_years", label: "Duration in years", min: 1, max: 32767 }],
+  courses: [school, { name: "code", label: "Course code", max: 80, pattern: "[A-Za-z0-9][A-Za-z0-9\\s\\-]*" },
+    { name: "title", label: "Title", max: 200 }],
+  offerings: [{ name: "course_id", label: "Course", choices: "courses", fixed: true },
+    { name: "term_id", label: "Term", choices: "terms", optional: true },
+    { name: "instructor_id", label: "Instructor", choices: "instructors", optional: true }],
+  instructors: [name, description, { name: "school_ids", label: "Schools", choices: "schools", multiple: true, fixed: true, optional: true }],
+  terms: [{ name: "season", label: "Season", options: ["Spring", "Summer", "Fall", "Winter"] },
+    { name: "year", label: "Year", min: 1, max: 9999 }],
+  tags: [{ ...name, max: 60 }],
+  "resource-types": [name, description],
+  domains: [{ name: "domain", label: "Email domain", max: 253, fixed: true, pattern: "[A-Za-z0-9]+[A-Za-z0-9.\\-]*\\.[A-Za-z0-9]+" },
+    { ...school, fixed: false, optional: true }],
+};
+const searchable = new Set<CatalogueSection>(["courses", "instructors", "tags"]);
+const activeSections = new Set<CatalogueSection>(["campuses", "schools", "programmes", "courses", "instructors", "tags", "resource-types", "domains"]);
+
+function record(row?: CatalogueRow) {
+  return (row ?? {}) as Record<string, string | number | boolean | string[] | undefined>;
+}
+
+export function AdminCatalogue({ section, title }: { section: CatalogueSection; title: string }) {
+  const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [parent, setParent] = useState("");
+  const [editor, setEditor] = useState<{ mode: "create" } | { mode: "edit" | "active" | "links" | "merge"; row: CatalogueRow }>();
+  const [notice, setNotice] = useState("");
+  const filter = section === "schools" ? { section: "campuses", name: "Campus", key: "campus_id" } as const
+    : section === "programmes" || section === "courses" || section === "instructors"
+      ? { section: "schools", name: "School", key: "school_id" } as const
+      : section === "offerings" ? { section: "courses", name: "Course", key: "course_id" } as const : undefined;
+  const parents = useLoad(section, (signal) => filter
+    ? catalogueChoices(filter.section, signal, { include_inactive: true }) : Promise.resolve([]));
+  const list = useLoad(`${section}:${page}:${q}:${parent}`, (signal) => staffApi.catalogue(section, {
+    page, q: q || undefined, include_inactive: ["domains", "terms"].includes(section) ? undefined : true,
+    ...(filter && parent ? { [filter.key]: parent } : {}),
+  }, signal));
+  const schools = useLoad(section, (signal) => section === "domains"
+    ? catalogueChoices("schools", signal, { include_inactive: true }) : Promise.resolve([]));
+  const hasLinks = section === "courses" || section === "instructors";
+  const onSaved = (text: string) => {
+    setEditor(undefined);
+    setNotice(text);
+    list.reload();
+  };
+  return <>
+    <div className={css.toolbar}>
+      {searchable.has(section) && <form className={css.toolbar} role="search" onSubmit={(event) => {
+        event.preventDefault(); setQ(formText(new FormData(event.currentTarget), "q")); setPage(1);
+      }}>
+        <Input label={`Search ${title.toLowerCase()}`} name="q" type="search" maxLength={200} />
+        <button className={secondary}>Search</button>
+      </form>}
+      {filter && <Select label={filter.name} value={parent} options={[{ value: "", label: `All ${filter.section}` }, ...parents.data ?? []]}
+        onChange={(event) => { setParent(event.target.value); setPage(1); }} />}
+      <button className={primary} onClick={() => setEditor({ mode: "create" })}>Create entry</button>
+    </div>
+    {notice && <p role="status">{notice}</p>}
+    {parents.error && <LoadFeedback {...parents} />}
+    {schools.error && <LoadFeedback {...schools} />}
+    <LoadFeedback {...list} />
+    {list.data && <>
+      <StaffList name={title} items={list.data.items} rowKey={(row) => row.id} empty={`No ${title.toLowerCase()} found.`}
+        columns={[
+          { label: "Entry", cell: catalogueLabel },
+          ...catalogueColumns(section, schools.data ?? []),
+          ...(activeSections.has(section) ? [{
+            label: "Status", cell: (row: CatalogueRow) => <Status value={("is_active" in row && row.is_active) ? "active" : "inactive"} />,
+          }] : []),
+          { label: "Actions", cell: (row) => <div className={form.actions}>
+            <button className={secondary} aria-label={`Edit ${catalogueLabel(row)}`} onClick={() => setEditor({ mode: "edit", row })}>Edit</button>
+            {hasLinks && <button className={secondary} onClick={() => setEditor({ mode: "links", row })}>Manage links</button>}
+            {section === "offerings" && <button className={secondary} onClick={() => setEditor({ mode: "merge", row })}>Merge</button>}
+            {"is_active" in row && <button className={secondary} onClick={() => setEditor({ mode: "active", row })}>{row.is_active ? "Deactivate" : "Activate"}</button>}
+          </div> },
+        ]} />
+      <Pagination value={list.data.pagination} onPage={setPage} />
+    </>}
+    {editor && <Drawer title={editor.mode === "create" ? `Create entry · ${title}` : catalogueLabel(editor.row)}
+      onClose={() => setEditor(undefined)}>
+      {(editor.mode === "create" || editor.mode === "edit") && <CatalogueEditor section={section}
+        row={editor.mode === "edit" ? editor.row : undefined} onSaved={() => onSaved("Catalogue entry saved.")} />}
+      {editor.mode === "active" && "is_active" in editor.row && <Activation section={section} row={editor.row}
+        onSaved={() => onSaved("Catalogue status updated.")} />}
+      {editor.mode === "links" && (section === "courses" || section === "instructors") && <CatalogueLinks section={section}
+        id={editor.row.id} onChanged={list.reload} schoolIds={"school_ids" in editor.row ? editor.row.school_ids ?? [] : []} />}
+      {editor.mode === "merge" && "course_id" in editor.row && <MergeOffering row={editor.row}
+        onSaved={() => onSaved("Offerings merged.")} />}
+    </Drawer>}
+  </>;
+}
+
+function catalogueColumns(section: CatalogueSection, schools: { value: string; label: string }[]) {
+  switch (section) {
+    case "campuses": return [
+      { label: "City", cell: (row: CatalogueRow) => "city" in row ? row.city : null },
+      { label: "Location", cell: (row: CatalogueRow) => "location" in row ? row.location : null },
+    ];
+    case "schools": return [{ label: "Campus", cell: (row: CatalogueRow) => "campus_code" in row ? row.campus_code : null }];
+    case "programmes": return [
+      { label: "School", cell: (row: CatalogueRow) => "school_abbreviation" in row ? row.school_abbreviation : null },
+      { label: "Years", cell: (row: CatalogueRow) => "duration_years" in row ? row.duration_years : null },
+    ];
+    case "courses": return [{ label: "School", cell: (row: CatalogueRow) => "school_abbreviation" in row ? row.school_abbreviation : null }];
+    case "domains": return [{ label: "School", cell: (row: CatalogueRow) => "domain" in row && row.school_id
+      ? schools.find((item) => item.value === row.school_id)?.label ?? row.school_id : "Any school" }];
+    default: return [];
+  }
+}
+
+function CatalogueEditor({ section, row, onSaved }: { section: CatalogueSection; row?: CatalogueRow; onSaved: () => void }) {
+  const specs = fields[section].filter((field) => !row || !field.fixed);
+  const values = record(row);
+  const choices = useLoad(section, async (signal) => new Map(await Promise.all(specs.flatMap((field) =>
+    field.choices ? [catalogueChoices(field.choices, signal).then((items) => [field.name, items] as const)] : []))));
+  return <>
+    <LoadFeedback {...choices} />
+    {choices.data && <MutationForm action={row ? "Save changes" : "Create entry"} onSuccess={onSaved} submit={(data, reason) => {
+      const body: CataloguePayload = { reason };
+      for (const field of specs) {
+        const value = formText(data, field.name);
+        const old = values[field.name];
+        if (field.multiple) {
+          const linked = data.getAll(field.name).map(String);
+          if (linked.length > 100) throw new FormError("Select up to 100 schools.");
+          body[field.name] = linked;
+        } else if (!value && !field.optional) {
+          throw new FormError(`Enter ${field.label.toLowerCase()}.`);
+        } else if (!row || value !== String(old ?? "")) {
+          if (value) body[field.name] = field.min !== undefined ? Number(value) : value;
+          else if (row && section === "domains") body.clear_school = true;
+          else if (row) body[field.name] = null;
+        }
+      }
+      if (row && Object.keys(body).length === 1) throw new FormError("Change at least one field before saving.");
+      return staffApi.saveCatalogue(section, body, row?.id);
+    }}>
+      {specs.map((field) => {
+        const value = values[field.name];
+        const options = choices.data?.get(field.name) ?? field.options?.map((option) => ({ value: option, label: option }));
+        if (field.multiple) return <fieldset key={field.name} className={css.panel}>
+          <legend>{field.label}</legend>
+          {options?.map((option) => <label key={option.value}>
+            <input type="checkbox" name={field.name} value={option.value} /> {option.label}
+          </label>)}
+          {!options?.length && <p>No schools available.</p>}
+        </fieldset>;
+        if (options) return <Select key={field.name} name={field.name} label={field.label} defaultValue={String(value ?? "")}
+          required={!field.optional} options={[
+            { value: "", label: field.optional ? "None" : "Select an option" },
+            ...(typeof value === "string" && !options.some((option) => option.value === value)
+              ? [{ value, label: "Current selection (inactive)" }] : []), ...options,
+          ]} />;
+        if (field.textarea) return <Textarea key={field.name} name={field.name} label={field.label}
+          maxLength={field.max} defaultValue={String(value ?? "")} required={!field.optional} />;
+        return <Input key={field.name} name={field.name} label={field.label} defaultValue={String(value ?? "")}
+          required={!field.optional} type={field.min === undefined ? "text" : "number"}
+          min={field.min} max={field.min !== undefined ? field.max : undefined}
+          maxLength={field.min === undefined ? field.max : undefined} pattern={field.pattern} />;
+      })}
+    </MutationForm>}
+  </>;
+}
+
+function Activation({ section, row, onSaved }: {
+  section: CatalogueSection; row: CatalogueRow & { is_active: boolean }; onSaved: () => void;
+}) {
+  return <MutationForm action={row.is_active ? "Deactivate" : "Activate"} confirm={row.is_active} onSuccess={onSaved}
+    submit={(_, reason) => staffApi.saveCatalogue(section, { is_active: !row.is_active, reason }, row.id)} />;
+}
+
+function MergeOffering({ row, onSaved }: { row: CatalogueRow<"offerings">; onSaved: () => void }) {
+  const targets = useLoad(row.id, (signal) => catalogueChoices("offerings", signal, { course_id: row.course_id, include_inactive: true }));
+  const options = targets.data?.filter((target) => target.value !== row.id) ?? [];
+  return <>
+    <p>Merge into another offering for this course. Its resources will move to the selected offering.</p>
+    <LoadFeedback {...targets} />
+    {targets.data && (options.length
+      ? <MutationForm action="Merge offerings" confirm onSuccess={onSaved}
+        submit={(data, reason) => staffApi.mergeOfferings(row.id, formText(data, "target"), reason)}>
+        <Select label="Target offering" name="target" required defaultValue="" options={[{ value: "", label: "Select an offering" }, ...options]} />
+      </MutationForm> : <p>No other offerings exist for this course.</p>)}
+  </>;
+}
+
+function CatalogueLinks({ section, id, schoolIds, onChanged }: {
+  section: "courses" | "instructors"; id: string; schoolIds: string[]; onChanged: () => void;
+}) {
+  const [linkedSchools, setLinkedSchools] = useState(schoolIds);
+  const [notice, setNotice] = useState("");
+  const relation = section === "courses" ? "programmes" : "schools";
+  const detail = useLoad(id, (signal) => section === "courses" ? staffApi.course(id, signal) : Promise.resolve(undefined));
+  const options = useLoad(relation, (signal) => catalogueChoices(relation, signal, { include_inactive: true }));
+  const linked = section === "courses" ? detail.data?.programmes.map((programme) => programme.id) ?? [] : linkedSchools;
+  const links = linked.map((value) => ({ value, label: options.data?.find((option) => option.value === value)?.label ?? value }));
+  function update(message: string) {
+    setNotice(message);
+    detail.reload();
+    onChanged();
+  }
+  return <>
+    {notice && <p role="status">{notice}</p>}
+    <LoadFeedback {...detail} />
+    <LoadFeedback {...options} />
+    {detail.data && <section className={css.stack}><h3>Course aliases</h3>
+      <LinkRemovals options={detail.data.aliases.map((alias) => ({ value: alias.id, label: alias.alias }))}
+        onRemove={(target, reason) => staffApi.unlink(id, "aliases", target, reason)} onSaved={() => update("Alias removed.")} />
+      <MutationForm action="Add alias" onSuccess={() => update("Alias added.")}
+        submit={(data, reason) => {
+          const alias = formText(data, "alias");
+          if (!alias) throw new FormError("Enter an alias.");
+          return staffApi.link(id, { relation: "aliases", alias, reason });
+        }}>
+        <Input label="Alias" name="alias" required maxLength={200} />
+      </MutationForm>
+    </section>}
+    {options.data && (section === "instructors" || detail.data) && <section className={css.stack}>
+      <h3>{relation === "schools" ? "Linked schools" : "Linked programmes"}</h3>
+      <LinkRemovals options={links} onRemove={async (target, reason) => {
+        await staffApi.unlink(id, relation, target, reason);
+        if (relation === "schools") setLinkedSchools((items) => items.filter((item) => item !== target));
+      }} onSaved={() => update("Link removed.")} />
+      <MutationForm action="Add link" onSuccess={() => update("Link added.")}
+        submit={async (data, reason) => {
+          const target = formText(data, "target");
+          if (relation === "schools") {
+            await staffApi.link(id, { relation, school_id: target, reason });
+            setLinkedSchools((items) => [...items, target]);
+          } else await staffApi.link(id, { relation, programme_id: target, reason });
+        }}>
+        <Select label={relation === "schools" ? "School to link" : "Programme to link"} name="target" required defaultValue=""
+          options={[{ value: "", label: "Select an option" }, ...options.data.filter((option) => !linked.includes(option.value))]} />
+      </MutationForm>
+    </section>}
+  </>;
+}
+
+function LinkRemovals({ options, onRemove, onSaved }: {
+  options: { value: string; label: string }[]; onRemove: (target: string, reason: string) => Promise<unknown>; onSaved: () => void;
+}) {
+  if (!options.length) return <p>No entries linked.</p>;
+  return <ul className={css.stack}>{options.map((option) => <li key={option.value}>
+    <details className={css.panel}><summary>{option.label}</summary>
+      <MutationForm action="Remove link" confirm onSuccess={onSaved} submit={(_, reason) => onRemove(option.value, reason)} />
+    </details>
+  </li>)}</ul>;
+}

@@ -1,0 +1,21 @@
+import { allStaffPages, staffApi, type CatalogueRow, type CatalogueSection } from "@/lib/staffApi";
+
+export function catalogueLabel(row: CatalogueRow) {
+  if ("domain" in row) return row.domain;
+  if ("title" in row) return `${row.code} · ${row.title}`;
+  if ("course_code" in row) return [
+    row.course_code, row.term_season ? `${row.term_season} ${row.term_year}` : "Unknown term",
+    row.instructor_name ?? "Unknown instructor",
+  ].join(" · ");
+  if ("season" in row) return `${row.season} ${row.year}`;
+  if ("abbreviation" in row) return `${row.abbreviation} · ${row.name}`;
+  if ("code" in row) return `${row.code} · ${row.name}`;
+  return row.name;
+}
+
+export async function catalogueChoices(section: CatalogueSection, signal: AbortSignal, filters: Parameters<typeof staffApi.catalogue>[1] = {}) {
+  const rows = await allStaffPages((page) => staffApi.catalogue(section, { ...filters, page, per_page: 100 }, signal));
+  return rows.map((row) => ({ value: row.id, label: catalogueLabel(row) }));
+}
+
+export const uuidPattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";

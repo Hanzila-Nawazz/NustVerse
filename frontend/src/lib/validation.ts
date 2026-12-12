@@ -58,7 +58,9 @@ const email = z.email().max(254).transform(v => v.toLowerCase());
 const password = z.string().min(8).max(128).regex(/^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])/);
 const tokenHash = text(4096);
 export const allowedDomainsSchema = op(z.object({ domains: z.array(z.string()) }));
-export const registerSchema = op(verification, 202, empty, z.strictObject({ email, password }));
+// email is the inbox to open. It comes from the typed address only, never from whether an account exists.
+const emailedVerification = verification.extend({ email: z.email() });
+export const registerSchema = op(emailedVerification, 202, empty, z.strictObject({ email, password }));
 export const loginSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ email, password: z.string().min(1).max(128) }));
 export const startAzureOAuthSchema = op(z.object({ authorize_url: z.url() }), 200, empty, z.strictObject({
   redirect_origin: z.url({ protocol: /^https?$/ }),
@@ -74,8 +76,8 @@ export const verifyEmailSchema = op(z.union([sessionTokensSchema, z.object({ ema
   z.strictObject({ token_hash: tokenHash, type: z.enum(['signup', 'email_change', 'invite', 'magiclink']) }),
   z.strictObject({ token_hash: tokenHash, type: z.literal('recovery'), password }),
 ]));
-export const resendVerificationSchema = op(verification, 202, empty, z.strictObject({ email }));
-export const requestPasswordResetSchema = op(z.object({ accepted: z.literal(true) }), 202, empty, z.strictObject({ email }));
+export const resendVerificationSchema = op(emailedVerification, 202, empty, z.strictObject({ email }));
+export const requestPasswordResetSchema = op(z.object({ accepted: z.literal(true), email: z.email() }), 202, empty, z.strictObject({ email }));
 export const requestEmailChangeSchema = op(verification, 202, empty, z.strictObject({ email }));
 export const requestReauthenticationSchema = op(verification, 202);
 export const changePasswordSchema = op(noBody, 204, empty, z.strictObject({ password, nonce: z.string().regex(/^\d{6,10}$/).optional() }));

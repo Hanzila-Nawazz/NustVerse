@@ -12,9 +12,9 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 ### POST /api/v1/auth/resend (resendVerification)
 - Export async function POST(request: NextRequest, context: RouteContext): Promise<Response>.
 - apiRoute operationId `resendVerification`, guard `Public`, schema `resendVerificationSchema`.
-- Input: `{email}`. Output: `202 {verification_required:true}`. SRS: AUTH3-4.
+- Input: `{email}`. Output: `202 {verification_required:true,email}`. SRS: AUTH3-4.
 - Domain call: `operations.resendVerification(ctx,input)` from `@/lib/domain/auth`.
-- Logic: Return a generic accepted response before attempting Supabase resend with the fixed redirect. Check the allowed domain inside the deferred delivery, and use the shared auth IP limits.
+- Logic: Return a generic accepted response before attempting Supabase resend with the fixed redirect. Use the student address from `canonicalEmail`. Check the allowed domain inside the deferred delivery, and use the shared auth IP limits.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

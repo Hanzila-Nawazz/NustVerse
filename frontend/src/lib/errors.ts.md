@@ -12,3 +12,5 @@ Tests cover each code, validation details (field paths only, no submitted values
 
 ## School lock errors
 Map SQLSTATE 23514 with constraint profiles_email_domain_school_lock to 422 school_locked_to_email_domain and safe next_action instructions. Other check constraints retain generic validation_error. reviewSupport maps the exact stale-domain helper message to 409 school_change_domain_changed. Never return raw database messages.
+
+`schoolLocked()` builds the 422 school_locked_to_email_domain error for the SQL constraint and `student-email.ts`.

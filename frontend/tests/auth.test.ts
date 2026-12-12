@@ -157,12 +157,32 @@ describe('Supabase boundary and signed hook',()=>{
   });
   it('protects signup/resend enumeration and detects unsafe confirmation settings',async()=>{
     const fetcher=vi.fn<typeof fetch>(async()=>Response.json({user:{id,email:'a@example.test'},session:null}));vi.stubGlobal('fetch',fetcher);
-    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({verification_required:true});
+    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:false});
+    fetcher.mockImplementation(async()=>Response.json({id,email:'a@example.test',identities:[]}));
+    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:true});
     fetcher.mockImplementation(async()=>Response.json({error_code:'user_already_exists',msg:'private'},{status:422}));
-    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({verification_required:true});
+    expect(await supabase.register({email:'a@example.test',password:'synthetic1'})).toEqual({exists:true});
     await expect(supabase.resend({email:'a@example.test'})).resolves.toBeUndefined();
     fetcher.mockImplementation(async()=>Response.json(authResponse()));
     await expect(supabase.register({email:'a@example.test',password:'synthetic1'})).rejects.toMatchObject({status:503});
+  });
+  it('falls back to the typed address only when the student address has no verified account with this password',async()=>{
+    const input={email:'x@student.nust.edu.pk',password:'synthetic1',fallbackEmail:'x@seecs.edu.pk'};
+    const sent=(fetcher:ReturnType<typeof vi.fn<typeof fetch>>)=>fetcher.mock.calls.map(([,init])=>JSON.parse(String(init?.body)).email);
+    for(const error_code of ['invalid_credentials','email_not_confirmed']){
+      const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({error_code,msg:'private'},{status:400})).mockResolvedValueOnce(Response.json(authResponse()));vi.stubGlobal('fetch',fetcher);
+      expect(await supabase.login(input)).toEqual(session);
+      expect(sent(fetcher)).toEqual([input.email,input.fallbackEmail]);
+    }
+    for(const [status,error_code,expected] of [[429,'over_request_rate_limit',429],[500,'unexpected_failure',503],[400,'user_banned',401]] as const){
+      const fetcher=vi.fn<typeof fetch>(async()=>Response.json({error_code,msg:'private'},{status}));vi.stubGlobal('fetch',fetcher);
+      await expect(supabase.login(input)).rejects.toMatchObject({status:expected});
+      expect(new Set(sent(fetcher))).toEqual(new Set([input.email]));
+    }
+    const denied=vi.fn<typeof fetch>(async()=>Response.json({error_code:'invalid_credentials',msg:'private'},{status:400}));vi.stubGlobal('fetch',denied);
+    await expect(supabase.login(input)).rejects.toMatchObject({status:401,code:'unauthorized'});
+    await expect(supabase.login({email:input.email,password:'synthetic1'})).rejects.toMatchObject({status:401});
+    expect(denied).toHaveBeenCalledTimes(3);
   });
   it.each(['recovery','invite','magiclink'] as const)('passes the provider %s type without changing the proof',async type=>{
     const fetcher=vi.fn<typeof fetch>(async()=>Response.json(authResponse()));vi.stubGlobal('fetch',fetcher);

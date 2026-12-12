@@ -14,3 +14,5 @@ Revoke runtime Auth schema usage before running all API integration cases to mat
 
 ## Domain lock regression extension
 Replay supabase/tests/domain_school_lock.sql before the API fixtures. Export API_OWNER_DATABASE_URL only for the disposable loopback fixture control connection; it is never a runtime credential. Include domain-lock-integration.test.ts in the normal integration run and full coverage mode.
+
+student-account-integration.test.ts runs in the same set. It covers student address mapping, the suffix school lock and a password session on an account with an Azure identity.

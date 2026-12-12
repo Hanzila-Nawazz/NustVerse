@@ -51,3 +51,6 @@ to violate the existing session CHECK.
 ## Runtime settings
 
 Upload URL issuance enforces the current format, byte and slot settings. Submission rechecks policy in PostgreSQL before charging quota. Use settings for new signed URL lifetimes and keep issued URLs valid until their recorded expiry.
+
+## Student address lock (owner decision 12 December 2026)
+`assertUploadSchool` falls back to `studentSchool` when the verified domain has no school mapping.

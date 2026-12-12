@@ -1,0 +1,2 @@
+# Student account PostgreSQL integration
+Opt in with LOCAL_INTEGRATION=true and the disposable database from scripts/test-api-core.sh. Runs the real SQL for address mapping and the suffix school lock with an approved override, and checks that a password session passes `loadTokenActor` and `app_private.azure_account` for an account with a linked Azure identity. Removes its domain rows so other suites keep their baseline.

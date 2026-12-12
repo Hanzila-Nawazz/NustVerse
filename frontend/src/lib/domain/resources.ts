@@ -6,6 +6,7 @@ import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import type { OfferingChoice, ResourceFileView, ResourceRevisionView, ContributionDetail, FileFormat } from '../contracts';
 import { AppError } from '../errors';
+import { studentSchool } from '../student-email';
 import type { Actor } from '../auth';
 import * as storage from '../minio';
 import { actorTx, audit, listRows, omitNulls } from './context';
@@ -95,16 +96,18 @@ export async function offeringFor(tx: PoolClient, actorId: string, choice: Offer
 }
 /**
  * Upload school lock: a student whose verified email domain maps to a school uploads only
- * for that school or a school approved through a school_change request. Central domains
- * (no mapping) and built-in administrators and moderators are not locked.
+ * for that school or a school approved through a school_change request. A student-pattern address
+ * on student.nust.edu.pk is locked by its school suffix. Other central domains (no mapping) and built-in administrators and moderators are not locked.
  */
 export async function assertUploadSchool(tx: PoolClient, actor: Pick<Actor,'id'|'roles'>, offeringId?: string | null) {
   if (!offeringId || actor.roles.some(role => role === 'administrator' || role === 'moderator')) return;
-  const row = (await tx.query<{school_id:string;locked_school_id:string|null;approved:boolean}>(`SELECT c.school_id,e.school_id AS locked_school_id,
+  const row = (await tx.query<{school_id:string;locked_school_id:string|null;email:string|null;approved:boolean}>(`SELECT c.school_id,e.school_id AS locked_school_id,
+    CASE WHEN u.email_confirmed_at IS NOT NULL THEN u.email END AS email,
     EXISTS(SELECT 1 FROM public.school_change_overrides x WHERE x.user_id=u.id AND x.email_domain=lower(split_part(u.email,'@',2)) AND x.school_id=c.school_id) AS approved
     FROM app_private.auth_user($1) u JOIN public.course_offerings o ON o.id=$2 JOIN public.courses c ON c.id=o.course_id
     LEFT JOIN public.allowed_email_domains e ON e.domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL`,[actor.id,offeringId])).rows[0];
-  if (row?.locked_school_id && row.locked_school_id !== row.school_id && !row.approved) throw new AppError(403,'school_locked');
+  const locked = row && (row.locked_school_id ?? await studentSchool(tx,row.email));
+  if (locked && locked !== row.school_id && !row.approved) throw new AppError(403,'school_locked');
 }
 async function replaceTags(tx: PoolClient, id: string, ids: string[]) {
   if ((await tx.query('SELECT id FROM public.tags WHERE id=ANY($1::uuid[]) AND is_active FOR SHARE',[ids])).rows.length!==ids.length) throw new AppError(422,'validation_error');

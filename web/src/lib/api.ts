@@ -285,15 +285,16 @@ async function putSigned(upload: UploadTarget["upload"], file: File, signal?: Ab
 
 export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
-  register: (email: string, password: string) => post<{ verification_required: true }>("/auth/register", { email, password }, { public: true }),
+  // email in these replies is the inbox to open. Student addresses share one inbox, so it can differ from the typed address.
+  register: (email: string, password: string) => post<{ verification_required: true; email: string }>("/auth/register", { email, password }, { public: true }),
   login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, { public: true }),
   startAzureOAuth: (redirectOrigin: string, codeChallenge: string) =>
     post<{ authorize_url: string }>("/auth/oauth/azure/start", { redirect_origin: redirectOrigin, code_challenge: codeChallenge }, { public: true }),
   finishAzureOAuth: (code: string, codeVerifier: string) =>
     post<Session>("/auth/oauth/callback", { code, code_verifier: codeVerifier }, { public: true }),
   verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
-  resend: (email: string) => post<{ verification_required: true }>("/auth/resend", { email }, { public: true }),
-  reset: (email: string) => post<{ accepted: true }>("/auth/password-reset", { email }, { public: true }),
+  resend: (email: string) => post<{ verification_required: true; email: string }>("/auth/resend", { email }, { public: true }),
+  reset: (email: string) => post<{ accepted: true; email: string }>("/auth/password-reset", { email }, { public: true }),
   async logout() {
     const user = sessionUser();
     const version = sessionVersion;

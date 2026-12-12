@@ -68,7 +68,7 @@ export function VerifyPanel() {
       {proof === undefined ? <p role="status">Checking your verification link…</p> : null}
       {proof === null && !confirmation ? (
         <div className={styles.altView}>
-          <p className={styles.altLead}>Open the verification link in your NUST inbox to confirm your email.</p>
+          <p className={styles.altLead}>Open the link in your NUST inbox to confirm your email. Students get it at their student.nust.edu.pk address.</p>
           <Link className={styles.textButton} href="/auth">Back to sign in</Link>
         </div>
       ) : null}

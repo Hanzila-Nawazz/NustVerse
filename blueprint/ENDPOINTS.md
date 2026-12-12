@@ -52,15 +52,15 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | Operation | Method | Path | Auth | Request/query | Response | SRS IDs | Go job |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | allowedDomains | GET | /api/v1/auth/allowed-domains | Public | none | 200 AllowedDomainsResponse | AUTH1 | none |
-| register | POST | /api/v1/auth/register | Public | {email,password} | 202 {verification_required:true} | AUTH1-5 | none |
+| register | POST | /api/v1/auth/register | Public | {email,password} | 202 {verification_required:true,email} | AUTH1-5 | none |
 | login | POST | /api/v1/auth/login | Public | {email,password} | 200 SessionTokens | AUTH2-4 | none |
 | startAzureOAuth | POST | /api/v1/auth/oauth/azure/start | Public | {redirect_origin,code_challenge} | 200 {authorize_url} | AUTH1,AUTH3-5 | none |
 | finishAzureOAuth | POST | /api/v1/auth/oauth/callback | Public | {code,code_verifier} | 200 SessionTokens | AUTH1,AUTH3-5 | none |
 | refreshSession | POST | /api/v1/auth/refresh | Public | {refresh_token} | 200 SessionTokens | AUTH3-4 | none |
 | logout | POST | /api/v1/auth/logout | Token | none | 204 | AUTH3-4 | none |
 | verifyEmail | POST | /api/v1/auth/verify | Public | {token_hash,type,password?} | 200 SessionTokens or {email_change_pending} | AUTH3-4 | none |
-| resendVerification | POST | /api/v1/auth/resend | Public | {email} | 202 {verification_required:true} | AUTH3-4 | none |
-| requestPasswordReset | POST | /api/v1/auth/password-reset | Public | {email} | 202 {accepted:true} | AUTH2-4 | none |
+| resendVerification | POST | /api/v1/auth/resend | Public | {email} | 202 {verification_required:true,email} | AUTH3-4 | none |
+| requestPasswordReset | POST | /api/v1/auth/password-reset | Public | {email} | 202 {accepted:true,email} | AUTH2-4 | none |
 | requestEmailChange | POST | /api/v1/auth/email-change | Verified | {email} | 202 {verification_required:true} | AUTH1 AUTH3-4 | none |
 | requestReauthentication | POST | /api/v1/auth/reauthenticate | Verified | none | 202 {verification_required:true} | AUTH2 SEC2 | none |
 | changePassword | PATCH | /api/v1/auth/password | Verified | {password,nonce?} | 204 | AUTH2 SEC2 | none |
@@ -213,7 +213,14 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
 Next business route targets and do not add any public application method to the 133-method inventory.
 
+## One account per student (owner decision 12 December 2026)
+- A student address has the form `name.<programme letters><2-digit year><school abbreviation>` on an active domain mapped to that school, for example `aakbar.bese24seecs@seecs.edu.pk`. Register, login, resend, password reset and email change treat it as `<local>@student.nust.edu.pk`, the address Microsoft sign-in uses, so Auth links both methods on one verified email. Every other address is used as typed, including staff addresses, a suffix that does not match the domain and an abbreviation shared by two schools.
+- `email` in the register, resend and password reset responses is the inbox to open. It comes from the typed address only.
+- Register for an existing confirmed account discards the typed password, returns the normal response and then mails a password reset link to that inbox. A matching prefix never grants access; only the inbox link or Microsoft sign-in does.
+- Login tries the student address, then the typed address, so older accounts verified on a school address still work. Password reset mails each of the two addresses that has an account.
+
 ## Institutional school lock (owner decision 29 November 2026)
+- A verified student-pattern address on student.nust.edu.pk locks to the school named by its suffix when exactly one school has that abbreviation and that school has a mapped email domain. Approved overrides work as for mapped domains and are bound to student.nust.edu.pk. The API enforces this rule; the database triggers cover mapped domains only.
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.
 - PUT /api/v1/me/profile accepts programme_id, derives school and campus, and rejects a school outside that domain lock/its approved overrides with 422 school_locked_to_email_domain. Error details explain the support flow. NULL allowed_email_domains.school_id imposes no lock. Existing hierarchy/activity and batch rules still apply.
 - POST /api/v1/me/support-requests accepts {category:"school_change",requested_school_id:uuid,reason:string}. Nonblank reason required; requested_year forbidden. Other categories forbid requested_school_id. One pending school request per requester; duplicates return 409 conflict. Existing Appeal guard requires a verified account with a profile (suspension allowed). A student can complete their domain school profile before requesting a transfer.

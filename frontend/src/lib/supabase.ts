@@ -63,18 +63,32 @@ export async function exchangeAzureCode(input: { code: string; code_verifier: st
   if (!session.success) throw new AppError(503, 'dependency_unavailable');
   return azureTokens(session.data, true);
 }
-export async function register(input: { email: string; password: string }): Promise<{ verification_required: true }> {
+/** `exists` is for the server only: it must never change the HTTP response. */
+export async function register(input: { email: string; password: string }): Promise<{ exists: boolean }> {
   const { data, error } = await createAuthClient().auth.signUp({ ...input, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
   // Duplicate signup is intentionally indistinguishable from accepted signup.
   if (error?.code !== 'user_already_exists') authError(error);
   if (data.session) throw new AppError(503, 'dependency_unavailable'); // GoTrue confirmation is misconfigured.
-  return { verification_required: true };
+  // GoTrue hides a confirmed account behind a fake user that has no identities. It ignores the typed password.
+  return { exists: error?.code === 'user_already_exists' || data.user?.identities?.length === 0 };
 }
-export async function login(input: { email: string; password: string }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.signInWithPassword(input); authError(error); return tokens(data.session); }
+/** `fallbackEmail` is tried only when the first address has no verified account with this password. */
+export async function login(input: { email: string; password: string; fallbackEmail?: string }): Promise<SessionTokens> {
+  const { email, password, fallbackEmail } = input;
+  let { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
+  if (fallbackEmail && (error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed')) {
+    ({ data, error } = await createAuthClient().auth.signInWithPassword({ email: fallbackEmail, password }));
+  }
+  authError(error);
+  return sessionTokens(data.session);
+}
 export async function refresh(input: { refresh_token: string }): Promise<SessionTokens> {
   const { data, error } = await createAuthClient().auth.refreshSession(input);
   authError(error);
-  const session = data.session;
+  return sessionTokens(data.session);
+}
+/** Accounts with a linked Microsoft identity must pass the Azure policy for every sign-in method. */
+async function sessionTokens(session: Session | null): Promise<SessionTokens> {
   if (session?.user.identities?.some(({ provider }) => provider === 'azure')
     || session?.user.app_metadata?.providers?.includes('azure')
     || session?.user.app_metadata?.provider === 'azure') return azureTokens(session);

@@ -47,5 +47,5 @@ cd "$repo_dir/frontend"
 if [[ "${API_TEST_COVERAGE:-false}" == true ]]; then
   npm run test:coverage
 else
-  npm exec -- vitest run tests/integration.test.ts tests/features-integration.test.ts tests/domain-lock-integration.test.ts tests/settings-integration.test.ts
+  npm exec -- vitest run tests/integration.test.ts tests/features-integration.test.ts tests/domain-lock-integration.test.ts tests/student-account-integration.test.ts tests/settings-integration.test.ts
 fi

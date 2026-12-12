@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Pool } from 'pg';
+import { loadActor, loadTokenActor } from '@/lib/auth';
+import { resetConfigForTest } from '@/lib/config';
+import { closePool, getPool, withTx } from '@/lib/db';
+import { operations as profiles } from '@/lib/domain/profiles';
+import { assertUploadSchool } from '@/lib/domain/resources';
+import { canonicalEmail, studentSchool } from '@/lib/student-email';
+import { context, env, makeDeps } from './helpers';
+
+const enabled = process.env.LOCAL_INTEGRATION === 'true';
+const tenant = '1511ab2e-502b-4e2d-bd68-f679f549b5a2';
+describe.skipIf(!enabled)('student accounts through restricted API access', () => {
+  let owner: Pool, addedStudentDomain = false;
+  const [campus, otherCampus, school, other, unmapped, programme, otherProgramme, course, offering, student, session, request] = Array.from({ length: 12 }, () => randomUUID());
+  const tag = `q${randomUUID().replace(/\D/g, '').slice(0, 6)}`, suffix = `${tag}a`, otherSuffix = `${tag}b`, unmappedSuffix = `${tag}c`, twin = `${tag}d`;
+  const domain = `${suffix}.test`, email = `student.bese24${suffix}@student.nust.edu.pk`;
+  const body = { display_name: 'Synthetic student', admission_year: 2026, show_section: false, show_residence: false };
+  const ctx = async () => {
+    const deps = makeDeps(); deps.db = getPool(); deps.withTx = withTx;
+    return context(deps, await loadActor(getPool(), student));
+  };
+  beforeAll(async () => {
+    const dsn = new URL(process.env.API_TEST_DATABASE_URL ?? ''), control = new URL(process.env.API_OWNER_DATABASE_URL ?? '');
+    for (const url of [dsn, control]) if (url.protocol !== 'postgresql:' || url.hostname !== '127.0.0.1' || url.pathname !== '/nustverse_api_test') throw new Error('Disposable loopback database required');
+    owner = new Pool({ connectionString: control.toString(), max: 2 });
+    for (const [key, value] of Object.entries({ ...env, DATABASE_URL: dsn.toString() })) vi.stubEnv(key, value);
+    resetConfigForTest();
+    await owner.query('INSERT INTO public.campuses(id,code,name,city) VALUES($1,$2,$3,$4),($5,$6,$7,$4)', [campus, `${tag}A`.toUpperCase(), `Synthetic ${tag} A`, 'Test', otherCampus, `${tag}B`.toUpperCase(), `Synthetic ${tag} B`]);
+    for (const [schoolId, campusId, abbreviation] of [[school, campus, suffix], [other, campus, otherSuffix], [unmapped, campus, unmappedSuffix], [randomUUID(), campus, twin], [randomUUID(), otherCampus, twin]]) {
+      await owner.query('INSERT INTO public.schools(id,campus_id,name,abbreviation) VALUES($1,$2,$3,$4)', [schoolId, campusId, `School ${abbreviation}`, abbreviation.toUpperCase()]);
+    }
+    await owner.query('INSERT INTO public.programmes(id,school_id,name,duration_years) VALUES($1,$2,$3,4),($4,$5,$6,4)', [programme, school, `Programme ${suffix}`, otherProgramme, other, `Programme ${otherSuffix}`]);
+    addedStudentDomain = (await owner.query("INSERT INTO public.allowed_email_domains(domain) VALUES('student.nust.edu.pk') ON CONFLICT DO NOTHING")).rowCount === 1;
+    await owner.query('INSERT INTO public.allowed_email_domains(domain,school_id) VALUES($1,$2),($3,$4),($5,(SELECT id FROM public.schools WHERE campus_id=$6 AND abbreviation=$7))', [domain, school, `${otherSuffix}.test`, other, `${twin}.test`, campus, twin.toUpperCase()]);
+    await owner.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [student, email]);
+    await owner.query('INSERT INTO auth.sessions(id,user_id) VALUES($1,$2)', [session, student]);
+    await owner.query("INSERT INTO auth.identities(provider_id,user_id,provider,identity_data) VALUES($1,$2,'azure',$3)", [student, student, { email, email_verified: true, iss: `https://login.microsoftonline.com/${tenant}/v2.0`, custom_claims: { tid: tenant } }]);
+  });
+  afterAll(async () => {
+    await owner?.query('DELETE FROM public.allowed_email_domains WHERE domain=ANY($1)', [[domain, `${otherSuffix}.test`, `${twin}.test`, ...(addedStudentDomain ? ['student.nust.edu.pk'] : [])]]);
+    await closePool(); await owner?.end(); vi.unstubAllEnvs(); resetConfigForTest();
+  });
+  it('maps only an exact school match and follows the active domain list', async () => {
+    const db = getPool(), map = (address: string) => canonicalEmail(db, address);
+    expect(await map(`student.bese24${suffix}@${domain}`)).toBe(email);
+    for (const address of [`ali.khan@${domain}`, `student.bese24${otherSuffix}@${domain}`, `student.bese24${twin}@${twin}.test`]) expect(await map(address)).toBe(address);
+    await owner.query('UPDATE public.allowed_email_domains SET is_active=false WHERE domain=$1', [domain]);
+    expect(await map(`student.bese24${suffix}@${domain}`)).toBe(`student.bese24${suffix}@${domain}`);
+    await owner.query('UPDATE public.allowed_email_domains SET is_active=true WHERE domain=$1', [domain]);
+    expect(await studentSchool(db, email)).toBe(school);
+    for (const value of [unmappedSuffix, twin]) expect(await studentSchool(db, `student.bese24${value}@student.nust.edu.pk`)).toBeNull();
+  });
+  it('accepts a password session for an account with a linked Azure identity', async () => {
+    const token = () => new SignJWT({ session_id: session, amr: [{ method: 'password' }], app_metadata: { provider: 'azure', providers: ['azure', 'email'] } })
+      .setProtectedHeader({ alg: 'HS256' }).setIssuer(env.SUPABASE_JWT_ISSUER).setAudience('authenticated').setSubject(student).setIssuedAt().setExpirationTime('5m')
+      .sign(new TextEncoder().encode(env.SUPABASE_JWT_SECRET));
+    expect(await loadTokenActor(getPool(), await token())).toMatchObject({ id: student, emailVerified: true });
+    await owner.query("UPDATE auth.identities SET identity_data=jsonb_set(identity_data,'{custom_claims,tid}','\"other\"') WHERE user_id=$1", [student]);
+    await expect(loadTokenActor(getPool(), await token())).rejects.toMatchObject({ status: 403, code: 'azure_tenant_not_allowed' });
+    await owner.query("UPDATE auth.identities SET identity_data=jsonb_set(identity_data,'{custom_claims,tid}',to_jsonb($2::text)) WHERE user_id=$1", [student, tenant]);
+  });
+  it('locks the profile and uploads to the suffix school until an approved change', async () => {
+    expect(await profiles.getMyProfile(await ctx())).toMatchObject({ locked_school_id: school, approved_school_ids: [] });
+    const put = async (programme_id: string) => profiles.upsertMyProfile(await ctx(), { params: {}, query: {}, body: { ...body, programme_id } });
+    await expect(put(otherProgramme)).rejects.toMatchObject({ status: 422, code: 'school_locked_to_email_domain' });
+    expect(await put(programme)).toMatchObject({ school_id: school, locked_school_id: school });
+    await owner.query("INSERT INTO public.courses(id,school_id,code,title) VALUES($1,$2,$3,'Synthetic course')", [course, other, `${tag}101`.toUpperCase()]);
+    await owner.query('INSERT INTO public.course_offerings(id,course_id) VALUES($1,$2)', [offering, course]);
+    const upload = () => withTx(tx => assertUploadSchool(tx, { id: student, roles: ['student'] }, offering));
+    await expect(upload()).rejects.toMatchObject({ status: 403, code: 'school_locked' });
+    await owner.query("INSERT INTO public.support_requests(id,user_id,category,requested_school_id,reason) VALUES($1,$2,'school_change',$3,'Synthetic transfer')", [request, student, other]);
+    expect((await owner.query('SELECT school_change_domain FROM public.support_requests WHERE id=$1', [request])).rows[0].school_change_domain).toBe('student.nust.edu.pk');
+    await owner.query("INSERT INTO public.school_change_overrides(request_id,user_id,school_id,email_domain,approved_by,reason) VALUES($1,$2,$3,'student.nust.edu.pk',$2,'Synthetic approval')", [request, student, other]);
+    expect(await put(otherProgramme)).toMatchObject({ school_id: other, locked_school_id: school, approved_school_ids: [other] });
+    await expect(upload()).resolves.toBeUndefined();
+  });
+});

@@ -1,0 +1,23 @@
+.body {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 2rem 4rem;
+  overflow-wrap: anywhere;
+}
+
+.term,
+.group {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.term {
+  padding-block: 1rem;
+  border-top: 1px solid var(--control-border);
+}
+
+.term h2,
+.group h3 {
+  margin: 0;
+}

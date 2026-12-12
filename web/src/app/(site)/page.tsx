@@ -1,3 +1,4 @@
+import { SearchCombobox } from "@/components/browse/SearchCombobox";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -96,16 +97,8 @@ export default function HomePage() {
                 Search the archive
               </label>
               <div className={styles.searchControl}>
-                <input
-                  id="q"
-                  name="q"
-                  maxLength={200}
-                  type="search"
-                  placeholder="Search by course code, title, or instructor (e.g., CS-344, SE-315)..."
-                  autoComplete="off"
-                  spellCheck={false}
-                  className={styles.searchInput}
-                />
+                <SearchCombobox id="q" className={styles.searchInput}
+                  placeholder="Search by course code, title, or instructor (e.g., CS-344, SE-315)..." />
                 <button type="submit" className={styles.searchButton}>
                   Search <span aria-hidden="true">→</span>
                 </button>

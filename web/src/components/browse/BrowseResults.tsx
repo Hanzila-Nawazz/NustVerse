@@ -6,6 +6,7 @@ import { api, errorMessage, listCatalogue } from "@/lib/api";
 import type { Option, Page, School, SearchResult } from "@/lib/api-types";
 import { isSortKey, termLabel } from "@/lib/archive";
 import { BrowseFilters, type BrowseFilterValues, type FilterKey } from "./BrowseFilters";
+import { CatalogueRequestForm } from "@/components/contribute/CatalogueRequestForm";
 import { BrowseToolbar } from "./BrowseToolbar";
 import { ResourceList } from "./ResourceList";
 import formStyles from "@/components/ui/form.module.css";
@@ -127,6 +128,7 @@ export function BrowseResults({ query }: { query: string }) {
             <Link className={`${formStyles.button} ${formStyles.primary}`} href="/browse">Reset filters</Link>
           </div>
         ) : null}
+        {result?.items.length === 0 ? <CatalogueRequestForm initialName={q} /> : null}
         {pagination && (result.items.length > 0 || page > 1) ? (
           <nav className={styles.pagination} aria-label="Browse results pages">
             <p className={styles.showing}>

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { ResourcePreview } from "./ResourcePreview";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import type { ReportCategory, ResourceDetail } from "@/lib/api-types";
+import type { RelatedResource, ReportCategory, ResourceDetail } from "@/lib/api-types";
 import { formatDate, termLabel } from "@/lib/archive";
 import { validateMaterialUrl } from "@/lib/validation";
 import { Badge } from "@/components/ui/Badge";
@@ -19,17 +21,29 @@ const categories: { id: ReportCategory; label: string }[] = [
   { id: "other", label: "Other" },
 ];
 
-export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHidden }: {
+type DrawerProps = {
   id: string;
   campus?: string;
   focusDownload?: boolean;
   onClose: () => void;
-  onHidden?: () => void;
+  onHidden?: (id: string) => void;
+};
+
+export function ResourceDetailDrawer(props: DrawerProps) {
+  const [relatedId, setRelatedId] = useState<string>();
+  const id = relatedId ?? props.id;
+  return <ResourceDrawer key={id} {...props} id={id} focusDownload={!relatedId && props.focusDownload}
+    onRelated={setRelatedId} />;
+}
+
+function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelated }: DrawerProps & {
+  onRelated: (id: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const downloadHeadingRef = useRef<HTMLHeadingElement>(null);
   const [resource, setResource] = useState<ResourceDetail>();
+  const [related, setRelated] = useState<{ items?: RelatedResource[]; error?: string }>();
   const [loadError, setLoadError] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [reportError, setReportError] = useState("");
@@ -58,6 +72,11 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
     const controller = new AbortController();
     api.detail(id, controller.signal).then(setResource).catch((error) => {
       if (!controller.signal.aborted) setLoadError(errorMessage(error));
+    });
+    api.related(id, controller.signal).then(({ items }) => {
+      if (!controller.signal.aborted) setRelated({ items });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setRelated({ error: errorMessage(error) });
     });
     return () => controller.abort();
   }, [id]);
@@ -103,7 +122,7 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
       const result = await api.report(id, category, note);
       setReported(result.reported);
       setHidden(result.auto_hidden);
-      if (result.auto_hidden) onHidden?.();
+      if (result.auto_hidden) onHidden?.(id);
     } catch (error) {
       setReportError(errorMessage(error));
     } finally {
@@ -130,7 +149,8 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
           <div>
             <h2 id="resource-drawer-title" className={styles.title}>{resource?.title ?? "Resource details"}</h2>
             {resource ? <p className={styles.course}>
-              {[resource.course_title, resource.school_abbreviation, campus].filter(Boolean).join(" / ")}
+              <Link href={`/courses/${resource.course_id}`} onClick={onClose}>{resource.course_title}</Link>
+              {` / ${[resource.school_abbreviation, campus].filter(Boolean).join(" / ")}`}
             </p> : null}
           </div>
           {!resource ? <p className={loadError ? formStyles.error : formStyles.feedback} role={loadError ? "alert" : "status"}>
@@ -139,7 +159,8 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
             <>
               <dl className={styles.meta}>
                 <div><dt>Instructor</dt><dd>{resource.instructor_name ?? "Unknown instructor"}</dd></div>
-                <div><dt>Uploaded by</dt><dd>{resource.uploader_year_tag ?? resource.uploader_name}</dd></div>
+                <div><dt>Uploaded by</dt><dd><Link href={`/users/${resource.uploader_id}`} onClick={onClose}>{resource.uploader_name}</Link>
+                  {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}</dd></div>
                 <div><dt>Last revised</dt><dd>{formatDate(resource.updated_at)}</dd></div>
                 <div><dt>File</dt><dd>{resource.content_kind === "link" ? "External link" : resource.files.map(
                   (file) => `${file.detected_format?.toUpperCase() ?? file.original_name}, ${formatBytes(file.byte_size)}`,
@@ -184,6 +205,20 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
                     </button>
                   ))}
                 </div> : null}
+              </section>
+              {!hidden ? <ResourcePreview resourceId={id} files={resource.files} /> : null}
+              <section className={styles.section} aria-labelledby="drawer-related">
+                <h3 id="drawer-related">Related resources</h3>
+                {!related ? <p role="status">Loading related resources…</p> : null}
+                {related?.error ? <p className={formStyles.error} role="alert">{related.error}</p> : null}
+                {related?.items?.length ? <ul className={styles.related}>
+                  {related.items.map((item) => <li key={item.id}>
+                    <button type="button" className={`${formStyles.button} ${formStyles.ghost}`}
+                      onClick={() => onRelated(item.id)}>{item.title}</button>
+                    <p>{item.resource_type_name} / {termLabel(item.term_season, item.term_year)}</p>
+                  </li>)}
+                </ul> : null}
+                {related?.items?.length === 0 ? <p>No related resources yet.</p> : null}
               </section>
               <details className={styles.report} open={reported || undefined}>
                 <summary>Report an issue</summary>

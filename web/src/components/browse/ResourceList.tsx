@@ -8,12 +8,13 @@ import styles from "./ResourceList.module.css";
 
 type ResourceListProps = {
   resources: SearchResult[];
-  schools: School[];
-  campuses: Option[];
-  onResourceHidden: () => void;
+  schools?: School[];
+  headingLevel?: 2 | 4;
+  campuses?: Option[];
+  onResourceHidden?: () => void;
 };
 
-export function ResourceList({ resources, schools, campuses, onResourceHidden }: ResourceListProps) {
+export function ResourceList({ resources, schools = [], campuses = [], onResourceHidden, headingLevel }: ResourceListProps) {
   const [selected, setSelected] = useState<{ id: string; campus?: string; download?: boolean } | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   const campusFor = (schoolId: string) =>
@@ -27,6 +28,7 @@ export function ResourceList({ resources, schools, campuses, onResourceHidden }:
           <ResourceCard
             key={resource.id}
             resource={resource}
+            headingLevel={headingLevel}
             campus={campusFor(resource.school_id)}
             onOpen={(download) => setSelected({ id: resource.id, campus: campusFor(resource.school_id), download })}
           />
@@ -38,9 +40,9 @@ export function ResourceList({ resources, schools, campuses, onResourceHidden }:
           campus={selected.campus}
           focusDownload={selected.download}
           onClose={() => setSelected(null)}
-          onHidden={() => {
-            setHidden((items) => [...items, selected.id]);
-            onResourceHidden();
+          onHidden={(id) => {
+            setHidden((items) => [...items, id]);
+            onResourceHidden?.();
           }}
         />
       ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchCombobox } from "./SearchCombobox";
 import Form from "next/form";
 
 import { useId } from "react";
@@ -38,17 +39,8 @@ export function BrowseToolbar({ q, sort, filters, count, pending }: BrowseToolba
           Search the archive
         </label>
         <div className={styles.searchRow}>
-          <input
-            id={searchId}
-            className={`${formStyles.input} ${styles.input}`}
-            type="search"
-            name="q"
-            maxLength={200}
-            defaultValue={q}
-            placeholder="Course code, title, or instructor"
-            autoComplete="off"
-            spellCheck={false}
-          />
+          <SearchCombobox id={searchId} initial={q} className={`${formStyles.input} ${styles.input}`}
+            placeholder="Course code, title, or instructor" />
           <button
             className={`${formStyles.button} ${formStyles.primary} ${styles.searchButton}`}
             type="submit"

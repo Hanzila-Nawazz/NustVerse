@@ -113,12 +113,12 @@
 
 .pageButton:hover {
   border-color: var(--text);
-  background: var(--canvas);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .pageDisabled {
-  background: var(--canvas);
+  background: var(--surface-2);
   color: var(--muted);
   cursor: not-allowed;
 }

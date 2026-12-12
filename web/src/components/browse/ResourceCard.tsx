@@ -6,6 +6,10 @@ import { api, errorMessage } from "@/lib/api";
 import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
+import { tilt } from "@/components/motion/tilt";
+import { FileBadge } from "@/components/ui/FileBadge";
+import { Icon } from "@/components/ui/Icon";
+import { hueStyle } from "@/lib/school";
 import styles from "./ResourceCard.module.css";
 import { formatBytes } from "@/lib/validation";
 
@@ -44,24 +48,25 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: Res
   }
 
   return (
-    <article className={styles.card}>
-      <p className={styles.meta}>
-        <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{termLabel(resource.term_season, resource.term_year)}</span>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{resource.resource_type_name}</span>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{resource.content_kind === "link" ? "Link" : resource.file_formats.map((format) => format.toUpperCase()).join(", ")}</span>
-        {resource.total_bytes > 0 ? <><span className={styles.separator} aria-hidden="true">•</span>
-          <span>{formatBytes(resource.total_bytes)}</span></> : null}
-      </p>
+    <article className={`${styles.card} hue`} style={hueStyle(resource.school_abbreviation)} {...tilt}>
+      <div className={styles.top}>
+        <FileBadge format={resource.content_kind === "link" ? "link" : resource.file_formats[0] ?? "pdf"} />
+        <div className={styles.topText}>
+          <p className={styles.chips}>
+            <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
+            <span className={styles.school}>{resource.school_abbreviation}</span>
+          </p>
+          <p className={styles.meta}>
+            <span>{resource.resource_type_name}</span>
+            <span className={styles.separator} aria-hidden="true">·</span>
+            <span>{termLabel(resource.term_season, resource.term_year)}</span>
+            <span className={styles.separator} aria-hidden="true">·</span>
+            <span>{resource.content_kind === "link" ? "Link" : resource.file_formats.map((format) => format.toUpperCase()).join(", ")}</span>
+            {resource.total_bytes > 0 ? <><span className={styles.separator} aria-hidden="true">·</span>
+              <span>{formatBytes(resource.total_bytes)}</span></> : null}
+          </p>
+        </div>
+      </div>
 
       <Heading className={styles.title}>
         <button
@@ -81,10 +86,6 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: Res
         </span>
         Uploaded by <Link href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
         {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}
-        <span className={styles.bylineSeparator} aria-hidden="true">
-          /
-        </span>
-        {resource.school_abbreviation}
       </p>
 
       <div className={styles.footer}>
@@ -92,11 +93,11 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: Res
         <div className={styles.actions}>
           <button className={styles.action} type="button" aria-pressed={voted}
             disabled={pending} onClick={() => void toggle("vote")}>
-            Helpful ({helpful})
+            <Icon name="heart" size={16} /> Helpful ({helpful})
           </button>
           <button className={styles.action} type="button" aria-pressed={bookmarked}
             disabled={pending} onClick={() => void toggle("bookmark")}>
-            {bookmarked ? "Bookmarked" : "Bookmark"}
+            <Icon name="bookmark" size={16} /> {bookmarked ? "Bookmarked" : "Bookmark"}
           </button>
           <button className={`${styles.action} ${styles.download}`} type="button"
             aria-haspopup="dialog" onClick={() => onOpen(true)}>

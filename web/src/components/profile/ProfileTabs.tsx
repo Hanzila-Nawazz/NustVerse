@@ -43,14 +43,15 @@ const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
   check_failed: "danger",
 };
 
-export function ProfileTabs({ initialTab }: { initialTab?: string }) {
+/** `initialUpload` opens the status of that upload when it is on the first page. */
+export function ProfileTabs({ initialTab, initialUpload }: { initialTab?: string; initialUpload?: string }) {
   const [tab, setTab] = useState<Tab>(() => tabs.find(({ id }) => id === initialTab)?.id ?? "bookmarks");
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<Results>();
   const [counts, setCounts] = useState<Partial<Record<Tab, number>>>({});
   const [selected, setSelected] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
-  const [tracking, setTracking] = useState<string>();
+  const [tracking, setTracking] = useState(initialUpload);
   const [announcement, setAnnouncement] = useState("");
   const [failure, setFailure] = useState("");
   const [loading, setLoading] = useState(true);
@@ -84,9 +85,10 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
   const scrollToList = useRef(tabs.some(({ id }) => id === initialTab));
   useEffect(() => {
     if (!scrollToList.current) return;
-    section.current?.scrollIntoView({ block: "start" });
+    const row = initialUpload ? document.getElementById(`upload-${initialUpload}`) : null;
+    (row ?? section.current)?.scrollIntoView({ block: "start" });
     if (!loading) scrollToList.current = false;
-  }, [loading]);
+  }, [loading, initialUpload]);
 
   function show(nextTab: Tab, nextPage: number) {
     if (tab === nextTab && page === nextPage) return;
@@ -188,7 +190,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                     </li>
                   )) : null}
                   {results.tab === "uploads" ? results.items.map((upload) => (
-                    <li className={styles.item} key={upload.id}>
+                    <li className={styles.item} id={`upload-${upload.id}`} key={upload.id}>
                       <div className={styles.uploadTop}>
                         <p className={styles.meta}>
                           <span className={styles.code}>{courseShort({ code: upload.course_code, title: upload.course_title })}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>

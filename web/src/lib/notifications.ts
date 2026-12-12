@@ -85,9 +85,9 @@ export function notificationMeta(item: Notification) {
 }
 
 /**
- * Where a notification leads. Resources open in the detail drawer, uploads
- * waiting on changes open the upload editor, review items open the review
- * queue, and anything else tied to a course opens the course page.
+ * Where a notification leads. Published material opens in the detail drawer,
+ * uploads waiting on changes open the upload editor, other uploads open in My
+ * uploads, review items open the review queue, and anything else tied to a course opens the course page.
  */
 export type NotificationTarget =
   | { kind: "resource"; id: string }
@@ -98,10 +98,13 @@ export function notificationTarget(item: Notification): NotificationTarget | und
   if (item.kind === "moderator_queue_item") return { kind: "href", href: "/review" };
   if (item.resource_id) {
     const current = item.payload.status ?? item.payload.to;
-    // Uploads waiting on the author open the upload editor; everything else
-    // opens the detail drawer, which also loads the author's own drafts.
+    // Uploads waiting on the author open the upload editor. The detail drawer
+    // loads published material only, so other uploads open in My uploads.
     if (current === "changes_requested" || current === "draft") {
       return { kind: "href", href: `/contribute?edit=${item.resource_id}` };
+    }
+    if (current !== undefined && current !== "published") {
+      return { kind: "href", href: `/profile?tab=uploads&upload=${item.resource_id}` };
     }
     return { kind: "resource", id: item.resource_id };
   }

@@ -12,16 +12,16 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfilePage({ searchParams }: {
-  searchParams: Promise<{ next?: string | string[]; tab?: string }>;
+  searchParams: Promise<{ next?: string | string[]; tab?: string; upload?: string }>;
 }) {
-  const { next, tab } = await searchParams;
+  const { next, tab, upload } = await searchParams;
   const destination = safeNext(typeof next === "string" ? next : undefined, "");
   return (
     <div className={`${cardStyles.page} ${cardStyles.wide}`}>
       <PageTitle title="Your profile"
         lead="Your photo, name and academic details. They appear on your uploads and public profile." />
       <Protected next={destination ? `/profile?next=${encodeURIComponent(destination)}` : "/profile"}>
-        <ProfileForm key={tab} next={destination} tab={tab} />
+        <ProfileForm key={`${tab}:${upload}`} next={destination} tab={tab} upload={upload} />
       </Protected>
     </div>
   );

@@ -15,6 +15,9 @@ const stages = [
   { title: "Published", detail: "The file appears in the archive with a signed download link." },
 ] as const;
 
+// The last review reason describes these states. After a resubmission it is out of date.
+const reviewed: ResourceStatus[] = ["changes_requested", "rejected", "hidden", "archived"];
+
 /** Dot colour for a resource status. */
 export function resourceTone(status: ResourceStatus): Tone {
   return status === "published" ? "success"
@@ -71,14 +74,15 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
       {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
       {status ? <p className={styles.current} role="status">
         <StatusDot tone={resourceTone(status.status)}>{statusLabels[status.status]}</StatusDot>
-        {status.last_review_reason ? <span className={surface.muted}>{status.last_review_reason}</span> : null}
+        {status.last_review_reason && reviewed.includes(status.status)
+          ? <span className={surface.muted}>Reviewer: {status.last_review_reason}</span> : null}
       </p> : null}
       <ol className={`${surface.rows} ${styles.list}`}>
         {stages.map((stage, index) => {
           const state = activeStage === undefined ? "pending"
             : index < activeStage ? "done" : index === activeStage ? "active" : "pending";
-          const label = state === "done" ? "Done" : state === "active" ? failed ? "Needs attention" : "In progress" : "Waiting";
-          const tone: Tone = state === "done" ? "success" : state === "active" ? failed ? "warning" : "blue" : "neutral";
+          const label = state === "done" ? "Done" : state === "active" ? status?.status === "rejected" ? statusLabels.rejected : failed ? "Needs attention" : "In progress" : "Waiting";
+          const tone: Tone = state === "done" ? "success" : state === "active" ? status?.status === "rejected" ? "danger" : failed ? "warning" : "blue" : "neutral";
           return (
             <li className={styles.stage} data-state={state} key={stage.title}>
               <div className={styles.stageBody}>

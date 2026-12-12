@@ -9,8 +9,7 @@ import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { surface } from "@/components/surface/Surface";
 import {
   Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList,
-  Status, Textarea, formText, primary, small, useLoad,
-} from "./StaffUi";
+  Status, Textarea, formText, primary, small, useLoad, ComboSelect } from "./StaffUi";
 import { catalogueChoices, catalogueLabel } from "./catalogueChoices";
 import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
@@ -221,6 +220,7 @@ function CatalogueLinks({ section, id, schoolIds, onChanged, canEdit, canRemove 
   section: "courses" | "instructors"; id: string; schoolIds: string[]; onChanged: () => void; canEdit: boolean; canRemove: boolean;
 }) {
   const [linkedSchools, setLinkedSchools] = useState(schoolIds);
+  const [linkTarget, setLinkTarget] = useState("");
   const [notice, setNotice] = useState("");
   const relation = section === "courses" ? "programmes" : "schools";
   const detail = useLoad(id, (signal) => section === "courses" ? staffApi.course(id, signal) : Promise.resolve(undefined));
@@ -253,7 +253,7 @@ function CatalogueLinks({ section, id, schoolIds, onChanged, canEdit, canRemove 
         await staffApi.unlink(id, relation, target, reason);
         if (relation === "schools") setLinkedSchools((items) => items.filter((item) => item !== target));
       }} onSaved={() => update("Link removed.")} canRemove={canRemove} />
-      {canEdit && <MutationForm action="Add link" onSuccess={() => update("Link added.")}
+      {canEdit && <MutationForm key={linkTarget ? "picked" : "empty"} action="Add link" onSuccess={() => { setLinkTarget(""); update("Link added."); }}
         submit={async (data, reason) => {
           const target = formText(data, "target");
           if (relation === "schools") {
@@ -261,8 +261,10 @@ function CatalogueLinks({ section, id, schoolIds, onChanged, canEdit, canRemove 
             setLinkedSchools((items) => [...items, target]);
           } else await staffApi.link(id, { relation, programme_id: target, reason });
         }}>
-        <Select label={relation === "schools" ? "School to link" : "Programme to link"} name="target" required defaultValue=""
-          options={[{ value: "", label: "Select an option" }, ...options.data.filter((option) => !linked.includes(option.value))]} />
+        <ComboSelect label={relation === "schools" ? "School to link" : "Programme to link"} required value={linkTarget}
+          onChange={setLinkTarget} emptyLabel="Select an option"
+          options={options.data.filter((option) => !linked.includes(option.value))} />
+        <input type="hidden" name="target" value={linkTarget} />
       </MutationForm>}
     </section>}
   </>;

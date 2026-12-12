@@ -305,6 +305,15 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Verified keyboard suggestions, related resources, course follows, catalogue request statuses, public profile visibility, inline draft deletion, notification preferences, unread counts, and mark-all-read. A synthetic account on a mapped domain exercised the real school lock and support request.
 - Lint, typecheck, production build and 19 Vitest tests passed. Chromium passed 21 WCAG A/AA axe scans and overflow checks at 1440, 820 and 390 px. The test server was stopped. Next action is teammate review.
 
+## Staff web client implementation - 12 December 2026
+
+- Added the role-gated review and administration routes to the existing web client. The client reads roles from /me/profile and uses the existing authenticated request and refresh flow.
+- Moderation review uses the scoped API and supports reported resource lookup by ID. The pending queue API lacks programme and status filters, totals, and a moderator hidden or reports list. The client filters pending results using catalogue membership where needed. The signed reviewer endpoint supports clean pending PDFs and images.
+- Administration covers catalogue entries and links, offering merges, domains, users and scopes, support, escalations, hidden resources, audit logs, settings and no-result searches. Destructive actions use inline confirmation. No migrations changed.
+- Lint, typecheck, the production build and all 25 web tests passed. Local Chromium covered 22 staff screens at 1440, 820 and 390 px with no axe WCAG A/AA violations in those scans. Guest redirects, student denial, drawer focus and mobile navigation passed.
+- Local browser tests verified approval, changes requested, self-approval denial, signed PDF preview, catalogue creation and deactivation, both catalogue review stages, support review, report lookup, hide and restore, audit filtering, settings restoration and user suspension, role and scope changes. Hamza received the administrator role through local SQL. The throwaway user ended active with only the student role. The web server was stopped.
+- Backend follow-up remains for scoped report and hidden-resource lists and signed downloads for pending files outside the supported preview formats.
+
 ## NUST catalogue and local demo documents - 12 December 2026
 
 - Added replayable catalogue data under `database/seed/`. The local NUST catalogue contains 8 campuses, 27 institutions, 58 programmes (55 active), 3,507 courses, 4,428 programme-course links and 212 offerings. The completed pass added official curricula that were previously unreachable. NIPCONS kept its school ID at its own Rawalpindi campus.

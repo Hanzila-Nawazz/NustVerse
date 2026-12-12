@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { HeroScroll } from "@/components/landing/HeroScroll";
 import { SchoolIndex } from "@/components/landing/SchoolIndex";
-import { SignedInRedirect } from "@/components/landing/SignedInRedirect";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -12,7 +11,6 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
-      <SignedInRedirect />
       <HeroScroll />
       <SchoolIndex />
     </>

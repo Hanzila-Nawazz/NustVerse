@@ -85,7 +85,7 @@ export function SiteHeader() {
       closeMenu();
     }}>
       <div className={`container ${styles.inner}`}>
-        <Link className={styles.brand} href={user ? "/dashboard" : "/"} onClick={closeMenu}>
+        <Link className={styles.brand} href="/" onClick={closeMenu}>
           <Logo />
           <span className={styles.brandText}>
             <span className={styles.brandName}>{site.name}</span>

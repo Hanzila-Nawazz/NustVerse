@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { landingTotals } from "@/lib/landingCatalogue";
+import { useSession } from "@/lib/session";
 import { site } from "@/lib/site";
 import styles from "./HeroScroll.module.css";
 
@@ -50,6 +51,7 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export function HeroScroll() {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const signedIn = Boolean(useSession());
   const word = useRef<HTMLParagraphElement>(null);
   const slots = useRef<(HTMLLIElement | null)[]>([]);
   const cards = useRef<(HTMLDivElement | null)[]>([]);
@@ -192,8 +194,13 @@ export function HeroScroll() {
           <h1 id="hero-title" className={styles.title}>Course files from every NUST school.</h1>
           <p className={styles.lead}>Past papers, notes, slides and lab manuals from earlier batches. Every file is checked by a moderator.</p>
           <div className={styles.actions}>
-            <Link className={styles.primary} href="/auth?tab=signup">Create account</Link>
-            <Link className={styles.secondary} href={site.signIn.href}>Sign in</Link>
+            {signedIn ? <>
+              <Link className={styles.primary} href="/dashboard">Open your dashboard</Link>
+              <Link className={styles.secondary} href="/browse">Browse courses</Link>
+            </> : <>
+              <Link className={styles.primary} href="/auth?tab=signup">Create account</Link>
+              <Link className={styles.secondary} href={site.signIn.href}>Sign in</Link>
+            </>}
           </div>
           <p className={styles.totals}>
             {landingTotals.courses.toLocaleString("en-US")} courses · {landingTotals.schools} schools · {landingTotals.campuses} campuses

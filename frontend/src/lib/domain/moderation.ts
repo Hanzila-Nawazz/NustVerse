@@ -23,7 +23,7 @@ export async function queue(tx: PoolClient,actor: Actor,q: OperationInput<'moder
    (SELECT count(*)::int FROM public.resource_duplicate_flags WHERE resource_id=r.id) AS duplicate_count,
    v.content_check,q.pending_since,q.escalation_at,q.escalation_at<=now() AS is_escalated,(r.uploader_id=$1) AS is_own_upload
    ${resourceJoins} JOIN public.moderation_queue q ON q.resource_id=r.id
-   WHERE ($2 OR (app_private.can_moderate_course($1,o.course_id) AND q.escalation_at>now())) AND r.uploader_id<>$1 AND (NOT $3 OR q.escalation_at<=now()) AND ($4::uuid IS NULL OR c.id=$4) AND ($5::uuid IS NULL OR c.school_id=$5)
+   WHERE ($2 OR (app_private.can_moderate_course($1,o.course_id) AND q.escalation_at>now())) AND (NOT $3 OR q.escalation_at<=now()) AND ($4::uuid IS NULL OR c.id=$4) AND ($5::uuid IS NULL OR c.school_id=$5)
    ORDER BY q.pending_since,r.id`,[actor.id,actor.roles.includes('administrator'),escalated,q.course_id??null,q.school_id??null],q);
 }
 const reportCategories=new Set(['wrong_course','duplicate','broken_file_or_link','copyright','inappropriate','other']);

@@ -14067,10 +14067,11 @@ paths:
       tags:
         - moderation
       summary: moderationQueue
-      description: "MOD1-2 MOD7. Oldest pending items first, excluding your own uploads. Optional course_id and school_id
-        filters can be combined. Moderators only see scoped, non-escalated items. A flagged item stays pending_review
-        with action hold until approval or rejection. Guard: Reviewer. Student requirements plus administrator role or a
-        current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
+      description: "MOD1-2 MOD7. Oldest pending items first. Your own uploads are listed with is_own_upload true, but someone
+        else has to approve them. Optional course_id and school_id filters can be combined. Moderators only see scoped,
+        non-escalated items. A flagged item stays pending_review with action hold until approval or rejection. Guard:
+        Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope
+        is checked per operation; self-approval is forbidden."
       security:
         - bearerAuth: []
       parameters:

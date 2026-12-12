@@ -108,7 +108,9 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await expect(call('getResource',{params:{id:resourceId}},fifth)).rejects.toMatchObject({status:404});
     await expect(call('moderationDetail',{params:{id:resourceId}},fifth)).rejects.toMatchObject({status:403});
     expect(await call('manageContribution',{params:{id:resourceId}})).not.toHaveProperty('content_check');
-    expect((await call('moderationQueue')).items).toHaveLength(0);
+    // The uploader is also a reviewer: the item is listed for them and marked as their own.
+    expect((await call('moderationQueue')).items).toMatchObject([{resource_id:resourceId,is_own_upload:true}]);
+    expect(queue).toMatchObject([{is_own_upload:false}]);
     await expect(call('moderationDetail',{params:{id:resourceId}},fourth)).rejects.toMatchObject({status:403});
     const detail=await call('moderationDetail',{params:{id:resourceId}},adminId);expect(JSON.stringify(detail)).not.toContain('object_key');
     expect(detail.content_check).toMatchObject({flagged:true,action:'hold',text_score:0.98});

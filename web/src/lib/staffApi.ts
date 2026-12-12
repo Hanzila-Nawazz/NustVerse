@@ -70,7 +70,7 @@ type ReviewSummary = {
   school_abbreviation: string; term_season?: string; term_year?: number; instructor_name?: string;
   resource_type_name: string; is_escalated: boolean; content_check?: ContentCheck;
 };
-export type QueueItem = ReviewSummary & { pending_since: string; duplicate_count: number; file_count: number };
+export type QueueItem = ReviewSummary & { pending_since: string; is_own_upload: boolean; duplicate_count: number; file_count: number };
 export type ReportCategory = "wrong_course" | "duplicate" | "broken_file_or_link" | "copyright" | "inappropriate" | "other";
 export type ReportedResource = {
   resource_id: string; title: string; status: "published" | "hidden"; uploader_id: string; uploader_name: string;

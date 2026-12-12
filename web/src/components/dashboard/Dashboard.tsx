@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { courseShort } from "@/lib/courseLabel";
 import type { DashboardStats, Profile } from "@/lib/api-types";
 import { sampleStats } from "./sample";
+import { monotonePath } from "@/lib/chart";
 import { IfAllowed } from "@/lib/staffSession";
 import styles from "./Dashboard.module.css";
 
@@ -65,22 +66,6 @@ function Card({ icon, title, sub, className, children, index, range = "This week
   );
 }
 
-/** Smooth path through the points (Catmull-Rom converted to cubic Bezier). */
-function smoothPath(points: [number, number][]) {
-  if (points.length < 2) return "";
-  let d = `M${points[0][0]},${points[0][1]}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
-  }
-  return d;
-}
-
 function AreaChart({ values }: { values: number[] }) {
   const width = 320;
   const height = 120;
@@ -89,7 +74,7 @@ function AreaChart({ values }: { values: number[] }) {
     (i / Math.max(1, values.length - 1)) * width,
     height - 10 - (value / max) * (height - 30),
   ] as [number, number]);
-  const line = smoothPath(points);
+  const line = monotonePath(points);
   return (
     <svg className={styles.area} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -99,7 +84,7 @@ function AreaChart({ values }: { values: number[] }) {
         </linearGradient>
       </defs>
       <path className={styles.areaFill} d={`${line} L${width},${height} L0,${height} Z`} fill="url(#nv-area)" />
-      <path className={styles.areaLine} d={line} pathLength={1} />
+      <path className={styles.areaLine} d={line} />
     </svg>
   );
 }
@@ -125,7 +110,7 @@ function ActivityChart({ days, todayIndex }: { days: DashboardStats["days"]; tod
               style={{ ["--i" as string]: i }} />
           );
         })}
-        <path className={styles.activityLine} d={smoothPath(points)} pathLength={1} />
+        <path className={styles.activityLine} d={monotonePath(points)} />
         {points.map(([x, y], i) => <circle key={days[i].date} className={styles.dot} cx={x} cy={y} r="4.5" />)}
       </svg>
       <div className={styles.axis}>{dayNames.map((name) => <span key={name}>{name}</span>)}</div>

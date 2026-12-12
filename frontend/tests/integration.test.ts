@@ -90,6 +90,13 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     const audit=await getPool().query('SELECT reason FROM public.audit_log WHERE entity_id=$1 ORDER BY created_at',[request.id]);expect(audit.rows.map(r=>r.reason)).toEqual(['Moderator checked','Admin approved']);
     const unchanged=await getPool().query('SELECT offering_id FROM public.resources WHERE id=$1',[draft]);expect(unchanged.rows[0].offering_id).toBeNull();
   });
+  it('lets an administrator decide a request no moderator has handled',async()=>{
+    const request=await catalogue.createCatalogueRequest(await ctx(),{...empty,body:{kind:'term',proposed_name:'Unattended request'}});
+    expect((await catalogue.catalogueQueue(await ctx(adminId),{...empty,query:page})).items.map(item=>item.id)).toContain(request.id);
+    await expect(catalogue.reviewCatalogueRequest(await ctx(otherId),{...empty,params:{id:request.id},body:{decision:'approved',reason:'Too early',resolved_id:id}})).rejects.toMatchObject({status:403});
+    const approved=await catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request.id},body:{decision:'approved',reason:'Approved directly',resolved_id:id}});
+    expect(approved).toMatchObject({status:'approved',reviewed_by:adminId,resolved_term_id:id});
+  });
   it('resolves all remaining request kinds and validates active linked entities',async()=>{
     for(const kind of ['instructor','term','resource_type'] as const){
       const request=await catalogue.createCatalogueRequest(await ctx(),{...empty,body:{kind,proposed_name:'Synthetic choice'}});

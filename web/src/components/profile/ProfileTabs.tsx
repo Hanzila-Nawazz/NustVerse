@@ -187,13 +187,14 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                       </div>
                       <h3 className={styles.uploadTitle}>{upload.title ?? "Untitled draft"}</h3>
                       <p className={styles.byline}>Updated {formatDate(upload.updated_at)} · Reference <span className={styles.ref}>{upload.id}</span></p>
+                      {upload.status === "draft" ? <p>Not submitted, so reviewers cannot see it yet. Finish the upload to send it for review.</p> : null}
                       <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                         aria-expanded={tracking === upload.id}
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
                       {(upload.status === "draft" || upload.status === "changes_requested") ? (
                         <div className={styles.itemFooter}>
                           <IfAllowed area="upload" action="edit"><Link href={`/contribute?edit=${upload.id}`}
-                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link></IfAllowed>
+                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>{upload.status === "draft" ? "Finish upload" : "Edit upload"}</Link></IfAllowed>
                           {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button"
                             className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                             disabled={pending} onClick={() => setConfirmDelete(upload.id)}>Delete draft</button> : null}

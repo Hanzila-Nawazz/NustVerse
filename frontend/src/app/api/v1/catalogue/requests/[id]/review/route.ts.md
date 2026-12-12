@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `reviewCatalogueRequest`, guard `Reviewer`, schema `reviewCatalogueRequestSchema`.
 - Input: `ReviewCatalogueRequestInput`. Output: `200 CatalogueRequest`. SRS: CAT5 ADM2 ADM4.
 - Domain call: `operations.reviewCatalogueRequest(ctx,input)` from `@/lib/domain/catalogue`.
-- Logic: Call app_private.review_catalogue_request(actor,request_uuid,decision,reason,resolved_id). First stage moderator to pending_admin/rejected, second admin approved/rejected. Rejection reason required. Validate resolved row type and active hierarchy; do not silently apply offering to student draft.
+- Logic: Call app_private.review_catalogue_request(actor,request_uuid,decision,reason,resolved_id). A scoped moderator moves pending_moderator to pending_admin/rejected; an administrator may set approved/rejected at either stage. Rejection reason required. Validate resolved row type and active hierarchy; do not silently apply offering to student draft.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

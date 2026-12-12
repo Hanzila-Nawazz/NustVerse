@@ -112,7 +112,7 @@ function CatalogueQueue() {
     page, status: status || undefined, kind: kind || undefined, programme_id: programme,
   }, signal));
   const stages = [
-    ...(profile?.roles.includes("moderator") ? ["pending_moderator"] : []),
+    ...(admin || profile?.roles.includes("moderator") ? ["pending_moderator"] : []),
     ...(admin ? ["pending_admin"] : []),
   ];
   return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types reported by students">
@@ -139,16 +139,16 @@ function CatalogueQueue() {
         ]} />
       <Pagination value={queue.data.pagination} onPage={setPage} />
     </>}
-    {selected && <CatalogueReview request={selected} onClose={() => setSelected(undefined)} onSuccess={() => {
+    {selected && <CatalogueReview request={selected} admin={admin} onClose={() => setSelected(undefined)} onSuccess={() => {
       setSelected(undefined); setNotice("Catalogue decision saved."); queue.reload();
     }} />}
   </StaffCard>;
 }
 
 const resolutionSections = { course: "courses", instructor: "instructors", term: "terms", resource_type: "resource-types" } as const;
-function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRequest; onClose: () => void; onSuccess: () => void }) {
-  const moderator = request.status === "pending_moderator";
-  const [decision, setDecision] = useState<CatalogueDecision>(moderator ? "pending_admin" : "approved");
+function CatalogueReview({ request, admin, onClose, onSuccess }: { request: CatalogueRequest; admin: boolean; onClose: () => void; onSuccess: () => void }) {
+  // Administrators decide at either stage; moderators pass a request on or reject it.
+  const [decision, setDecision] = useState<CatalogueDecision>(admin ? "approved" : "pending_admin");
   const approving = decision === "approved";
   const options = useLoad(String(approving), (signal) => approving
     ? catalogueChoices(resolutionSections[request.kind], signal, request.kind === "course" ? { programme_id: request.programme_id } : {})
@@ -167,7 +167,7 @@ function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRe
         decision, reason, resolved_id: approving ? formText(data, "resolution") : undefined,
       })}>
       <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as CatalogueDecision)}
-        options={[moderator ? { value: "pending_admin", label: "Send to administrator" } : { value: "approved", label: "Approve" },
+        options={[admin ? { value: "approved", label: "Approve" } : { value: "pending_admin", label: "Send to administrator" },
           { value: "rejected", label: "Reject" }]} />
       {approving && <>
         <LoadFeedback {...options} />

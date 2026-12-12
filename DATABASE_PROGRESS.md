@@ -413,3 +413,10 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Not covered: existing duplicate accounts are not merged, and a student with only an older school-address account who signs up again gets a second, separate account.
 - Verified: API typecheck, lint, vitest (603 passed, opt-in integration suites skipped), docs:validate; `scripts/test-api-core.sh` as `nustverse_api` (32 passed, including the Azure identity and suffix lock cases); infra unittest (12); web typecheck, lint, vitest (52). Local API rebuilt: `infra/tests/auth_flows.py` passed, plus a `seecs.edu.pk` sign-up through Kong and Mailpit (one Auth user after two sign-ups, both addresses sign in) and a browser check of the sign-up and reset text. Test users removed. Microsoft sign-in is not testable locally.
 - Follow-up: Auth keeps the first password when an unconfirmed address signs up again, so someone can pre-register a student address and wait for the student to open the link. This existed before; it now also applies through the school address.
+
+## Administrators can decide any open catalogue request - 12 December 2026
+
+- Owner decision: a request whose programme has no moderator stayed in `pending_moderator` and nobody could act on it. Administrators now see every open request and can approve or reject it at either stage. Moderators keep the first stage for their programmes (send on, or reject).
+- `20261212000800_admin_catalogue_review.sql` replaces `app_private.review_catalogue_request` only. No data, table or endpoint change. Apply it to the hosted database before deploying the API.
+- Web: drafts in Profile and on the dashboard say they were not submitted and link to "Finish upload". The upload form names files that did not finish uploading.
+- Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (33 passed, including an unattended request decided by an administrator); web typecheck, lint, vitest; browser check of the request drawer and both draft messages, no sideways scroll at 390.

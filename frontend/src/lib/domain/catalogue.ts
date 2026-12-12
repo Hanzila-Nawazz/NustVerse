@@ -119,7 +119,7 @@ export const operations = {
   async catalogueQueue(ctx: RequestContext, input: OperationInput<'catalogueQueue'>) {
     const q = input.query;
     return actorTx(ctx, 'Reviewer', true, (tx, actor) => listRows<CatalogueRequest>(tx, `SELECT ${requestFields} ${requestFrom}
-      WHERE ((q.status='pending_admin' AND $2) OR (q.status='pending_moderator' AND $3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
+      WHERE ((q.status IN ('pending_moderator','pending_admin') AND $2) OR (q.status='pending_moderator' AND $3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
       AND ($4::text IS NULL OR q.status=$4) AND ($5::uuid IS NULL OR q.programme_id=$5) AND ($6::text IS NULL OR q.kind=$6)
       ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),reviewsByScope(actor),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
   },
@@ -128,10 +128,12 @@ export const operations = {
       const q = (await tx.query('SELECT id,kind,programme_id,status FROM public.catalogue_requests WHERE id=$1 FOR UPDATE', [input.params.id])).rows[0];
       if (!q) throw new AppError(404, 'not_found');
       const b = input.body;
-      // Match helper stages before touching the resolution row; administrator alone cannot do stage one.
-      if (q.status === 'pending_moderator') {
-        if (!reviewsByScope(actor) || !actor.scopes.some(s => s.programme_id === q.programme_id) || !['pending_admin','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
-      } else if (q.status !== 'pending_admin' || !actor.roles.includes('administrator') || !['approved','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
+      // Match helper stages before touching the resolution row. Administrators may decide at either stage,
+      // so a programme without a moderator never blocks a request.
+      const open = ['pending_moderator','pending_admin'].includes(q.status);
+      const decides = open && actor.roles.includes('administrator') && ['approved','rejected'].includes(b.decision);
+      const screens = q.status === 'pending_moderator' && reviewsByScope(actor) && actor.scopes.some(s => s.programme_id === q.programme_id) && ['pending_admin','rejected'].includes(b.decision);
+      if (!decides && !screens) throw new AppError(403,'forbidden');
       if (b.decision === 'approved') {
         const checks: Record<string,string> = {
           course: `SELECT c.id FROM public.courses c JOIN public.schools s ON s.id=c.school_id JOIN public.campuses a ON a.id=s.campus_id JOIN public.programme_courses pc ON pc.course_id=c.id JOIN public.programmes g ON g.id=pc.programme_id WHERE c.id=$1 AND g.id=$2 AND c.is_active AND s.is_active AND a.is_active AND g.is_active FOR SHARE OF c,s,a,g,pc`,

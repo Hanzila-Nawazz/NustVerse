@@ -49,6 +49,7 @@ export function ResourceDetailDrawer({ id, campus, focusDownload, onClose, onHid
       document.body.style.overflow = previousOverflow;
       if (dialog.open) dialog.close();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      else document.getElementById("main")?.focus();
     };
   }, []);
 

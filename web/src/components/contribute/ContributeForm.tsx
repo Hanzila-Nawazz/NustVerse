@@ -239,7 +239,7 @@ export function ContributeForm() {
   function options(id: keyof Values, label: string, items: Option[], placeholder: string) {
     return (
       <Field id={id} label={label} required error={errors[id]}>
-        <select id={id} className={formStyles.select} value={values[id]} onChange={(event) => update(id, event.target.value)}
+        <select id={id} className={formStyles.select} value={values[id]} onChange={(event) => update(id, event.target.value)} required
           aria-invalid={Boolean(errors[id])} aria-describedby={fieldDescribedBy(id, undefined, errors[id])}>
           <option value="">{placeholder}</option>
           {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -279,7 +279,7 @@ export function ContributeForm() {
             {values.courseCode && offerings?.course === values.courseCode && !courseOfferings.length
               ? <p className={formStyles.feedback}>This course has no available offerings.</p> : null}
             <Field id="title" label="Resource title" required className={styles.full} error={errors.title}>
-              <input id="title" className={formStyles.input} placeholder="Operating Systems final exam, Fall 2026" value={values.title} onChange={(event) => update("title", event.target.value)}
+              <input id="title" className={formStyles.input} placeholder="Operating Systems final exam, Fall 2026" value={values.title} onChange={(event) => update("title", event.target.value)} required
                 maxLength={120} aria-invalid={Boolean(errors.title)} aria-describedby={fieldDescribedBy("title", undefined, errors.title)} />
             </Field>
             <Field id="notes" label="Notes or tags" className={styles.full} error={errors.notes}>
@@ -308,16 +308,17 @@ export function ContributeForm() {
           </fieldset>
           {source === "file" ? (
             <div className={styles.fileField}>
-              <span className={styles.fileLabel}>File</span>
+              <span className={styles.fileLabel} id="file-label">File</span>
               <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
                 onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(event) => { event.preventDefault(); setDragging(false); if (ready) chooseFiles(Array.from(event.dataTransfer.files)); }}>
-                <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple
+                <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple required
                   onChange={(event) => chooseFiles(Array.from(event.target.files ?? []))} aria-invalid={Boolean(errors.file)}
+                  aria-labelledby="file-label file-drop-title"
                   aria-describedby={fieldDescribedBy("file", FILE_HINT, errors.file)} />
                 <label className={styles.dropLabel} htmlFor="file">
-                  <span className={styles.dropTitle}>
+                  <span className={styles.dropTitle} id="file-drop-title">
                     {files.length ? files.map((file) => `${file.name} (${formatBytes(file.size)})`).join(", ") : "Choose a file or drag it here"}
                   </span>
                   <span className={styles.dropHint} id="file-hint">{FILE_HINT} Up to five files. Duplicate files are rejected by SHA-256 hash.</span>
@@ -327,14 +328,14 @@ export function ContributeForm() {
             </div>
           ) : (
             <Field id="url" label="Material URL" required hint="Use a public link. Drive folders and private links are not accepted." error={errors.url}>
-              <input id="url" className={formStyles.input} type="url" inputMode="url" placeholder="https://drive.google.com/file/..."
+              <input id="url" className={formStyles.input} type="url" inputMode="url" placeholder="https://drive.google.com/file/..." required
                 value={url} maxLength={4096} onChange={(event) => { upload.current = null; setUrl(event.target.value); }}
                 aria-invalid={Boolean(errors.url)} aria-describedby={fieldDescribedBy("url", true, errors.url)} />
             </Field>
           )}
           <div className={styles.rights}>
             <label className={styles.check}>
-              <input id="rights" type="checkbox" checked={rights} aria-invalid={Boolean(errors.rights)}
+              <input id="rights" type="checkbox" checked={rights} required aria-invalid={Boolean(errors.rights)}
                 aria-describedby={errors.rights ? "rights-error" : undefined}
                 onChange={(event) => { upload.current = null; setRights(event.target.checked); }} />
               <span>I confirm that I have permission to share this material and that it does not contain a live exam paper.</span>

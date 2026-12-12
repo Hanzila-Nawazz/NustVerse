@@ -83,7 +83,8 @@ export function VerifyPanel() {
           {proof.type === "recovery" ? (
             <Field id="new-password" label="New password" required hint={PASSWORD_HINT}>
               <input id="new-password" className={formStyles.input} type="password"
-                autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                autoComplete="new-password" required aria-describedby="new-password-hint"
+                value={password} onChange={(event) => setPassword(event.target.value)} />
             </Field>
           ) : null}
           {error ? <p className={formStyles.error} role="alert">{error}</p> : null}

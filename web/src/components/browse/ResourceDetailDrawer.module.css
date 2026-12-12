@@ -51,7 +51,7 @@
   height: 2.5rem;
   padding: 0;
   background: var(--surface);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--control-border);
   color: var(--text);
   font-size: 1.4rem;
   line-height: 1;

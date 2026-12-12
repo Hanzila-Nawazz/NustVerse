@@ -91,7 +91,7 @@
 }
 
 .perPage {
-  color: #7c8b9c;
+  color: #637284;
 }
 
 .pager {
@@ -117,6 +117,7 @@
 
 .pageButton {
   background: var(--surface);
+  border-color: var(--control-border);
   color: var(--text);
   text-decoration: none;
 }

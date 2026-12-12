@@ -122,7 +122,7 @@ function AcademicProfile({ profile, choices, next }: { profile: Profile; choices
           <fieldset className={formStyles.busyFields} disabled={pending}>
             <div className={styles.grid}>
               <Field id="fullName" label="Full name" required error={errors.fullName}>
-                <input id="fullName" className={formStyles.input} name="fullName" autoComplete="name"
+                <input id="fullName" className={formStyles.input} name="fullName" autoComplete="name" required
                   value={values.fullName} maxLength={120} onChange={(event) => update("fullName", event.target.value)}
                   aria-invalid={Boolean(errors.fullName)} aria-describedby={fieldDescribedBy("fullName", undefined, errors.fullName)} />
               </Field>
@@ -135,26 +135,26 @@ function AcademicProfile({ profile, choices, next }: { profile: Profile; choices
                 <p className={styles.hiddenHint} id="profile-email-hint">This address is locked to your verified NUST account.</p>
               </Field>
               <Field id="batch" label="Batch" required hint="Use your four-digit admission year." error={errors.batch}>
-                <input id="batch" className={formStyles.input} name="batch" inputMode="numeric" maxLength={4}
+                <input id="batch" className={formStyles.input} name="batch" inputMode="numeric" maxLength={4} required
                   placeholder="2026" value={values.batch} readOnly={current.admission_year !== undefined}
                   onChange={(event) => update("batch", event.target.value)}
                   aria-invalid={Boolean(errors.batch)} aria-describedby={fieldDescribedBy("batch", true, errors.batch)} />
               </Field>
               <Field id="profile-campus" label="Campus" required>
-                <select id="profile-campus" className={formStyles.select} value={values.campus} onChange={(event) => update("campus", event.target.value)}>
+                <select id="profile-campus" className={formStyles.select} value={values.campus} onChange={(event) => update("campus", event.target.value)} required>
                   <option value="">Choose a campus</option>
                   {campuses.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
                 </select>
               </Field>
               <Field id="profile-school" label="School" required>
-                <select id="profile-school" className={formStyles.select} value={values.school} onChange={(event) => update("school", event.target.value)}>
+                <select id="profile-school" className={formStyles.select} value={values.school} onChange={(event) => update("school", event.target.value)} required>
                   <option value="">Choose a school</option>
                   {schools.filter((school) => school.campus_id === values.campus).map((school) =>
                     <option key={school.id} value={school.id}>{school.abbreviation}</option>)}
                 </select>
               </Field>
               <Field id="programme" label="Programme" required className={styles.full} error={errors.programme}>
-                <select id="programme" className={formStyles.select} value={values.programme} onChange={(event) => update("programme", event.target.value)}
+                <select id="programme" className={formStyles.select} value={values.programme} onChange={(event) => update("programme", event.target.value)} required
                   aria-invalid={Boolean(errors.programme)} aria-describedby={fieldDescribedBy("programme", undefined, errors.programme)}>
                   <option value="">Choose a programme</option>
                   {programmes.map((programme) => <option key={programme.id} value={programme.id}>{programme.name}</option>)}

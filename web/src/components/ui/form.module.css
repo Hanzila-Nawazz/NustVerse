@@ -4,7 +4,7 @@
   width: 100%;
   min-height: 2.9rem;
   padding: 0.65rem 0.8rem;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   font-size: 0.98rem;
@@ -20,7 +20,7 @@
 .input:hover,
 .select:hover,
 .textarea:hover {
-  border-color: #b9c6d3;
+  border-color: var(--blue);
 }
 
 .input:focus-visible,
@@ -79,7 +79,7 @@
 
 .secondary {
   background: var(--surface);
-  border-color: var(--hairline);
+  border-color: var(--control-border);
   color: var(--text);
 }
 
@@ -133,6 +133,12 @@
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.primary:disabled {
+  background: #58779f;
+  border-color: #58779f;
+  opacity: 1;
 }
 
 .busyFields {

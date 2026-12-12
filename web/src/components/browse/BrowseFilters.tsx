@@ -3,7 +3,7 @@
 import Form from "next/form";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Option, School } from "@/lib/api-types";
 import type { SortKey } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
@@ -40,6 +40,7 @@ export function BrowseFilters({
   schools,
   pending,
 }: BrowseFiltersProps) {
+  const toggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
   const [campus, setCampus] = useState(selected.campus ?? "");
@@ -53,8 +54,14 @@ export function BrowseFilters({
   const resetHref = resetQuery ? `/browse?${resetQuery}` : "/browse";
 
   return (
-    <aside className={styles.sidebar} aria-label="Filter the archive">
+    <aside className={styles.sidebar} aria-label="Filter the archive" onKeyDown={(event) => {
+      if (event.key !== "Escape" || !open || !toggle.current?.getClientRects().length) return;
+      event.preventDefault();
+      setOpen(false);
+      toggle.current.focus();
+    }}>
       <button
+        ref={toggle}
         type="button"
         className={styles.toggle}
         aria-expanded={open}

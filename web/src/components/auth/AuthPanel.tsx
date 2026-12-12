@@ -25,8 +25,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "signup", label: "Create account" },
 ];
 
-function focusFirstError(errors: Record<string, string>) {
-  const id = Object.keys(errors)[0];
+function focusAfterRender(id: string | undefined) {
   if (!id) return;
   window.requestAnimationFrame(() => {
     document.getElementById(id)?.focus();
@@ -67,6 +66,32 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     setFailure("");
   }
 
+  function handleTabKey(event: React.KeyboardEvent<HTMLButtonElement>, current: Tab) {
+    let nextTab: Tab;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        nextTab = current === "signin" ? "signup" : "signin";
+        break;
+      case "Home":
+        nextTab = "signin";
+        break;
+      case "End":
+        nextTab = "signup";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    switchTab(nextTab);
+    document.getElementById(`auth-tab-${nextTab}`)?.focus();
+  }
+
+  function backToSignIn() {
+    switchTab("signin");
+    focusAfterRender("auth-tab-signin");
+  }
+
   async function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -77,7 +102,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      focusFirstError(nextErrors);
+      focusAfterRender(Object.keys(nextErrors)[0]);
       return;
     }
 
@@ -87,6 +112,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       const session = await api.login(email.trim().toLowerCase(), password);
       setSession(session);
       setPassword("");
+      focusAfterRender("auth-signed-in");
     } catch (error) {
       setFailure(error instanceof ApiError && error.status === 401
         ? "Check your email and password. If you just signed up, verify your email first."
@@ -117,7 +143,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      focusFirstError(nextErrors);
+      focusAfterRender(Object.keys(nextErrors)[0]);
       return;
     }
 
@@ -131,6 +157,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       setPassword("");
       setConfirmPassword("");
       setView("verify-sent");
+      focusAfterRender("auth-verification-sent");
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -147,7 +174,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     if (emailError) {
       const nextErrors = { [key]: emailError };
       setErrors(nextErrors);
-      focusFirstError(nextErrors);
+      focusAfterRender(key);
       return;
     }
 
@@ -158,6 +185,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       const address = email.trim().toLowerCase();
       await (view === "forgot" ? api.reset(address) : api.resend(address));
       setSent(true);
+      focusAfterRender("auth-email-sent");
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -182,14 +210,19 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {view === "form" && !signedIn ? (
         <>
-          <div className={styles.tabs} role="group" aria-label="Account access">
+          <div className={styles.tabs} role="tablist" aria-label="Account access">
             {tabs.map((item) => (
               <button
                 key={item.id}
+                id={`auth-tab-${item.id}`}
                 type="button"
+                role="tab"
                 className={styles.tab}
-                aria-pressed={tab === item.id}
+                aria-selected={tab === item.id}
+                aria-controls={`auth-panel-${item.id}`}
+                tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => switchTab(item.id)}
+                onKeyDown={(event) => handleTabKey(event, item.id)}
                 disabled={pending}
               >
                 {item.label}
@@ -197,211 +230,225 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             ))}
           </div>
 
-          {tab === "signin" ? (
-            <form className={styles.form} onSubmit={handleSignIn} noValidate>
-              {feedback}
-              <Field
-                id="signin-email"
-                label="NUST email"
-                required
-                hint={emailHint}
-                error={errors["signin-email"]}
-              >
-                <input
+          <div id="auth-panel-signin" role="tabpanel" aria-labelledby="auth-tab-signin" hidden={tab !== "signin"}>
+            {tab === "signin" ? (
+              <form className={styles.form} onSubmit={handleSignIn} noValidate>
+                {feedback}
+                <Field
                   id="signin-email"
-                  className={formStyles.input}
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setErrors((current) => ({ ...current, "signin-email": "" }));
-                  }}
-                  aria-invalid={Boolean(errors["signin-email"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signin-email",
-                    emailHint,
-                    errors["signin-email"],
-                  )}
-                />
-              </Field>
+                  label="NUST email"
+                  required
+                  hint={emailHint}
+                  error={errors["signin-email"]}
+                >
+                  <input
+                    id="signin-email"
+                    className={formStyles.input}
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setErrors((current) => ({ ...current, "signin-email": "" }));
+                    }}
+                    aria-invalid={Boolean(errors["signin-email"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signin-email",
+                      emailHint,
+                      errors["signin-email"],
+                    )}
+                  />
+                </Field>
 
-              <Field
-                id="signin-password"
-                label="Password"
-                required
-                error={errors["signin-password"]}
-              >
-                <input
+                <Field
                   id="signin-password"
-                  className={formStyles.input}
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  aria-invalid={Boolean(errors["signin-password"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signin-password",
-                    undefined,
-                    errors["signin-password"],
-                  )}
-                />
-              </Field>
+                  label="Password"
+                  required
+                  error={errors["signin-password"]}
+                >
+                  <input
+                    id="signin-password"
+                    className={formStyles.input}
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-invalid={Boolean(errors["signin-password"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signin-password",
+                      undefined,
+                      errors["signin-password"],
+                    )}
+                  />
+                </Field>
 
-              <div className={styles.actions}>
+                <div className={styles.actions}>
+                  <button
+                    className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
+                    type="submit" disabled={pending}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    className={styles.textButton}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setView("forgot");
+                      setFailure("");
+                      setSent(false);
+                      setErrors({});
+                      focusAfterRender("auth-email-action");
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+
+                <p className={styles.altAction}>
+                  Need to verify your email?{" "}
+                  <button
+                    className={styles.inlineLink}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setView("resend");
+                      setFailure("");
+                      setSent(false);
+                      setErrors({});
+                      focusAfterRender("auth-email-action");
+                    }}
+                  >
+                    Resend verification email
+                  </button>
+                </p>
+              </form>
+            ) : null}
+          </div>
+
+          <div id="auth-panel-signup" role="tabpanel" aria-labelledby="auth-tab-signup" hidden={tab !== "signup"}>
+            {tab === "signup" ? (
+              <form className={styles.form} onSubmit={handleSignUp} noValidate>
+                {feedback}
+                <Field
+                  id="signup-name"
+                  label="Full name"
+                  required
+                  error={errors["signup-name"]}
+                >
+                  <input
+                    id="signup-name"
+                    className={formStyles.input}
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    aria-invalid={Boolean(errors["signup-name"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signup-name",
+                      undefined,
+                      errors["signup-name"],
+                    )}
+                  />
+                </Field>
+
+                <Field
+                  id="signup-email"
+                  label="NUST email"
+                  required
+                  hint={emailHint}
+                  error={errors["signup-email"]}
+                >
+                  <input
+                    id="signup-email"
+                    className={formStyles.input}
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setErrors((current) => ({ ...current, "signup-email": "" }));
+                    }}
+                    aria-invalid={Boolean(errors["signup-email"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signup-email",
+                      emailHint,
+                      errors["signup-email"],
+                    )}
+                  />
+                </Field>
+
+                <Field
+                  id="signup-password"
+                  label="Password"
+                  required
+                  hint={PASSWORD_HINT}
+                  error={errors["signup-password"]}
+                >
+                  <input
+                    id="signup-password"
+                    className={formStyles.input}
+                    type="password"
+                    name="new-password"
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-invalid={Boolean(errors["signup-password"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signup-password",
+                      PASSWORD_HINT,
+                      errors["signup-password"],
+                    )}
+                  />
+                </Field>
+
+                <Field
+                  id="signup-confirm"
+                  label="Confirm password"
+                  required
+                  error={errors["signup-confirm"]}
+                >
+                  <input
+                    id="signup-confirm"
+                    className={formStyles.input}
+                    type="password"
+                    name="confirm-password"
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    aria-invalid={Boolean(errors["signup-confirm"])}
+                    aria-describedby={fieldDescribedBy(
+                      "signup-confirm",
+                      undefined,
+                      errors["signup-confirm"],
+                    )}
+                  />
+                </Field>
+
                 <button
                   className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
-                  type="submit" disabled={pending}
+                  type="submit" disabled={pending || !domains?.length}
                 >
-                  Sign in
+                  Create account
                 </button>
-                <button
-                  className={styles.textButton}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setView("forgot");
-                    setFailure("");
-                    setSent(false);
-                    setErrors({});
-                  }}
-                >
-                  Forgot password?
-                </button>
-              </div>
 
-              <p className={styles.altAction}>
-                Need to verify your email?{" "}
-                <button
-                  className={styles.inlineLink}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setView("resend");
-                    setFailure("");
-                    setSent(false);
-                    setErrors({});
-                  }}
-                >
-                  Resend verification email
-                </button>
-              </p>
-            </form>
-          ) : (
-            <form className={styles.form} onSubmit={handleSignUp} noValidate>
-              {feedback}
-              <Field
-                id="signup-name"
-                label="Full name"
-                required
-                error={errors["signup-name"]}
-              >
-                <input
-                  id="signup-name"
-                  className={formStyles.input}
-                  type="text"
-                  name="name"
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  aria-invalid={Boolean(errors["signup-name"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signup-name",
-                    undefined,
-                    errors["signup-name"],
-                  )}
-                />
-              </Field>
-
-              <Field
-                id="signup-email"
-                label="NUST email"
-                required
-                hint={emailHint}
-                error={errors["signup-email"]}
-              >
-                <input
-                  id="signup-email"
-                  className={formStyles.input}
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setErrors((current) => ({ ...current, "signup-email": "" }));
-                  }}
-                  aria-invalid={Boolean(errors["signup-email"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signup-email",
-                    emailHint,
-                    errors["signup-email"],
-                  )}
-                />
-              </Field>
-
-              <Field
-                id="signup-password"
-                label="Password"
-                required
-                hint={PASSWORD_HINT}
-                error={errors["signup-password"]}
-              >
-                <input
-                  id="signup-password"
-                  className={formStyles.input}
-                  type="password"
-                  name="new-password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  aria-invalid={Boolean(errors["signup-password"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signup-password",
-                    PASSWORD_HINT,
-                    errors["signup-password"],
-                  )}
-                />
-              </Field>
-
-              <Field
-                id="signup-confirm"
-                label="Confirm password"
-                required
-                error={errors["signup-confirm"]}
-              >
-                <input
-                  id="signup-confirm"
-                  className={formStyles.input}
-                  type="password"
-                  name="confirm-password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  aria-invalid={Boolean(errors["signup-confirm"])}
-                  aria-describedby={fieldDescribedBy(
-                    "signup-confirm",
-                    undefined,
-                    errors["signup-confirm"],
-                  )}
-                />
-              </Field>
-
-              <button
-                className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
-                type="submit" disabled={pending || !domains?.length}
-              >
-                Create account
-              </button>
-
-              <p className={styles.smallPrint}>
-                Your email must belong to an official NUST domain. Accounts are
-                only activated after the verification link is opened.
-              </p>
-            </form>
-          )}
+                <p className={styles.smallPrint}>
+                  Your email must belong to an official NUST domain. Accounts are
+                  only activated after the verification link is opened.
+                </p>
+              </form>
+            ) : null}
+          </div>
         </>
       ) : null}
 
@@ -411,18 +458,12 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             className={styles.textButton}
             type="button"
             disabled={pending}
-            onClick={() => {
-              setView("form");
-              setFailure("");
-              setTab("signin");
-              setSent(false);
-              setErrors({});
-            }}
+            onClick={backToSignIn}
           >
             <span aria-hidden="true">←</span> Back to sign in
           </button>
 
-          <h2 className={styles.altTitle}>
+          <h2 id="auth-email-action" className={styles.altTitle} tabIndex={-1}>
             {view === "forgot" ? "Reset your password." : "Resend verification."}
           </h2>
           <p className={styles.altLead}>
@@ -432,7 +473,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
           </p>
 
           {sent ? (
-            <div className={styles.confirmation} role="status">
+            <div id="auth-email-sent" className={styles.confirmation} role="status" tabIndex={-1}>
               <Badge tone="blue">Email sent</Badge>
               <p>
                 Check the inbox for {email.trim().toLowerCase()}. The link
@@ -455,6 +496,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   type="email"
                   name="email"
                   autoComplete="email"
+                  required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   aria-invalid={Boolean(
@@ -481,7 +523,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       {view === "verify-sent" && !signedIn ? (
         <div className={styles.terminal}>
           <Badge tone="blue">Verification sent</Badge>
-          <h2 className={styles.altTitle}>Check your NUST inbox.</h2>
+          <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
             We sent a verification link to <strong>{signupEmail}</strong>. Open
             it to activate your account before signing in.
@@ -495,6 +537,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 setFailure("");
                 setSent(false);
                 setErrors({});
+                focusAfterRender("auth-email-action");
               }}
             >
               Resend verification email
@@ -502,11 +545,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
             <button
               className={`${formStyles.button} ${formStyles.secondary}`}
               type="button"
-              onClick={() => {
-                setTab("signin");
-                setView("form");
-                setErrors({});
-              }}
+              onClick={backToSignIn}
             >
               Back to sign in
             </button>
@@ -517,7 +556,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
       {signedIn ? (
         <div className={styles.terminal}>
           <Badge tone="success">Signed in</Badge>
-          <h2 className={styles.altTitle}>You are signed in.</h2>
+          <h2 id="auth-signed-in" className={styles.altTitle} tabIndex={-1}>You are signed in.</h2>
           <p className={styles.altLead}>
             Continue to the archive or open your academic profile.
           </p>

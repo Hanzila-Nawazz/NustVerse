@@ -53,7 +53,7 @@
   background: var(--tint);
 }
 
-.tab[aria-pressed="true"] {
+.tab[aria-selected="true"] {
   border-bottom-color: var(--blue);
   color: var(--blue);
 }

@@ -110,7 +110,7 @@
 
 .dropzone {
   position: relative;
-  border: 2px dashed var(--hairline);
+  border: 2px dashed var(--control-border);
   background: var(--canvas);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }

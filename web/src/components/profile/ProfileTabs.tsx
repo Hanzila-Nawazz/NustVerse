@@ -146,7 +146,7 @@ export function ProfileTabs() {
       </div>
       {tabs.map(({ id }) => (
         <div key={id} id={`profile-panel-${id}`} role="tabpanel" aria-labelledby={`profile-tab-${id}`}
-          hidden={tab !== id} className={styles.panel}>
+          hidden={tab !== id} tabIndex={0} className={styles.panel}>
           {tab === id && loading ? <p className={styles.empty} role="status">Loading…</p> : null}
           {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
           {results?.tab === id && !loading ? (

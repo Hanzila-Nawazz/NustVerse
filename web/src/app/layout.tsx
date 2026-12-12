@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { StaffSessionProvider } from "@/lib/staffSession";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -68,10 +69,12 @@ export default function RootLayout({
         <a className="skipLink" href="#main">
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
+        <StaffSessionProvider>
+          <SiteHeader />
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+        </StaffSessionProvider>
         <SiteFooter />
       </body>
     </html>

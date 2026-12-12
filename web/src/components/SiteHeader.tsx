@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
+import { hasStaffAccess } from "@/lib/staffApi";
+import { useStaffSession } from "@/lib/staffSession";
 import { useSession } from "@/lib/session";
 import formStyles from "@/components/ui/form.module.css";
 import { site } from "@/lib/site";
@@ -19,6 +21,12 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useSession();
+  const { profile } = useStaffSession();
+  const nav = [
+    ...site.nav,
+    ...(hasStaffAccess(profile, "review") ? [{ href: "/review", label: "Review" }] : []),
+    ...(hasStaffAccess(profile, "admin") ? [{ href: "/admin", label: "Admin" }] : []),
+  ];
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -70,7 +78,7 @@ export function SiteHeader() {
 
         <nav id="primary-navigation" className={styles.nav} aria-label="Primary" data-open={menuOpen}>
           <ul className={styles.navList}>
-            {site.nav.map((item) => (
+            {nav.map((item) => (
               <li key={item.href}>
                 <Link
                   className={styles.navLink}

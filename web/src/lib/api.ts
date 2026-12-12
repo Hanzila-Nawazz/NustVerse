@@ -244,7 +244,7 @@ function post<T>(path: string, body?: unknown, options?: Pick<Options, "public" 
   return request<T>(path, { method: "POST", body, ...options });
 }
 
-function query(path: string, values: Record<string, string | number>) {
+export function query(path: string, values: Record<string, string | number | boolean>) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) params.set(key, String(value));
   return `${path}?${params}`;

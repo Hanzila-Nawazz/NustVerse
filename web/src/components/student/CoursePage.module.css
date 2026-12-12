@@ -8,6 +8,13 @@
   color: var(--primary);
 }
 
+.noCode {
+  margin-left: 10px;
+  font-size: 0.55em;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .termNav {
   display: flex;
   flex-wrap: wrap;

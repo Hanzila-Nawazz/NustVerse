@@ -77,6 +77,26 @@
   text-decoration: none;
 }
 
+.codeTitle {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.noCode {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.codeTitle:hover,
 .code:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

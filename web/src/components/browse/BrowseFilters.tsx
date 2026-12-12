@@ -6,6 +6,8 @@ import { useId, useState } from "react";
 import type { Course, Instructor, Option, Programme, School, Term } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import { surface } from "@/components/surface/Surface";
+import { CourseCombobox } from "@/components/contribute/CourseCombobox";
+import { disambiguateNames, schoolCampusContext } from "@/lib/optionLabels";
 import styles from "./BrowseFilters.module.css";
 
 export const filterKeys = ["campus", "school", "programme", "course", "instructor", "term", "type", "format"] as const;
@@ -47,10 +49,11 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
 
   const schools = catalogue.schools.filter((item) => !campus || item.campus_id === campus);
   const courses = school ? catalogue.courses.filter((item) => item.school_id === school || item.id === selected.course) : [];
-  const programmes = school ? catalogue.programmes.filter((item) => item.school_id === school || item.id === selected.programme) : [];
+  let programmes = school ? catalogue.programmes.filter((item) => item.school_id === school || item.id === selected.programme) : [];
   // A course or programme from a link may sit outside the chosen school: keep it visible.
   if (!school && selected.course) courses.push(...catalogue.courses.filter((item) => item.id === selected.course));
   if (!school && selected.programme) programmes.push(...catalogue.programmes.filter((item) => item.id === selected.programme));
+  programmes = disambiguateNames(programmes, (item) => schoolCampusContext(item, catalogue.schools, catalogue.campuses));
   const terms = [...catalogue.terms].sort((a, b) => b.year - a.year ||
     (seasonOrder[b.season.toLowerCase()] ?? 0) - (seasonOrder[a.season.toLowerCase()] ?? 0));
 
@@ -111,8 +114,12 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
       <div className={styles.row}>
         {select("campus", "Campus", catalogue.campuses, "All campuses", chooseCampus)}
         {select("school", "School", schools.map((item) => ({ id: item.id, name: item.abbreviation })), "All schools", chooseSchool)}
-        {select("course", "Course", courses.map((item) => ({ id: item.id, name: item.code })),
-          school ? "All courses" : "Pick a school first", undefined, !school && !selected.course)}
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor={`${id}-course`}>Course</label>
+          <CourseCombobox id={`${id}-course`} className={styles.course} courses={courses} value={selected.course ?? ""} clearable
+            placeholder={school ? "All courses" : "Pick a school first"}
+            disabled={pending || (!school && !selected.course)} onChange={(next) => go({ course: next })} />
+        </div>
         {select("term", "Term", terms.map((item) => ({ id: item.id, name: termLabel(item.season, item.year) })), "Any term")}
         {select("type", "Material type", catalogue.types, "Any type")}
         <div className={styles.tools}>
@@ -120,7 +127,7 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
             onClick={() => setMore((value) => !value)}>
             {more ? "Fewer filters" : "More filters"}
           </button>
-          {active ? <Link className={surface.link} href={`/browse?${clear}`}>Clear</Link> : null}
+          {active ? <Link className={surface.link} href={`/browse?${clear}`} aria-label="Clear all filters">Clear</Link> : null}
         </div>
       </div>
       <div id={`${id}-more`} className={styles.row} hidden={!more}>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
+import { courseLabel, NO_CODE } from "@/lib/courseLabel";
 import { formatBytes } from "@/lib/validation";
 import { Icon } from "@/components/ui/Icon";
 import { surface } from "@/components/surface/Surface";
@@ -62,13 +63,20 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
     !link && resource.total_bytes > 0 ? formatBytes(resource.total_bytes) : "",
   ].filter(Boolean);
 
+  const course = courseLabel({ code: resource.course_code, title: resource.course_title });
+
   return (
     <article className={styles.row}>
       <FileMark format={format} />
       <div className={styles.main}>
         <Heading className={styles.heading}>
           {inCourse ? null : (
-            <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
+            <>
+              <Link className={course.code ? styles.code : styles.codeTitle} href={`/courses/${resource.course_id}`}>
+                {course.code ?? course.title}
+              </Link>
+              {course.code ? null : <span className={styles.noCode}>{NO_CODE}</span>}
+            </>
           )}
           <button type="button" className={styles.title} onClick={() => onOpen()} aria-haspopup="dialog">
             {resource.title}

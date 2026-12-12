@@ -1,11 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Course } from "@/lib/api-types";
+import { courseLabel, courseText, NO_CODE } from "@/lib/courseLabel";
 import { surface } from "@/components/surface/Surface";
-import styles from "./ContributeForm.module.css";
+import styles from "./CourseCombobox.module.css";
 
 const limit = 60;
+const panelHeight = 320;
+const none = new Set<string>();
 
 function plain(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -15,21 +18,33 @@ type Props = {
   id: string;
   courses: Course[];
   value: string;
-  followed: Set<string>;
-  programme: Set<string>;
+  followed?: Set<string>;
+  programme?: Set<string>;
   invalid?: boolean;
   describedBy?: string;
   disabled?: boolean;
+  placeholder?: string;
+  /** Shows an x button that clears the choice (onChange("")). */
+  clearable?: boolean;
+  className?: string;
   onChange: (id: string) => void;
 };
 
-/** Searchable course picker: typing "212" finds CS-212. Followed and programme courses come first. */
-export function CourseCombobox({ id, courses, value, followed, programme, invalid, describedBy, disabled, onChange }: Props) {
+/**
+ * Searchable course picker shared by the upload form and the browse filter: typing
+ * "212" finds CS-212, typing words matches titles. Followed and programme courses
+ * come first. The panel scrolls inside 320px and opens upward when there is no room below.
+ */
+export function CourseCombobox({ id, courses, value, followed = none, programme = none, invalid, describedBy, disabled,
+  placeholder, clearable, className, onChange }: Props) {
   const listId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
   const selected = courses.find((course) => course.id === value);
   const [text, setText] = useState<string>();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [upward, setUpward] = useState(false);
+  const [room, setRoom] = useState(panelHeight);
   const typing = text ?? "";
   const needle = plain(typing);
   const rank = (course: Course) => (followed.has(course.id) ? 0 : programme.has(course.id) ? 1 : 2);
@@ -39,6 +54,27 @@ export function CourseCombobox({ id, courses, value, followed, programme, invali
   const shown = matches.slice(0, limit);
   const expanded = open && !disabled;
 
+  // Keep the panel inside the viewport: open upward when the space below is short.
+  useLayoutEffect(() => {
+    if (!expanded || !wrapRef.current) return;
+    const place = () => {
+      const box = wrapRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const below = window.innerHeight - box.bottom - 12;
+      const above = box.top - 12;
+      const up = below < Math.min(panelHeight, 200) && above > below;
+      setUpward(up);
+      setRoom(Math.max(120, Math.min(panelHeight, up ? above : below)));
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [expanded]);
+
   function choose(course: Course) {
     onChange(course.id);
     setText(undefined);
@@ -47,13 +83,14 @@ export function CourseCombobox({ id, courses, value, followed, programme, invali
   }
 
   return (
-    <div className={styles.combo}>
-      <input id={id} className={surface.input} type="text" role="combobox" autoComplete="off" spellCheck={false}
+    <div ref={wrapRef} className={`${styles.combo} ${className ?? ""}`}>
+      <input id={id} className={`${surface.input} ${clearable && value ? styles.withClear : ""}`} type="text" role="combobox"
+        autoComplete="off" spellCheck={false}
         aria-autocomplete="list" aria-expanded={expanded} aria-controls={listId} aria-invalid={invalid}
         aria-describedby={describedBy} disabled={disabled}
         aria-activedescendant={expanded && shown[active] ? `${listId}-${active}` : undefined}
-        placeholder={courses.length ? "Type a course code or name, for example 212" : "No courses for this school"}
-        value={text ?? (selected ? `${selected.code} · ${selected.title}` : "")}
+        placeholder={placeholder ?? (courses.length ? "Type a course code or name, for example 212" : "No courses for this school")}
+        value={text ?? (selected ? courseText(selected) : "")}
         onFocus={(event) => { setOpen(true); event.currentTarget.select(); }}
         onBlur={() => { setOpen(false); setText(undefined); setActive(-1); }}
         onChange={(event) => { setText(event.target.value); setOpen(true); setActive(0); }}
@@ -76,16 +113,30 @@ export function CourseCombobox({ id, courses, value, followed, programme, invali
             setText(undefined);
           }
         }} />
-      <ul id={listId} role="listbox" aria-label="Courses" className={styles.comboList} hidden={!expanded}>
-        {shown.map((course, index) => (
-          <li key={course.id} id={`${listId}-${index}`} role="option" aria-selected={index === active}
-            onMouseDown={(event) => event.preventDefault()} onClick={() => choose(course)}>
-            <span className={styles.comboCode}>{course.code}</span>
-            <span className={styles.comboTitle}>{course.title}</span>
-            {followed.has(course.id) ? <span className={styles.comboNote}>Following</span>
-              : programme.has(course.id) ? <span className={styles.comboNote}>Your programme</span> : null}
-          </li>
-        ))}
+      {clearable && value && !disabled ? (
+        <button type="button" className={styles.clear} aria-label="Clear course"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => { setText(undefined); setActive(-1); onChange(""); }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      ) : null}
+      <ul id={listId} role="listbox" aria-label="Courses" className={`${styles.comboList} ${upward ? styles.up : ""}`}
+        style={{ maxHeight: room }} hidden={!expanded}>
+        {shown.map((course, index) => {
+          const label = courseLabel(course);
+          return (
+            <li key={course.id} id={`${listId}-${index}`} role="option" aria-selected={index === active}
+              onMouseDown={(event) => event.preventDefault()} onClick={() => choose(course)}>
+              {label.code ? <span className={styles.comboCode}>{label.code}</span>
+                : <span className={styles.comboNoCode}>{NO_CODE}</span>}
+              <span className={styles.comboTitle}>{label.title}</span>
+              {followed.has(course.id) ? <span className={styles.comboNote}>Following</span>
+                : programme.has(course.id) ? <span className={styles.comboNote}>Your programme</span> : null}
+            </li>
+          );
+        })}
         {!shown.length ? <li className={styles.comboEmpty} role="presentation">No course matches “{typing.trim()}”.</li> : null}
         {matches.length > limit ? (
           <li className={styles.comboEmpty} role="presentation">{matches.length - limit} more. Keep typing to narrow the list.</li>

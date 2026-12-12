@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, errorMessage, sessionUser } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
 import { shortCampusName } from "@/lib/campus";
+import { courseShort } from "@/lib/courseLabel";
+import { MAX_TAGS, splitTags, tagProblem } from "@/lib/tags";
 import type {
   Campus, Contribution, Course, Instructor, Offering, Option, Profile, Quota, School, Term, Upload,
 } from "@/lib/api-types";
@@ -69,6 +71,9 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const [files, setFiles] = useState<File[]>([]);
   const [url, setUrl] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [customTags, setCustomTags] = useState<string[]>([]);
+  const [tagText, setTagText] = useState("");
+  const [tagError, setTagError] = useState("");
   const [rights, setRights] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -207,7 +212,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const selectedType = catalogue?.types.find((item) => item.id === values.type);
   const selectedTerm = catalogue?.terms.find((item) => item.id === values.term);
   const suggestedTitle = selectedCourse
-    ? `${selectedCourse.code}${selectedType ? ` ${selectedType.name}` : ""}${selectedTerm ? `, ${termLabel(selectedTerm.season, selectedTerm.year)}` : ""}`
+    ? `${courseShort(selectedCourse)}${selectedType ? ` ${selectedType.name}` : ""}${selectedTerm ? `, ${termLabel(selectedTerm.season, selectedTerm.year)}` : ""}`
     : "";
   const title = titleEdited ? values.title : suggestedTitle;
 
@@ -221,6 +226,27 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const showPicker = (picking && canChange) || !values.school;
   const school = catalogue?.schools.find((item) => item.id === values.school);
   const campus = catalogue?.campuses.find((item) => item.id === (school?.campus_id ?? values.campus));
+
+  function addTags(raw: string) {
+    const names = splitTags(raw);
+    if (!names.length) return;
+    let checked = tags;
+    let custom = customTags;
+    let problem = "";
+    for (const name of names) {
+      const bad = tagProblem(name);
+      if (bad) { problem = `“${name}”: ${bad}`; continue; }
+      const existing = catalogue?.tags.find((tag) => tag.name.toLowerCase() === name);
+      if (existing ? checked.includes(existing.id) : custom.includes(name)) continue;
+      if (checked.length + custom.length >= MAX_TAGS) { problem = "Up to five tags in total."; break; }
+      if (existing) checked = [...checked, existing.id];
+      else custom = [...custom, name];
+    }
+    upload.current = null;
+    setTags(checked);
+    setCustomTags(custom);
+    setTagError(problem);
+  }
 
   function update(key: keyof Values, value: string) {
     upload.current = null;
@@ -275,7 +301,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
     if (!type) nextErrors.type = "Choose a material type.";
     if (cleanTitle.length < 5 || cleanTitle.length > 120) nextErrors.title = "Use a title between 5 and 120 characters.";
     if (values.notes.trim().length > 10000) nextErrors.notes = "Use up to 10,000 characters.";
-    if (tags.length > 5) nextErrors.tags = "Choose up to five tags.";
+    if (tags.length + customTags.length > MAX_TAGS) nextErrors.tags = "Choose up to five tags.";
     const sourceError = source === "file" ? keepFiles ? undefined : validateUploadFiles(files) : validateMaterialUrl(url);
     if (sourceError) nextErrors[source] = sourceError;
     if (!rights) nextErrors.rights = "Confirm that you hold the sharing rights for this material.";
@@ -288,11 +314,22 @@ export function ContributeForm({ editId }: { editId?: string }) {
       return;
     }
     const term = catalogue.terms.find((item) => item.id === offering.term_id);
+    let tagIds = tags;
+    if (!upload.current && customTags.length) {
+      // New tags are created (or matched to existing ones) only when the form is sent.
+      try {
+        const created = await Promise.all(customTags.map((name) => api.createTag(name)));
+        tagIds = [...new Set([...tags, ...created.map((tag) => tag.id)])];
+      } catch (error) {
+        setFailure(errorMessage(error));
+        return;
+      }
+    }
     upload.current ??= new ContributionUpload(
-      { title: cleanTitle, description: values.notes.trim(), tag_ids: tags, offering_id: offering.id, resource_type_id: type.id },
+      { title: cleanTitle, description: values.notes.trim(), tag_ids: tagIds, offering_id: offering.id, resource_type_id: type.id },
       { content_kind: source === "file" ? "files" : "link", link_url: source === "url" ? url.trim() : undefined, confirm_sharing_rights: rights },
       source === "file" ? files : [],
-      { course: `${course.code} / ${termLabel(term?.season, term?.year)}`, type: type.name,
+      { course: `${courseShort(course)} / ${termLabel(term?.season, term?.year)}`, type: type.name,
         source: source === "file" ? (keepFiles ? existingFiles : files).map((file) => "name" in file ? file.name : file.original_name).join(", ") : url.trim() },
       editing ? { id: editing.id, keepRevision: keepFiles ? editing.current_revision?.id : undefined } : undefined,
     );
@@ -324,6 +361,9 @@ export function ContributeForm({ editId }: { editId?: string }) {
       setFiles([]);
       setUrl("");
       setTags([]);
+      setCustomTags([]);
+      setTagText("");
+      setTagError("");
       setRights(false);
     }
     setErrors({});
@@ -503,7 +543,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
                       value={values.notes} maxLength={10000} onChange={(event) => update("notes", event.target.value)}
                       aria-describedby={describedBy("notes", undefined, errors.notes)} />
                   </FormField>
-                  {catalogue?.tags.length ? (
+                  {catalogue ? (
                     <fieldset className={`${styles.full} ${styles.tags}`} aria-describedby={describedBy("tags", true, errors.tags)}>
                       <legend className={surface.label}>Tags</legend>
                       <div className={styles.tagList}>
@@ -511,7 +551,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
                           const checked = tags.includes(tag.id);
                           return (
                             <label key={tag.id} className={styles.check}>
-                              <input id={`tags-${index}`} type="checkbox" checked={checked} disabled={!checked && tags.length >= 5}
+                              <input id={`tags-${index}`} type="checkbox" checked={checked}
+                                disabled={!checked && tags.length + customTags.length >= MAX_TAGS}
                                 onChange={(event) => {
                                   upload.current = null;
                                   setTags((current) => event.target.checked ? [...current, tag.id] : current.filter((item) => item !== tag.id));
@@ -521,7 +562,46 @@ export function ContributeForm({ editId }: { editId?: string }) {
                           );
                         })}
                       </div>
-                      <p className={styles.hint} id="tags-hint">Choose up to five.</p>
+                      {customTags.length ? (
+                        <ul className={styles.customTags} aria-label="Your new tags">
+                          {customTags.map((name) => (
+                            <li key={name}>
+                              {name}
+                              <button type="button" className={styles.tagRemove} aria-label={`Remove tag ${name}`}
+                                onClick={() => { upload.current = null; setCustomTags((current) => current.filter((item) => item !== name)); }}>
+                                <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                                </svg>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <input id="tags-new" className={`${surface.input} ${styles.tagInput}`} type="text" autoComplete="off"
+                        aria-label="Add a tag" placeholder="Add a tag" maxLength={60} value={tagText}
+                        disabled={tags.length + customTags.length >= MAX_TAGS}
+                        aria-describedby={tagError ? "tags-new-error" : "tags-hint"} aria-invalid={tagError ? true : undefined}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value.includes(",")) {
+                            const parts = value.split(",");
+                            addTags(parts.slice(0, -1).join(","));
+                            setTagText(parts[parts.length - 1]);
+                          } else {
+                            setTagText(value);
+                            setTagError("");
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            addTags(tagText);
+                            setTagText("");
+                          }
+                        }}
+                        onBlur={() => { if (tagText.trim()) { addTags(tagText); setTagText(""); } }} />
+                      {tagError ? <p className={styles.error} id="tags-new-error">{tagError}</p> : null}
+                      <p className={styles.hint} id="tags-hint">Choose up to five, or add your own (Enter or comma adds it).</p>
                       {errors.tags ? <p className={styles.error} id="tags-error">{errors.tags}</p> : null}
                     </fieldset>
                   ) : null}

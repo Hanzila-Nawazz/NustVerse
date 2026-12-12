@@ -128,7 +128,7 @@ type Named = { name: string; is_active: boolean };
 type CatalogueFields = {
   campuses: Named & { code: string; city: string; location?: string };
   schools: Named & { campus_id: string; campus_code?: string; abbreviation: string };
-  programmes: Named & { school_id: string; school_abbreviation?: string; duration_years: number };
+  programmes: Named & { school_id: string; school_abbreviation?: string; campus_id?: string; duration_years: number };
   courses: { title: string; code: string; school_id: string; school_abbreviation?: string; is_active: boolean };
   offerings: {
     course_id: string; course_code: string; course_title: string; term_id?: string;

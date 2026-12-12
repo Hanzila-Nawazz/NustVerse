@@ -19,6 +19,7 @@ import {
   StaffCard, StaffGate, StaffLayout, StaffList, Status, Textarea, formText, label, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
+import { ClearFilters } from "./ClearFilters";
 import { surface } from "@/components/surface/Surface";
 import css from "./Staff.module.css";
 
@@ -207,6 +208,8 @@ function SupportRequests() {
         onChange={(event) => { setStatus(event.target.value as SupportStatus | ""); setPage(1); }} />
       <Select label="Category" value={category} options={[{ value: "", label: "All categories" }, ...categories.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setCategory(event.target.value as SupportCategory | ""); setPage(1); }} />
+      <ClearFilters show={status !== "pending" || !!category}
+        onClear={() => { setStatus("pending"); setCategory(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />

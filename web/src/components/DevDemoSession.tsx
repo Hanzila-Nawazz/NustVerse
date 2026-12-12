@@ -8,6 +8,8 @@ export const devDemoEnabled = process.env.NODE_ENV === "development"
   && Boolean(process.env.NEXT_PUBLIC_DEV_DEMO_EMAIL && process.env.NEXT_PUBLIC_DEV_DEMO_PASSWORD);
 
 const choiceKey = "nustverse.devDemoAs";
+// Which demo account the current session belongs to, as "student:<user id>". Written only after a login succeeds.
+const signedInKey = "nustverse.devDemoUser";
 
 /** Demo sign-in is about to happen (local dev, not switched off by signing out). */
 export function devDemoPending() {
@@ -46,13 +48,19 @@ export function DevDemoSession() {
     const admin = choice === "admin" && process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL;
     const email = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL : process.env.NEXT_PUBLIC_DEV_DEMO_EMAIL;
     const password = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_PASSWORD : process.env.NEXT_PUBLIC_DEV_DEMO_PASSWORD;
-    // Only an explicit ?demo= that names another account switches; the param is removed afterwards.
-    const switching = (asked === "admin" || asked === "student") && stored !== choice;
+    // Only an explicit ?demo= switches, and only when the session is not already that account.
+    // The stored choice alone is not enough: a login still retrying when the page reloaded leaves it ahead of the session.
+    const current = sessionUser();
+    const already = Boolean(current) && localStorage.getItem(signedInKey) === `${choice}:${current}`;
+    const switching = (asked === "admin" || asked === "student") && Boolean(current) && !already;
     if (sessionUser() && !switching) return unsubscribe;
     switchingNow = switching;
     const start = switching && sessionUser() ? api.logout().catch(() => undefined) : Promise.resolve();
     // The local login is rate limited; retry a few times instead of leaving the page stuck.
-    const login = (attempt: number): Promise<void> => api.login(email ?? "", password ?? "").then(setSession, (error: unknown) => {
+    const login = (attempt: number): Promise<void> => api.login(email ?? "", password ?? "").then((session) => {
+      setSession(session);
+      localStorage.setItem(signedInKey, `${choice}:${session.user.id}`);
+    }, (error: unknown) => {
       if (attempt >= 4) throw error;
       return new Promise((resolve) => setTimeout(resolve, 15000 * (attempt + 1))).then(() => login(attempt + 1));
     });

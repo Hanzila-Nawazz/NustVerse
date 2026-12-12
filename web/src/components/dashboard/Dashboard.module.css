@@ -505,12 +505,13 @@
   margin-top: auto;
 }
 
+/* Revealed left to right with a clip. A pathLength dash came up short at the
+   right end, because the stroke does not scale with the stretched chart. */
 .areaLine,
 .activityLine {
   fill: none;
   stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+  clip-path: inset(-8px 100% -8px -8px);
   animation: nv-dash-draw 1.4s var(--ease-out) 0.5s forwards;
 }
 
@@ -849,7 +850,7 @@
 }
 
 @keyframes nv-dash-draw {
-  to { stroke-dashoffset: 0; }
+  to { clip-path: inset(-8px -8px -8px -8px); }
 }
 
 @keyframes nv-dash-fade-in {
@@ -948,7 +949,7 @@
   .areaLine,
   .activityLine {
     animation: none;
-    stroke-dashoffset: 0;
+    clip-path: none;
   }
 
   .areaFill,

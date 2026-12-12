@@ -47,16 +47,15 @@ export function AdminRoles() {
         </div> },
         { label: "Permissions", nowrap: true, cell: (row) => <span className={surface.mono}>
           {countPermissions(row.permissions)} of {totalCells}</span> },
-        { label: "Users", nowrap: true, cell: (row) => <button type="button" className={small}
+        { label: "Users", nowrap: true, cell: (row) => <button type="button" className={surface.link}
           aria-label={`Show users with ${row.name}`} onClick={() => setMembers(row)}>
           {row.user_count.toLocaleString("en-PK")} {row.user_count === 1 ? "user" : "users"}
         </button> },
-        ...(manage ? [{ label: "Actions", nowrap: true, cell: (row: RoleSummary) => <div className={css.actions}>
-          <button type="button" className={surface.iconButton} disabled={row.is_system}
-            aria-label={`Edit ${row.name}`} title={row.is_system ? "Built-in roles cannot be edited" : "Edit"}
+        // Built-in roles cannot change; the lock and "Built-in" line already say so, so they get no actions.
+        ...(manage ? [{ label: "Actions", nowrap: true, cell: (row: RoleSummary) => row.is_system ? null : <div className={css.actions}>
+          <button type="button" className={surface.iconButton} aria-label={`Edit ${row.name}`} title="Edit"
             onClick={() => setEditing(row)}><AdminIcon name="edit" size={16} /></button>
-          <button type="button" className={surface.iconButton} disabled={row.is_system}
-            aria-label={`Delete ${row.name}`} title={row.is_system ? "Built-in roles cannot be deleted" : "Delete"}
+          <button type="button" className={surface.iconButton} aria-label={`Delete ${row.name}`} title="Delete"
             onClick={() => setDeleting(row)}><AdminIcon name="trash" size={16} /></button>
         </div> }] : []),
       ]} />}

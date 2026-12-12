@@ -74,6 +74,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const [customTags, setCustomTags] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
   const [tagError, setTagError] = useState("");
+  const creatingTags = useRef(false);
   const [rights, setRights] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -286,7 +287,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!catalogue || uploadController.current || job) return;
+    if (!catalogue || uploadController.current || creatingTags.current || job) return;
     const nextErrors: Record<string, string> = {};
     const cleanTitle = title.trim();
     const course = catalogue.courses.find((course) => course.id === values.courseCode && course.school_id === values.school);
@@ -317,12 +318,18 @@ export function ContributeForm({ editId }: { editId?: string }) {
     let tagIds = tags;
     if (!upload.current && customTags.length) {
       // New tags are created (or matched to existing ones) only when the form is sent.
+      // The flag blocks a second submit while the tags are being created.
+      creatingTags.current = true;
+      setUploading(true);
       try {
         const created = await Promise.all(customTags.map((name) => api.createTag(name)));
         tagIds = [...new Set([...tags, ...created.map((tag) => tag.id)])];
       } catch (error) {
         setFailure(errorMessage(error));
+        setUploading(false);
         return;
+      } finally {
+        creatingTags.current = false;
       }
     }
     upload.current ??= new ContributionUpload(
@@ -404,7 +411,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
           <ul className={`${surface.rows} ${styles.recent}`}>
             {recent.items.map((item) => (
               <li key={item.id}>
-                <span className={styles.recentCode}>{item.course_code ?? ""}</span>
+                <span className={styles.recentCode}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                 <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
                 <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
               </li>
@@ -452,7 +459,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
                 <ul className={`${surface.rows} ${styles.recent}`}>
                   {recent.items.map((item) => (
                     <li key={item.id}>
-                      <span className={styles.recentCode}>{item.course_code ?? ""}</span>
+                      <span className={styles.recentCode}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                       <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
                       <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
                     </li>

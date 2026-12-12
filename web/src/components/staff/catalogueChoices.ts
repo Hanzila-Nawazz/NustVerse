@@ -20,10 +20,19 @@ export async function catalogueChoices(section: CatalogueSection, signal: AbortS
   const options = rows.map((row) => ({ value: row.id, label: catalogueLabel(row), row }));
   // Repeated names (one programme name in several schools) get " · SCHOOL, campus".
   if (["programmes", "courses", "instructors"].includes(section) && duplicateLabels(options.map((item) => item.label)).size) {
-    const [schools, campuses] = await Promise.all([
-      allStaffPages((page) => staffApi.catalogue("schools", { page, per_page: 100, include_inactive: true }, signal)),
-      allStaffPages((page) => staffApi.catalogue("campuses", { page, per_page: 100, include_inactive: true }, signal)),
-    ]);
+    // Same visibility as the caller: moderators may not request inactive rows (403).
+    const scope = { per_page: 100, include_inactive: filters.include_inactive };
+    let lists;
+    try {
+      lists = await Promise.all([
+        allStaffPages((page) => staffApi.catalogue("schools", { ...scope, page }, signal)),
+        allStaffPages((page) => staffApi.catalogue("campuses", { ...scope, page }, signal)),
+      ]);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      return options.map(({ value, label }) => ({ value, label }));
+    }
+    const [schools, campuses] = lists;
     return disambiguateOptions(options, ({ row }) => "school_id" in row
       ? schoolCampusContext(row as Parameters<typeof schoolCampusContext>[0], schools, campuses) : undefined)
       .map(({ value, label }) => ({ value, label }));

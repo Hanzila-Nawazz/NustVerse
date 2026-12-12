@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { api, errorMessage } from "@/lib/api";
+import { courseShort } from "@/lib/courseLabel";
 import type { Page, PublicProfile, Upload } from "@/lib/api-types";
 import { formatDate } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
@@ -81,7 +82,7 @@ export function PublicProfilePage({ id }: { id: string }) {
                 {active.result.items.map((item, index) => (
                   <li key={item.id} className={styles.rise} style={{ ["--i" as string]: index }}>
                     <button type="button" className={styles.row} aria-haspopup="dialog" onClick={() => setSelected(item.id)}>
-                      <span className={styles.code}>{item.course_code}</span>
+                      <span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                       <span className={styles.rowText}>
                         <span className={styles.rowTitle}>{item.title}</span>
                         <span className={styles.rowSub}>

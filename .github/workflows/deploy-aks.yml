@@ -108,7 +108,7 @@ jobs:
           export ACR_LOGIN_SERVER
           infra/k8s/scripts/render-aks.sh > "$RUNNER_TEMP/nustverse-aks.yml"
           printf 'ACR_LOGIN_SERVER=%s\n' "$ACR_LOGIN_SERVER" >> "$GITHUB_ENV"
-          kubectl apply --server-side --dry-run=server --field-manager=nustverse-release \
+          kubectl apply --server-side --force-conflicts --dry-run=server --field-manager=nustverse-release \
             -l 'nustverse.io/bootstrap!=true' -f "$RUNNER_TEMP/nustverse-aks.yml"
 
       - name: Build and push release images
@@ -117,9 +117,11 @@ jobs:
           NV_IMAGE_PREFIX="$ACR_LOGIN_SERVER/nustverse" NV_IMAGE_TAG="$RELEASE_SHA" \
             NV_PUSH_IMAGES=true infra/k8s/scripts/build-images.sh
 
+      # The release owns every field it renders; --force-conflicts takes back
+      # fields changed by hand (for example kubectl set image) instead of failing.
       - name: Apply and verify the release
         run: |
-          kubectl apply --server-side --field-manager=nustverse-release \
+          kubectl apply --server-side --force-conflicts --field-manager=nustverse-release \
             -l 'nustverse.io/bootstrap!=true' -f "$RUNNER_TEMP/nustverse-aks.yml"
           kubectl -n nustverse wait --for=condition=complete "job/minio-init-$RELEASE_SHA" --timeout=10m
           for service in nats redis minio; do

@@ -171,6 +171,8 @@ export const staffApi = {
     get<Page<QueueItem>>(escalated ? "/admin/moderation/escalated" : "/moderation/queue", filters, signal),
   reports: (filters: Paging & { programme_id?: string }, signal?: AbortSignal) =>
     get<Page<ReportedResource>>("/moderation/reports", filters, signal),
+  dismissReports: (resourceId: string, reason: string) =>
+    write<{ resource_id: string; dismissed_count: number }>("POST", `/moderation/reports/${segment(resourceId)}/dismiss`, { reason }),
   resource: (id: string, signal?: AbortSignal) => get<ReviewDetail>(resourcePath(id), {}, signal),
   history: (id: string, page: number, signal?: AbortSignal) =>
     get<Page<AuditEntry>>(`${resourcePath(id)}/history`, { page }, signal),

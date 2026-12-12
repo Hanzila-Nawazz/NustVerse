@@ -603,6 +603,14 @@ export const endpoints = [
     "srs": "MOD5 RES6"
   },
   {
+    "operationId": "dismissReports",
+    "method": "POST",
+    "path": "/api/v1/moderation/reports/{resourceId}/dismiss",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD5 MOD6"
+  },
+  {
     "operationId": "moderationDetail",
     "method": "GET",
     "path": "/api/v1/moderation/resources/{id}",

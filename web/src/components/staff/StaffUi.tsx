@@ -272,8 +272,8 @@ export function formText(data: FormData, key: string) {
   return String(data.get(key) ?? "").trim();
 }
 
-export function MutationForm({ children, action, reason = "required", confirm, submit, onSuccess, onError }: {
-  children?: ReactNode; action: string; reason?: "required" | "optional" | "none"; confirm?: boolean;
+export function MutationForm({ children, action, reason = "required", reasonLength = [1, 2000], confirm, submit, onSuccess, onError }: {
+  children?: ReactNode; action: string; reason?: "required" | "optional" | "none"; reasonLength?: [number, number]; confirm?: boolean;
   submit: (data: FormData, reason: string) => Promise<unknown>;
   onSuccess: () => void; onError?: (error: unknown) => string;
 }) {
@@ -307,6 +307,12 @@ export function MutationForm({ children, action, reason = "required", confirm, s
       event.currentTarget.querySelector<HTMLElement>('[name="reason"]')?.focus();
       return;
     }
+    const written = formText(data, "reason");
+    if (written && (written.length < reasonLength[0] || written.length > reasonLength[1])) {
+      setFailure(`Enter a reason of ${reasonLength[0]} to ${reasonLength[1]} characters.`);
+      event.currentTarget.querySelector<HTMLElement>('[name="reason"]')?.focus();
+      return;
+    }
     if (confirm) {
       setFailure("");
       setConfirmation(data);
@@ -314,7 +320,7 @@ export function MutationForm({ children, action, reason = "required", confirm, s
   }}>
     <fieldset className={css.fields} disabled={pending || !!confirmation}>
       {children}
-      {reason !== "none" && <Textarea label="Reason" name="reason" required={reason === "required"} maxLength={2000} />}
+      {reason !== "none" && <Textarea label="Reason" name="reason" required={reason === "required"} minLength={reasonLength[0]} maxLength={reasonLength[1]} />}
     </fieldset>
     {failure && <p className={surface.error} role="alert">{failure}</p>}
     {confirmation ? <div className={css.confirm}>

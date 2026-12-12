@@ -26,7 +26,7 @@ Onboarding catalogue campus/school/programme reads use Verified to avoid circula
 No guests can browse resources. All protected responses Cache-Control: no-store.
 
 Errors: 400 malformed JSON/path/query; 401 unauthorized; 403 email_not_verified/account_suspended/
-profile_incomplete/forbidden; 404 not_found (including non-owned private objects);
+profile_incomplete/forbidden/own_resource; 404 not_found (including non-owned private objects);
 409 conflict/invalid_state/duplicate_report/idempotency_conflict/upload_not_finalized; 413 payload_too_large;
 415 unsupported_media_type; 422 validation_error; 429 rate_limited/upload_quota_exceeded;
 500 internal_error; 503 dependency_unavailable. Never serialize raw SQL/Auth/storage errors.
@@ -112,7 +112,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | removeBookmark | DELETE | /api/v1/resources/{id}/bookmark | Student | path id:uuid | 200 BookmarkStatusResponse | RES4 | none |
 | addHelpful | PUT | /api/v1/resources/{id}/helpful | Student | path id:uuid | 200 HelpfulVoteResult | RES5 | none |
 | removeHelpful | DELETE | /api/v1/resources/{id}/helpful | Student | path id:uuid | 200 HelpfulVoteResult | RES5 | none |
-| reportResource | POST | /api/v1/resources/{id}/reports | Student | CreateReportInput | 201 ReportResult | RES6 MOD5 | notification-worker via resource.status_changed if hidden |
+| reportResource | POST | /api/v1/resources/{id}/reports | Student | CreateReportInput | 201 ReportResult; 403 own_resource on own upload | RES6 MOD5 | notification-worker via resource.status_changed if hidden |
 | search | GET | /api/v1/search | Student | SearchQueryParams | 200 ListResponse<SearchResultItem> | SRCH1-9 PER1 PER4 | none |
 | suggestions | GET | /api/v1/search/suggestions | Student | q:string <=200 | 200 ItemsResponse<SearchSuggestion> | SRCH7 | none |
 | notifications | GET | /api/v1/me/notifications | Student | Page; unread_only?:boolean | 200 ListResponse<NotificationItem> | NOTF1-5 | none |
@@ -126,6 +126,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | unfollow | DELETE | /api/v1/courses/{id}/follow | Student | path id:uuid | 200 {course_id:uuid,following:false} | NOTF4 | none |
 | moderationQueue | GET | /api/v1/moderation/queue | Reviewer | Page; course_id?:uuid | 200 ListResponse<ModerationQueueItem> | MOD1-2 MOD7 | none |
 | listReports | GET | /api/v1/moderation/reports | Reviewer | Page; programme_id?:uuid | 200 ListResponse<ReportedResourceItem> | MOD5 RES6 | none |
+| dismissReports | POST | /api/v1/moderation/reports/{resourceId}/dismiss | Reviewer | path resourceId:uuid; DismissReportsInput | 200 DismissReportsResult | MOD5 MOD6 | none |
 | moderationDetail | GET | /api/v1/moderation/resources/{id} | Reviewer | path id:uuid | 200 ModerationResourceDetail | MOD1-7 CHK3-7 | none |
 | moderationPreview | POST | /api/v1/moderation/resources/{id}/files/{fileId}/preview-url | Reviewer | path UUIDs | 201 {file_id:uuid,url:string,expires_at:timestamp} | MOD3 RES2 CHK7 | none |
 | reviewResource | POST | /api/v1/moderation/resources/{id}/review | Reviewer | ReviewResourceInput | 200 {resource_id:uuid,status:ResourceStatus} | MOD3-7 ADM4 | notification-worker via resource.status_changed |
@@ -210,7 +211,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 132-method inventory.
+Next business route targets and do not add any public application method to the 133-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

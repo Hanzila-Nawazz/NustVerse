@@ -64,6 +64,13 @@ describe("staff API", () => {
     expect(request).toHaveBeenNthCalledWith(2, "/moderation/reports?page=1&programme_id=programme", { signal });
   });
 
+  it("dismisses reports with the moderator's reason", async () => {
+    await staffApi.dismissReports("resource", "Checked, right course");
+    expect(request).toHaveBeenCalledWith("/moderation/reports/resource/dismiss", {
+      method: "POST", body: { reason: "Checked, right course" },
+    });
+  });
+
   it("uses explicit mutation methods and includes the audit reason", async () => {
     await staffApi.revokeRole("user", "moderator", "Role rotation");
     await staffApi.saveSetting("uploads.daily_limit", 10, "Capacity");

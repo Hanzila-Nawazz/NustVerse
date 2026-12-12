@@ -105,6 +105,7 @@ const messages: Record<string, string> = {
   avatar_type: "Choose a JPEG, PNG or WebP image.",
   avatar_too_large: "Choose an image of 2 MB or less.",
   duplicate_report: "You have already reported this resource.",
+  own_resource: "You cannot report your own file.",
   conflict: "This action conflicts with an existing record or has already been completed.",
   invalid_state: "This action is unavailable in the resource's current state.",
   idempotency_conflict: "This submission has already been used for another revision.",

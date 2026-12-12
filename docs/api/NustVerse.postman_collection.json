@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 132 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 133 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -62,6 +62,11 @@
     },
     {
       "key": "fileId",
+      "value": "eeeeeeee-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "resourceId",
       "value": "eeeeeeee-1111-4111-8111-111111111111",
       "type": "string"
     },
@@ -3832,7 +3837,56 @@
                 }
               ]
             },
-            "description": "MOD5 RES6. Published or hidden resources with student reports, most reports first, then the oldest first report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "MOD5 RES6. Published or hidden resources with open (unresolved) student reports, most reports first, then the oldest first report. Excludes your own uploads. Moderators only see their programme scope. Optional programme_id narrows to courses in that programme. latest_reasons holds up to 3 newest reports, with details cut to 200 characters. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "dismissReports",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moderation/reports/{{resourceId}}/dismiss",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moderation",
+                "reports",
+                "{{resourceId}}",
+                "dismiss"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Synthetic example for local development\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "MOD5 MOD6. Mark every open report on a published or hidden resource as resolved, with a reason of 3 to 500 characters. The resource keeps its status. Same scope as listReports; your own upload is 403 and a resource with no open reports is 409 invalid_state. A hidden or archived review decision also resolves open reports. Guard: Reviewer. Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is checked per operation; self-approval is forbidden.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

@@ -794,6 +794,16 @@ export interface ReportedResourceItem {
   latest_reasons: ReportedReason[];
 }
 
+/** Body for POST /moderation/reports/{resourceId}/dismiss. */
+export interface DismissReportsInput {
+  reason: string;
+}
+
+export interface DismissReportsResult {
+  resource_id: string;
+  dismissed_count: number;
+}
+
 export interface ModerationFileDetail {
   id: string;
   slot: number;
@@ -822,6 +832,8 @@ export interface ModerationReportItem {
   reporter_name: string;
   reason: string;
   created_at: string;
+  resolved_at?: string;
+  resolution_reason?: string;
 }
 
 export interface ModerationAuditItem {

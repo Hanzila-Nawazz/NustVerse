@@ -152,6 +152,7 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     const p={id:resourceId};for(const name of ['addBookmark','addBookmark','addHelpful','addHelpful','removeHelpful','addHelpful'] as const)await call(name,{params:p},fourth);
     expect((await call('listBookmarks',{},fourth)).items).toHaveLength(1);
     await call('downloadURL',{params:{...p,fileId},body:{disposition:'inline'}},fourth);
+    await expect(call('reportResource',{params:p,body:{category:'duplicate'}})).rejects.toMatchObject({status:403,code:'own_resource'});
     await call('reportResource',{params:p,body:{category:'duplicate'}},fourth);
     await expect(call('reportResource',{params:p,body:{category:'duplicate'}},fourth)).rejects.toMatchObject({code:'duplicate_report'});
     await call('reportResource',{params:p,body:{category:'other',details:'Synthetic report'}},fifth);
@@ -168,6 +169,14 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     expect((await call('listReports',{query:{programme_id:fourth}},adminId)).items).toHaveLength(0);
     expect((await call('listReports')).items).toHaveLength(0);
     await expect(call('listReports',{},fourth)).rejects.toMatchObject({status:403});
+    const dismissal={params:{resourceId},body:{reason:'Synthetic dismissal after review'}};
+    await expect(call('dismissReports',dismissal)).rejects.toMatchObject({status:403});
+    await expect(call('dismissReports',dismissal,fourth)).rejects.toMatchObject({status:403});
+    expect(await call('dismissReports',dismissal,adminId)).toEqual({resource_id:resourceId,dismissed_count:3});
+    expect((await call('listReports',{},adminId)).items).toHaveLength(0);
+    await expect(call('dismissReports',dismissal,adminId)).rejects.toMatchObject({status:409,code:'invalid_state'});
+    expect((await getPool().query("SELECT reason,details->>'dismissed_count' AS n FROM public.audit_log WHERE entity_id=$1 AND action='reports_dismissed'",[resourceId])).rows).toEqual([{reason:'Synthetic dismissal after review',n:'3'}]);
+    expect((await getPool().query('SELECT count(*)::int AS n FROM public.resource_reports WHERE resource_id=$1 AND resolved_by=$2',[resourceId,adminId])).rows[0].n).toBe(3);
   });
   it('keeps notification payloads private and implements inbox/read/preferences/follows ownership',async()=>{
     const event=(await getPool().query("SELECT id FROM public.event_outbox WHERE entity_id=$1 AND topic='resource.status_changed' ORDER BY created_at DESC LIMIT 1",[resourceId])).rows[0];

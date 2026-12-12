@@ -225,7 +225,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                 </ul> : null}
                 {related?.items?.length === 0 ? <p>No related resources yet.</p> : null}
               </section>
-              <IfAllowed area="browse" action="edit"><details className={styles.report} open={reported || undefined}>
+              {!resource.is_owner && <IfAllowed area="browse" action="edit"><details className={styles.report} open={reported || undefined}>
                 <summary>Report an issue</summary>
                 {reported || resource.has_reported ? (
                   <p className={styles.reportDone} role="status">Report received. A moderator will review this resource.</p>
@@ -243,7 +243,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                     <button className={surface.secondary} type="submit" disabled={reporting}>Send report</button>
                   </form>
                 )}
-              </details></IfAllowed>
+              </details></IfAllowed>}
             </>
           )}
         </div>

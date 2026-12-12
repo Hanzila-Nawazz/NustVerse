@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `reportResource`, guard `Student`, schema `reportResourceSchema`.
 - Input: `CreateReportInput`. Output: `201 ReportResult`. SRS: RES6 MOD5.
 - Domain call: `operations.reportResource(ctx,input)` from `@/lib/domain/interactions`.
-- Logic: Validate six ReportCategory values; other needs details. Encode category and bounded details into public.resource_reports.reason text, no invented category column. Primary key user/resource; duplicate 409. Third distinct reporter atomically hides via trigger with audit/search removal.
+- Logic: Validate six ReportCategory values; other needs details. Encode category and bounded details into public.resource_reports.reason text, no invented category column. Primary key user/resource; duplicate 409. Reporting your own upload is 403 own_resource. Third distinct open (unresolved) report atomically hides via trigger with audit/search removal.
 - Go job: notification-worker via resource.status_changed if hidden. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { useStaffSession } from "@/lib/staffSession";
+import { useAllowed, useStaffSession } from "@/lib/staffSession";
 import {
   allStaffPages, hasStaffAccess, staffApi, staffError, type CatalogueDecision, type CatalogueKind,
   type CatalogueRequest, type CatalogueRequestStatus, type QueueItem, type ReportedResource, type ReviewDecision,
@@ -183,6 +183,9 @@ function ReportsQueue() {
   const admin = hasStaffAccess(profile, "admin");
   const [programme, setProgramme] = useState("");
   const [page, setPage] = useState(1);
+  const [dismissing, setDismissing] = useState<ReportedResource>();
+  const [notice, setNotice] = useState("");
+  const canDismiss = useAllowed("review", "edit");
   const programmes = useLoad("programmes", async (signal) =>
     admin ? catalogueChoices("programmes", signal) : programmeOptions(profile));
   const reports = useLoad(`${page}:${programme}`, (signal) =>
@@ -194,6 +197,7 @@ function ReportsQueue() {
         emptyLabel="All accessible programmes" onChange={(next) => { setProgramme(next); setPage(1); }} />
       <ClearFilters show={!!programme} onClear={() => { setProgramme(""); setPage(1); }} />
     </div>
+    {notice && <p role="status">{notice}</p>}
     <LoadFeedback {...reports} also={[programmes]} />
     {reports.data && <>
       <StaffList name="Reported resources" items={reports.data.items} rowKey={(item) => item.resource_id}
@@ -205,12 +209,22 @@ function ReportsQueue() {
           { label: "Reports", cell: (item) => item.report_count, nowrap: true },
           { label: "Latest reason", cell: (item) => <LatestReason reason={item.latest_reasons[0]} /> },
           { label: "Status", cell: (item) => <Status value={item.status} />, nowrap: true },
-          { label: "Action", cell: (item) => <Link className={small} href={`/review/${item.resource_id}`}
-            aria-label={`Review ${item.title}`}>Review</Link>, nowrap: true },
+          { label: "Action", cell: (item) => <div className={css.actions}>
+            <Link className={small} href={`/review/${item.resource_id}`} aria-label={`Review ${item.title}`}>Review</Link>
+            {canDismiss && <button className={small} aria-label={`Dismiss reports on ${item.title}`}
+              onClick={() => { setNotice(""); setDismissing(item); }}>Dismiss</button>}
+          </div>, nowrap: true },
         ]} />
       <Pagination value={reports.data.pagination} onPage={setPage} />
     </>}
     {admin && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
+    {dismissing && <Drawer title={`Dismiss reports: ${dismissing.title}`} onClose={() => setDismissing(undefined)}>
+      <p className={surface.muted}>The resource stays {dismissing.status}. {dismissing.report_count === 1
+        ? "Its open report is" : `Its ${dismissing.report_count} open reports are`} marked resolved with your reason.</p>
+      <MutationForm action="Dismiss reports" confirm reasonLength={[3, 500]}
+        submit={(_, reason) => staffApi.dismissReports(dismissing.resource_id, reason)}
+        onSuccess={() => { setNotice(`Reports dismissed for ${dismissing.title}.`); setDismissing(undefined); reports.reload(); }} />
+    </Drawer>}
   </StaffCard>;
 }
 

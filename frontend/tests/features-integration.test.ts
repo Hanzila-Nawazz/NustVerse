@@ -12,13 +12,14 @@ import { operations as search } from '@/lib/domain/search';
 import { operations as notifications } from '@/lib/domain/notifications';
 import { operations as catalogue } from '../src/lib/domain/catalogue';
 import { operations as admin } from '@/lib/domain/admin';
+import { operations as accounts } from '@/lib/domain/accounts';
 import type { RequestContext } from '@/lib/http';
 import { env,id,otherId,context,makeDeps } from './helpers';
 import * as storage from '@/lib/minio';
 const adminId='33333333-3333-4333-8333-333333333333';
 const fourth='44444444-4444-4444-8444-444444444444',fifth='55555555-5555-4555-8555-555555555555';
 const enabled=process.env.LOCAL_INTEGRATION==='true';
-const all={...resources,...interactions,...moderation,...search,...notifications,...admin,...catalogue} as unknown as Record<string,(ctx:RequestContext,input:unknown)=>Promise<unknown>>;
+const all={...resources,...interactions,...moderation,...search,...notifications,...admin,...catalogue,...accounts} as unknown as Record<string,(ctx:RequestContext,input:unknown)=>Promise<unknown>>;
 const reason='Synthetic integration review';
 type Raw={params?:Record<string,string>;body?:unknown;query?:Record<string,string|undefined>};
 describe.skipIf(!enabled)('remaining API against all migrations in disposable PostgreSQL',()=>{
@@ -102,6 +103,49 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     });
     expect((await call('manageContribution',{params:{id:resourceId}})).status).toBe('processing');
     await fixtureTx(tx => finishContentCheck(tx, revisionId, 0.98));
+  });
+  it('flags an account at the limit, lets a moderator ask and only an administrator suspend',async()=>{
+    const flagged=async(subject=adminId)=>(await call('flaggedAccounts',{},subject)).items;
+    const limit=(value:number)=>call('patchSetting',{params:{key:'accounts.held_upload_limit'},body:{value,reason}},adminId);
+    expect(await flagged()).toEqual([]);
+    await limit(1);
+    expect(await flagged()).toMatchObject([{id:otherId,held_uploads:1,held_upload_limit:1,report_count:0,has_pending_request:false,resources:[{id:resourceId,held:true,report_count:0}]}]);
+    // Never listed to the account itself, and closed to students and to moderators of other programmes.
+    expect(await flagged(otherId)).toEqual([]);
+    await expect(flagged(fifth)).rejects.toMatchObject({status:403});
+    await call('grantRole',{params:{id:fourth},body:{role_code:'moderator',reason}},adminId);
+    const ask=()=>call('requestSuspension',{params:{id:otherId},body:{reason}},fourth);
+    await expect(ask()).rejects.toMatchObject({status:403});
+    await call('replaceScopes',{params:{id:fourth},body:{scopes:[{programme_id:id,admission_year:2026}],reason}},adminId);
+    expect(await flagged(fourth)).toMatchObject([{id:otherId}]);
+    const twice=await Promise.allSettled([ask(),ask()]);
+    expect(twice.map(x=>x.status).sort()).toEqual(['fulfilled','rejected']);
+    expect(twice.find(x=>x.status==='rejected')).toMatchObject({reason:{status:409,code:'conflict'}});
+    expect(await flagged(fourth)).toMatchObject([{has_pending_request:true}]);
+    // Asking changes nothing for the student.
+    await call('getQuota');
+    await expect(call('listSuspensionRequests',{},fourth)).rejects.toMatchObject({status:403});
+    const waiting=async()=>(await call('listSuspensionRequests',{query:{status:'pending'}},adminId)).items as {id:string}[];
+    expect(await waiting()).toMatchObject([{user_id:otherId,requested_by:fourth,held_uploads:1,report_count:0,status:'pending'}]);
+    expect(await call('stats',{},adminId)).toMatchObject({pending_suspension_requests:1});
+    const decide=(request:string,approve:boolean,subject=adminId)=>call('reviewSuspension',{params:{id:request},body:{approve,reason}},subject);
+    const [first]=await waiting();
+    await expect(decide(first.id,true,fourth)).rejects.toMatchObject({status:403});
+    expect(await decide(first.id,false)).toMatchObject({status:'rejected',reviewed_by:adminId});
+    await expect(decide(first.id,true)).rejects.toMatchObject({status:409,code:'invalid_state'});
+    // A decision starts the count again.
+    expect(await flagged()).toEqual([]);
+    await fixtures.query("UPDATE public.suspension_requests SET reviewed_at=now()-interval '1 day' WHERE id=$1",[first.id]);
+    await ask();
+    expect(await decide((await waiting())[0].id,true)).toMatchObject({status:'approved'});
+    await expect(call('getQuota')).rejects.toMatchObject({status:403,code:'account_suspended'});
+    expect(await flagged()).toEqual([]);
+    await call('unsuspendUser',{params:{id:otherId},body:{reason}},adminId);
+    await fixtures.query("UPDATE public.suspension_requests SET reviewed_at=now()-interval '1 day' WHERE user_id=$1",[otherId]);
+    expect(await flagged()).toEqual([]);
+    await call('getQuota');
+    await call('revokeRole',{params:{id:fourth,role:'moderator'},body:{reason}},adminId);
+    await limit(3);
   });
   it('checks nonself moderation previews, scope, queues, history and legal publication',async()=>{
     const queue = (await call('moderationQueue',{},adminId)).items;

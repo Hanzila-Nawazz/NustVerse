@@ -127,6 +127,8 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | moderationQueue | GET | /api/v1/moderation/queue | Reviewer | Page; course_id?:uuid | 200 ListResponse<ModerationQueueItem> | MOD1-2 MOD7 | none |
 | listReports | GET | /api/v1/moderation/reports | Reviewer | Page; programme_id?:uuid | 200 ListResponse<ReportedResourceItem> | MOD5 RES6 | none |
 | dismissReports | POST | /api/v1/moderation/reports/{resourceId}/dismiss | Reviewer | path resourceId:uuid; DismissReportsInput | 200 DismissReportsResult | MOD5 MOD6 | none |
+| flaggedAccounts | GET | /api/v1/moderation/flagged-accounts | Reviewer | PaginationQuery | 200 ListResponse<FlaggedAccount> | MOD5 MOD6 | none |
+| requestSuspension | POST | /api/v1/moderation/flagged-accounts/{id}/suspension-requests | Reviewer | ReasonRequest | 201 SuspensionRequest | MOD5 ADM2 | none |
 | moderationDetail | GET | /api/v1/moderation/resources/{id} | Reviewer | path id:uuid | 200 ModerationResourceDetail | MOD1-7 CHK3-7 | none |
 | moderationPreview | POST | /api/v1/moderation/resources/{id}/files/{fileId}/preview-url | Reviewer | path UUIDs | 201 {file_id:uuid,url:string,expires_at:timestamp} | MOD3 RES2 CHK7 | none |
 | reviewResource | POST | /api/v1/moderation/resources/{id}/review | Reviewer | ReviewResourceInput | 200 {resource_id:uuid,status:ResourceStatus} | MOD3-7 ADM4 | notification-worker via resource.status_changed |
@@ -178,6 +180,8 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | unsuspendUser | POST | /api/v1/admin/users/{id}/unsuspend | Admin | ReasonRequest | 200 AdminUserSummary | ADM2 ADM4 SEC3 | none |
 | adminSupport | GET | /api/v1/admin/support-requests | Admin | AdminSupportRequestQuery | 200 ListResponse<SupportRequestAdminView> | PROF5 ADM2 | none |
 | reviewSupport | POST | /api/v1/admin/support-requests/{id}/review | Admin | ReviewSupportRequestInput | 200 SupportRequest | PROF5 ADM2 ADM4 | none |
+| listSuspensionRequests | GET | /api/v1/admin/suspension-requests | Admin | PaginationQuery, status? | 200 ListResponse<SuspensionRequest> | ADM2 | none |
+| reviewSuspension | POST | /api/v1/admin/suspension-requests/{id}/review | Admin | approve:boolean; reason:string | 200 SuspensionRequest | ADM2 ADM4 SEC3 | none |
 | auditLogs | GET | /api/v1/admin/audit-logs | Admin | AuditLogQuery | 200 ListResponse<AuditLogEntry> | ADM4 | none |
 | stats | GET | /api/v1/admin/stats | Admin | none | 200 AdminStats | ADM5 | none |
 | healthz | GET | /api/v1/healthz | Public | none | 200 {status:"ok"} | REL1 | none |
@@ -211,7 +215,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 133-method inventory.
+Next business route targets and do not add any public application method to the 137-method inventory.
 
 ## One account per student (owner decision 12 December 2026)
 - A student address has the form `name.<programme letters><2-digit year><school abbreviation>` on an active domain mapped to that school, for example `aakbar.bese24seecs@seecs.edu.pk`. Register, login, resend, password reset and email change treat it as `<local>@student.nust.edu.pk`, the address Microsoft sign-in uses, so Auth links both methods on one verified email. Every other address is used as typed, including staff addresses, a suffix that does not match the domain and an abbreviation shared by two schools.

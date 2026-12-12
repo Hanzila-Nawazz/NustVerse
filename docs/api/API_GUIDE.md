@@ -185,6 +185,8 @@ The Go file worker verifies signatures, runs ClamAV and exact-hash checks, check
 
 Reported resources have their own list. Call `GET /moderation/reports` with a reviewer token, `page`, `per_page` and optional `programme_id`. It returns published or hidden resources that students have reported, with the most reports first and then the oldest first report. The same scope rule as the queue applies, and your own uploads are excluded. Each row has `report_count`, `first_reported_at`, `last_reported_at`, `programme_names` and up to three `latest_reasons` (`category` when the report used one, `details` cut to 200 characters, and `created_at`). Open the row's `resource_id` with `GET /moderation/resources/{id}` to read every report and act on it. If the resource should stay as it is, send `POST /moderation/reports/{resourceId}/dismiss` with `{"reason":"Checked; the file is in the right course"}` (3 to 500 characters). Every open report on it is marked resolved, the decision is audited and the row leaves the list. Hiding or archiving the resource through the review endpoint also resolves its open reports. The automatic hide at the report threshold leaves them open for a moderator. A student who reports their own upload gets `403 own_resource`.
 
+Accounts can be flagged too. `GET /moderation/flagged-accounts` lists accounts at or over the `accounts.held_upload_limit` or `accounts.report_limit` setting within `accounts.flag_days`, with the uploads that count. A reviewer asks for a suspension with `POST /moderation/flagged-accounts/{id}/suspension-requests` and a `reason`. An administrator decides with `POST /admin/suspension-requests/{id}/review` and `approve` true or false. Nothing is suspended until then.
+
 In Postman, `moderationQueue` and `escalated` include saved examples of a text hold. A live call needs an eligible reviewer and an actual pending resource. Use `moderationDetail` and `reviewResource` with that resource's ID.
 
 ## Pagination and search
@@ -328,6 +330,8 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/moderation/queue` | moderationQueue | Reviewer | MOD1-2 MOD7 |
 | GET | `/api/v1/moderation/reports` | listReports | Reviewer | MOD5 RES6 |
 | POST | `/api/v1/moderation/reports/{resourceId}/dismiss` | dismissReports | Reviewer | MOD5 MOD6 |
+| GET | `/api/v1/moderation/flagged-accounts` | flaggedAccounts | Reviewer | MOD5 MOD6 |
+| POST | `/api/v1/moderation/flagged-accounts/{id}/suspension-requests` | requestSuspension | Reviewer | MOD5 ADM2 |
 | GET | `/api/v1/moderation/resources/{id}` | moderationDetail | Reviewer | MOD1-7 CHK3-7 |
 | POST | `/api/v1/moderation/resources/{id}/files/{fileId}/preview-url` | moderationPreview | Reviewer | MOD3 RES2 CHK7 |
 | POST | `/api/v1/moderation/resources/{id}/review` | reviewResource | Reviewer | MOD3-7 ADM4 |
@@ -379,6 +383,8 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/admin/users/{id}/unsuspend` | unsuspendUser | Admin | ADM2 ADM4 SEC3 |
 | GET | `/api/v1/admin/support-requests` | adminSupport | Admin | PROF5 ADM2 |
 | POST | `/api/v1/admin/support-requests/{id}/review` | reviewSupport | Admin | PROF5 ADM2 ADM4 |
+| GET | `/api/v1/admin/suspension-requests` | listSuspensionRequests | Admin | ADM2 |
+| POST | `/api/v1/admin/suspension-requests/{id}/review` | reviewSuspension | Admin | ADM2 ADM4 SEC3 |
 | GET | `/api/v1/admin/audit-logs` | auditLogs | Admin | ADM4 |
 | GET | `/api/v1/admin/stats` | stats | Admin | ADM5 |
 | GET | `/api/v1/healthz` | healthz | Public | REL1 |

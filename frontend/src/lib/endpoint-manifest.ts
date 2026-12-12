@@ -611,6 +611,22 @@ export const endpoints = [
     "srs": "MOD5 MOD6"
   },
   {
+    "operationId": "flaggedAccounts",
+    "method": "GET",
+    "path": "/api/v1/moderation/flagged-accounts",
+    "guard": "Reviewer",
+    "status": 200,
+    "srs": "MOD5 MOD6"
+  },
+  {
+    "operationId": "requestSuspension",
+    "method": "POST",
+    "path": "/api/v1/moderation/flagged-accounts/{id}/suspension-requests",
+    "guard": "Reviewer",
+    "status": 201,
+    "srs": "MOD5 ADM2"
+  },
+  {
     "operationId": "moderationDetail",
     "method": "GET",
     "path": "/api/v1/moderation/resources/{id}",
@@ -989,6 +1005,22 @@ export const endpoints = [
     "guard": "Admin",
     "status": 200,
     "srs": "PROF5 ADM2 ADM4"
+  },
+  {
+    "operationId": "listSuspensionRequests",
+    "method": "GET",
+    "path": "/api/v1/admin/suspension-requests",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM2"
+  },
+  {
+    "operationId": "reviewSuspension",
+    "method": "POST",
+    "path": "/api/v1/admin/suspension-requests/{id}/review",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "ADM2 ADM4 SEC3"
   },
   {
     "operationId": "auditLogs",

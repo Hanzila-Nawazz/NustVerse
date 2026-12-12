@@ -118,11 +118,21 @@ export type SupportRequest = {
   requester_email: string; reason: string; review_reason?: string; requested_year?: number;
   requested_school_id?: string; created_at: string; reviewer_name?: string; reviewed_at?: string;
 };
+export type FlaggedAccount = {
+  id: string; display_name: string; programme_name?: string; admission_year?: number;
+  held_uploads: number; held_upload_limit: number; report_count: number; report_limit: number; flag_days: number;
+  last_flagged_at: string; has_pending_request: boolean;
+  resources: { id: string; title: string; status: ResourceStatus; held: boolean; report_count: number }[];
+};
+export type SuspensionRequest = {
+  id: string; user_name: string; requester_name: string; reason: string; held_uploads: number; report_count: number;
+  status: SupportStatus; created_at: string; reviewer_name?: string; reviewed_at?: string; review_reason?: string;
+};
 export type NoResultQuery = { query: string; hit_count: number; last_seen: string };
 export type Stats = {
   total_users: number; verified_active_users: number; suspended_users: number;
   published_resources: number; pending_review_resources: number; hidden_resources: number;
-  check_failed_resources: number; pending_support_requests: number; pending_catalogue_moderator: number;
+  check_failed_resources: number; pending_support_requests: number; pending_suspension_requests: number; pending_catalogue_moderator: number;
   pending_catalogue_admin: number; top_no_result_searches: NoResultQuery[];
 };
 export type SettingValue = number | boolean | string | string[];
@@ -232,6 +242,13 @@ export const staffApi = {
     get<Page<SupportRequest>>("/admin/support-requests", filters, signal),
   reviewSupport: (id: string, approve: boolean, reason: string) =>
     write<SupportRequest>("POST", `/admin/support-requests/${segment(id)}/review`, { approve, reason }),
+  flaggedAccounts: (page: number, signal?: AbortSignal) => get<Page<FlaggedAccount>>("/moderation/flagged-accounts", { page }, signal),
+  requestSuspension: (id: string, reason: string) =>
+    write<SuspensionRequest>("POST", `/moderation/flagged-accounts/${segment(id)}/suspension-requests`, { reason }),
+  suspensionRequests: (filters: Paging & { status?: SupportStatus }, signal?: AbortSignal) =>
+    get<Page<SuspensionRequest>>("/admin/suspension-requests", filters, signal),
+  reviewSuspension: (id: string, approve: boolean, reason: string) =>
+    write<SuspensionRequest>("POST", `/admin/suspension-requests/${segment(id)}/review`, { approve, reason }),
   audit: (filters: Paging & { actor_id?: string; entity_type?: string; entity_id?: string; action?: string }, signal?: AbortSignal) =>
     get<Page<AuditEntry>>("/admin/audit-logs", filters, signal),
   settings: (signal?: AbortSignal) => get<{ items: Setting[] }>("/admin/settings", {}, signal),

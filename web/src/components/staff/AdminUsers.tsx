@@ -12,8 +12,14 @@ import {
 import { catalogueChoices } from "./catalogueChoices";
 import css from "./Staff.module.css";
 
-const roles = ["student", "moderator", "administrator"] as const;
-const privileged = ["moderator", "administrator"] as const;
+const fallbackRoles: { value: string; label: string }[] = ["student", "moderator", "administrator"].map((value) => ({ value, label: label(value) }));
+
+/** Every role an administrator can pick, custom ones included. Falls back to the built-in roles if the list fails. */
+function useRoleOptions() {
+  const list = useLoad("role options", async (signal) => (await staffApi.roles(signal)).items
+    .map((role) => ({ value: role.code, label: role.name })));
+  return list.data ?? fallbackRoles;
+}
 
 export function AdminUsers() {
   const [page, setPage] = useState(1);
@@ -28,10 +34,12 @@ export function AdminUsers() {
     is_suspended: suspension ? suspension === "suspended" : undefined,
   }, signal));
   const programmes = useLoad("programmes", (signal) => catalogueChoices("programmes", signal));
+  const roleOptions = useRoleOptions();
+  const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   return <StaffCard icon="users" title="Users" sub={q ? `Results for “${q}”` : "Everyone with a NustVerse account"}
     actions={<SearchBox label="Search users" placeholder="Name or email" onSearch={(value) => { setQ(value); setPage(1); }} />}>
     <div className={css.toolbar}>
-      <Select label="Role" value={role} options={[{ value: "", label: "All roles" }, ...roles.map((value) => ({ value, label: label(value) }))]}
+      <Select label="Role" value={role} options={[{ value: "", label: "All roles" }, ...roleOptions]}
         onChange={(event) => { setRole(event.target.value as Role | ""); setPage(1); }} />
       <Select label="Account status" value={suspension} options={[
         { value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" },
@@ -48,22 +56,26 @@ export function AdminUsers() {
           { label: "Name", cell: (row) => row.display_name || "Profile incomplete" },
           { label: "Email", cell: (row) => row.email, nowrap: true },
           { label: "Programme", cell: (row) => row.programme_name ?? "Unassigned", width: "12rem" },
-          { label: "Roles", cell: (row) => <div className={css.dots}>{row.roles.map((role) => <Status key={role} value={role} />)}</div> },
+          { label: "Roles", cell: (row) => <div className={css.dots}>{row.roles.map((role) => <Status key={role} value={role} name={roleName(role)} />)}</div> },
           { label: "Account", cell: (row) => <Status value={row.is_suspended ? "suspended" : "active"} />, nowrap: true },
           { label: "Action", cell: (row) => <button className={small} aria-label={`Manage ${row.display_name || row.email}`} onClick={() => setSelected(row)}>Manage</button>, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {selected && <UserEditor row={selected} onClose={() => setSelected(undefined)} onChange={(message) => {
+    {selected && <UserEditor row={selected} roleOptions={roleOptions} onClose={() => setSelected(undefined)} onChange={(message) => {
       setNotice(message); list.reload();
     }} />}
   </StaffCard>;
 }
 
-function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () => void; onChange: (message: string) => void }) {
+function UserEditor({ row, roleOptions, onClose, onChange }: {
+  row: StaffUser; roleOptions: { value: string; label: string }[]; onClose: () => void; onChange: (message: string) => void;
+}) {
   const [user, setUser] = useState(row);
   const [notice, setNotice] = useState("");
-  const [role, setRole] = useState<(typeof privileged)[number]>("moderator");
+  const assignable = roleOptions.filter((option) => option.value !== "student");
+  const [role, setRole] = useState<Role>(assignable.find((option) => option.value === "moderator")?.value ?? assignable[0]?.value ?? "moderator");
+  const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   const session = useSession();
   const { refresh } = useStaffSession();
   const ownAccount = session === user.id;
@@ -79,7 +91,7 @@ function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () =>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <dl className={css.meta} aria-label="Account details">
       <div><dt>Email</dt><dd>{user.email}<br /><span className={surface.muted}>{user.email_verified ? "Verified" : "Not verified"}</span></dd></div>
-      <div><dt>Roles</dt><dd>{user.roles.map(label).join(", ")}</dd></div>
+      <div><dt>Roles</dt><dd>{user.roles.map(roleName).join(", ")}</dd></div>
       <div><dt>Account</dt><dd><Status value={user.is_suspended ? "suspended" : "active"} /></dd></div>
       {user.suspension_reason && <div><dt>Suspension reason</dt><dd>{user.suspension_reason}</dd></div>}
     </dl>
@@ -98,8 +110,7 @@ function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () =>
               moderator_scopes: role === "moderator" ? [] : user.moderator_scopes });
           } else setUser(await staffApi.grantRole(user.id, role, reason));
         }} onSuccess={() => finish("Roles updated.")}>
-        <Select label="Privileged role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}
-          options={privileged.map((value) => ({ value, label: label(value) }))} />
+        <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={assignable} />
         <p className={surface.muted}>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
       </MutationForm>
     </details>

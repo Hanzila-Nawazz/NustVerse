@@ -243,3 +243,12 @@ export type DashboardStats = {
   followed_courses: number;
   streak_days: number;
 };
+
+/** Areas a custom role can open. Built-in roles keep their fixed behaviour. */
+export type RoleModule = "browse" | "upload" | "review" | "catalogue" | "users" | "settings";
+export type RolePermission = { module: RoleModule; can_view: boolean; can_edit: boolean; can_remove: boolean };
+export type RoleSummary = {
+  code: string; name: string; description?: string; is_system: boolean;
+  permissions: RolePermission[]; user_count: number; created_at?: string; updated_at?: string;
+};
+export type RoleInput = { name: string; description?: string | null; permissions: RolePermission[]; reason: string };

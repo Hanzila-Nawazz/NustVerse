@@ -10,6 +10,7 @@ import {
   allStaffPages, staffApi, type Setting, type SettingValue, type SupportCategory, type SupportRequest, type SupportStatus,
 } from "@/lib/staffApi";
 import { AdminCatalogue } from "./AdminCatalogue";
+import { AdminRoles } from "./AdminRoles";
 import { AdminUsers } from "./AdminUsers";
 import { adminGroups, adminSections, groupExtras, type AdminSection } from "./adminSections";
 import { ResourceQueue } from "./Review";
@@ -36,6 +37,7 @@ function AdminScreen({ section, title, icon }: { section: AdminSection; title: s
   switch (section) {
     case "overview": return <Overview />;
     case "users": return <AdminUsers />;
+    case "roles": return <AdminRoles />;
     case "support": return <SupportRequests />;
     case "escalated": return <ResourceQueue escalatedOnly />;
     case "hidden": return <HiddenResources />;

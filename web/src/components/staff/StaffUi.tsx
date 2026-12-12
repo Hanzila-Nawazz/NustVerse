@@ -34,8 +34,8 @@ export function statusTone(value: string): Tone {
 }
 
 /** Status as a dot and plain text. */
-export function Status({ value }: { value: string }) {
-  return <StatusDot tone={statusTone(value)}>{label(value)}</StatusDot>;
+export function Status({ value, name }: { value: string; name?: string }) {
+  return <StatusDot tone={statusTone(value)}>{name ?? label(value)}</StatusDot>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {

@@ -99,6 +99,17 @@ describe.skipIf(!integration)('disposable PostgreSQL migration and API integrati
     const approved=await catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request.id},body:{decision:'approved',reason:'Approved directly',resolved_id:id}});
     expect(approved).toMatchObject({status:'approved',reviewed_by:adminId,resolved_term_id:id});
   });
+  it('lets a moderator send a request on but never reject one or handle their own',async()=>{
+    const ask=async(who:string)=>(await catalogue.createCatalogueRequest(await ctx(who),{...empty,body:{kind:'instructor',proposed_name:`Synthetic moderator check ${who}`}})).id;
+    const theirs=await ask(id),own=await ask(otherId);
+    for(const [request,decision] of [[theirs,'rejected'],[own,'rejected'],[own,'pending_admin']] as const){
+      await expect(catalogue.reviewCatalogueRequest(await ctx(otherId),{...empty,params:{id:request},body:{decision,reason:'Not allowed'}})).rejects.toMatchObject({status:403});
+      // The database refuses it too, whatever the API does.
+      await expect(getPool().query('SELECT app_private.review_catalogue_request($1,$2,$3,$4)',[otherId,request,decision,'Not allowed'])).rejects.toHaveProperty('code','42501');
+    }
+    expect((await catalogue.reviewCatalogueRequest(await ctx(otherId),{...empty,params:{id:theirs},body:{decision:'pending_admin'}})).status).toBe('pending_admin');
+    for(const request of [theirs,own])expect((await catalogue.reviewCatalogueRequest(await ctx(adminId),{...empty,params:{id:request},body:{decision:'rejected',reason:'Administrator decided'}})).status).toBe('rejected');
+  });
   it('adds the requested entry when an administrator approves it as new',async()=>{
     const ask=async(kind:'course'|'instructor'|'term'|'resource_type')=>(await catalogue.createCatalogueRequest(await ctx(),{...empty,body:{kind,proposed_name:`Synthetic new ${kind}`}})).id;
     const approve=async(requestId:string,new_entry:Record<string,unknown>,as=adminId)=>catalogue.reviewCatalogueRequest(await ctx(as),{...empty,params:{id:requestId},body:{decision:'approved',new_entry}});

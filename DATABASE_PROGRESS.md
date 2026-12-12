@@ -470,3 +470,8 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Web: the header checks the unread count every 10 seconds while the page is visible, which also keeps the badge current. When the server has ended the session, the page opens sign in and says why. A lost connection, a rate limit or a server error during a token refresh no longer signs the user out.
 - Email links: Auth used the link before it refused a weak password, so the student saw a vague error and then an expired link. `POST /auth/verify` now returns the session with `password_refused`, and the page sets another password with it. The page names what the password is missing, asks for it twice, and no longer shows the menu of whoever is signed in. The hosted Auth password rule is stricter than the local one (letters and digits), so the page asks for a capital letter, a small letter, a number and a symbol.
 - Changing a password also ends older sessions on the student's other address.
+
+## Final decision on catalogue requests - 13 December 2026
+
+- Reported by Hanzila: a student who is also a moderator could reject an instructor request. CAT5 gives the final decision to an administrator.
+- `20261213000400_catalogue_final_decision.sql`: a moderator can only send another student's request to an administrator. Moderators can no longer reject a request or handle their own. This covers every request type. The API and the review screen follow the same rule.

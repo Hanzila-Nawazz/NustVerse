@@ -45,6 +45,9 @@ export function BrowseFilters({
 
   const [campus, setCampus] = useState(selected.campus ?? "");
   const [school, setSchool] = useState(selected.school ?? "");
+  // Narrow long option lists (thousands of course codes) without unmounting
+  // radios, so a checked option is still submitted when it is filtered out.
+  const [narrow, setNarrow] = useState<Partial<Record<FilterKey, string>>>({});
   const activeCount = Object.values(selected).filter(Boolean).length;
 
   const resetParams = new URLSearchParams();
@@ -100,9 +103,17 @@ export function BrowseFilters({
           return (
           <fieldset className={styles.group} key={group.key}>
             <legend className={styles.legend}>{group.label}</legend>
-            <div className={styles.options}>
+            {available.length > 12 ? (
+              <input type="search" className={styles.narrow} value={narrow[group.key] ?? ""}
+                aria-label={`Find a ${group.label.toLowerCase()}`} placeholder={`Find a ${group.label.toLowerCase()}`}
+                onChange={(event) => setNarrow((current) => ({ ...current, [group.key]: event.target.value }))}
+                onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
+            ) : null}
+            <div className={`${styles.options} ${available.length > 12 ? styles.scroll : ""}`}>
               {[{ id: "", name: "All" }, ...available].map((option) => (
-                <label className={styles.option} key={option.id}>
+                <label className={styles.option} key={option.id}
+                  hidden={Boolean(option.id && narrow[group.key]?.trim() &&
+                    !option.name.toLowerCase().includes(narrow[group.key]!.trim().toLowerCase()))}>
                   <input
                     type="radio"
                     name={group.key}

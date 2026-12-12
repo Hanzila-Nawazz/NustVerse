@@ -11,6 +11,7 @@ import { CatalogueRequestForm } from "@/components/contribute/CatalogueRequestFo
 import { BrowseToolbar } from "./BrowseToolbar";
 import { ResourceList } from "./ResourceList";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "@/app/(site)/browse/browse.module.css";
 
 const formats = ["pdf", "docx", "pptx", "xlsx", "jpg", "png", "zip"];
@@ -109,13 +110,12 @@ export function BrowseResults({ query }: { query: string }) {
       {catalogue ? (
         <BrowseFilters key={query} {...catalogue} selected={filters} q={q} sort={sort} pending={pending} />
       ) : (
-        <p className={filtersError ? formStyles.error : formStyles.feedback} role={filtersError ? "alert" : "status"}>
-          {filtersError || "Loading filters…"}
-        </p>
+        filtersError ? <p className={formStyles.error} role="alert">{filtersError}</p>
+          : <Skeleton label="Loading filters…" variant="lines" count={8} className={styles.filterSkeleton} />
       )}
       <div className={styles.results}>
         <BrowseToolbar key={query} q={q} sort={sort} filters={filters} count={count} pending={pending} />
-        {pending ? <p role="status">Loading resources…</p> : null}
+        {pending ? <Skeleton label="Loading resources…" variant="cards" count={6} /> : null}
         {searchError ? <p className={formStyles.error} role="alert">{searchError}</p> : null}
         {result ? (
           <ResourceList resources={result.items} schools={catalogue?.schools ?? []} campuses={catalogue?.options.campus ?? []}

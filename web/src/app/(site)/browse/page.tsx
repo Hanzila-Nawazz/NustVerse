@@ -27,13 +27,12 @@ export default async function BrowsePage({ searchParams }: { searchParams: Searc
         eyebrow="Archive"
         title="Browse the NUST course archive."
         lead="Filter by campus, school, course, and term. Every file stays tied to the offering it was used in."
-      />
-      <div className={styles.sponsor}>
-        <div className={`container ${styles.sponsorInner}`}>
+      >
+        <p className={styles.sponsor}>
           <span className={styles.sponsorLabel}>Archive support</span>
-          <p>Course archive supported by SEECS Department.</p>
-        </div>
-      </div>
+          <span>Course archive supported by SEECS Department.</span>
+        </p>
+      </PageHeader>
       <Protected next={`/browse${suffix}`}>
         <BrowseResults query={params.toString()} />
       </Protected>

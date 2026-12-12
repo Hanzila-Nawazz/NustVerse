@@ -39,7 +39,7 @@ export function BrowseToolbar({ q, sort, filters, count, pending }: BrowseToolba
           Search the archive
         </label>
         <div className={styles.searchRow}>
-          <SearchCombobox id={searchId} initial={q} className={`${formStyles.input} ${styles.input}`}
+          <SearchCombobox id={searchId} initial={q} className={formStyles.input}
             placeholder="Course code, title, or instructor" />
           <button
             className={`${formStyles.button} ${formStyles.primary} ${styles.searchButton}`}

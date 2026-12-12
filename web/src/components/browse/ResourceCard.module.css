@@ -1,14 +1,26 @@
 .card {
+  display: flex;
+  flex-direction: column;
   overflow-wrap: anywhere;
-  padding: 1.1rem 1.15rem;
+  padding: 1.15rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-left: 3px solid var(--blue);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--duration) var(--ease-out), box-shadow var(--duration) var(--ease-out),
+    border-color var(--duration) ease;
 }
 
-.card:hover {
-  border-color: #b9c6d3;
-  border-left-color: var(--blue);
+.card:hover,
+.card:focus-within {
+  border-color: #b9d1ea;
+  box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    transform: translateY(-3px);
+  }
 }
 
 .meta {
@@ -26,7 +38,16 @@
 }
 
 .code {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--tint);
   color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.code:hover {
+  text-decoration: underline;
 }
 
 .separator {
@@ -62,6 +83,7 @@
   color: var(--muted);
   font-size: 0.9rem;
   line-height: 1.5;
+  margin-bottom: 1rem;
 }
 
 .bylineSeparator {
@@ -75,7 +97,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.7rem 1rem;
-  margin-top: 1rem;
+  margin-top: auto;
   padding-top: 0.85rem;
   border-top: 1px solid var(--hairline);
 }
@@ -104,7 +126,9 @@
   padding: 0.4rem 0.65rem;
   background: var(--surface);
   border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
   color: var(--text);
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;

@@ -7,8 +7,8 @@ export const site = {
     { href: "/browse", label: "Browse" },
     { href: "/contribute", label: "Upload" },
   ],
-  /** Home page school list; the only browse entry that works before sign-in. */
-  schools: { href: "/#schools", label: "Schools" },
+  /** School list page; the only browse entry that works before sign-in. */
+  schools: { href: "/schools", label: "Schools" },
   signIn: { href: "/auth", label: "Sign in" },
   repo: "https://github.com/Hanzila-Nawazz/NustVerse",
   apiDocs: "https://api.nustverse.tech/api/docs",

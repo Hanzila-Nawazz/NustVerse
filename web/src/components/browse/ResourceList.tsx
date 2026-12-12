@@ -23,7 +23,7 @@ export function ResourceList({ resources, schools = [], campuses = [], onResourc
 
   return (
     <>
-      {visible.length ? <div className={`${styles.list} ${headingLevel === 4 ? styles.compact : ""} stagger`}>
+      {visible.length ? <div className={`${styles.list} ${headingLevel === 4 ? styles.compact : ""}`}>
         {visible.map((resource) => (
           <ResourceCard
             key={resource.id}

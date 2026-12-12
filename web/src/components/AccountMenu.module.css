@@ -17,8 +17,8 @@
 
 .trigger:hover,
 .trigger[aria-expanded="true"] {
-  border-color: var(--blue);
-  box-shadow: var(--ring);
+  border-color: var(--control-border);
+  background: var(--canvas);
 }
 
 .trigger:focus-visible {
@@ -96,11 +96,8 @@
 .groupLabel {
   padding: 0.25rem 0.7rem;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .item {
@@ -121,8 +118,8 @@
 
 .item:hover,
 .item:focus-visible {
-  background: var(--tint);
-  color: var(--blue-hover);
+  background: var(--canvas);
+  color: var(--text);
 }
 
 .item:focus-visible {

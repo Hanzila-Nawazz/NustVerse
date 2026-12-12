@@ -19,11 +19,8 @@
   display: block;
   margin-bottom: 0.4rem;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .searchRow {
@@ -49,11 +46,7 @@
   margin-left: auto;
   padding-bottom: 0.7rem;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 

@@ -8,64 +8,51 @@
   gap: 0.3rem;
   margin-bottom: 1.25rem;
   padding: 0.8rem 0.9rem;
-  background: var(--tint);
-  border: 1px solid #b9d1ea;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  border-left: 3px solid var(--blue);
   border-radius: var(--radius-sm);
 }
 
 .noticeLabel {
-  color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .notice p:last-child {
-  color: #24405e;
+  color: var(--muted);
   font-size: 0.88rem;
   line-height: 1.55;
 }
 
 .tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  margin-top: var(--space-4);
-  padding: 0.25rem;
-  border-radius: var(--radius);
-  background: var(--canvas);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .tab {
-  padding: 0.7rem 0.5rem;
+  margin-bottom: -1px;
+  padding: 0.6rem 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-bottom: 2px solid transparent;
   background: transparent;
-  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.95rem;
   font-weight: 500;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   cursor: pointer;
+  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
 }
 
 .tab:hover {
-  color: var(--blue);
-  background: var(--tint);
+  color: var(--text);
 }
 
 .tab[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--blue);
-  box-shadow: var(--shadow-sm);
+  border-bottom-color: var(--blue);
+  color: var(--text);
 }
 
 .provider {

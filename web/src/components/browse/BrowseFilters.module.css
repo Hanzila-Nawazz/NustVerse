@@ -79,11 +79,8 @@
 
 .reset {
   color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   text-decoration: none;
 }
 
@@ -100,13 +97,10 @@
 
 .legend {
   padding: 0;
-  margin-bottom: 0.55rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .options {
@@ -164,9 +158,8 @@
 }
 
 .option:has(input:checked) {
-  background: var(--tint);
-  color: var(--blue-hover);
-  font-weight: 500;
+  background: var(--canvas);
+  font-weight: 600;
 }
 
 .option input {
@@ -178,7 +171,6 @@
 
 .option:hover {
   background: var(--canvas);
-  color: var(--blue);
 }
 
 .actions {
@@ -218,6 +210,7 @@
 
   .panel,
   .panel[data-open="false"] {
+    border-radius: var(--radius);
     display: block;
     max-height: calc(100dvh - var(--sticky-header-height) - 2rem);
     overflow-y: auto;

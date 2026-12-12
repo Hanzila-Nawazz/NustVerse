@@ -1,27 +1,14 @@
 .sponsor {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.75rem;
-  padding: 0.4rem 0.9rem 0.4rem 0.45rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-full);
-  background: var(--surface);
+  gap: 0.25rem 0.5rem;
   color: var(--muted);
-  font-size: 0.85rem;
-  box-shadow: var(--shadow-xs);
+  font-size: var(--text-sm);
 }
 
 .sponsorLabel {
-  padding: 0.15rem 0.6rem;
-  border-radius: var(--radius-full);
-  background: var(--tint);
-  color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--text);
+  font-weight: 600;
 }
 
 .layout {
@@ -50,17 +37,14 @@
   border: 1px dashed #b9c6d3;
   border-radius: var(--radius-lg);
   text-align: center;
-  animation: nv-fade-up var(--duration-slow) var(--ease-out) both;
+  animation: nv-fade var(--duration-slow) ease both;
 }
 
 .emptyEyebrow {
   margin-bottom: 0.5rem;
   color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .empty h2 {
@@ -92,11 +76,8 @@
 
 .showing {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .perPage {
@@ -118,11 +99,8 @@
   padding: 0.45rem 0.85rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .pageButton {
@@ -134,9 +112,9 @@
 }
 
 .pageButton:hover {
-  border-color: var(--blue);
-  background: var(--tint);
-  color: var(--blue);
+  border-color: var(--text);
+  background: var(--canvas);
+  color: var(--text);
 }
 
 .pageDisabled {
@@ -146,9 +124,10 @@
 }
 
 .pageNumber {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: #ffffff;
+  border-color: var(--text);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
 }
 
 @media (min-width: 960px) {

@@ -35,33 +35,24 @@ export default async function AuthPage({
   return (
     <div className={styles.page}>
       <div className={styles.formSide}>
-        <div className={styles.formInner}>
+        <div className={`${styles.formInner} reveal`}>
           <Link className={styles.back} href="/">
             <Logo size={26} />
-            <span>
-              <span className={styles.backArrow} aria-hidden="true">
-                ←
-              </span>{" "}
-              NustVerse
-            </span>
+            <span>NustVerse</span>
           </Link>
 
-          <div className={`${styles.intro} reveal`}>
-            <p className={styles.eyebrow}>Verified student access</p>
-            <h1 className={styles.title}>Sign in to the archive.</h1>
+          <div className={styles.intro}>
+            <h1 className={styles.title}>Sign in</h1>
             <p className={styles.lead}>
-              Use your official NUST email to download reviewed files, save
-              bookmarks, and submit material for the next batch.
+              Use your official NUST email to download, bookmark and share course files.
             </p>
           </div>
 
-          <div className={`${styles.card} reveal`} style={{ ["--i" as string]: 1 }}>
-            <AuthPanel reason={reason} next={next} />
-          </div>
+          <AuthPanel reason={reason} next={next} />
         </div>
       </div>
 
-      <aside className={styles.imageSide} aria-label="About verified access">
+      <div className={styles.imageSide}>
         <Image
           src={campusPhoto}
           alt="The NUST H-12 campus at sunset, with Jinnah Auditorium and the main office across the lawn."
@@ -70,26 +61,10 @@ export default async function AuthPage({
           placeholder="blur"
           // The panel is hidden below 768px, so phones fetch only the
           // smallest variant instead of a full-width photo.
-          sizes="(min-width: 768px) 45vw, 1px"
+          sizes="(min-width: 768px) 50vw, 1px"
           className={styles.image}
         />
-        <div className={styles.overlay} aria-hidden="true" />
-        <div className={`${styles.imageContent} stagger`}>
-          <p className={styles.imageEyebrow}>NUST course archive</p>
-          <h2 className={styles.imageTitle}>
-            Course files from your own campus, tied to your batch.
-          </h2>
-          <p className={styles.imageLead}>
-            Sign in with an official NUST address to access material that has
-            already passed malware and duplicate checks.
-          </p>
-          <ul className={styles.imageList}>
-            <li>Official NUST email domains only</li>
-            <li>Moderator review before publication</li>
-            <li>Bookmarks and uploads attached to your profile</li>
-          </ul>
-        </div>
-      </aside>
+      </div>
     </div>
   );
 }

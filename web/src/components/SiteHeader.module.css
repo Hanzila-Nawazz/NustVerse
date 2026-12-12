@@ -5,7 +5,6 @@
   /* Solid on purpose: backdrop-filter would trap the fixed mobile drawer. */
   background: var(--surface);
   border-bottom: 1px solid var(--hairline);
-  box-shadow: 0 1px 3px rgba(13, 34, 58, 0.04);
 }
 
 .inner {
@@ -44,11 +43,8 @@
 
 .brandMeta {
   display: none;
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 400;
   color: var(--muted);
 }
 
@@ -62,7 +58,7 @@
   padding: var(--space-4);
   background: var(--surface);
   border-left: 1px solid var(--hairline);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-pop);
   overflow-y: auto;
   visibility: hidden;
   transform: translateX(100%);
@@ -105,13 +101,12 @@
 
 .navLink:hover {
   color: var(--blue);
-  background: var(--tint);
+  background: var(--canvas);
 }
 
 .navLink[aria-current="page"] {
   color: var(--blue);
-  background: var(--tint);
-  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--blue);
 }
 
 .tools {
@@ -142,8 +137,8 @@
   min-height: 2.375rem;
   padding: 0.4rem 0.75rem 0.4rem 2.1rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-full);
-  background: var(--canvas);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-size: 0.9rem;
   transition: width var(--duration) var(--ease-out), border-color var(--duration-fast) ease,
     background-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
@@ -258,18 +253,26 @@
   }
 
   .navLink {
-    min-height: 2.375rem;
-    padding: 0.4rem 0.85rem;
+    min-height: var(--sticky-header-height);
+    padding: 0 0.85rem;
+    border-radius: 0;
+  }
+
+  .navLink:hover {
+    background: none;
+  }
+
+  .navLink[aria-current="page"] {
+    box-shadow: none;
   }
 
   .navLink[aria-current="page"]::after {
     content: "";
     position: absolute;
     right: 0.85rem;
-    bottom: calc((var(--sticky-header-height) - 2.375rem) / -2);
+    bottom: -1px;
     left: 0.85rem;
     height: 2px;
-    border-radius: 2px 2px 0 0;
     background: var(--blue);
   }
 }

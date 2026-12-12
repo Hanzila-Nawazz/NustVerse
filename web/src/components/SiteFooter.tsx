@@ -7,12 +7,12 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className={`${styles.footer} onDark`}>
+    <footer className={styles.footer}>
       <div className="container">
         <div className={styles.grid}>
           <div className={styles.about}>
             <Link className={styles.brand} href="/">
-              <Logo size={30} />
+              <Logo size={24} />
               <span className={styles.brandName}>{site.name}</span>
             </Link>
             <p className={styles.blurb}>

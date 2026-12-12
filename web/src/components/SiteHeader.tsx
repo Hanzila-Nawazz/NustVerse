@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
+import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
 import { hasStaffAccess } from "@/lib/staffApi";
@@ -21,16 +22,28 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useSession();
-  const { profile } = useStaffSession();
+  const { profile, account } = useStaffSession();
+  const canReview = hasStaffAccess(profile, "review");
+  const canAdmin = hasStaffAccess(profile, "admin");
+  // Profile moves into the account menu once signed in.
   const nav = [
-    ...site.nav,
-    ...(hasStaffAccess(profile, "review") ? [{ href: "/review", label: "Review" }] : []),
-    ...(hasStaffAccess(profile, "admin") ? [{ href: "/admin", label: "Admin" }] : []),
+    ...site.nav.filter((item) => !user || item.href !== "/profile"),
+    ...(canReview ? [{ href: "/review", label: "Review" }] : []),
+    ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth");
+
+  // Lock page scroll behind the mobile drawer.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [menuOpen]);
 
   function closeMenu() {
     if (!menuOpen) return;
@@ -60,7 +73,6 @@ export function SiteHeader() {
       event.preventDefault();
       closeMenu();
     }}>
-      <div className={styles.accent} aria-hidden="true" />
       <div className={`container ${styles.inner}`}>
         <Link className={styles.brand} href="/" onClick={closeMenu}>
           <Logo />
@@ -69,12 +81,6 @@ export function SiteHeader() {
             <span className={styles.brandMeta}>{site.tagline}</span>
           </span>
         </Link>
-
-        <button ref={menuButton} type="button" className={styles.menuButton}
-          aria-expanded={menuOpen} aria-controls="primary-navigation"
-          onClick={() => setMenuOpen((open) => !open)}>
-          Menu
-        </button>
 
         <nav id="primary-navigation" className={styles.nav} aria-label="Primary" data-open={menuOpen}>
           <ul className={styles.navList}>
@@ -90,22 +96,62 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
-            {user ? <li><HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /></li> : null}
-            <li className={styles.signInItem}>
-              {user ? (
-                <button className={`${styles.signIn} ${formStyles.button}`} type="button"
-                  onClick={signOut} disabled={pending}>
-                  Sign out
-                </button>
-              ) : (
-                <Link className={styles.signIn} href={site.signIn.href} onClick={closeMenu}
+            {user ? (
+              <li className={styles.drawerOnly}>
+                <Link className={styles.navLink} href="/profile" onClick={closeMenu}
+                  aria-current={isActive(pathname, "/profile") ? "page" : undefined}>
+                  Profile
+                </Link>
+              </li>
+            ) : (
+              <li className={styles.drawerOnly}>
+                <Link className={styles.navLink} href={site.signIn.href} onClick={closeMenu}
                   aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
                   {site.signIn.label}
                 </Link>
-              )}
-            </li>
+              </li>
+            )}
           </ul>
         </nav>
+        {menuOpen ? <div className={styles.backdrop} aria-hidden="true" onClick={closeMenu} /> : null}
+
+        <div className={styles.tools}>
+          {showSearch ? (
+            <form className={styles.search} action="/browse" method="get" role="search" aria-label="Search the archive">
+              <svg className={styles.searchIcon} viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M13.2 13.2 17 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <input className={styles.searchInput} type="search" name="q" maxLength={200}
+                placeholder="Search courses" aria-label="Search by course code, title, or instructor" />
+            </form>
+          ) : null}
+          {user ? <HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /> : null}
+          {user ? (
+            <AccountMenu account={account} pending={pending} onSignOut={() => void signOut()}
+              links={[
+                { href: "/profile", label: "Profile" },
+                { href: "/profile?tab=uploads#library-title", label: "My uploads" },
+                { href: "/profile?tab=bookmarks#library-title", label: "Saved bookmarks" },
+                { href: "/contribute", label: "Share material" },
+              ]}
+              staffLinks={[
+                ...(canReview ? [{ href: "/review", label: "Review queue" }] : []),
+                ...(canAdmin ? [{ href: "/admin", label: "Administration" }] : []),
+              ]} />
+          ) : (
+            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}
+              aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
+              {site.signIn.label}
+            </Link>
+          )}
+          <button ref={menuButton} type="button" className={styles.menuButton} data-drawer-trigger
+            aria-expanded={menuOpen} aria-controls="primary-navigation"
+            onClick={() => setMenuOpen((open) => !open)}>
+            <span className={styles.burger} aria-hidden="true"><span /><span /><span /></span>
+            <span className="srOnly">Menu</span>
+          </button>
+        </div>
       </div>
       {failure ? <p className={`container ${formStyles.error}`} role="alert">{failure}</p> : null}
     </header>

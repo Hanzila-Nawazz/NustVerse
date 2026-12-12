@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
 import { useSession } from "@/lib/session";
+import { useStaffSession } from "@/lib/staffSession";
 import { SchoolChangeForm } from "./SchoolChangeForm";
 import { ProfileTabs } from "./ProfileTabs";
 import styles from "./ProfileForm.module.css";
@@ -43,6 +44,7 @@ export function ProfileForm({ next, tab }: { next: string; tab?: string }) {
 
 function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; choices: Choices; next: string; tab?: string }) {
   const user = useSession();
+  const { refresh: refreshAccount } = useStaffSession();
   const [locked, setLocked] = useState(false);
   const [privacy, setPrivacy] = useState<{ section: string; residence: Residence | ""; showSection: boolean; showResidence: boolean }>({
     section: profile.section ?? "", residence: profile.residence ?? "",
@@ -104,6 +106,7 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
         show_section: privacy.showSection, show_residence: privacy.showResidence,
       });
       setCurrent(result);
+      refreshAccount();
       clearSignup();
       setSaved(true);
     } catch (error) {

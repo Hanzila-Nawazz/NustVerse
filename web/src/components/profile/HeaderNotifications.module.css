@@ -3,36 +3,81 @@
 }
 
 .summary {
-  align-content: center;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.7rem;
-  color: var(--text);
-  font-size: 0.93rem;
-  font-weight: 500;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-full);
+  color: var(--navy);
   cursor: pointer;
+  list-style: none;
+  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
 }
 
-.summary:hover {
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover,
+.details[open] > .summary {
   background: var(--tint);
   color: var(--blue);
 }
 
-.panel {
-  display: grid;
-  gap: 0.6rem;
-  position: absolute;
-  z-index: 5;
-  top: 100%;
-  right: 0;
-  width: max-content;
-  max-width: min(16rem, calc(100vw - 2rem));
-  padding: 0.8rem;
-  border: 1px solid var(--control-border);
-  background: var(--surface);
+.summary:focus-visible {
+  border-radius: var(--radius-full);
 }
 
-@media (max-width: 859px) {
-  .panel {
-    position: static;
-  }
+.bell {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.count {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.05rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border: 2px solid #ffffff;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 0.85rem;
+  text-align: center;
+}
+
+.panel {
+  display: grid;
+  gap: 0.7rem;
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 0.5rem);
+  right: -3rem;
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: nv-pop var(--duration) var(--ease-out);
+}
+
+.panelTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.viewAll {
+  font-weight: 500;
 }

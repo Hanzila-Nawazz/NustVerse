@@ -63,10 +63,18 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
       details.current.querySelector("summary")?.focus();
     }}>
       <summary className={styles.summary}>
-        Notifications {count ? <Badge tone="blue">{count} unread</Badge> : null}
+        <svg className={styles.bell} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2H4.5z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+        <span className="srOnly">Notifications</span>
+        {count ? <span className={styles.count}>{count > 99 ? "99+" : count}<span className="srOnly"> unread</span></span> : null}
       </summary>
       <div className={styles.panel}>
-        <Link href="/profile?tab=notifications#library-title" onClick={() => {
+        <p className={styles.panelTitle}>
+          Notifications {count ? <Badge tone="blue">{count} unread</Badge> : null}
+        </p>
+        <Link className={styles.viewAll} href="/profile?tab=notifications#library-title" onClick={() => {
           if (details.current) details.current.open = false;
           closeMenu();
         }}>View notifications</Link>

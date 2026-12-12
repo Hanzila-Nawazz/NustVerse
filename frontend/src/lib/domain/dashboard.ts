@@ -45,7 +45,9 @@ SELECT to_char(d.day, 'YYYY-MM-DD') AS date, d.day >= b.ws AS is_current,
  coalesce(dl.n, 0) + coalesce(bm.n, 0) + coalesce(hv.n, 0) + coalesce(up.n, 0) AS actions
 FROM days d CROSS JOIN b LEFT JOIN dl ON dl.day=d.day LEFT JOIN bm ON bm.day=d.day LEFT JOIN hv ON hv.day=d.day
  LEFT JOIN up ON up.day=d.day LEFT JOIN nf ON nf.day=d.day ORDER BY d.day`, [userId])).rows as DayRow[];
-  const current = rows.filter(row => row.is_current).map(({ is_current: _current, ...day }) => day);
+  const current = rows.filter(row => row.is_current).map(row => ({
+    date: row.date, new_files: row.new_files, downloads: row.downloads, bookmarks: row.bookmarks, actions: row.actions,
+  }));
   const previous = rows.filter(row => !row.is_current).reduce(
     (sum, row) => ({ new_files: sum.new_files + row.new_files, downloads: sum.downloads + row.downloads,
       bookmarks: sum.bookmarks + row.bookmarks, actions: sum.actions + row.actions }),

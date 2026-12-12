@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
-import { loadActor, loadTokenActor } from '@/lib/auth';
+import { endOtherSessions, loadActor, loadTokenActor } from '@/lib/auth';
 import { resetConfigForTest } from '@/lib/config';
 import { closePool, getPool, withTx } from '@/lib/db';
 import { operations as admin } from '@/lib/domain/admin';
@@ -137,5 +137,31 @@ describe.skipIf(!enabled)('student accounts through restricted API access', () =
     expect(listed.items).toContainEqual(expect.objectContaining({ id: asked, status: 'rejected', reviewer_name: 'Synthetic reviewer', review_reason: 'Synthetic reason' }));
     const logged = await admin.auditLogs(staff, { params: {}, query: { page: 1, per_page: 20, entity_id: asked }, body: undefined });
     expect(logged.items).toMatchObject([{ action: 'rejected', entity_name: 'Feedback, Synthetic student' }]);
+  });
+  it('ends older sessions of the same account when a new one starts', async () => {
+    const db = getPool(), tail = `bese24${suffix}`;
+    const person = async (local: string, host: string, profile: boolean) => {
+      const key = randomUUID();
+      await owner.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [key, `${local}.${tail}@${host}`]);
+      if (profile) await owner.query("INSERT INTO public.profiles(id,display_name,programme_id,admission_year) VALUES($1,'Synthetic session student',$2,2026)", [key, programme]);
+      return key;
+    };
+    const open = async (user: string, age: string) => {
+      const key = randomUUID();
+      await owner.query('INSERT INTO auth.sessions(id,user_id,created_at) VALUES($1,$2,now()-$3::interval)', [key, user, age]);
+      return key;
+    };
+    const token = (key: string) => `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ session_id: key })).toString('base64url')}.c2ln`;
+    const main = await person('single', 'student.nust.edu.pk', true), linked = await person('single', domain, false), stranger = await person('someone', domain, true);
+    const old = await open(main, '2 hours'), otherAddress = await open(linked, '1 hour'), unrelated = await open(stranger, '3 hours'), latest = await open(main, '1 minute');
+    await endOtherSessions(db, token(latest));
+    for (const [user, key] of [[main, old], [linked, otherAddress]]) await expect(loadActor(db, user, key)).rejects.toMatchObject({ status: 401 });
+    expect(await loadActor(db, main, latest)).toMatchObject({ id: main });
+    expect(await loadActor(db, stranger, unrelated)).toMatchObject({ id: stranger });
+    // The older of two sign-ins made at the same moment never ends the newer one.
+    const first = await open(main, '20 seconds'), second = await open(linked, '10 seconds');
+    await Promise.all([endOtherSessions(db, token(first)), endOtherSessions(db, token(second))]);
+    expect(await loadActor(db, linked, second)).toMatchObject({ id: main, linked: true });
+    await expect(loadActor(db, main, first)).rejects.toMatchObject({ status: 401 });
   });
 });

@@ -19,7 +19,7 @@ CREATE ROLE service_role; CREATE ROLE supabase_auth_admin NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA extensions;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz, confirmation_token text, confirmation_sent_at timestamptz, email_change text);
-CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,not_after timestamptz);
+CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,created_at timestamptz DEFAULT now(),not_after timestamptz);
 CREATE TABLE auth.identities(provider_id text,user_id uuid,provider text,identity_data jsonb,created_at timestamptz DEFAULT now());
 SQL
 docker exec "$pg_name" sh -c 'for migration in /migrations/*.sql; do psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 -f "$migration" >/dev/null || exit 1; done'

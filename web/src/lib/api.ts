@@ -11,6 +11,9 @@ import type {
 const accessKey = "nustverse.access";
 const refreshKey = "nustverse.refresh";
 const sessionEvent = "nustverse:session";
+/** Sent when the server ended the session, for example after a sign-in in another browser. */
+export const sessionEndedEvent = "nustverse:session-ended";
+const endedKey = "nustverse.ended";
 export const profileRequiredEvent = "nustverse:profile-required";
 
 type StoredToken = { token: string; user: string };
@@ -77,6 +80,19 @@ function clearSession() {
   sessionStorage.removeItem(accessKey);
   localStorage.removeItem(refreshKey);
   window.dispatchEvent(new Event(sessionEvent));
+}
+
+function endSession() {
+  clearSession();
+  sessionStorage.setItem(endedKey, "1");
+  window.dispatchEvent(new Event(sessionEndedEvent));
+}
+
+/** True once after the server ended the session, so the sign-in page can say why it opened. */
+export function takeSessionEnded() {
+  const ended = sessionStorage.getItem(endedKey) !== null;
+  sessionStorage.removeItem(endedKey);
+  return ended;
 }
 
 const messages: Record<string, string> = {
@@ -193,8 +209,11 @@ async function renew(expected: StoredToken | null, version: number) {
       if (!isCurrent()) return null;
       storeSession(session);
       return accessToken();
-    } catch {
-      if (isCurrent()) clearSession();
+    } catch (error) {
+      if (!isCurrent()) return null;
+      // A lost connection, a busy server or a rate limit says nothing about the session, so keep it.
+      if (!(error instanceof ApiError) || error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500) throw error;
+      endSession();
       return null;
     }
   })().finally(() => {
@@ -233,7 +252,7 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
         return await sendForSession(replacement.token);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401 &&
-            isCurrent() && accessToken()?.token === replacement.token) clearSession();
+            isCurrent() && accessToken()?.token === replacement.token) endSession();
         throw retryError;
       }
     }

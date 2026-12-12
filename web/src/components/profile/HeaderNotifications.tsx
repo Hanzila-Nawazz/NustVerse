@@ -17,6 +17,8 @@ const previewSize = 5;
  * Bell in the site header. Shows the unread count, and on open the latest
  * five notifications with "Mark all as read" and a link to the full list.
  */
+const pollMs = 10_000;
+
 export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void; path: string }) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
@@ -31,10 +33,11 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
   const [drawer, setDrawer] = useState<string>();
   const [reload, setReload] = useState(0);
 
-  // Unread count: on load, on navigation, on focus and after any change.
+  // Unread count: on load, on navigation, on focus, after any change and every few seconds while the page
+  // is visible. The same request finds out that a newer sign-in ended this session.
   useEffect(() => {
     let controller: AbortController | undefined;
-    function load() {
+    function refresh() {
       controller?.abort();
       const signal = (controller = new AbortController()).signal;
       api.unreadCount(signal).then(({ unread_count }) => {
@@ -42,13 +45,18 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
       }).catch(() => {
         // The count is a hint only; the panel reports real failures.
       });
+    }
+    function load() {
+      refresh();
       setReload((value) => value + 1);
     }
     load();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") refresh(); }, pollMs);
     window.addEventListener(notificationsChanged, load);
     window.addEventListener("focus", load);
     return () => {
       controller?.abort();
+      window.clearInterval(timer);
       window.removeEventListener(notificationsChanged, load);
       window.removeEventListener("focus", load);
     };

@@ -6,7 +6,7 @@ import { operations as support } from '@/lib/domain/support';
 import { operations as resources } from '@/lib/domain/resources';
 import { operations as operational } from '@/lib/domain/operations';
 import { actorTx } from '@/lib/domain/context';
-import { actor,context,makeDeps,id,otherId,time,ownProfile } from './helpers';
+import { actor,context,makeDeps,id,otherId,time,ownProfile,session } from './helpers';
 import { AppError } from '@/lib/errors';
 import { registerSchema,verifyEmailSchema } from '@/lib/validation';
 import type { Actor } from '@/lib/auth';
@@ -61,12 +61,12 @@ describe('Auth domain orchestration',()=>{
     const result=await auth.verifyEmail(ctx,input);
     expect(deps.auth.verifyEmail).toHaveBeenLastCalledWith({token_hash:'proof',type:'recovery'});
     expect(result).toHaveProperty('access_token');
-    expect(deps.auth.changePassword).toHaveBeenCalledWith('synthetic-access',{password:'updated123'});
+    expect(deps.auth.changePassword).toHaveBeenCalledWith(session.access_token,{password:'updated123'});
   });
   it('sets the password chosen on the sign-up link, replacing any earlier one',async()=>{
     const deps=makeDeps(()=>[{current:true}]);
     await auth.verifyEmail(context(deps),{...noInput,body:{token_hash:'proof',type:'signup',password:'chosen123'}});
-    expect(deps.auth.changePassword).toHaveBeenCalledExactlyOnceWith('synthetic-access',{password:'chosen123'});
+    expect(deps.auth.changePassword).toHaveBeenCalledExactlyOnceWith(session.access_token,{password:'chosen123'});
     expect(verifyEmailSchema.body.safeParse({token_hash:'proof',type:'signup'}).success).toBe(false);
     expect(registerSchema.body.safeParse({email:'a@example.test',password:'planted123'}).success).toBe(false);
   });

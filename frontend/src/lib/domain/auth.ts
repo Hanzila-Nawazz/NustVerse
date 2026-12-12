@@ -1,6 +1,7 @@
 import 'server-only';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
+import { endOtherSessions } from '../auth';
 import { AppError, toAppError } from '../errors';
 import { assertStudentSchool, studentAccount, studentAddresses } from '../student-email';
 async function allowed(ctx: RequestContext, email: string): Promise<boolean> {
@@ -37,7 +38,9 @@ export const operations = {
   async login(ctx: RequestContext, input: OperationInput<'login'>) {
     const { email, password } = input.body;
     // The password may have been chosen from the student's other address.
-    return ctx.deps.auth.login({ emails: await studentAddresses(ctx.deps.db, email), password });
+    const session = await ctx.deps.auth.login({ emails: await studentAddresses(ctx.deps.db, email), password });
+    await endOtherSessions(ctx.deps.db, session.access_token);
+    return session;
   },
   async startAzureOAuth(ctx: RequestContext, input: OperationInput<'startAzureOAuth'>) {
     const config = ctx.deps.config();
@@ -56,7 +59,9 @@ export const operations = {
     return { authorize_url: url.href };
   },
   async finishAzureOAuth(ctx: RequestContext, input: OperationInput<'finishAzureOAuth'>) {
-    return ctx.deps.auth.exchangeAzureCode(input.body);
+    const session = await ctx.deps.auth.exchangeAzureCode(input.body);
+    await endOtherSessions(ctx.deps.db, session.access_token);
+    return session;
   },
   async refreshSession(ctx: RequestContext, input: OperationInput<'refreshSession'>) { return ctx.deps.auth.refresh(input.body); },
   async logout(ctx: RequestContext) { await ctx.deps.auth.logout(accessToken(ctx)); },
@@ -72,6 +77,7 @@ export const operations = {
       if (!('access_token' in verification)) throw new AppError(401, 'unauthorized');
       await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password });
     }
+    if ('access_token' in verification) await endOtherSessions(ctx.deps.db, verification.access_token);
     return verification;
   },
   async resendVerification(ctx: RequestContext, input: OperationInput<'resendVerification'>) {

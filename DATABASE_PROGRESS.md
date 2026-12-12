@@ -462,3 +462,9 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - `GET /catalogue/requests/queue` now also returns approved and rejected requests: all of them for administrators, those in scope for moderators. Waiting requests come first. Both request lists return `reviewer_name`, and audit logs return `entity_name`.
 - Web: Settings lists both addresses and where email goes. The profile Requests tab also lists support requests. Admin request lists show decided requests with who decided and when.
 - Deploy order matters: the notification worker calls `notification_email` for every resource event. Apply both migrations to the hosted database before deploying.
+
+## One browser at a time - 13 December 2026
+
+- Owner decision: a new sign-in ends the student's older sessions, on either of their addresses. The newest sign-in wins. Signing in on a phone also signs the laptop out.
+- `20261213000300_one_session_per_student.sql` adds `app_private.end_other_sessions`. The API calls it after a password sign-in, a Microsoft sign-in and an email link that opens a session. Every request already checks that its session still exists, so the older browser is refused at once. Apply the migration before deploying, or sign-in fails.
+- Web: the header checks the unread count every 10 seconds while the page is visible, which also keeps the badge current. When the server has ended the session, the page opens sign in and says why. A lost connection, a rate limit or a server error during a token refresh no longer signs the user out.

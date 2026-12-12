@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
-import { api, errorMessage, sessionUser } from "@/lib/api";
+import { api, errorMessage, sessionEndedEvent, sessionUser } from "@/lib/api";
 import { can, canOpen } from "@/lib/permissions";
 import { useStaffSession } from "@/lib/staffSession";
 import { useSession } from "@/lib/session";
@@ -58,6 +58,15 @@ export function SiteHeader() {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
   }, [menuOpen]);
+
+  // Public pages have no sign-in gate, so the header opens sign in when the session was ended elsewhere.
+  useEffect(() => {
+    const open = () => {
+      if (!pathname.startsWith("/auth")) router.replace(`/auth?next=${encodeURIComponent(pathname)}`);
+    };
+    window.addEventListener(sessionEndedEvent, open);
+    return () => window.removeEventListener(sessionEndedEvent, open);
+  }, [pathname, router]);
 
   function closeMenu() {
     if (!menuOpen) return;

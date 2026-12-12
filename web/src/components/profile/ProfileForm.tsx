@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, ApiError, errorMessage, listCatalogue } from "@/lib/api";
+import { api, ApiError, errorMessage } from "@/lib/api";
+import { listCatalogue } from "@/lib/catalogue";
 import type { Campus, Profile, Programme, Residence, School } from "@/lib/api-types";
 import { clearSignup, signupName } from "@/lib/auth";
 import { Badge } from "@/components/ui/Badge";

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { ResourceList } from "@/components/browse/ResourceList";
-import { api, errorMessage, listCatalogue } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import { listCatalogue } from "@/lib/catalogue";
 import type { CourseDetail, Offering, Page, SearchResult } from "@/lib/api-types";
 import { groupCourseMaterials } from "@/lib/student";
 import formStyles from "@/components/ui/form.module.css";

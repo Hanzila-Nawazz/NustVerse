@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, errorMessage, listCatalogue } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import { listCatalogue } from "@/lib/catalogue";
 import type { Option, Page, School, SearchResult } from "@/lib/api-types";
 import { isSortKey, termLabel } from "@/lib/archive";
 import { BrowseFilters, type BrowseFilterValues, type FilterKey } from "./BrowseFilters";

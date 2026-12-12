@@ -1,4 +1,5 @@
 import { ApiError, errorMessage, query, request } from "./api";
+import { clearCatalogueCache } from "./catalogue";
 import type { Format, Page } from "./api-types";
 
 export type Role = "student" | "moderator" | "administrator";
@@ -43,6 +44,8 @@ function get<T>(path: string, filters: Record<string, QueryValue> = {}, signal?:
 }
 
 function write<T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) {
+  // Staff edits can change the catalogue lists that students see.
+  clearCatalogueCache();
   return request<T>(path, { method, body });
 }
 

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, errorMessage, listCatalogue, sessionUser } from "@/lib/api";
+import { api, ApiError, errorMessage, sessionUser } from "@/lib/api";
+import { listCatalogue } from "@/lib/catalogue";
 import type { Campus, Contribution, Course, Instructor, Offering, Option, Quota, School, Term } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
 import { ContributionUpload, finalizeContribution, pendingContributionKey, type PendingContribution } from "@/lib/contribution";

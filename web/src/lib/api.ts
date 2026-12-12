@@ -78,6 +78,10 @@ function clearSession() {
 const messages: Record<string, string> = {
   unauthorized: "Sign in again to continue.",
   email_not_verified: "Verify your NUST email before continuing.",
+  azure_tenant_not_allowed: "Sign in with your NUST Microsoft account.",
+  azure_identity_required: "Start again using Sign in with Microsoft.",
+  oauth_code_invalid: "This Microsoft sign-in link expired or was already used. Please try again.",
+  oauth_redirect_not_allowed: "Microsoft sign-in is unavailable from this address.",
   email_domain_not_allowed: "Use an email address from one of the allowed domains.",
   profile_incomplete: "Complete your academic profile to continue.",
   inactive_programme: "Choose an active programme from the catalogue.",
@@ -260,6 +264,10 @@ export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
   register: (email: string, password: string) => post<{ verification_required: true }>("/auth/register", { email, password }, { public: true }),
   login: (email: string, password: string) => post<Session>("/auth/login", { email, password }, { public: true }),
+  startAzureOAuth: (redirectOrigin: string, codeChallenge: string) =>
+    post<{ authorize_url: string }>("/auth/oauth/azure/start", { redirect_origin: redirectOrigin, code_challenge: codeChallenge }, { public: true }),
+  finishAzureOAuth: (code: string, codeVerifier: string) =>
+    post<Session>("/auth/oauth/callback", { code, code_verifier: codeVerifier }, { public: true }),
   verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
   resend: (email: string) => post<{ verification_required: true }>("/auth/resend", { email }, { public: true }),
   reset: (email: string) => post<{ accepted: true }>("/auth/password-reset", { email }, { public: true }),

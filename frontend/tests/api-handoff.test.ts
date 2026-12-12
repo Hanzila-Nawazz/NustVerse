@@ -11,6 +11,7 @@ type Shape = { $ref?: string; type?: string | string[]; default?: unknown; const
 const uuid = 'eeeeeeee-1111-4111-8111-111111111111';
 const values: Record<string, unknown> = {
   email: '{{email}}', password: '{{password}}', refresh_token: '{{refresh_token}}', token_hash: '{{token_hash}}',
+  redirect_origin: 'http://127.0.0.1:3001', code_challenge: 'A'.repeat(43),
   title: 'Synthetic calculus notes', display_name: 'Synthetic Student', name: 'Synthetic catalogue entry',
   code: 'TEST101', abbreviation: 'TEST', domain: 'example.test', city: 'Synthetic city',
   reason: 'Synthetic example for local development', proposed_name: 'Synthetic course',
@@ -32,7 +33,7 @@ function sample(s: Shape, key = ''): unknown {
   if (s.format === 'uuid') return uuid;
   return 'Synthetic example';
 }
-const replacements: Record<string,string> = {email:'student@example.test',new_email:'updated@example.test',password:'Synthetic123',new_password:'Updated123',nonce:'123456',refresh_token:'synthetic-refresh-token',token_hash:'synthetic-token-hash'};
+const replacements: Record<string,string> = {oauth_code:'synthetic-oauth-code',code_verifier:'a'.repeat(43),email:'student@example.test',new_email:'updated@example.test',password:'Synthetic123',new_password:'Updated123',nonce:'123456',refresh_token:'synthetic-refresh-token',token_hash:'synthetic-token-hash'};
 function resolve(value: unknown): unknown { return JSON.parse(JSON.stringify(value).replace(/\{\{(\w+)\}\}/g,(_,k)=>replacements[k] ?? uuid)); }
 function artifacts() {
   const document = getOpenApiDocument();
@@ -53,6 +54,7 @@ function artifacts() {
     if (endpoint.operationId === 'createDraft') body = {title:values.title,offering_id:uuid,resource_type_id:uuid,tag_ids:[]};
     if (endpoint.operationId === 'beforeUserCreated') body = {user:{id:uuid,email:values.email}};
     if (endpoint.operationId === 'requestEmailChange') body = {email:'{{new_email}}'};
+    if (endpoint.operationId === 'finishAzureOAuth') body = {code:'{{oauth_code}}',code_verifier:'{{code_verifier}}'};
     if (endpoint.operationId === 'changePassword') body = {password:'{{new_password}}'};
     if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); if (!media!.examples) media!.example = resolve(body); }
     for (const example of Object.values(media?.examples ?? {})) {
@@ -74,7 +76,7 @@ function artifacts() {
       ...(body?{body:{mode:'raw',raw:JSON.stringify(body,null,2),options:{raw:{language:'json'}}}}:{}),
       description:`${op.description}\nSuccess: ${endpoint.status}. ${privateRoute?'Private server call only. Kong returns 404; do not expose Next or Auth hook secrets to a client.':'Replace UUID variables with records from your local database. See API_GUIDE.md.'}`,
     };
-    const event = ['login','verifyEmail','refreshSession'].includes(endpoint.operationId)?[{listen:'test',script:{type:'text/javascript',exec:[`if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }`]}}]:[];
+    const event = ['login','verifyEmail','refreshSession','finishAzureOAuth'].includes(endpoint.operationId)?[{listen:'test',script:{type:'text/javascript',exec:[`if (pm.response.code === 200) { const body = pm.response.json(); if (body.access_token && body.refresh_token) { pm.collectionVariables.set('access_token', body.access_token); pm.collectionVariables.set('refresh_token', body.refresh_token); } }`]}}]:[];
     const group=privateRoute?'Private server operations':endpoint.path.split('/')[3];
     if(!groups.has(group))groups.set(group,[]);
     const serverResponse = op.responses?.[endpoint.status];
@@ -100,7 +102,7 @@ function artifacts() {
     }
   }
   groups.get('docs')!.push({name:'Swagger short alias',request:{method:'GET',auth:{type:'noauth'},url:'{{base_url}}/api/docs'},response:[]});
-  for (const key of ['webhook_id','webhook_timestamp','webhook_signature','upload_url']) variables.set(key,'');
+  for (const key of ['webhook_id','webhook_timestamp','webhook_signature','upload_url','oauth_code','code_verifier']) variables.set(key,'');
   groups.set('Direct signed storage upload',[{name:'PUT file bytes to signed URL',request:{method:'PUT',auth:{type:'noauth'},header:[{key:'Content-Type',value:'application/pdf'}],url:'{{upload_url}}',body:{mode:'file',file:{src:''}},description:'Copy upload.url from uploadURL into upload_url. Select the actual sample.pdf file (1024 bytes if using the example metadata), and replace headers with exactly upload.headers. Never send the API bearer token to storage. Perform before expiry; call completeUpload after expiry plus one second.'},response:[]}]);
   const collection={info:{name:'NustVerse API',description:`Local development examples for all ${endpoints.length} canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.`,schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},variable:[...variables].map(([key,value])=>({key,value,type:'string'})),item:[...groups].map(([name,item])=>({name,item}))};
   return {document,collection};
@@ -120,6 +122,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(124);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(126);
   });
 });

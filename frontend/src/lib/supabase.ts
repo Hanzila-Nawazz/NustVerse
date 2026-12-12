@@ -4,6 +4,8 @@ import { Webhook } from 'standardwebhooks';
 import { z } from 'zod';
 import { getConfig } from './config';
 import { AppError } from './errors';
+import { loadTokenActor } from './auth';
+import { getPool } from './db';
 import type { SessionTokens } from './contracts';
 export const hookPayloadSchema = z.object({ user: z.object({ id: z.uuid(), email: z.email() }).passthrough(), metadata: z.record(z.string(), z.unknown()).optional() }).passthrough();
 export type HookPayload = z.infer<typeof hookPayloadSchema>;
@@ -19,7 +21,47 @@ function authError(error: Pick<AuthError, 'status' | 'code'> | null): void {
 }
 function tokens(session: Session | null): SessionTokens {
   if (!session || !session.user.email_confirmed_at) throw new AppError(401, 'unauthorized');
-  return { access_token: session.access_token, refresh_token: session.refresh_token, expires_in: session.expires_in, token_type: 'bearer', user: { id: session.user.id, email_verified: true } };
+  return verifiedTokens(session, session.user.id);
+}
+const exchangedTokens = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  expires_in: z.number().positive(),
+});
+function verifiedTokens(session: z.infer<typeof exchangedTokens>, id: string): SessionTokens {
+  const { access_token, refresh_token, expires_in } = session;
+  return { access_token, refresh_token, expires_in, token_type: 'bearer', user: { id, email_verified: true } };
+}
+async function azureTokens(session: z.infer<typeof exchangedTokens>, callback = false): Promise<SessionTokens> {
+  try {
+    const actor = await loadTokenActor(getPool(), session.access_token, callback);
+    if (!actor.emailVerified) throw new AppError(403, 'email_not_verified');
+    return verifiedTokens(session, actor.id);
+  } catch (error) {
+    await logout(session.access_token).catch(() => {});
+    throw error;
+  }
+}
+export async function exchangeAzureCode(input: { code: string; code_verifier: string }): Promise<SessionTokens> {
+  const c = getConfig();
+  const url = `${c.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/token?grant_type=pkce`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { apikey: c.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ auth_code: input.code, code_verifier: input.code_verifier }),
+      signal: AbortSignal.timeout(c.AUTH_REQUEST_TIMEOUT),
+    });
+  } catch { throw new AppError(503, 'dependency_unavailable'); }
+  if (!response.ok) {
+    if (response.status < 500 && response.status !== 429) throw new AppError(401, 'oauth_code_invalid');
+    authError({ status: response.status, code: undefined });
+  }
+  const session = exchangedTokens.safeParse(await response.json().catch(() => null));
+  if (!session.success) throw new AppError(503, 'dependency_unavailable');
+  return azureTokens(session.data, true);
 }
 export async function register(input: { email: string; password: string }): Promise<{ verification_required: true }> {
   const { data, error } = await createAuthClient().auth.signUp({ ...input, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
@@ -29,7 +71,15 @@ export async function register(input: { email: string; password: string }): Prom
   return { verification_required: true };
 }
 export async function login(input: { email: string; password: string }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.signInWithPassword(input); authError(error); return tokens(data.session); }
-export async function refresh(input: { refresh_token: string }): Promise<SessionTokens> { const { data, error } = await createAuthClient().auth.refreshSession(input); authError(error); return tokens(data.session); }
+export async function refresh(input: { refresh_token: string }): Promise<SessionTokens> {
+  const { data, error } = await createAuthClient().auth.refreshSession(input);
+  authError(error);
+  const session = data.session;
+  if (session?.user.identities?.some(({ provider }) => provider === 'azure')
+    || session?.user.app_metadata?.providers?.includes('azure')
+    || session?.user.app_metadata?.provider === 'azure') return azureTokens(session);
+  return tokens(session);
+}
 async function bearerRequest(accessToken: string, path: string, method: string, body?: object, redirect?: string): Promise<void> {
   const c = getConfig();
   const url = new URL(`${c.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/${path}`);

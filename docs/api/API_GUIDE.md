@@ -14,7 +14,7 @@ The backend is API only. A separate client consumes Next.js through Kong. NATS J
 | Local confirmation mailbox | `http://127.0.0.1:8025` |
 | Signed object URLs | `http://127.0.0.1:9000/...` |
 
-[openapi.yaml](openapi.yaml) covers all 118 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. For the AKS target, set the same collection variable to the HTTPS API origin. Signed URLs use a separate HTTPS files origin. See the [AKS runbook](../deploy/AZURE_AKS.md).
+[openapi.yaml](openapi.yaml) covers all 120 canonical operations, including two private operations. The Swagger operation records `/api/docs` as an `x-aliases` entry. Swagger bundles local assets and makes no CDN or remote validation request. For the AKS target, set the same collection variable to the HTTPS API origin. Signed URLs use a separate HTTPS files origin. See the [AKS runbook](../deploy/AZURE_AKS.md).
 
 Import [NustVerse.postman_collection.json](NustVerse.postman_collection.json) as a Postman v2.1 collection. It contains every canonical operation, the Swagger alias, a direct signed PUT example, additional Auth callback examples, and saved synthetic settings and reviewer queue responses. Run individual requests in the order below. Running the whole collection is unsuitable: examples include privileged writes, deletions and private callbacks. No runner automatically creates administrator privileges.
 
@@ -38,6 +38,15 @@ Set `base_url` to the gateway origin without `/api/v1`. Set `email` to a synthet
   "show_residence": false
 }
 ```
+
+## Microsoft sign-in
+
+1. Generate a random PKCE verifier (43 to 128 URL-safe characters) in the client. Base64url-encode its SHA-256 digest without padding. Send `{redirect_origin,code_challenge}` to `POST /auth/oauth/azure/start`. The origin must exactly match a configured web origin. The API returns `authorize_url` with Azure, PKCE S256, and the web origin's `/auth/callback`.
+2. Navigate to the returned URL. The web keeps the verifier for one use in the initiating tab's session storage, which works across the configured web and API origins without a cross-site cookie. Supabase returns a one-time `code` on success.
+3. Send `{code,code_verifier}` to `POST /auth/oauth/callback`. It returns the login token shape. A rejected or expired proof returns `401 oauth_code_invalid`. A missing Azure identity, a different tenant, an inactive or unlisted exact domain, and an unverified or mismatched email return 403 with a specific error code. The API attempts to revoke policy-denied sessions and retains account records.
+4. Use `GET /me/profile` and the regular profile completion flow. The caller stays incomplete until `PUT /me/profile` creates the academic profile and the database assigns Student. Azure policy is also checked on protected API requests, including for existing Azure-linked accounts. Treat the verified Azure identity email and the Supabase account email as a pair when investigating a sign-in failure.
+
+The local Compose Auth service lacks Azure. Use the mocked API tests for code exchange and the [AKS runbook](../deploy/AZURE_AKS.md#test-microsoft-sign-in) for hosted acceptance.
 
 ## Account email and password
 
@@ -210,6 +219,8 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/auth/allowed-domains` | allowedDomains | Public | AUTH1 |
 | POST | `/api/v1/auth/register` | register | Public | AUTH1-5 |
 | POST | `/api/v1/auth/login` | login | Public | AUTH2-4 |
+| POST | `/api/v1/auth/oauth/azure/start` | startAzureOAuth | Public | AUTH1,AUTH3-5 |
+| POST | `/api/v1/auth/oauth/callback` | finishAzureOAuth | Public | AUTH1,AUTH3-5 |
 | POST | `/api/v1/auth/refresh` | refreshSession | Public | AUTH3-4 |
 | POST | `/api/v1/auth/logout` | logout | Token | AUTH3-4 |
 | POST | `/api/v1/auth/verify` | verifyEmail | Public | AUTH3-4 |

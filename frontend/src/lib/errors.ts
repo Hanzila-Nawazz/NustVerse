@@ -6,6 +6,9 @@ export class AppError extends Error {
     this.name = 'AppError';
   }
 }
+export class AzurePolicyError extends AppError {
+  constructor(code: string) { super(403, code); }
+}
 const submitErrors: Record<string,[number,string]> = {
   'Idempotency key already used':[409,'idempotency_conflict'],
   'Resource cannot be submitted by this user in this state':[409,'invalid_state'],

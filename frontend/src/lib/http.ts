@@ -7,7 +7,7 @@ import * as db from './db';
 import * as supabase from './supabase';
 import * as redis from './redis';
 import { getConfig, type Config } from './config';
-import { AppError, errorResponse, toAppError } from './errors';
+import { AppError, AzurePolicyError, errorResponse, toAppError } from './errors';
 import type { OperationSchema } from './validation';
 import { getSettings, settingDefaults, type Settings } from './settings';
 import { endpoints } from './endpoint-manifest';
@@ -93,9 +93,15 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
       try {
         const ctx: RequestContext = { requestId, deps, signal };
         if (!['Public', 'Hook', 'Internal'].includes(guard)) {
-          ctx.actor = await deps.authenticate(request);
-          await auth.authorize(ctx.actor, guard);
           ctx.accessToken = request.headers.get('authorization')?.slice(7);
+          try { ctx.actor = await deps.authenticate(request); }
+          catch (error) {
+            if (error instanceof AzurePolicyError && ctx.accessToken) {
+              await deps.auth.logout(ctx.accessToken).catch(() => {});
+            }
+            throw error;
+          }
+          await auth.authorize(ctx.actor, guard);
         }
         if (!processOnly && guard !== 'Internal') {
           const settings = ctx.settings = deps.settings ? await deps.settings() : settingDefaults;

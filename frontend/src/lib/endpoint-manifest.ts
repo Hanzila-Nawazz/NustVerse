@@ -27,6 +27,22 @@ export const endpoints = [
     "srs": "AUTH2-4"
   },
   {
+    "operationId": "startAzureOAuth",
+    "method": "POST",
+    "path": "/api/v1/auth/oauth/azure/start",
+    "guard": "Public",
+    "status": 200,
+    "srs": "AUTH1,AUTH3-5"
+  },
+  {
+    "operationId": "finishAzureOAuth",
+    "method": "POST",
+    "path": "/api/v1/auth/oauth/callback",
+    "guard": "Public",
+    "status": 200,
+    "srs": "AUTH1,AUTH3-5"
+  },
+  {
     "operationId": "refreshSession",
     "method": "POST",
     "path": "/api/v1/auth/refresh",

@@ -17,6 +17,8 @@ const guardNotes: Record<string,string> = {
   Appeal:'Verified email and an existing profile; suspended accounts may use support intake.',
 };
 const operationNotes: Record<string,string> = {
+  startAzureOAuth:'Send the configured web origin and the base64url SHA-256 digest of a client-generated verifier. Navigate to authorize_url. The redirect uses /auth/callback. An unlisted origin returns 422 oauth_redirect_not_allowed.',
+  finishAzureOAuth:'Exchange the callback code with the same tab’s PKCE verifier. Returns the login session shape. Invalid or expired proofs return 401 oauth_code_invalid. Azure identity, tenant, verified email and exact active domain are checked before issuing tokens. Unfinished profiles use the existing /me/profile onboarding flow.',
   resendVerification:'Returns 202 for any valid email accepted by the API. Delivery is attempted after the response for an eligible pending signup.',
   requestPasswordReset:'Returns 202 with accepted:true regardless of account existence or provider delivery. The callback uses type=recovery and asks for the new password before submitting the hash to /auth/verify.',
   verifyEmail:'Submit the callback token_hash and type. Signup, provider invite and magiclink links return session tokens. Recovery requires password in the same request and returns the recovery session after updating the password and revoking other sessions. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm.',

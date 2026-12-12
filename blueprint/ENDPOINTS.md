@@ -54,6 +54,8 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | allowedDomains | GET | /api/v1/auth/allowed-domains | Public | none | 200 AllowedDomainsResponse | AUTH1 | none |
 | register | POST | /api/v1/auth/register | Public | {email,password} | 202 {verification_required:true} | AUTH1-5 | none |
 | login | POST | /api/v1/auth/login | Public | {email,password} | 200 SessionTokens | AUTH2-4 | none |
+| startAzureOAuth | POST | /api/v1/auth/oauth/azure/start | Public | {redirect_origin,code_challenge} | 200 {authorize_url} | AUTH1,AUTH3-5 | none |
+| finishAzureOAuth | POST | /api/v1/auth/oauth/callback | Public | {code,code_verifier} | 200 SessionTokens | AUTH1,AUTH3-5 | none |
 | refreshSession | POST | /api/v1/auth/refresh | Public | {refresh_token} | 200 SessionTokens | AUTH3-4 | none |
 | logout | POST | /api/v1/auth/logout | Token | none | 204 | AUTH3-4 | none |
 | verifyEmail | POST | /api/v1/auth/verify | Public | {token_hash,type,password?} | 200 SessionTokens or {email_change_pending} | AUTH3-4 | none |
@@ -196,7 +198,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 118-method inventory.
+Next business route targets and do not add any public application method to the 120-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

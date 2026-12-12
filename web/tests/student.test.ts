@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "../src/lib/api-types";
-import { catalogueProposal, groupCourseMaterials, previewType, suggestionHref } from "../src/lib/student";
+import { catalogueProposal, groupCourseMaterials, previewType, requestKind, suggestionHref } from "../src/lib/student";
 
 const resource: SearchResult = {
   id: "resource", title: "Practice questions", course_id: "course", course_code: "CS-250",
@@ -40,6 +40,12 @@ describe("student archive helpers", () => {
     expect(previewType("zip")).toBeUndefined();
     expect(previewType("docx")).toBeUndefined();
     expect(previewType()).toBeUndefined();
+  });
+
+  it("names what a catalogue request is missing, including offerings stored as instructor requests", () => {
+    expect(requestKind(catalogueProposal("course", "Algorithms", "CS-250", ""))).toBe("Missing course");
+    expect(requestKind(catalogueProposal("instructor", "Instructor", "", "Teaches CS-250"))).toBe("Missing instructor");
+    expect(requestKind(catalogueProposal("offering", "Instructor", "", "CS-250 / Spring 2026"))).toBe("Missing offering");
   });
 
   it("preserves offering context within the instructor request supported by the API", () => {

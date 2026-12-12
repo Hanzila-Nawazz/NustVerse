@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { courseShort } from "@/lib/courseLabel";
 import type { DashboardStats, Profile } from "@/lib/api-types";
 import { sampleStats } from "./sample";
+import { UploadStatus } from "./UploadStatus";
 import { monotonePath } from "@/lib/chart";
 import { IfAllowed } from "@/lib/staffSession";
 import styles from "./Dashboard.module.css";
@@ -143,23 +144,6 @@ function DotMap({ grid }: { grid: number[][] }) {
       <div className={styles.mapLegend}>
         <span><i data-level="3" />High</span><span><i data-level="2" />Medium</span><span><i data-level="1" />Low</span>
       </div>
-    </div>
-  );
-}
-
-function Ring({ value, total, label, tone }: { value: number; total: number; label: string; tone: string }) {
-  const percent = total ? Math.round((value / total) * 100) : 0;
-  const circumference = 2 * Math.PI * 34;
-  return (
-    <div className={styles.ring}>
-      <svg viewBox="0 0 84 84" aria-hidden="true">
-        <circle className={styles.ringTrack} cx="42" cy="42" r="34" />
-        <circle className={styles.ringValue} cx="42" cy="42" r="34" data-tone={tone}
-          style={{ ["--dash" as string]: `${(percent / 100) * circumference} ${circumference}` }} />
-      </svg>
-      <span className={styles.ringPercent}><CountUp value={percent} />%</span>
-      <span className={styles.ringLabel}>{label}</span>
-      <span className={styles.ringCount}>{value} {value === 1 ? "file" : "files"}</span>
     </div>
   );
 }
@@ -355,8 +339,10 @@ export function Dashboard() {
 
       {failed ? <p className={styles.notice} role="status">Weekly stats are not available right now. Showing an empty week.</p> : null}
 
-      <div className={styles.rowA}>
-        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={2} range={range}>
+      <UploadStatus counts={loading || failed ? undefined : data.uploads} index={2} />
+
+      <div className={styles.charts}>
+        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={4} range={range}>
           <div className={styles.big}>
             <span className={styles.bigNumber}><CountUp value={downloads} /></span>
             <span className={styles.delta} data-up={downloads >= data.previous_week.downloads}>
@@ -365,25 +351,15 @@ export function Dashboard() {
           </div>
           <AreaChart values={data.days.map((day) => day.downloads + day.bookmarks)} />
         </Card>
-        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={3} range={range}>
+        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={5} range={range}>
           <ActivityChart days={data.days} todayIndex={todayIndex} />
         </Card>
-      </div>
-
-      <div className={styles.rowB}>
-        <Card icon="clock" title="New files map" sub="When files appear in your courses" index={4} range={range}>
+        <Card icon="clock" title="New files map" sub="When files appear in your courses" index={6} range={range} className={styles.mapCard}>
           <DotMap grid={data.new_files_by_hour} />
         </Card>
-        <Card icon="check" title="Your uploads" sub={`${data.uploads.total} submitted`} index={5}>
-          <div className={styles.rings}>
-            <Ring value={data.uploads.published} total={data.uploads.total} label="Published" tone="good" />
-            <Ring value={data.uploads.in_review} total={data.uploads.total} label="In review" tone="neutral" />
-            <Ring value={data.uploads.changes_requested} total={data.uploads.total} label="Changes asked" tone="bad" />
-          </div>
-        </Card>
       </div>
 
-      <section className={styles.strip} style={{ ["--i" as string]: 6 }} aria-label="Streak">
+      <section className={styles.strip} style={{ ["--i" as string]: 7 }} aria-label="Streak">
         <span className={styles.trophy}><Icon name="star" size={20} /></span>
         <span className={styles.stripText}>
           <b>{data.streak_days > 0 ? `You're on a ${data.streak_days}-day streak!` : "Start a streak today"}</b>

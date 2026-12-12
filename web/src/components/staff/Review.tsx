@@ -77,6 +77,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
       <ClearFilters show={!!programme || status !== "pending_review" || !!escalation}
         onClear={() => { setProgramme(""); setStatus("pending_review"); setEscalation(""); setPage(1); }} />
     </div>
+    <p className={`${surface.muted} ${css.queueNote}`}>Your own uploads are not listed here. Another moderator reviews them.</p>
     <LoadFeedback {...result} also={[programmes]} />
     {result.data && <>
       <StaffList name="Pending resources" items={result.data.items} rowKey={(item) => item.resource_id} empty="No resources match these filters."

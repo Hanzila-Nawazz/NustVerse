@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 import { IfAllowed } from "@/lib/staffSession";
 import { courseShort } from "@/lib/courseLabel";
 import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
-import { formatDate, statusLabels } from "@/lib/archive";
+import { formatDate, requestLabels, statusLabels } from "@/lib/archive";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { StatusTracker } from "@/components/contribute/StatusTracker";
@@ -34,12 +34,6 @@ const emptyLabels: Record<Tab, string> = {
   uploads: "No uploads yet.",
   requests: "No catalogue requests yet.",
   follows: "No followed courses yet.",
-};
-const requestLabels: Record<CatalogueRequest["status"], string> = {
-  pending_moderator: "Awaiting moderator review",
-  pending_admin: "Awaiting administrator review",
-  approved: "Approved",
-  rejected: "Rejected",
 };
 
 const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {

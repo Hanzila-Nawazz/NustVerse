@@ -54,6 +54,14 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     const own=await call('manageContribution',{params:{id:resourceId}});expect(own.current_revision_id).toBe(revisionId);
     await expect(call('manageContribution',{params:{id:resourceId}},adminId)).rejects.toMatchObject({status:404});
     await call('updateDraft',{params:{id:resourceId},body:{description:'Synthetic description',tag_ids:[]}});
+    // Any course works without a prepared offering, and repeated uploads share the created one.
+    const before=Number((await getPool().query('SELECT count(*) AS n FROM public.course_offerings')).rows[0].n);
+    const fresh=await Promise.all([1,2].map(()=>call('createDraft',{body:{title:'New combination',offering:{course_id:id}}})));
+    expect(fresh[0].offering_id).toBe(fresh[1].offering_id);
+    const after=Number((await getPool().query('SELECT count(*) AS n FROM public.course_offerings')).rows[0].n);
+    expect(after-before).toBeLessThanOrEqual(1);
+    for(const item of fresh)await call('deleteDraft',{params:{id:item.id as string}});
+    await expect(call('createDraft',{body:{offering:{course_id:crypto.randomUUID()}}})).rejects.toMatchObject({code:'invalid_catalogue_choice'});
     await call('editMetadata',{params:{id:resourceId},body:{title:'Synthetic resource notes',description:null,tag_ids:[id]}});
     await call('getQuota');expect((await call('listMyResources')).items).toHaveLength(1);
   });

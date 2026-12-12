@@ -1,6 +1,6 @@
 import { describe,it,expect,vi } from 'vitest';
 import type { PoolClient } from 'pg';
-import { operations as resources,assertUploadSchool } from '@/lib/domain/resources';
+import { operations as resources,assertUploadSchool,offeringFor } from '@/lib/domain/resources';
 import { operations as search } from '@/lib/domain/search';
 import { actor,context,id,makeDeps,otherId } from './helpers';
 
@@ -29,6 +29,39 @@ describe('upload school lock',()=>{
       :sql.includes(lockSql)?[{school_id:otherId,locked_school_id:id,approved:false}]:[]);
     await expect(resources.createDraft(context(deps),{params:{},query:{},body:{offering_id:id,title:'Notes'}} as never)).rejects.toMatchObject({status:403,code:'school_locked'});
     expect(vi.mocked(deps.db.query).mock.calls.some(([sql])=>String(sql).startsWith('INSERT INTO public.resources'))).toBe(false);
+  });
+});
+
+describe('uploads to any course',()=>{
+  const steps=(...results:{id:string}[][])=>{
+    const queue=[...results];
+    return {query:vi.fn(async(sql:string)=>({rows:sql.includes('audit_log')?[]:queue.shift()??[]}))} as unknown as PoolClient;
+  };
+  const statements=(tx:PoolClient)=>vi.mocked(tx.query).mock.calls.map(([sql])=>String(sql));
+  it('reuses an existing offering without writing',async()=>{
+    const tx=steps([{id}]);
+    await expect(offeringFor(tx,actor.id,{course_id:otherId})).resolves.toBe(id);
+    expect(statements(tx).some(sql=>sql.startsWith('INSERT'))).toBe(false);
+  });
+  it('creates a missing offering with unknown term and instructor, and audits it',async()=>{
+    const tx=steps([],[{id}]);
+    await expect(offeringFor(tx,actor.id,{course_id:otherId})).resolves.toBe(id);
+    expect(vi.mocked(tx.query).mock.calls[1][1]).toEqual([otherId,null,null]);
+    expect(statements(tx).some(sql=>sql.includes('audit_log'))).toBe(true);
+  });
+  it('uses the offering another upload created first, and rejects unknown choices',async()=>{
+    const raced=steps([],[],[{id}]);
+    await expect(offeringFor(raced,actor.id,{course_id:otherId})).resolves.toBe(id);
+    expect(statements(raced).some(sql=>sql.includes('audit_log'))).toBe(false);
+    await expect(offeringFor(steps([],[],[]),actor.id,{course_id:otherId})).rejects.toMatchObject({status:422,code:'invalid_catalogue_choice'});
+  });
+  it('accepts offering_id or offering, never both',async()=>{
+    const {createDraftSchema,updateDraftSchema}=await import('@/lib/validation');
+    for(const schema of [createDraftSchema,updateDraftSchema]){
+      expect(schema.body.safeParse({offering:{course_id:id}}).success).toBe(true);
+      expect(schema.body.safeParse({offering:{course_id:id},offering_id:id}).success).toBe(false);
+      expect(schema.body.safeParse({offering:{term_id:id}}).success).toBe(false);
+    }
   });
 });
 

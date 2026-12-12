@@ -7612,9 +7612,11 @@ paths:
       tags:
         - resources
       summary: createDraft
-      description: "UPL1 UPL5-6. A student whose verified email domain maps to a school may only choose offerings of that
-        school or of an approved school change (403 school_locked). Built-in administrators and moderators are not
-        locked. Guard: Student. Verified email, active account, complete academic profile and student role."
+      description: "UPL1 UPL5-6. Send offering_id, or offering with course_id and optional term_id and instructor_id. The
+        matching offering is found or created; leave out the term or instructor when not known. Sending both is 422. A
+        student whose verified email domain maps to a school may only choose offerings of that school or of an approved
+        school change (403 school_locked). Built-in administrators and moderators are not locked. Guard: Student.
+        Verified email, active account, complete academic profile and student role."
       security:
         - bearerAuth: []
       requestBody:
@@ -7627,6 +7629,21 @@ paths:
                 offering_id:
                   type: string
                   format: uuid
+                offering:
+                  type: object
+                  properties:
+                    course_id:
+                      type: string
+                      format: uuid
+                    term_id:
+                      type: string
+                      format: uuid
+                    instructor_id:
+                      type: string
+                      format: uuid
+                  required:
+                    - course_id
+                  additionalProperties: false
                 resource_type_id:
                   type: string
                   format: uuid
@@ -7645,7 +7662,10 @@ paths:
               additionalProperties: false
             example:
               title: Synthetic calculus notes
-              offering_id: eeeeeeee-1111-4111-8111-111111111111
+              offering:
+                course_id: eeeeeeee-1111-4111-8111-111111111111
+                term_id: eeeeeeee-1111-4111-8111-111111111111
+                instructor_id: eeeeeeee-1111-4111-8111-111111111111
               resource_type_id: eeeeeeee-1111-4111-8111-111111111111
               tag_ids: []
       responses:
@@ -8612,8 +8632,9 @@ paths:
       tags:
         - resources
       summary: updateDraft
-      description: "UPL5-6. Changing offering_id applies the same school lock as createDraft (403 school_locked). Guard:
-        Owner. Student requirements plus ownership and resource/revision/file lineage."
+      description: "UPL5-6. Accepts offering_id or offering, as in createDraft. Changing the offering applies the same school
+        lock as createDraft (403 school_locked). Guard: Owner. Student requirements plus ownership and
+        resource/revision/file lineage."
       security:
         - bearerAuth: []
       parameters:
@@ -8633,6 +8654,21 @@ paths:
                 offering_id:
                   type: string
                   format: uuid
+                offering:
+                  type: object
+                  properties:
+                    course_id:
+                      type: string
+                      format: uuid
+                    term_id:
+                      type: string
+                      format: uuid
+                    instructor_id:
+                      type: string
+                      format: uuid
+                  required:
+                    - course_id
+                  additionalProperties: false
                 resource_type_id:
                   type: string
                   format: uuid
@@ -8650,7 +8686,10 @@ paths:
                   maxItems: 5
               additionalProperties: false
             example:
-              offering_id: eeeeeeee-1111-4111-8111-111111111111
+              offering:
+                course_id: eeeeeeee-1111-4111-8111-111111111111
+                term_id: eeeeeeee-1111-4111-8111-111111111111
+                instructor_id: eeeeeeee-1111-4111-8111-111111111111
               resource_type_id: eeeeeeee-1111-4111-8111-111111111111
               title: Synthetic calculus notes
               description: Synthetic example

@@ -6,9 +6,10 @@ import { api, ApiError, errorMessage, sessionUser } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
 import { shortCampusName } from "@/lib/campus";
 import { courseShort } from "@/lib/courseLabel";
+import { useSchoolCourses } from "@/lib/useSchoolCourses";
 import { MAX_TAGS, splitTags, tagProblem } from "@/lib/tags";
 import type {
-  Campus, Contribution, Course, Instructor, Offering, Option, Profile, Quota, School, Term, Upload,
+  Campus, Contribution, Instructor, Offering, Option, Profile, Quota, School, Term, Upload,
 } from "@/lib/api-types";
 import { statusLabels, termLabel } from "@/lib/archive";
 import { ContributionUpload, finalizeContribution, pendingContributionKey, type PendingContribution } from "@/lib/contribution";
@@ -35,7 +36,7 @@ const initialValues: Values = {
 const unknown = "unknown";
 const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
 type Options = {
-  campuses: Campus[]; schools: School[]; courses: Course[]; terms: Term[];
+  campuses: Campus[]; schools: School[]; terms: Term[];
   instructors: Instructor[]; types: Option[]; tags: Option[];
 };
 
@@ -101,19 +102,18 @@ export function ContributeForm({ editId }: { editId?: string }) {
     const signal = controller.signal;
     Promise.all([
       listCatalogue("campuses", {}, signal), listCatalogue("schools", {}, signal),
-      listCatalogue("courses", {}, signal), listCatalogue("terms", {}, signal),
-      listCatalogue("instructors", {}, signal), listCatalogue("resource-types", {}, signal),
-      listCatalogue("tags", {}, signal), api.quota(signal),
+      listCatalogue("terms", {}, signal), listCatalogue("instructors", {}, signal),
+      listCatalogue("resource-types", {}, signal), listCatalogue("tags", {}, signal), api.quota(signal),
       editId ? api.manage(editId, signal) : undefined,
       api.profile(signal).catch(() => undefined),
-    ]).then(async ([campuses, schools, courses, terms, instructors, types, tags, quota, resource, me]) => {
+    ]).then(async ([campuses, schools, terms, instructors, types, tags, quota, resource, me]) => {
       if (resource) {
         if (resource.status !== "draft" && resource.status !== "changes_requested") throw new ApiError(409, "invalid_state");
         const offering = resource.offering_id
           ? (await listCatalogue("offerings", {}, signal)).find((item) => item.id === resource.offering_id)
           : undefined;
+        const course = offering ? await api.course(offering.course_id, signal) : undefined;
         if (signal.aborted) return;
-        const course = courses.find((item) => item.id === offering?.course_id);
         setEditing(resource);
         // Edit mode keeps the saved values; the profile never overrides them.
         setValues({
@@ -131,7 +131,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
         setValues(homeValues(me, schools));
       }
       setProfile(me);
-      setCatalogue({ campuses, schools, courses, terms, instructors, types, tags });
+      setCatalogue({ campuses, schools, terms, instructors, types, tags });
       setQuota(quota);
       if (me?.programme_id) {
         listCatalogue("courses", { programme_id: me.programme_id }, signal)
@@ -208,7 +208,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
   const termOptions = Array.from(new Set(courseOfferings.map((item) => item.term_id ?? unknown)));
   const instructorOptions = instructorsFor(courseOfferings, values.term);
 
-  const schoolCourses = (catalogue?.courses ?? []).filter((item) => item.school_id === values.school);
+  const courseList = useSchoolCourses(values.school, values.courseCode);
+  const schoolCourses = courseList.courses.filter((item) => item.school_id === values.school);
   const selectedCourse = schoolCourses.find((item) => item.id === values.courseCode);
   const selectedType = catalogue?.types.find((item) => item.id === values.type);
   const selectedTerm = catalogue?.terms.find((item) => item.id === values.term);
@@ -293,7 +294,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
     if (!catalogue || uploadController.current || creatingTags.current || job) return;
     const nextErrors: Record<string, string> = {};
     const cleanTitle = title.trim();
-    const course = catalogue.courses.find((course) => course.id === values.courseCode && course.school_id === values.school);
+    const course = schoolCourses.find((item) => item.id === values.courseCode);
     const offering = courseOfferings.find((item) =>
       (item.term_id ?? unknown) === values.term && (item.instructor_id ?? unknown) === values.instructor);
     const type = catalogue.types.find((item) => item.id === values.type);
@@ -527,10 +528,12 @@ export function ContributeForm({ editId }: { editId?: string }) {
                   <FormField id="courseCode" label="Course" required className={styles.full} error={errors.courseCode}
                     hint={followed.size || programme.size ? "Courses you follow and your programme's courses are listed first." : undefined}>
                     <CourseCombobox id="courseCode" courses={schoolCourses} value={values.courseCode} followed={followed}
-                      programme={programme} invalid={Boolean(errors.courseCode)} disabled={!values.school}
+                      programme={programme} invalid={Boolean(errors.courseCode)} disabled={!values.school || courseList.loading}
+                      placeholder={courseList.loading ? "Loading courses…" : undefined}
                       describedBy={describedBy("courseCode", followed.size || programme.size, errors.courseCode)}
                       onChange={(id) => update("courseCode", id)} />
                   </FormField>
+                  {courseList.error ? <p className={`${surface.error} ${styles.full}`} role="alert">{courseList.error}</p> : null}
                   {select("type", "Material type", catalogue?.types ?? [], "Choose a material type")}
                   {select("term", "Term", termOptions.map((id) => {
                     const term = catalogue?.terms.find((item) => item.id === id);

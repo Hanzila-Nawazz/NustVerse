@@ -22,7 +22,6 @@ export type BrowseCatalogue = {
   campuses: Option[];
   schools: School[];
   programmes: Programme[];
-  courses: Course[];
   instructors: Instructor[];
   terms: Term[];
   types: Option[];
@@ -33,6 +32,9 @@ const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, aut
 
 type BrowseFiltersProps = {
   catalogue: BrowseCatalogue;
+  /** Courses of the chosen school, plus a linked course from outside it. */
+  courses: Course[];
+  coursesLoading: boolean;
   /** Filters as shown, including the profile default and the "all" school value. */
   selected: BrowseFilterValues;
   /** Current URL query, kept for q and sort. */
@@ -40,7 +42,7 @@ type BrowseFiltersProps = {
   pending: boolean;
 };
 
-export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFiltersProps) {
+export function BrowseFilters({ catalogue, courses, coursesLoading, selected, query, pending }: BrowseFiltersProps) {
   const router = useRouter();
   const id = useId();
   const extra = Boolean(selected.programme || selected.instructor || selected.format);
@@ -49,10 +51,8 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
   const campus = selected.campus ?? "";
 
   const schools = catalogue.schools.filter((item) => !campus || item.campus_id === campus);
-  const courses = school ? catalogue.courses.filter((item) => item.school_id === school || item.id === selected.course) : [];
   let programmes = school ? catalogue.programmes.filter((item) => item.school_id === school || item.id === selected.programme) : [];
-  // A course or programme from a link may sit outside the chosen school: keep it visible.
-  if (!school && selected.course) courses.push(...catalogue.courses.filter((item) => item.id === selected.course));
+  // A programme from a link may sit outside the chosen school: keep it visible.
   if (!school && selected.programme) programmes.push(...catalogue.programmes.filter((item) => item.id === selected.programme));
   programmes = disambiguateNames(programmes, (item) => schoolCampusContext(item, catalogue.schools, catalogue.campuses));
   const terms = [...catalogue.terms].sort((a, b) => b.year - a.year ||
@@ -118,8 +118,8 @@ export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFil
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${id}-course`}>Course</label>
           <CourseCombobox id={`${id}-course`} className={styles.course} courses={courses} value={selected.course ?? ""} clearable
-            placeholder={school ? "All courses" : "Pick a school first"}
-            disabled={pending || (!school && !selected.course)} onChange={(next) => go({ course: next })} />
+            placeholder={coursesLoading ? "Loading courses…" : school ? "All courses" : "Pick a school first"}
+            disabled={pending || coursesLoading || (!school && !selected.course)} onChange={(next) => go({ course: next })} />
         </div>
         {select("term", "Term", terms.map((item) => ({ id: item.id, name: termLabel(item.season, item.year) })), "Any term")}
         {select("type", "Material type", catalogue.types, "Any type")}

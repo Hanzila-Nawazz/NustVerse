@@ -35,13 +35,16 @@ function focusAfterRender(id: string | undefined) {
   });
 }
 
-const schoolNames = new Map(landingCampuses.flatMap((campus) => campus.schools.map((school) => [school.id, school.abbr])));
+// School links carry an id or an abbreviation (for example ?school=SEECS).
+const schoolNames = new Map(landingCampuses.flatMap((campus) => campus.schools.flatMap((school) =>
+  [[school.id, school.abbr], [school.abbr.toLowerCase(), school.abbr]] as [string, string][])));
 
 /** One calm line naming where the visitor goes after signing in. */
 function destinationLine(next: string): string {
   const url = new URL(next, "http://local");
   if (url.pathname === "/browse") {
-    const school = schoolNames.get(url.searchParams.get("school") ?? "");
+    const param = url.searchParams.get("school") ?? "";
+    const school = schoolNames.get(param) ?? schoolNames.get(param.toLowerCase());
     return school ? `Sign in to open ${school} course files.` : "Sign in to browse course files.";
   }
   if (url.pathname.startsWith("/contribute")) return "Sign in to upload course files.";

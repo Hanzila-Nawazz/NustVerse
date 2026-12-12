@@ -8,7 +8,7 @@
   gap: 0.3rem;
   margin-bottom: 1.25rem;
   padding: 0.8rem 0.9rem;
-  background: var(--canvas);
+  background: var(--surface-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   border-radius: var(--radius-sm);
@@ -27,32 +27,42 @@
 }
 
 .tabs {
-  display: flex;
-  gap: var(--space-5);
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.25rem;
   margin-top: var(--space-5);
-  border-bottom: 1px solid var(--hairline);
+  padding: 0.3rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
 }
 
 .tab {
-  margin-bottom: -1px;
-  padding: 0.6rem 0;
+  min-height: 2.5rem;
+  padding: 0 1rem;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--muted);
   font-size: 0.95rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+  transition: color var(--duration-fast) ease, background-color 220ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .tab:hover {
-  color: var(--text);
+  color: var(--navy);
+}
+
+.tab:active {
+  transform: scale(0.97);
 }
 
 .tab[aria-selected="true"] {
-  border-bottom-color: var(--blue);
-  color: var(--text);
+  background: var(--surface);
+  color: var(--navy);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 0 0 1px var(--hairline);
 }
 
 .provider {
@@ -183,7 +193,7 @@
   gap: 0.9rem;
   margin-top: 1.5rem;
   padding: 1.35rem;
-  background: var(--canvas);
+  background: var(--surface-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   border-top: 3px solid var(--blue);

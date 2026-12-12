@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import campusPhoto from "@/assets/nust-h12-campus.webp";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { isGateReason, safeNext } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
+import { HeroScene } from "@/components/landing/HeroScene";
 import styles from "./auth.module.css";
 
 export const metadata: Metadata = {
@@ -52,18 +51,12 @@ export default async function AuthPage({
         </div>
       </div>
 
-      <div className={styles.imageSide}>
-        <Image
-          src={campusPhoto}
-          alt="The NUST H-12 campus at sunset, with Jinnah Auditorium and the main office across the lawn."
-          fill
-          priority
-          placeholder="blur"
-          // The panel is hidden below 768px, so phones fetch only the
-          // smallest variant instead of a full-width photo.
-          sizes="(min-width: 768px) 50vw, 1px"
-          className={styles.image}
-        />
+      <div className={styles.artSide}>
+        <div className={styles.artInner}>
+          <p className={styles.artTitle}>Your courses, your batch, one place.</p>
+          <p className={styles.artLead}>Follow courses, save files and track your uploads from your dashboard.</p>
+          <HeroScene />
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,8 @@
 import type {
+  CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow, NotificationPreferences,
+  PublicProfile, RelatedResource, SearchSuggestion, SignedDownload,
+} from "./api-types";
+import type {
   Bookmark, Catalogue, Contribution, DraftInput, MetadataInput, Notification,
   Page, Profile, ProfileInput, Quota, ReportCategory, ResourceDetail, ResourceFile,
   RevisionInput, SearchResult, Session, Upload, UploadTarget, Verification,
@@ -297,8 +301,8 @@ export const api = {
     request<{ helpful_count: number; has_voted_helpful: boolean }>(`/resources/${id}/helpful`, { method: enabled ? "PUT" : "DELETE" }),
   report: (id: string, category: ReportCategory, details: string) =>
     post<{ reported: boolean; auto_hidden: boolean }>(`/resources/${id}/reports`, { category, details: details || undefined }),
-  download: (id: string, file: string) =>
-    post<{ url: string }>(`/resources/${id}/files/${file}/download-url`, { disposition: "attachment" }),
+  download: (id: string, file: string, disposition: SignedDownload["disposition"] = "attachment", signal?: AbortSignal) =>
+    post<SignedDownload>(`/resources/${id}/files/${file}/download-url`, { disposition }, { signal }),
   quota: (signal?: AbortSignal) => request<Quota>("/me/upload-quota", { signal }),
   createDraft: (body: DraftInput, signal: AbortSignal) => post<Contribution>("/resources/drafts", body, { signal }),
   createRevision: (id: string, body: RevisionInput, signal: AbortSignal) =>
@@ -324,5 +328,30 @@ export const api = {
     request<Contribution>(`/resources/${id}/metadata`, { method: "PATCH", body, signal }),
   submit: (id: string, revision_id: string, idempotency_key: string, signal: AbortSignal) =>
     post<{ submission_id: string; resource: Contribution }>(`/resources/${id}/submit`, { revision_id, idempotency_key }, { signal }),
+  course: (id: string, signal?: AbortSignal) => request<CourseDetail>(`/catalogue/courses/${id}`, { signal }),
+  followCourse: (id: string, following: boolean) =>
+    request<{ following: boolean }>(`/courses/${id}/follow`, { method: following ? "PUT" : "DELETE" }),
+  courseFollows: (page: number, signal?: AbortSignal) =>
+    request<Page<CourseFollow>>(query("/me/course-follows", { page }), { signal }),
+  suggestions: (q: string, signal?: AbortSignal) =>
+    request<{ items: SearchSuggestion[] }>(query("/search/suggestions", { q }), { signal }),
+  related: (id: string, signal?: AbortSignal) =>
+    request<Page<RelatedResource>>(query(`/resources/${id}/related`, { per_page: 5 }), { signal }),
+  createCatalogueRequest: (body: CatalogueRequestInput) => post<CatalogueRequest>("/catalogue/requests", body),
+  catalogueRequests: (page: number, signal?: AbortSignal) =>
+    request<Page<CatalogueRequest>>(query("/me/catalogue-requests", { page }), { signal }),
+  publicProfile: (id: string, signal?: AbortSignal) => request<PublicProfile>(`/users/${id}`, { signal }),
+  publicResources: (id: string, page: number, signal?: AbortSignal) =>
+    request<Page<Upload>>(query(`/users/${id}/resources`, { page }), { signal }),
+  updateDraft: (id: string, body: Partial<DraftInput>, signal?: AbortSignal) =>
+    request<Contribution>(`/resources/${id}/draft`, { method: "PATCH", body, signal }),
+  deleteDraft: (id: string) => request<void>(`/resources/${id}/draft`, { method: "DELETE" }),
+  notificationPreferences: (signal?: AbortSignal) => request<NotificationPreferences>("/me/notification-preferences", { signal }),
+  saveNotificationPreferences: (body: NotificationPreferences) =>
+    request<NotificationPreferences>("/me/notification-preferences", { method: "PUT", body }),
+  unreadCount: (signal?: AbortSignal) => request<{ unread_count: number }>("/me/notifications/unread-count", { signal }),
+  readAllNotifications: () => post<{ marked_count: number }>("/me/notifications/read-all"),
+  requestSchoolChange: (requested_school_id: string, reason: string) =>
+    post<{ id: string }>("/me/support-requests", { category: "school_change", requested_school_id, reason }),
   manage: (id: string, signal?: AbortSignal) => request<Contribution>(`/resources/${id}/manage`, { signal }),
 };

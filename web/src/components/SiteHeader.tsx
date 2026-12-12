@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -81,6 +82,7 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            {user ? <li><HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /></li> : null}
             <li className={styles.signInItem}>
               {user ? (
                 <button className={`${styles.signIn} ${formStyles.button}`} type="button"

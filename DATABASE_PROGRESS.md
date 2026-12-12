@@ -296,3 +296,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - API lint, typecheck, production build, standalone smoke and OpenAPI/Postman generation passed. The restricted-role run passed 457 tests at 93.50% statement coverage, and the remaining live MinIO test passed separately. The web passed lint, typecheck, production build and all 15 tests.
 - Chromium passed both auth tabs, visible keyboard focus and cancellation at 1440 and 390 px. The demo student signed in through local Kong. Mocked Microsoft callbacks covered PKCE, profile completion and the saved destination. The locked web listener stopped after testing.
 - Next action is the hosted acceptance in the AKS runbook after applying the migration and deploying API, Kong and web changes. The local stack lacks Azure. The hosted flow, full Compose SRS scenario and Go suites were outside this phase's verification.
+
+## Student archive follow-up - 12 December 2026
+
+- Wired course pages and follows, signed previews, related resources, keyboard search suggestions, catalogue requests, public profiles, draft editing and deletion, notification controls, and school change requests into the existing web client.
+- Catalogue request creation uses the existing catalogue route. Offering requests include the course and term in an instructor request because the API has no offering request kind. No migrations changed.
+- Verified the production build against local Kong and MinIO using Chromium and the demo accounts. A draft was opened and submitted with a PDF, the moderator requested changes, and the student submitted replacement PNG and ZIP files on a new revision. The published image preview loaded, the ZIP downloaded, and signed downloads matched stored SHA-256 hashes.
+- Verified keyboard suggestions, related resources, course follows, catalogue request statuses, public profile visibility, inline draft deletion, notification preferences, unread counts, and mark-all-read. A synthetic account on a mapped domain exercised the real school lock and support request.
+- Lint, typecheck, production build and 19 Vitest tests passed. Chromium passed 21 WCAG A/AA axe scans and overflow checks at 1440, 820 and 390 px. The test server was stopped. Next action is teammate review.

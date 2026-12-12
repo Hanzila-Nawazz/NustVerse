@@ -20,9 +20,11 @@ export type Campus = Option;
 export type School = Option & { campus_id: string; abbreviation: string };
 export type Programme = Option & { school_id: string };
 export type Course = { id: string; school_id: string; code: string; title: string };
+export type CourseDetail = Course & { school_abbreviation?: string; aliases: { id: string; alias: string }[] };
 export type Instructor = Option;
 export type Term = { id: string; season: string; year: number };
-export type Offering = { id: string; course_id: string; term_id?: string; instructor_id?: string };
+export type Offering = { id: string; course_id: string; term_id?: string; instructor_id?: string;
+  term_season?: string; term_year?: number; instructor_name?: string };
 
 export type Catalogue = {
   campuses: Campus;
@@ -36,10 +38,14 @@ export type Catalogue = {
   offerings: Offering;
 };
 
+export type Residence = "hostellite" | "day_scholar";
+
 export type ProfileInput = {
   display_name: string;
   programme_id?: string;
   admission_year?: number;
+  section?: string | null;
+  residence?: Residence | null;
   show_section: boolean;
   show_residence: boolean;
 };
@@ -59,6 +65,7 @@ type ResourceFields = {
   id: string;
   title: string;
   description?: string;
+  course_id: string;
   course_code: string;
   course_title: string;
   school_id: string;
@@ -66,6 +73,7 @@ type ResourceFields = {
   term_season?: string;
   term_year?: number;
   instructor_name?: string;
+  uploader_id: string;
   uploader_name: string;
   uploader_year_tag?: string;
   resource_type_name: string;
@@ -76,6 +84,8 @@ type ResourceFields = {
 };
 
 export type SearchResult = ResourceFields & {
+  term_id?: string;
+  resource_type_id: string;
   file_formats: Format[];
   total_bytes: number;
   published_at: string;
@@ -88,6 +98,7 @@ export type ResourceFile = {
   byte_size: number;
   detected_format?: Format;
   sha256?: string;
+  upload_completed_at?: string;
   check_status: "pending" | "running" | "passed" | "failed";
 };
 
@@ -117,7 +128,15 @@ export type Contribution = {
   id: string;
   title?: string;
   status: ResourceStatus;
-  current_revision?: { check_status: ResourceFile["check_status"] };
+  description?: string;
+  first_submitted_at?: string;
+  offering_id?: string;
+  resource_type_id?: string;
+  tags: Option[];
+  current_revision?: {
+    id: string; check_status: ResourceFile["check_status"];
+    content_kind: "files" | "link"; link_url?: string; files: ResourceFile[];
+  };
   last_review_reason?: string;
 };
 
@@ -126,6 +145,8 @@ export type Upload = {
   title?: string;
   status: ResourceStatus;
   course_code?: string;
+  course_title?: string;
+  published_at?: string;
   resource_type_name?: string;
   updated_at: string;
 };
@@ -157,3 +178,34 @@ export type UploadTarget = {
 
 export type Quota = { used_today: number; daily_limit: number; remaining_today: number };
 export type ReportCategory = "wrong_course" | "duplicate" | "broken_file_or_link" | "copyright" | "inappropriate" | "other";
+
+export type SearchSuggestion = { id: string; kind: "course" | "instructor"; label: string };
+export type RelatedResource = Pick<SearchResult, "id" | "title" | "resource_type_name" | "term_season" | "term_year">;
+export type SignedDownload = { url: string; expires_at: string; disposition: "attachment" | "inline" };
+
+export type PublicProfile = {
+  id: string; display_name: string; campus_code?: string; school_abbreviation?: string;
+  programme_name?: string; admission_year?: number; year_tag?: string;
+  section?: string; residence?: Residence; published_resource_count: number; helpful_vote_total: number;
+};
+
+export type CatalogueRequestInput = {
+  kind: "course" | "instructor" | "term" | "resource_type";
+  proposed_name: string;
+  proposed_code?: string;
+  details?: string;
+};
+
+export type CatalogueRequest = CatalogueRequestInput & {
+  id: string;
+  status: "pending_moderator" | "pending_admin" | "approved" | "rejected";
+  created_at: string;
+  review_reason?: string;
+};
+
+export type CourseFollow = {
+  course_id: string; course_code: string; course_title: string;
+  school_abbreviation: string; followed_at: string;
+};
+
+export type NotificationPreferences = { email_enabled: boolean };

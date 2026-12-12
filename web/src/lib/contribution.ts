@@ -21,12 +21,19 @@ export class ContributionUpload {
   private readonly idempotencyKey = crypto.randomUUID();
 
   constructor(private readonly draft: DraftInput, private readonly revision: RevisionInput,
-    private readonly files: File[], private readonly receipt: Pick<PendingContribution, "course" | "type" | "source">) {}
+    private readonly files: File[], private readonly receipt: Pick<PendingContribution, "course" | "type" | "source">,
+    private readonly existing?: { id: string; keepRevision?: string }) {}
 
   async sendFiles(signal: AbortSignal, onProgress: (message: string) => void): Promise<PendingContribution> {
     onProgress("Saving draft…");
-    this.resourceId ??= (await api.createDraft(this.draft, signal)).id;
-    this.revisionId ??= (await api.createRevision(this.resourceId, this.revision, signal)).id;
+    if (!this.resourceId) {
+      const resource = this.existing
+        ? await api.updateDraft(this.existing.id, this.draft, signal)
+        : await api.createDraft(this.draft, signal);
+      this.resourceId = resource.id;
+    }
+    this.revisionId ??= this.existing?.keepRevision ??
+      (await api.createRevision(this.resourceId, this.revision, signal)).id;
     const path = `/resources/${this.resourceId}/revisions/${this.revisionId}`;
     for (const [index, file] of this.files.entries()) {
       let fileUpload: (typeof this.uploads)[number] | undefined = this.uploads[index];
@@ -83,7 +90,10 @@ export async function finalizeContribution(
 ) {
   const path = `/resources/${job.id}/revisions/${job.revision}`;
   const resource = await api.manage(job.id, signal);
-  if (resource.status !== "draft") return api.submit(job.id, job.revision, job.idempotencyKey, signal);
+  if (resource.status !== "draft" &&
+      (resource.status !== "changes_requested" || resource.current_revision?.id === job.revision)) {
+    return api.submit(job.id, job.revision, job.idempotencyKey, signal);
+  }
   if (job.files.length) {
     const expires = Math.max(...job.files.map((file) => Date.parse(file.expires_at))) + 2000;
     const remaining = expires - Date.now();
@@ -105,6 +115,7 @@ export async function finalizeContribution(
     }
   }
   onProgress("Submitting for review…");
-  await api.patchMetadata(job.id, job.metadata, signal);
+  // The draft endpoint accepts both editable states and preserves offering and type.
+  await api.updateDraft(job.id, job.metadata, signal);
   return api.submit(job.id, job.revision, job.idempotencyKey, signal);
 }

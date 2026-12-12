@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { SearchResult } from "@/lib/api-types";
@@ -10,11 +11,13 @@ import { formatBytes } from "@/lib/validation";
 
 type ResourceCardProps = {
   resource: SearchResult;
+  headingLevel?: 2 | 4;
   campus?: string;
   onOpen: (download?: boolean) => void;
 };
 
-export function ResourceCard({ resource, campus, onOpen }: ResourceCardProps) {
+export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: ResourceCardProps) {
+  const Heading = headingLevel === 4 ? "h4" : "h2";
   const [bookmarked, setBookmarked] = useState(resource.is_bookmarked);
   const [voted, setVoted] = useState(resource.has_voted_helpful);
   const [helpful, setHelpful] = useState(resource.helpful_count);
@@ -43,7 +46,7 @@ export function ResourceCard({ resource, campus, onOpen }: ResourceCardProps) {
   return (
     <article className={styles.card}>
       <p className={styles.meta}>
-        <span className={styles.code}>{resource.course_code}</span>
+        <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
         <span className={styles.separator} aria-hidden="true">
           •
         </span>
@@ -60,7 +63,7 @@ export function ResourceCard({ resource, campus, onOpen }: ResourceCardProps) {
           <span>{formatBytes(resource.total_bytes)}</span></> : null}
       </p>
 
-      <h2 className={styles.title}>
+      <Heading className={styles.title}>
         <button
           type="button"
           className={styles.titleButton}
@@ -69,14 +72,15 @@ export function ResourceCard({ resource, campus, onOpen }: ResourceCardProps) {
         >
           {resource.title}
         </button>
-      </h2>
+      </Heading>
 
       <p className={styles.byline}>
         {resource.instructor_name ?? "Unknown instructor"}
         <span className={styles.bylineSeparator} aria-hidden="true">
           /
         </span>
-        Uploaded by {resource.uploader_year_tag ?? resource.uploader_name}
+        Uploaded by <Link href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
+        {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}
         <span className={styles.bylineSeparator} aria-hidden="true">
           /
         </span>

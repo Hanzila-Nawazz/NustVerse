@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 
 export default function VerifyPage() {
   return (
-    <main id="main">
+    <>
       <PageHeader width="narrow" eyebrow="Verified student access" title="Verify your NUST email." />
       <div className={`container ${styles.body}`}>
         <div className={styles.inner}><VerifyPanel /></div>
       </div>
-    </main>
+    </>
   );
 }

@@ -33,7 +33,7 @@ export default async function AuthPage({
   const next = safeNext(requestedNext);
 
   return (
-    <main id="main" className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.formSide}>
         <div className={styles.formInner}>
           <Link className={styles.back} href="/">
@@ -85,6 +85,6 @@ export default async function AuthPage({
           </ul>
         </div>
       </aside>
-    </main>
+    </div>
   );
 }

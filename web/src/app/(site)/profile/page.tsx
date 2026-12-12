@@ -18,7 +18,7 @@ export default async function ProfilePage({ searchParams }: {
   const { next } = await searchParams;
   const destination = safeNext(typeof next === "string" ? next : undefined, "");
   return (
-    <main id="main">
+    <>
       <PageHeader
         width="medium"
         eyebrow="Profile"
@@ -33,6 +33,6 @@ export default async function ProfilePage({ searchParams }: {
           </Protected>
         </div>
       </div>
-    </main>
+    </>
   );
 }

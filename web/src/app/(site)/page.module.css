@@ -196,6 +196,11 @@
   color: #ffffff;
 }
 
+.quickFilterList a:focus-visible,
+.quickLinks a:focus-visible {
+  outline-color: #ffffff;
+}
+
 .quickLinks span {
   font-family: var(--font-mono);
   transition: transform 0.15s ease;

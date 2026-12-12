@@ -22,7 +22,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Searc
   }
   const suffix = params.size ? `?${params}` : "";
   return (
-    <main id="main">
+    <>
       <PageHeader
         eyebrow="Archive"
         title="Browse the NUST course archive."
@@ -37,6 +37,6 @@ export default async function BrowsePage({ searchParams }: { searchParams: Searc
       <Protected next={`/browse${suffix}`}>
         <BrowseResults query={params.toString()} />
       </Protected>
-    </main>
+    </>
   );
 }

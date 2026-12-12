@@ -51,16 +51,38 @@
 }
 
 .nav {
+  display: none;
   width: 100%;
   border-top: 1px solid var(--hairline);
   padding-top: 0.55rem;
 }
 
+.nav[data-open="true"] {
+  display: block;
+}
+
+.menuButton {
+  min-height: 2.5rem;
+  margin-left: auto;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--blue);
+  background: var(--surface);
+  color: var(--blue);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded="true"] {
+  background: var(--tint);
+}
+
 .navList {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.2rem;
-  overflow-x: auto;
 }
 
 .navLink {
@@ -124,15 +146,20 @@
   }
 
   .nav {
+    display: block;
     width: auto;
     margin-left: auto;
     border-top: 0;
     padding-top: 0;
   }
 
+  .menuButton {
+    display: none;
+  }
+
   .navList {
+    flex-wrap: nowrap;
     gap: 0.35rem;
-    overflow: visible;
   }
 
   .signInItem {

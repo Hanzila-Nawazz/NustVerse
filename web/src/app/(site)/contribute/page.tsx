@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function ContributePage() {
   return (
-    <main id="main">
+    <>
       <PageHeader
         width="narrow"
         eyebrow="Contribute"
@@ -26,6 +26,6 @@ export default function ContributePage() {
           <Protected next="/contribute" reason="upload"><ContributeForm /></Protected>
         </div>
       </div>
-    </main>
+    </>
   );
 }

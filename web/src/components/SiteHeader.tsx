@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
@@ -18,15 +18,26 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useSession();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+
+  function closeMenu() {
+    if (!menuOpen) return;
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }
 
   async function signOut() {
     setPending(true);
     setFailure("");
     try {
       await api.logout();
-      if (!sessionUser()) router.replace("/");
+      if (!sessionUser()) {
+        closeMenu();
+        router.replace("/");
+      }
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -35,10 +46,14 @@ export function SiteHeader() {
   }
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} onKeyDown={(event) => {
+      if (event.key !== "Escape" || !menuOpen || !menuButton.current?.getClientRects().length) return;
+      event.preventDefault();
+      closeMenu();
+    }}>
       <div className={styles.accent} aria-hidden="true" />
       <div className={`container ${styles.inner}`}>
-        <Link className={styles.brand} href="/">
+        <Link className={styles.brand} href="/" onClick={closeMenu}>
           <Logo />
           <span className={styles.brandText}>
             <span className={styles.brandName}>{site.name}</span>
@@ -46,13 +61,20 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className={styles.nav} aria-label="Primary">
+        <button ref={menuButton} type="button" className={styles.menuButton}
+          aria-expanded={menuOpen} aria-controls="primary-navigation"
+          onClick={() => setMenuOpen((open) => !open)}>
+          Menu
+        </button>
+
+        <nav id="primary-navigation" className={styles.nav} aria-label="Primary" data-open={menuOpen}>
           <ul className={styles.navList}>
             {site.nav.map((item) => (
               <li key={item.href}>
                 <Link
                   className={styles.navLink}
                   href={item.href}
+                  onClick={closeMenu}
                   aria-current={isActive(pathname, item.href) ? "page" : undefined}
                 >
                   {item.label}
@@ -66,7 +88,10 @@ export function SiteHeader() {
                   Sign out
                 </button>
               ) : (
-                <Link className={styles.signIn} href={site.signIn.href}>{site.signIn.label}</Link>
+                <Link className={styles.signIn} href={site.signIn.href} onClick={closeMenu}
+                  aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
+                  {site.signIn.label}
+                </Link>
               )}
             </li>
           </ul>

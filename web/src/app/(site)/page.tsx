@@ -55,7 +55,7 @@ const popularCourses = ["CS-344", "SE-315", "CS-212", "MATH-101"] as const;
 
 export default function HomePage() {
   return (
-    <main id="main">
+    <>
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroMedia}>
             <Image
@@ -233,6 +233,6 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-    </main>
+    </>
   );
 }

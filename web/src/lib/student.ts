@@ -1,4 +1,4 @@
-import type { CatalogueRequestInput, Format, Offering, SearchResult, SearchSuggestion } from "./api-types";
+import type { CatalogueRequest, CatalogueRequestInput, Format, Offering, SearchResult, SearchSuggestion } from "./api-types";
 import { termLabel } from "./archive";
 
 export function suggestionHref(item: SearchSuggestion) {
@@ -10,6 +10,8 @@ export function previewType(format?: Format) {
   if (format === "png" || format === "jpg") return "image";
 }
 
+const offeringPrefix = "Missing offering: ";
+
 export function catalogueProposal(
   kind: CatalogueRequestInput["kind"] | "offering", name: string, code: string, details: string,
 ): CatalogueRequestInput {
@@ -17,8 +19,17 @@ export function catalogueProposal(
     kind: kind === "offering" ? "instructor" : kind,
     proposed_name: name.trim(),
     proposed_code: kind === "course" ? code.trim() || undefined : undefined,
-    details: kind === "offering" ? `Missing offering: ${details.trim()}` : details.trim() || undefined,
+    details: kind === "offering" ? `${offeringPrefix}${details.trim()}` : details.trim() || undefined,
   };
+}
+
+const missingKinds: Record<CatalogueRequest["kind"], string> = {
+  course: "Missing course", instructor: "Missing instructor", term: "Missing term", resource_type: "Missing material type",
+};
+
+/** What a catalogue request asks for. Offering requests are stored as instructor requests with a details prefix. */
+export function requestKind({ kind, details }: Pick<CatalogueRequest, "kind" | "details">) {
+  return details?.startsWith(offeringPrefix) ? "Missing offering" : missingKinds[kind];
 }
 
 export function groupCourseMaterials(offerings: Offering[], resources: SearchResult[]) {

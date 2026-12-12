@@ -169,6 +169,10 @@
   border-bottom: 1px solid #e5eaf1;
 }
 
+p.queueNote {
+  margin-bottom: 14px;
+}
+
 .toolbar > div {
   flex: 1 1 11rem;
   min-width: 0;

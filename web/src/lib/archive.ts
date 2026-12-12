@@ -1,4 +1,4 @@
-import type { ResourceStatus } from "./api-types";
+import type { CatalogueRequest, ResourceStatus } from "./api-types";
 
 export type SortKey = "relevance" | "newest" | "helpful";
 
@@ -26,6 +26,13 @@ export const statusLabels: Record<ResourceStatus, string> = {
   hidden: "Hidden",
   archived: "Archived",
   check_failed: "Check failed",
+};
+
+export const requestLabels: Record<CatalogueRequest["status"], string> = {
+  pending_moderator: "Awaiting moderator review",
+  pending_admin: "Awaiting administrator review",
+  approved: "Approved",
+  rejected: "Rejected",
 };
 
 /** Page buttons: first, last, the current page and its neighbours, with gaps between. */

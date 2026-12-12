@@ -396,3 +396,10 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - `reportResource` returns 403 `own_resource` when a student reports their own upload. The web app hides the report form on own files.
 - Inventory is now 133 operations (Postman 139 requests). The reports list has a Dismiss action with a reason and confirmation.
 - Applied twice to the local Compose database and recorded with its checksum. The hosted database needs `20261212000700` before the API that reads `resolved_at` is deployed.
+
+## Upload status on the dashboard - 12 December 2026
+
+- Web only, no API or schema change. The dashboard shows the five most recently updated uploads (`GET /me/resources`) under the banner with course, date and status. A row opens the same status tracker as Profile > My uploads. Reviewer feedback for rejected and changes-requested rows comes from `GET /resources/{id}/manage`. The list refreshes every 10 seconds while a file is processing.
+- The student's catalogue requests (`GET /me/catalogue-requests`) sit in their own card, labelled as not files. The count rings are replaced by one line of totals.
+- Review > Resource queue and the escalated list now say that the reader's own uploads are not listed. The catalogue request queue does not hide the reviewer's own requests, so it has no such line.
+- Verified: web typecheck, lint and vitest. Playwright at 1440 and 390 wide with no sideways scroll.

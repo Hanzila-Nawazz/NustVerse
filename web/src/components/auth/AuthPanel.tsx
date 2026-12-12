@@ -8,6 +8,7 @@ import { gateMessages, rememberSignup } from "@/lib/auth";
 import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/validation";
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
 import { startMicrosoftSignIn } from "@/lib/microsoft";
+import { landingCampuses } from "@/lib/landingCatalogue";
 import { useSession } from "@/lib/session";
 import { Icon } from "@/components/ui/Icon";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
@@ -32,6 +33,20 @@ function focusAfterRender(id: string | undefined) {
   window.requestAnimationFrame(() => {
     document.getElementById(id)?.focus();
   });
+}
+
+const schoolNames = new Map(landingCampuses.flatMap((campus) => campus.schools.map((school) => [school.id, school.abbr])));
+
+/** One calm line naming where the visitor goes after signing in. */
+function destinationLine(next: string): string {
+  const url = new URL(next, "http://local");
+  if (url.pathname === "/browse") {
+    const school = schoolNames.get(url.searchParams.get("school") ?? "");
+    return school ? `Sign in to open ${school} course files.` : "Sign in to browse course files.";
+  }
+  if (url.pathname.startsWith("/contribute")) return "Sign in to upload course files.";
+  if (url.pathname.startsWith("/courses/")) return "Sign in to open this course.";
+  return "";
 }
 
 export function AuthPanel({ reason, next }: AuthPanelProps) {
@@ -218,10 +233,12 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   }
 
   const emailHint = domains?.length
-    ? `Accepted domains: ${domains.map((domain) => `@${domain}`).join(", ")}.`
+    ? "Use your NUST email, for example name@seecs.edu.pk."
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
   const signedIn = Boolean(user) && !pending;
-  const feedback = failure ? <p className={formStyles.error} role="alert">{failure}</p> : null;
+  const destination = destinationLine(next);
+  // A sign-in that raced another session change is not the visitor's mistake; hide it once signed in.
+  const feedback = failure && !user ? <p className={formStyles.error} role="alert">{failure}</p> : null;
   const microsoft = (
     <div className={styles.provider}>
       <button
@@ -244,6 +261,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
   return (
     <div className={styles.panel}>
+      {!reason && destination ? <p className={styles.destination}>{destination}</p> : null}
       {reason ? (
         <div className={styles.notice}>
           <p className={styles.noticeLabel}>Verified access required</p>

@@ -46,6 +46,8 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  // The sign-in page is the form itself, so it needs no Sign in button.
+  const onAuthPage = pathname.startsWith("/auth");
   const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth") &&
     !pathname.startsWith("/dashboard");
 
@@ -115,7 +117,7 @@ export function SiteHeader() {
                   {item.label}
                 </Link>
               </li>
-            )) : (
+            )) : onAuthPage ? null : (
               <li className={styles.drawerOnly}>
                 <Link className={styles.navLink} href={site.signIn.href} onClick={closeMenu}
                   aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
@@ -149,9 +151,8 @@ export function SiteHeader() {
                 ...(canReview ? [{ href: "/review", label: "Review queue" }] : []),
                 ...(canAdmin ? [{ href: "/admin", label: "Administration" }] : []),
               ]} />
-          ) : (
-            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}
-              aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
+          ) : onAuthPage ? null : (
+            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}>
               {site.signIn.label}
             </Link>
           )}

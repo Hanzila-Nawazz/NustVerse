@@ -29,7 +29,7 @@ export default async function AuthPage({
   const next = safeNext(requestedNext, "/dashboard");
 
   return (
-    <AuthShell title="Sign in" lead="Use your official NUST email to download, bookmark and share course files.">
+    <AuthShell title="Sign in" lead="Use your official NUST email to download, bookmark and upload course files.">
       <AuthPanel reason={reason} next={next} />
     </AuthShell>
   );

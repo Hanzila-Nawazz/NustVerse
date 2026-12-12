@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function VerifyPage() {
   return (
-    <AuthShell title="Verify your NUST email" lead="One step left before you can download and share course files.">
+    <AuthShell title="Verify your NUST email" lead="One step left before you can download and upload course files.">
       <VerifyPanel />
     </AuthShell>
   );

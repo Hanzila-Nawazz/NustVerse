@@ -7,7 +7,7 @@
   max-width: var(--max-width);
   min-height: calc(100dvh - var(--sticky-header-height));
   margin: 0 auto;
-  padding: 24px var(--gutter) 48px;
+  padding: clamp(28px, 4vw, 48px) var(--gutter) 48px;
 }
 
 .card {
@@ -42,7 +42,7 @@
 
 .intro {
   max-width: 30rem;
-  margin-top: clamp(24px, 5vh, 56px);
+  margin-top: 0;
 }
 
 .title {

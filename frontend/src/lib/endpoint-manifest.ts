@@ -879,6 +879,46 @@ export const endpoints = [
     "srs": "AUTH5 ADM2 ADM4"
   },
   {
+    "operationId": "listRoles",
+    "method": "GET",
+    "path": "/api/v1/admin/roles",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "createRole",
+    "method": "POST",
+    "path": "/api/v1/admin/roles",
+    "guard": "Admin",
+    "status": 201,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "updateRole",
+    "method": "PATCH",
+    "path": "/api/v1/admin/roles/{code}",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "deleteRole",
+    "method": "DELETE",
+    "path": "/api/v1/admin/roles/{code}",
+    "guard": "Admin",
+    "status": 204,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
+    "operationId": "roleUsers",
+    "method": "GET",
+    "path": "/api/v1/admin/roles/{code}/users",
+    "guard": "Admin",
+    "status": 200,
+    "srs": "AUTH5 ADM2 ADM4"
+  },
+  {
     "operationId": "replaceScopes",
     "method": "PUT",
     "path": "/api/v1/admin/users/{id}/moderator-scopes",

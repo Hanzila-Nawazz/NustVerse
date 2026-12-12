@@ -31,7 +31,23 @@ export interface PaginationQuery {
 }
 
 
-export type RoleCode = "student" | "moderator" | "administrator";
+export type SystemRoleCode = "student" | "moderator" | "administrator";
+/** System role codes plus custom role slugs (lowercase letters, digits and single hyphens, at most 40). */
+export type RoleCode = SystemRoleCode | (string & {});
+export type RoleModule = "browse" | "upload" | "review" | "catalogue" | "users" | "settings";
+export interface RolePermission { module: RoleModule; can_view: boolean; can_edit: boolean; can_remove: boolean }
+export interface RoleSummary {
+  code: RoleCode;
+  name: string;
+  description?: string;
+  is_system: boolean;
+  permissions: RolePermission[];
+  user_count: number;
+  created_at?: string;
+  updated_at?: string;
+}
+export interface CreateRoleInput { name: string; description?: string; permissions: RolePermission[]; reason: string }
+export interface UpdateRoleInput { name?: string; description?: string | null; permissions?: RolePermission[]; reason: string }
 
 export interface AllowedDomainsResponse {
   domains: string[];
@@ -1122,7 +1138,8 @@ export interface UpdateTagInput {
 }
 
 export interface GrantRoleRequest {
-  role_code: Exclude<RoleCode, "student">;
+  /** Any existing role code except student. */
+  role_code: RoleCode;
   reason: string;
 }
 

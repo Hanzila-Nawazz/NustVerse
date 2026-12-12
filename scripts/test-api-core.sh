@@ -28,6 +28,7 @@ docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STO
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/private_signup_hook.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/auth_email_policy.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/azure_identity_policy.sql"
+docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/supabase/tests/custom_roles.sql"
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-core.sql" >/dev/null
 docker exec -i "$pg_name" psql -U postgres -d nustverse_api_test -v ON_ERROR_STOP=1 < "$repo_dir/frontend/tests/fixtures/api-features.sql" >/dev/null
 pg_port=$(docker port "$pg_name" 5432/tcp)

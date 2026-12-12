@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `revokeRole`, guard `Admin`, schema `revokeRoleSchema`.
 - Input: `ReasonRequest; role:moderator or administrator`. Output: `204`. SRS: AUTH5 ADM2 ADM4.
 - Domain call: `operations.revokeRole(ctx,input)` from `@/lib/domain/admin`.
-- Logic: Delete public.user_roles target role, moderator_scopes cascade; retain student role and at least one active administrator via serialized advisory lock; audit/invalidate actor cache.
+- Logic: Delete public.user_roles target role (any code except student, custom roles included; only system administrators), moderator_scopes cascade; retain student role and at least one active administrator via serialized advisory lock; audit/invalidate actor cache.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

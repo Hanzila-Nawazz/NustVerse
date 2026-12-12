@@ -29,3 +29,6 @@ role spoofing, cross-programme moderators, batch recorded without filtering pape
 ## API core type clarification
 Actor also includes hasProfile:boolean, derived from the actual profiles row. Token may have no profile;
 Appeal requires an existing verified profile while allowing suspension. This flag never comes from JWT metadata.
+
+## Custom roles - 12 December 2026
+`loadActor` adds `permissions`: merged rows from the actor's custom (non-system) roles. `authorize` lets Admin pass with any catalogue, users or settings flag and Reviewer with any admin-module or review flag, mirroring `app_private.has_role`. `requestPermission(guard, method, path)` maps Admin paths to catalogue, users, settings or review and every Reviewer route to review; GET/HEAD is view, DELETE is remove, other methods are edit. `customRoleCheck` runs in `apiRoute` right after `authorize` and returns 403 when the custom role lacks the module and action, when an Admin path is unmapped, or when the request writes role definitions or role grants. It does nothing for system administrators, for system moderators with scopes on review routes, or for non-staff guards.

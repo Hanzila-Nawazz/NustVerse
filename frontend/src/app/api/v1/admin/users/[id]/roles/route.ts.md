@@ -14,7 +14,7 @@ No JSX, React rendering, ORM, Edge DB access, file payload buffering or module-s
 - apiRoute operationId `grantRole`, guard `Admin`, schema `grantRoleSchema`.
 - Input: `GrantRoleRequest`. Output: `200 AdminUserSummary`. SRS: AUTH5 ADM2 ADM4.
 - Domain call: `operations.grantRole(ctx,input)` from `@/lib/domain/admin`.
-- Logic: Only moderator/administrator grants in public.user_roles with granted_by; transaction and audit, invalidate actor cache. Never client JWT role claims as platform roles.
+- Logic: Any existing role except student (custom roles included); only system administrators may grant or revoke in public.user_roles with granted_by; transaction and audit, invalidate actor cache. Never client JWT role claims as platform roles.
 - Go job: none. Register this verb/path/request/response/errors in OpenAPI registry.
 
 ## Error, environment and test contract

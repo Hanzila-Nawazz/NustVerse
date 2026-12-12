@@ -67,6 +67,9 @@ Runtime identity access follows [the private Auth lookup migration](../supabase/
 - [x] frontend/src/app/api/v1/admin/users/[id]/suspend/route.ts
 - [x] frontend/src/app/api/v1/admin/users/[id]/unsuspend/route.ts
 - [x] frontend/src/app/api/v1/admin/users/route.ts
+- [x] frontend/src/app/api/v1/admin/roles/route.ts
+- [x] frontend/src/app/api/v1/admin/roles/[code]/route.ts
+- [x] frontend/src/app/api/v1/admin/roles/[code]/users/route.ts
 - [x] frontend/src/app/api/v1/auth/allowed-domains/route.ts
 - [x] frontend/src/app/api/v1/auth/hooks/before-user-created/route.ts
 - [x] frontend/src/app/api/v1/auth/login/route.ts

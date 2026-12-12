@@ -127,6 +127,17 @@ Paths are relative to `/api/v1`. All three operations need a verified, active ac
 
 `GET /me/profile`, `PUT /me/profile`, the avatar operations and `GET /users/{id}` return `avatar_url`: a signed inline URL valid for at most 300 seconds, or `null`. Use it directly in an image element without API headers and refetch the profile for a fresh URL. Resource lists and uploader names do not carry avatars. Upload-URL and set operations use the signing rate limit.
 
+## Custom roles
+
+Administrators can define extra roles beside the three built-in ones (student, moderator, administrator).
+
+1. `GET /admin/roles` lists every role with `name`, `code`, `is_system`, its `permissions` rows and `user_count`.
+2. `POST /admin/roles` with `{"name":"Study lead","description":"...","permissions":[{"module":"catalogue","can_view":true,"can_edit":true,"can_remove":false}],"reason":"..."}`. The code is a lowercase hyphen slug of the name; a taken code returns `409 conflict`. Modules: `browse`, `upload`, `review`, `catalogue`, `users`, `settings`.
+3. `PATCH /admin/roles/{code}` changes name, description or the whole permission set. `DELETE /admin/roles/{code}` with `{"reason":"..."}` removes an unused custom role. Built-in roles return `409 role_locked`; a role still held by users returns `409 role_in_use`.
+4. `GET /admin/roles/{code}/users` lists holders. Assign or remove a role with the existing `POST /admin/users/{id}/roles` and `DELETE /admin/users/{id}/roles/{role}`; any code except `student` is accepted.
+
+A holder of a custom role reaches admin and review routes only for the granted module and action: GET is view, POST, PUT and PATCH are edit, DELETE is remove. Anything else returns `403 forbidden`. Role definitions and role grants stay with built-in administrators.
+
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
@@ -340,6 +351,11 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/admin/users` | adminUsers | Admin | ADM2 SEC7 |
 | POST | `/api/v1/admin/users/{id}/roles` | grantRole | Admin | AUTH5 ADM2 ADM4 |
 | DELETE | `/api/v1/admin/users/{id}/roles/{role}` | revokeRole | Admin | AUTH5 ADM2 ADM4 |
+| GET | `/api/v1/admin/roles` | listRoles | Admin | AUTH5 ADM2 ADM4 |
+| POST | `/api/v1/admin/roles` | createRole | Admin | AUTH5 ADM2 ADM4 |
+| PATCH | `/api/v1/admin/roles/{code}` | updateRole | Admin | AUTH5 ADM2 ADM4 |
+| DELETE | `/api/v1/admin/roles/{code}` | deleteRole | Admin | AUTH5 ADM2 ADM4 |
+| GET | `/api/v1/admin/roles/{code}/users` | roleUsers | Admin | AUTH5 ADM2 ADM4 |
 | PUT | `/api/v1/admin/users/{id}/moderator-scopes` | replaceScopes | Admin | MOD1 ADM2 ADM4 |
 | POST | `/api/v1/admin/users/{id}/suspend` | suspendUser | Admin | ADM2 ADM4 SEC3 |
 | POST | `/api/v1/admin/users/{id}/unsuspend` | unsuspendUser | Admin | ADM2 ADM4 SEC3 |

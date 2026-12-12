@@ -2148,10 +2148,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -2421,10 +2419,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -2820,10 +2816,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -3042,10 +3036,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -3280,10 +3272,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -20168,10 +20158,8 @@ paths:
           in: query
         - schema:
             type: string
-            enum:
-              - student
-              - moderator
-              - administrator
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
           required: false
           name: role
           in: query
@@ -20235,10 +20223,8 @@ paths:
                           type: array
                           items:
                             type: string
-                            enum:
-                              - student
-                              - moderator
-                              - administrator
+                            maxLength: 40
+                            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                         moderator_scopes:
                           type: array
                           items:
@@ -20375,7 +20361,8 @@ paths:
       tags:
         - admin
       summary: grantRole
-      description: "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH5 ADM2 ADM4. role_code may be any existing role except student. An unknown code returns 422. Only
+        system administrators may grant roles. Guard: Admin. Student requirements plus administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -20394,9 +20381,8 @@ paths:
               properties:
                 role_code:
                   type: string
-                  enum:
-                    - moderator
-                    - administrator
+                  maxLength: 40
+                  pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                 reason:
                   type: string
                   minLength: 1
@@ -20449,10 +20435,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -20571,7 +20555,9 @@ paths:
       tags:
         - admin
       summary: revokeRole
-      description: "AUTH5 ADM2 ADM4.  Guard: Admin. Student requirements plus administrator role."
+      description: "AUTH5 ADM2 ADM4. role may be any role except student. Removing the last active administrator returns 409
+        last_active_administrator. Only system administrators may revoke roles. Guard: Admin. Student requirements plus
+        administrator role."
       security:
         - bearerAuth: []
       parameters:
@@ -20583,9 +20569,8 @@ paths:
           in: path
         - schema:
             type: string
-            enum:
-              - moderator
-              - administrator
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
           required: true
           name: role
           in: path
@@ -20608,6 +20593,919 @@ paths:
       responses:
         "204":
           description: Success
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/admin/roles:
+    get:
+      operationId: listRoles
+      tags:
+        - admin
+      summary: listRoles
+      description: "AUTH5 ADM2 ADM4. System roles (is_system true, read-only) come first, then custom roles. Each role lists
+        its stored permission rows and user_count. Permissions are enforced only for custom roles. Guard: Admin. Student
+        requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                          maxLength: 40
+                          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        is_system:
+                          type: boolean
+                        permissions:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              module:
+                                type: string
+                                enum:
+                                  - browse
+                                  - upload
+                                  - review
+                                  - catalogue
+                                  - users
+                                  - settings
+                              can_view:
+                                type: boolean
+                              can_edit:
+                                type: boolean
+                              can_remove:
+                                type: boolean
+                            required:
+                              - module
+                              - can_view
+                              - can_edit
+                              - can_remove
+                            additionalProperties: false
+                        user_count:
+                          type: integer
+                          minimum: 0
+                        created_at:
+                          type: string
+                          format: date-time
+                        updated_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - code
+                        - name
+                        - is_system
+                        - permissions
+                        - user_count
+                required:
+                  - items
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+    post:
+      operationId: createRole
+      tags:
+        - admin
+      summary: createRole
+      description: "AUTH5 ADM2 ADM4. code is derived from name as a lowercase hyphen slug of at most 40 characters; a taken
+        code returns 409 conflict. Each module appears at most once; rows with no true flag are not stored. Only system
+        administrators may create, change or delete roles. Guard: Admin. Student requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                description:
+                  type: string
+                  maxLength: 300
+                permissions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      module:
+                        type: string
+                        enum:
+                          - browse
+                          - upload
+                          - review
+                          - catalogue
+                          - users
+                          - settings
+                      can_view:
+                        type: boolean
+                      can_edit:
+                        type: boolean
+                      can_remove:
+                        type: boolean
+                    required:
+                      - module
+                      - can_view
+                      - can_edit
+                      - can_remove
+                    additionalProperties: false
+                  maxItems: 6
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+                - name
+                - permissions
+                - reason
+              additionalProperties: false
+            example:
+              name: Study lead
+              description: Keeps the course catalogue tidy
+              permissions:
+                - module: catalogue
+                  can_view: true
+                  can_edit: true
+                  can_remove: false
+              reason: Synthetic example for local development
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    maxLength: 40
+                    pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+                  name:
+                    type: string
+                  description:
+                    type: string
+                  is_system:
+                    type: boolean
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                          enum:
+                            - browse
+                            - upload
+                            - review
+                            - catalogue
+                            - users
+                            - settings
+                        can_view:
+                          type: boolean
+                        can_edit:
+                          type: boolean
+                        can_remove:
+                          type: boolean
+                      required:
+                        - module
+                        - can_view
+                        - can_edit
+                        - can_remove
+                      additionalProperties: false
+                  user_count:
+                    type: integer
+                    minimum: 0
+                  created_at:
+                    type: string
+                    format: date-time
+                  updated_at:
+                    type: string
+                    format: date-time
+                required:
+                  - code
+                  - name
+                  - is_system
+                  - permissions
+                  - user_count
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/admin/roles/{code}:
+    patch:
+      operationId: updateRole
+      tags:
+        - admin
+      summary: updateRole
+      description: "AUTH5 ADM2 ADM4. Changes name, description or the full permission set. The code never changes. System
+        roles return 409 role_locked. Guard: Admin. Student requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          required: true
+          name: code
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                description:
+                  type:
+                    - string
+                    - "null"
+                  maxLength: 300
+                permissions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      module:
+                        type: string
+                        enum:
+                          - browse
+                          - upload
+                          - review
+                          - catalogue
+                          - users
+                          - settings
+                      can_view:
+                        type: boolean
+                      can_edit:
+                        type: boolean
+                      can_remove:
+                        type: boolean
+                    required:
+                      - module
+                      - can_view
+                      - can_edit
+                      - can_remove
+                    additionalProperties: false
+                  maxItems: 6
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+                - reason
+              additionalProperties: false
+            example:
+              permissions:
+                - module: catalogue
+                  can_view: true
+                  can_edit: false
+                  can_remove: false
+              reason: Synthetic example for local development
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    maxLength: 40
+                    pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+                  name:
+                    type: string
+                  description:
+                    type: string
+                  is_system:
+                    type: boolean
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                          enum:
+                            - browse
+                            - upload
+                            - review
+                            - catalogue
+                            - users
+                            - settings
+                        can_view:
+                          type: boolean
+                        can_edit:
+                          type: boolean
+                        can_remove:
+                          type: boolean
+                      required:
+                        - module
+                        - can_view
+                        - can_edit
+                        - can_remove
+                      additionalProperties: false
+                  user_count:
+                    type: integer
+                    minimum: 0
+                  created_at:
+                    type: string
+                    format: date-time
+                  updated_at:
+                    type: string
+                    format: date-time
+                required:
+                  - code
+                  - name
+                  - is_system
+                  - permissions
+                  - user_count
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+    delete:
+      operationId: deleteRole
+      tags:
+        - admin
+      summary: deleteRole
+      description: "AUTH5 ADM2 ADM4. Custom roles only. System roles return 409 role_locked; a role still held by any user
+        returns 409 role_in_use. Guard: Admin. Student requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          required: true
+          name: code
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+                - reason
+              additionalProperties: false
+            example:
+              reason: Synthetic example for local development
+      responses:
+        "204":
+          description: Success
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/admin/roles/{code}/users:
+    get:
+      operationId: roleUsers
+      tags:
+        - admin
+      summary: roleUsers
+      description: "AUTH5 ADM2 ADM4. Users holding the role, ordered by display name. Unknown code returns 404. Guard: Admin.
+        Student requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          required: true
+          name: code
+          in: path
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 20
+          required: false
+          name: per_page
+          in: query
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        created_at:
+                          type: string
+                          format: date-time
+                        email:
+                          type: string
+                          format: email
+                        email_verified:
+                          type: boolean
+                        display_name:
+                          type: string
+                        programme_id:
+                          type: string
+                          format: uuid
+                        programme_name:
+                          type: string
+                        admission_year:
+                          type: integer
+                          minimum: 1900
+                          maximum: 9999
+                        is_suspended:
+                          type: boolean
+                        suspended_at:
+                          type: string
+                          format: date-time
+                        suspension_reason:
+                          type: string
+                        roles:
+                          type: array
+                          items:
+                            type: string
+                            maxLength: 40
+                            pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+                        moderator_scopes:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              programme_id:
+                                type: string
+                                format: uuid
+                              programme_name:
+                                type: string
+                              admission_year:
+                                type: integer
+                                minimum: 1900
+                                maximum: 9999
+                              assigned_at:
+                                type: string
+                                format: date-time
+                            required:
+                              - programme_id
+                              - programme_name
+                              - admission_year
+                              - assigned_at
+                      required:
+                        - id
+                        - created_at
+                        - email
+                        - email_verified
+                        - display_name
+                        - is_suspended
+                        - roles
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
+                      has_more:
+                        type: boolean
+                    required:
+                      - page
+                      - per_page
+                      - has_more
+                required:
+                  - items
+                  - pagination
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:
@@ -20782,10 +21680,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -20971,10 +21867,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:
@@ -21160,10 +22054,8 @@ paths:
                     type: array
                     items:
                       type: string
-                      enum:
-                        - student
-                        - moderator
-                        - administrator
+                      maxLength: 40
+                      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
                   moderator_scopes:
                     type: array
                     items:

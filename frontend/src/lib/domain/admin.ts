@@ -3,6 +3,7 @@ import { invalidateSettings } from '../settings';
 import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
+import { createHash } from 'node:crypto';
 import { AppError } from '../errors';
 import { actorTx,listRows,omitNulls,audit,auditFields } from './context';
 import { queue } from './moderation';
@@ -51,6 +52,30 @@ async function accountWrite<T>(ctx: RequestContext,id: string,fn:(tx:PoolClient,
   });
   // Authorization always reads the database. Cache invalidation failure cannot undo a committed action.
   await ctx.deps.invalidateActor(id).catch(()=>{});return output;
+}
+// Custom roles. Codes are slugs of the display name; system roles are read-only.
+const roleFields=`r.code,r.name,nullif(r.description,'') AS description,r.is_system,r.created_at,r.updated_at,
+ coalesce((SELECT jsonb_agg(jsonb_build_object('module',p.module,'can_view',p.can_view,'can_edit',p.can_edit,'can_remove',p.can_remove) ORDER BY array_position(ARRAY['browse','upload','review','catalogue','users','settings'],p.module)) FROM public.role_permissions p WHERE p.role_code=r.code),'[]'::jsonb) AS permissions,
+ (SELECT count(*)::int FROM public.user_roles u WHERE u.role_code=r.code) AS user_count`;
+export function roleSlug(name: string): string {
+  const slug=name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  return (/^[0-9]/.test(slug)?`role-${slug}`:slug).slice(0,40).replace(/-+$/,'');
+}
+// audit_log.entity_id is a uuid; a role is identified by a stable name-based id plus details.role_code.
+export function roleAuditId(code: string): string {
+  const h=createHash('md5').update(`role:${code}`).digest('hex');
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20,32)}`;
+}
+async function roleRow(tx: PoolClient,code: string){const row=(await tx.query(`SELECT ${roleFields} FROM public.roles r WHERE r.code=$1`,[code])).rows[0];if(!row)throw new AppError(404,'not_found');return omitNulls(row);}
+async function lockedRole(tx: PoolClient,code: string){
+  const row=(await tx.query('SELECT is_system FROM public.roles WHERE code=$1 FOR UPDATE',[code])).rows[0];
+  if(!row)throw new AppError(404,'not_found');if(row.is_system)throw new AppError(409,'role_locked');
+}
+async function setPermissions(tx: PoolClient,code: string,permissions: {module:string;can_view:boolean;can_edit:boolean;can_remove:boolean}[]){
+  await tx.query('DELETE FROM public.role_permissions WHERE role_code=$1',[code]);
+  await tx.query(`INSERT INTO public.role_permissions(role_code,module,can_view,can_edit,can_remove)
+    SELECT $1,x.module,x.can_view,x.can_edit,x.can_remove FROM jsonb_to_recordset($2::jsonb) AS x(module text,can_view boolean,can_edit boolean,can_remove boolean)
+    WHERE x.can_view OR x.can_edit OR x.can_remove`,[code,JSON.stringify(permissions)]);
 }
 const supportFields='q.id,q.user_id,q.category,q.requested_year,q.requested_school_id,q.reason,q.status,q.reviewed_by,q.review_reason,q.reviewed_at,q.created_at';
 const noResultSql='SELECT query,count(*)::int AS hit_count,max(created_at) AS last_seen FROM public.search_no_results GROUP BY query ORDER BY hit_count DESC,last_seen DESC,query';
@@ -184,5 +209,35 @@ export const operations = {
     const resources=(await tx.query(`SELECT count(*) FILTER(WHERE status='published')::int AS published_resources,count(*) FILTER(WHERE status='pending_review')::int AS pending_review_resources,count(*) FILTER(WHERE status='hidden')::int AS hidden_resources,count(*) FILTER(WHERE status='check_failed')::int AS check_failed_resources FROM public.resources`)).rows[0];
     const requests=(await tx.query(`SELECT (SELECT count(*)::int FROM public.support_requests WHERE status='pending') AS pending_support_requests,count(*) FILTER(WHERE status='pending_moderator')::int AS pending_catalogue_moderator,count(*) FILTER(WHERE status='pending_admin')::int AS pending_catalogue_admin FROM public.catalogue_requests`)).rows[0];
     return {...users,...resources,...requests,top_no_result_searches:(await tx.query(noResultSql+' LIMIT 10')).rows};
+  });},
+  async listRoles(ctx: RequestContext){return actorTx(ctx,'Admin',true,async tx=>({items:omitNulls((await tx.query(`SELECT ${roleFields} FROM public.roles r ORDER BY r.is_system DESC,array_position(ARRAY['student','moderator','administrator'],r.code),lower(r.name),r.code`)).rows)}));},
+  async createRole(ctx: RequestContext,input: OperationInput<'createRole'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{
+    const b=input.body;const code=roleSlug(b.name);if(!code)throw new AppError(422,'validation_error');
+    const created=await tx.query('INSERT INTO public.roles(code,name,description,is_system) VALUES($1,$2,$3,false) ON CONFLICT (code) DO NOTHING',[code,b.name,b.description??'']);
+    if(!created.rowCount)throw new AppError(409,'conflict');
+    await setPermissions(tx,code,b.permissions);
+    await audit(tx,actor.id,'role',roleAuditId(code),'created',b.reason,{role_code:code});return roleRow(tx,code);
+  });},
+  async updateRole(ctx: RequestContext,input: OperationInput<'updateRole'>){
+    const {row,holders}=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
+      const b=input.body;const code=input.params.code;await lockedRole(tx,code);
+      if(b.name!==undefined||b.description!==undefined)await tx.query(`UPDATE public.roles SET name=coalesce($2,name),description=CASE WHEN $4 THEN coalesce($3,'') ELSE description END WHERE code=$1`,[code,b.name??null,b.description??null,b.description!==undefined]);
+      if(b.permissions)await setPermissions(tx,code,b.permissions);
+      await audit(tx,actor.id,'role',roleAuditId(code),'updated',b.reason,{role_code:code});
+      const holders=b.permissions?(await tx.query('SELECT user_id FROM public.user_roles WHERE role_code=$1',[code])).rows.map(r=>r.user_id as string):[];
+      return {row:await roleRow(tx,code),holders};
+    });
+    // Authorization reads the database; this only drops any cached actor after commit.
+    await Promise.all(holders.map(id=>ctx.deps.invalidateActor(id).catch(()=>{})));return row;
+  },
+  async deleteRole(ctx: RequestContext,input: OperationInput<'deleteRole'>){return actorTx(ctx,'Admin',false,async(tx,actor)=>{
+    const code=input.params.code;await lockedRole(tx,code);
+    if((await tx.query('SELECT 1 FROM public.user_roles WHERE role_code=$1 LIMIT 1',[code])).rows.length)throw new AppError(409,'role_in_use');
+    await tx.query('DELETE FROM public.roles WHERE code=$1',[code]);
+    await audit(tx,actor.id,'role',roleAuditId(code),'deleted',input.body.reason,{role_code:code});
+  });},
+  async roleUsers(ctx: RequestContext,input: OperationInput<'roleUsers'>){return actorTx(ctx,'Admin',true,async tx=>{
+    if(!(await tx.query('SELECT 1 FROM public.roles WHERE code=$1',[input.params.code])).rows.length)throw new AppError(404,'not_found');
+    return listRows(tx,`SELECT ${userFields} ${userFrom} WHERE EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=p.id AND role_code=$1) ORDER BY lower(p.display_name),p.id`,[input.params.code],input.query);
   });},
 };

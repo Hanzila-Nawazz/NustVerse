@@ -162,8 +162,13 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | linkInstructorsSchools | POST | /api/v1/admin/instructors/{id}/schools | Admin | LinkInstructorSchoolRequest | 204 | CAT2-3 CAT6 ADM1 ADM4 | none |
 | unlinkInstructorsSchools | DELETE | /api/v1/admin/instructors/{id}/schools/{schoolId} | Admin | ReasonRequest | 204 | CAT2-3 CAT6 ADM1 ADM4 | none |
 | adminUsers | GET | /api/v1/admin/users | Admin | AdminUserQuery | 200 ListResponse<AdminUserSummary> | ADM2 SEC7 | none |
-| grantRole | POST | /api/v1/admin/users/{id}/roles | Admin | GrantRoleRequest | 200 AdminUserSummary | AUTH5 ADM2 ADM4 | none |
-| revokeRole | DELETE | /api/v1/admin/users/{id}/roles/{role} | Admin | ReasonRequest; role:moderator or administrator | 204 | AUTH5 ADM2 ADM4 | none |
+| grantRole | POST | /api/v1/admin/users/{id}/roles | Admin | GrantRoleRequest (role_code: any existing code except student) | 200 AdminUserSummary | AUTH5 ADM2 ADM4 | none |
+| revokeRole | DELETE | /api/v1/admin/users/{id}/roles/{role} | Admin | ReasonRequest; role: any existing code except student | 204 | AUTH5 ADM2 ADM4 | none |
+| listRoles | GET | /api/v1/admin/roles | Admin | none | 200 {items:RoleSummary[]} | AUTH5 ADM2 | none |
+| createRole | POST | /api/v1/admin/roles | Admin | CreateRoleInput | 201 RoleSummary | AUTH5 ADM2 ADM4 | none |
+| updateRole | PATCH | /api/v1/admin/roles/{code} | Admin | UpdateRoleInput | 200 RoleSummary | AUTH5 ADM2 ADM4 | none |
+| deleteRole | DELETE | /api/v1/admin/roles/{code} | Admin | ReasonRequest | 204 | AUTH5 ADM2 ADM4 | none |
+| roleUsers | GET | /api/v1/admin/roles/{code}/users | Admin | path code; Page | 200 ListResponse<AdminUserSummary> | AUTH5 ADM2 | none |
 | replaceScopes | PUT | /api/v1/admin/users/{id}/moderator-scopes | Admin | ReplaceModeratorScopesRequest | 200 AdminUserSummary | MOD1 ADM2 ADM4 | none |
 | suspendUser | POST | /api/v1/admin/users/{id}/suspend | Admin | ReasonRequest | 200 AdminUserSummary | ADM2 ADM4 SEC3 | none |
 | unsuspendUser | POST | /api/v1/admin/users/{id}/unsuspend | Admin | ReasonRequest | 200 AdminUserSummary | ADM2 ADM4 SEC3 | none |
@@ -202,7 +207,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 124-method inventory.
+Next business route targets and do not add any public application method to the 129-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.
@@ -222,3 +227,11 @@ The moderator queue, escalated queue and reviewer detail include an optional cur
 - PUT /api/v1/me/avatar accepts {upload_key}. A key for another account returns 403 forbidden. A missing object, size over 2 MB, declared type outside the three images, or magic bytes that are not JPEG, PNG or WebP (or disagree with the declared type) return 422 invalid_upload. A copy changed during the check returns 409 upload_not_finalized. The API copies the checked bytes into the private avatar bucket under `<user id>/<uuid>`, verifies the copy, records it on the profile, then deletes the quarantine object and the previous avatar after commit. Returns 200 MyProfile.
 - DELETE /api/v1/me/avatar clears the avatar and deletes the object after commit. It is idempotent and returns 200 MyProfile.
 - MyProfile (GET/PUT /me/profile, POST /me/batch and the avatar operations) and PublicProfile (GET /users/{id}) include `avatar_url`: a signed inline GET of at most 300 seconds with the stored image type, or null. Resource lists and uploader fields do not include avatars.
+
+## Custom roles (owner decision 12 December 2026)
+
+- Migration `20261212000300_custom_roles` adds `roles.name`, `roles.is_system` and `public.role_permissions(role_code, module, can_view, can_edit, can_remove)`. Modules: browse, upload, review, catalogue, users, settings. The three system roles are read-only (409 role_locked on PATCH or DELETE).
+- POST /api/v1/admin/roles derives the code from the name (lowercase slug, at most 40 characters). A taken code returns 409 conflict. DELETE returns 409 role_in_use while any user holds the role. Every write needs a reason and is audited as entity_type `role` with `details.role_code`.
+- grantRole and revokeRole accept any existing role code except student. An unknown code returns 422.
+- Central check (`frontend/src/lib/auth.ts`, `customRoleCheck`, called by `apiRoute` after the guard): for an actor who is not a system administrator and holds a custom role, Admin and Reviewer requests map to a module (catalogue: campuses, schools, programmes, courses, instructors, resource-types, tags, domains, terms, offerings, no-result-queries; users: users, roles, support-requests; settings: settings, audit-logs, stats; review: admin moderation, admin resources and every Reviewer route) and to an action (GET or HEAD view, DELETE remove, other methods edit). A missing permission or an unmapped admin path returns 403 forbidden. Role definition writes and grant or revoke of roles stay with system administrators. A system moderator keeps moderator behaviour on review routes.
+

@@ -10,7 +10,9 @@ const optText = z.string().optional();
 const empty = z.strictObject({});
 const noBody = z.undefined();
 const year = z.number().int().min(1900).max(9999);
-const role = z.enum(['student', 'moderator', 'administrator']);
+// System codes plus custom role slugs. Existence is checked against public.roles by the domain.
+export const roleCode = z.string().max(40).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
+const role = roleCode;
 const residence = z.enum(['hostellite', 'day_scholar']);
 const season = z.enum(['Spring', 'Summer', 'Fall', 'Winter']);
 const kind = z.enum(['course', 'instructor', 'term', 'resource_type']);
@@ -239,9 +241,21 @@ export const linkInstructorsSchoolsSchema = op(noBody,204,empty,z.strictObject({
 export const unlinkInstructorsSchoolsSchema = op(noBody,204,empty,reasonBody,idParams.extend({schoolId:uuid}));
 const adminUserSchema = z.object({...base,email:z.email(),email_verified:z.boolean(),display_name:z.string(),programme_id:uuid.optional(),programme_name:optText,admission_year:year.optional(),is_suspended:z.boolean(),suspended_at:timestamp.optional(),suspension_reason:optText,roles:z.array(role),moderator_scopes:z.array(scopeSchema).optional()}) satisfies z.ZodType<DTO.AdminUserSummary>;
 export const adminUsersSchema = op(listSchema(adminUserSchema),200,z.strictObject({...page,q:text(200).optional(),role:role.optional(),is_suspended:flag,programme_id:uuid.optional()}));
-const privilegedRole = z.enum(['moderator','administrator']);
+// Any existing role except the default student role, which is never granted or revoked by hand.
+const privilegedRole = roleCode.refine(v => v !== 'student', { message: 'The student role cannot be granted or revoked' });
 export const grantRoleSchema = op(adminUserSchema,200,empty,z.strictObject({role_code:privilegedRole,...reason}),idParams);
 export const revokeRoleSchema = op(noBody,204,empty,reasonBody,idParams.extend({role:privilegedRole}));
+export const roleModule = z.enum(['browse','upload','review','catalogue','users','settings']);
+const rolePermissionSchema = z.strictObject({module:roleModule,can_view:z.boolean(),can_edit:z.boolean(),can_remove:z.boolean()}) satisfies z.ZodType<DTO.RolePermission>;
+const rolePermissions = z.array(rolePermissionSchema).max(6).refine(v=>new Set(v.map(p=>p.module)).size===v.length,{message:'Each module may appear once'});
+const roleSummarySchema = z.object({code:roleCode,name:z.string(),description:optText,is_system:z.boolean(),permissions:z.array(rolePermissionSchema),user_count:z.number().int().nonnegative(),created_at:timestamp.optional(),updated_at:timestamp.optional()}) satisfies z.ZodType<DTO.RoleSummary>;
+const roleParams = z.strictObject({code:roleCode});
+const roleName = text(60).refine(v=>/[a-z0-9]/i.test(v),{message:'Name needs a letter or digit'});
+export const listRolesSchema = op(z.object({items:z.array(roleSummarySchema)}));
+export const createRoleSchema = op(roleSummarySchema,201,empty,z.strictObject({name:roleName,description:z.string().trim().max(300).optional(),permissions:rolePermissions,...reason}) satisfies z.ZodType<DTO.CreateRoleInput>);
+export const updateRoleSchema = op(roleSummarySchema,200,empty,z.strictObject({name:roleName.optional(),description:z.string().trim().max(300).nullable().optional(),permissions:rolePermissions.optional(),...reason}).refine(v=>v.name!==undefined||v.description!==undefined||v.permissions!==undefined,{message:'Nothing to update'}) satisfies z.ZodType<DTO.UpdateRoleInput>,roleParams);
+export const deleteRoleSchema = op(noBody,204,empty,reasonBody,roleParams);
+export const roleUsersSchema = op(listSchema(adminUserSchema),200,pageQuery,noBody,roleParams);
 export const replaceScopesSchema = op(adminUserSchema,200,empty,z.strictObject({scopes:z.array(z.strictObject({programme_id:uuid,admission_year:year})).max(100).refine(v=>new Set(v.map(s=>s.programme_id+':'+s.admission_year)).size===v.length),...reason}),idParams);
 export const suspendUserSchema = op(adminUserSchema,200,empty,reasonBody,idParams);
 export const unsuspendUserSchema = suspendUserSchema;
@@ -326,6 +340,11 @@ export const schemas = {
   adminUsers: adminUsersSchema,
   grantRole: grantRoleSchema,
   revokeRole: revokeRoleSchema,
+  listRoles: listRolesSchema,
+  createRole: createRoleSchema,
+  updateRole: updateRoleSchema,
+  deleteRole: deleteRoleSchema,
+  roleUsers: roleUsersSchema,
   replaceScopes: replaceScopesSchema,
   suspendUser: suspendUserSchema,
   unsuspendUser: unsuspendUserSchema,

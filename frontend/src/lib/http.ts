@@ -102,6 +102,7 @@ export function apiRoute<S extends OperationSchema>(operationId: string, guard: 
             throw error;
           }
           await auth.authorize(ctx.actor, guard);
+          auth.customRoleCheck(ctx.actor, guard, request.method, request.nextUrl.pathname);
         }
         if (!processOnly && guard !== 'Internal') {
           const settings = ctx.settings = deps.settings ? await deps.settings() : settingDefaults;

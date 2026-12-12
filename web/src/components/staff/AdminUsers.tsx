@@ -4,10 +4,10 @@ import { useState } from "react";
 import { staffApi, type Role, type ScopeInput, type StaffUser } from "@/lib/staffApi";
 import { useStaffSession } from "@/lib/staffSession";
 import { useSession } from "@/lib/session";
-import form from "@/components/ui/form.module.css";
+import { surface } from "@/components/surface/Surface";
 import {
-  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, Select, StaffList, Status,
-  formText, label, secondary, useLoad,
+  Drawer, FormError, Input, LoadFeedback, MutationForm, Pagination, SearchBox, Select, StaffCard, StaffList, Status,
+  label, secondary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
 import css from "./Staff.module.css";
@@ -28,13 +28,8 @@ export function AdminUsers() {
     is_suspended: suspension ? suspension === "suspended" : undefined,
   }, signal));
   const programmes = useLoad("programmes", (signal) => catalogueChoices("programmes", signal));
-  return <>
-    <form className={css.toolbar} role="search" onSubmit={(event) => {
-      event.preventDefault(); setQ(formText(new FormData(event.currentTarget), "q")); setPage(1);
-    }}>
-      <Input label="Search users" name="q" type="search" maxLength={200} placeholder="Name or email" />
-      <button className={secondary}>Search</button>
-    </form>
+  return <StaffCard icon="users" title="Users" sub={q ? `Results for “${q}”` : "Everyone with a NustVerse account"}
+    actions={<SearchBox label="Search users" placeholder="Name or email" onSearch={(value) => { setQ(value); setPage(1); }} />}>
     <div className={css.toolbar}>
       <Select label="Role" value={role} options={[{ value: "", label: "All roles" }, ...roles.map((value) => ({ value, label: label(value) }))]}
         onChange={(event) => { setRole(event.target.value as Role | ""); setPage(1); }} />
@@ -44,25 +39,25 @@ export function AdminUsers() {
       <Select label="Programme" value={programme} options={[{ value: "", label: "All programmes" }, ...programmes.data ?? []]}
         onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
     </div>
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p className={surface.note} role="status">{notice}</p>}
     {programmes.error && <LoadFeedback {...programmes} />}
     <LoadFeedback {...list} />
     {list.data && <>
       <StaffList name="Users" items={list.data.items} rowKey={(row) => row.id} empty="No users match your filters."
         columns={[
           { label: "Name", cell: (row) => row.display_name || "Profile incomplete" },
-          { label: "Email", cell: (row) => row.email },
-          { label: "Programme", cell: (row) => row.programme_name ?? "Unassigned" },
-          { label: "Roles", cell: (row) => <div className={form.actions}>{row.roles.map((role) => <Status key={role} value={role} />)}</div> },
-          { label: "Account", cell: (row) => <Status value={row.is_suspended ? "suspended" : "active"} /> },
-          { label: "Action", cell: (row) => <button className={secondary} aria-label={`Manage ${row.display_name || row.email}`} onClick={() => setSelected(row)}>Manage</button> },
+          { label: "Email", cell: (row) => row.email, nowrap: true },
+          { label: "Programme", cell: (row) => row.programme_name ?? "Unassigned", width: "12rem" },
+          { label: "Roles", cell: (row) => <div className={css.dots}>{row.roles.map((role) => <Status key={role} value={role} />)}</div> },
+          { label: "Account", cell: (row) => <Status value={row.is_suspended ? "suspended" : "active"} />, nowrap: true },
+          { label: "Action", cell: (row) => <button className={small} aria-label={`Manage ${row.display_name || row.email}`} onClick={() => setSelected(row)}>Manage</button>, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
     {selected && <UserEditor row={selected} onClose={() => setSelected(undefined)} onChange={(message) => {
       setNotice(message); list.reload();
     }} />}
-  </>;
+  </StaffCard>;
 }
 
 function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () => void; onChange: (message: string) => void }) {
@@ -81,13 +76,13 @@ function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () =>
   }
 
   return <Drawer title={user.display_name || user.email} onClose={onClose}>
-    {notice && <p role="status">{notice}</p>}
-    <section className={css.panel} aria-label="Account details">
-      <p>{user.email} · {user.email_verified ? "Email verified" : "Email unverified"}</p>
-      <p>{user.roles.map(label).join(", ")}</p>
-      <Status value={user.is_suspended ? "suspended" : "active"} />
-      {user.suspension_reason && <p>{user.suspension_reason}</p>}
-    </section>
+    {notice && <p className={surface.note} role="status">{notice}</p>}
+    <dl className={css.meta} aria-label="Account details">
+      <div><dt>Email</dt><dd>{user.email}<br /><span className={surface.muted}>{user.email_verified ? "Verified" : "Not verified"}</span></dd></div>
+      <div><dt>Roles</dt><dd>{user.roles.map(label).join(", ")}</dd></div>
+      <div><dt>Account</dt><dd><Status value={user.is_suspended ? "suspended" : "active"} /></dd></div>
+      {user.suspension_reason && <div><dt>Suspension reason</dt><dd>{user.suspension_reason}</dd></div>}
+    </dl>
     {!ownAccount && <details className={css.panel} key={String(user.is_suspended)}>
       <summary>{user.is_suspended ? "Unsuspend account" : "Suspend account"}</summary>
       <MutationForm action={user.is_suspended ? "Unsuspend" : "Suspend"} confirm
@@ -105,7 +100,7 @@ function UserEditor({ row, onClose, onChange }: { row: StaffUser; onClose: () =>
         }} onSuccess={() => finish("Roles updated.")}>
         <Select label="Privileged role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}
           options={privileged.map((value) => ({ value, label: label(value) }))} />
-        <p>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
+        <p className={surface.muted}>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
       </MutationForm>
     </details>
     {user.roles.includes("moderator") && <details className={css.panel}><summary>Moderator scopes</summary>
@@ -145,7 +140,7 @@ function ScopeEditor({ user, programmes, onSave }: {
         onChange={(event) => setScopes((items) => items.map((item) => item.id === scope.id ? { ...item, year: event.target.value } : item))} />
       <button className={secondary} type="button" onClick={() => setScopes((items) => items.filter((item) => item.id !== scope.id))}>Remove scope</button>
     </fieldset>)}
-    {!scopes.length && <p>No moderator scopes selected.</p>}
+    {!scopes.length && <p className={surface.muted}>No moderator scopes selected.</p>}
     <div><button className={secondary} disabled={scopes.length >= 100} type="button" onClick={() => {
       setScopes((items) => [...items, { id: nextId, programme: "", year: "" }]);
       setNextId(nextId + 1);

@@ -11,19 +11,18 @@ import {
   type ReviewDetail, type ReviewFile,
 } from "@/lib/staffApi";
 import type { Page } from "@/lib/api-types";
-import { Badge } from "@/components/ui/Badge";
-import form from "@/components/ui/form.module.css";
+import { StatusDot, surface } from "@/components/surface/Surface";
 import {
-  DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffGate,
-  StaffLayout, StaffList, Status, formText, label, primary, secondary, useLoad,
+  DateTime, Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, Select, StaffCard, StaffGate,
+  StaffLayout, StaffList, Status, formText, label, primary, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
 import css from "./Staff.module.css";
 
-const reviewNav = [
-  { href: "/review", label: "Resource queue" },
-  { href: "/review/catalogue", label: "Catalogue requests" },
-  { href: "/review/reports", label: "Reports" },
+const reviewNav: NavItem[] = [
+  { href: "/review", label: "Resource queue", icon: "queue" },
+  { href: "/review/catalogue", label: "Catalogue requests", icon: "inbox" },
+  { href: "/review/reports", label: "Reports", icon: "report" },
 ];
 
 export function ReviewHome({ section }: { section: "queue" | "catalogue" | "reports" }) {
@@ -64,7 +63,8 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
     } };
   });
 
-  return <>
+  return <StaffCard icon={escalatedOnly ? "moderation" : "queue"} title={escalatedOnly ? "Escalated moderation" : "Resources waiting for review"}
+    sub={result.data ? `${result.data.items.length} shown · Oldest first` : "Oldest first"}>
     <div className={css.toolbar}>
       <Select label="Programme scope" value={programme} options={[{ value: "", label: "All accessible programmes" }, ...programmes.data ?? []]}
         onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
@@ -78,20 +78,19 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
     {programmes.error && <LoadFeedback {...programmes} />}
     <LoadFeedback {...result} />
     {result.data && <>
-      <p role="status">{result.data.items.length} shown · Oldest first</p>
       <StaffList name="Pending resources" items={result.data.items} rowKey={(item) => item.resource_id} empty="No resources match these filters."
         columns={[
           { label: "Resource", cell: (item) => <Link href={`/review/${item.resource_id}`}>{item.title}</Link> },
-          { label: "Course", cell: (item) => `${item.course_code} · ${item.course_title}` },
+          { label: "Course", cell: (item) => <><span className={surface.mono}>{item.course_code}</span> · {item.course_title}</>, width: "12rem" },
           { label: "Submitted by", cell: (item) => item.uploader_name },
-          { label: "Status", cell: (item) => <div className={form.actions}><Status value={item.status} />
+          { label: "Status", cell: (item) => <div className={css.dots}><Status value={item.status} />
             {item.is_escalated && <Status value="escalated" />}
             {item.content_check?.flagged && <Status value="flagged" />}</div> },
-          { label: "Waiting since", cell: (item) => <DateTime value={item.pending_since} /> },
+          { label: "Waiting since", cell: (item) => <DateTime value={item.pending_since} />, nowrap: true },
         ]} />
       <Pagination value={result.data.pagination} onPage={setPage} />
     </>}
-  </>;
+  </StaffCard>;
 }
 
 const kindOptions = ["course", "instructor", "term", "resource_type"].map((kind) => ({ value: kind, label: label(kind) }));
@@ -114,7 +113,7 @@ function CatalogueQueue() {
     ...(profile?.roles.includes("moderator") ? ["pending_moderator"] : []),
     ...(admin ? ["pending_admin"] : []),
   ];
-  return <>
+  return <StaffCard icon="inbox" title="Catalogue requests" sub="Missing courses, instructors, terms and types reported by students">
     <div className={css.toolbar}>
       <Select label="Programme scope" value={programme} options={[{ value: "", label: "All accessible programmes" }, ...programmes.data ?? []]}
         onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
@@ -132,15 +131,15 @@ function CatalogueQueue() {
           { label: "Request", cell: (row) => [row.proposed_code, row.proposed_name].filter(Boolean).join(" · ") },
           { label: "Type", cell: (row) => label(row.kind) },
           { label: "Programme", cell: (row) => row.programme_name ?? "Unspecified" },
-          { label: "Stage", cell: (row) => <Status value={row.status} /> },
-          { label: "Action", cell: (row) => <button className={secondary} aria-label={`Review ${row.proposed_name}`} onClick={() => setSelected(row)}>Review</button> },
+          { label: "Stage", cell: (row) => <Status value={row.status} />, nowrap: true },
+          { label: "Action", cell: (row) => <button className={small} aria-label={`Review ${row.proposed_name}`} onClick={() => setSelected(row)}>Review</button>, nowrap: true },
         ]} />
       <Pagination value={queue.data.pagination} onPage={setPage} />
     </>}
     {selected && <CatalogueReview request={selected} onClose={() => setSelected(undefined)} onSuccess={() => {
       setSelected(undefined); setNotice("Catalogue decision saved."); queue.reload();
     }} />}
-  </>;
+  </StaffCard>;
 }
 
 const resolutionSections = { course: "courses", instructor: "instructors", term: "terms", resource_type: "resource-types" } as const;
@@ -153,12 +152,13 @@ function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRe
     : Promise.resolve([]));
 
   return <Drawer title={request.proposed_name} onClose={onClose}>
-    <div className={css.panel}>
-      <Status value={request.status} />
-      <p>{label(request.kind)}{request.proposed_code ? ` · ${request.proposed_code}` : ""}</p>
-      <p>{request.requester_name ?? "Requester"} · {request.programme_name ?? "Programme"} · <DateTime value={request.created_at} /></p>
-      {request.details && <p>{request.details}</p>}
-    </div>
+    <dl className={css.meta}>
+      <div><dt>Stage</dt><dd><Status value={request.status} /></dd></div>
+      <div><dt>Request</dt><dd>{label(request.kind)}{request.proposed_code ? ` · ${request.proposed_code}` : ""}</dd></div>
+      <div><dt>From</dt><dd>{request.requester_name ?? "Requester"} · {request.programme_name ?? "Programme"}</dd></div>
+      <div><dt>Sent</dt><dd><DateTime value={request.created_at} /></dd></div>
+      {request.details && <div><dt>Details</dt><dd>{request.details}</dd></div>}
+    </dl>
     <MutationForm action="Save catalogue decision" confirm={decision === "rejected"} onSuccess={onSuccess}
       submit={(data, reason) => staffApi.reviewCatalogue(request.id, {
         decision, reason, resolved_id: approving ? formText(data, "resolution") : undefined,
@@ -170,7 +170,7 @@ function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRe
         <LoadFeedback {...options} />
         <Select label="Approved catalogue entry" name="resolution" required defaultValue=""
           options={[{ value: "", label: "Select an existing entry" }, ...options.data ?? []]} />
-        {!options.busy && options.data?.length === 0 && <p>Create or link an eligible catalogue entry in Admin first.</p>}
+        {!options.busy && options.data?.length === 0 && <p className={surface.muted}>Create or link an eligible catalogue entry in Admin first.</p>}
       </>}
     </MutationForm>
   </Drawer>;
@@ -179,8 +179,7 @@ function CatalogueReview({ request, onClose, onSuccess }: { request: CatalogueRe
 function ReportLookup() {
   const { profile } = useStaffSession();
   const router = useRouter();
-  return <div className={css.panel}>
-    <p>Open a resource by ID to see its reports and moderation history. Access follows your programme scope.</p>
+  return <StaffCard icon="report" title="Reports" sub="Open a resource by ID to see its reports and moderation history. Access follows your programme scope.">
     <form className={css.toolbar} onSubmit={(event) => {
       event.preventDefault();
       router.push(`/review/${encodeURIComponent(formText(new FormData(event.currentTarget), "resource"))}`);
@@ -188,8 +187,8 @@ function ReportLookup() {
       <Input label="Resource ID" name="resource" required pattern={uuidPattern} />
       <button className={primary}>Open resource</button>
     </form>
-    {hasStaffAccess(profile, "admin") && <Link href="/admin/hidden">View hidden resources</Link>}
-  </div>;
+    {hasStaffAccess(profile, "admin") && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
+  </StaffCard>;
 }
 
 export function ReviewResource({ id }: { id: string }) {
@@ -206,17 +205,17 @@ function ResourceScreen({ id }: { id: string }) {
   const history = useLoad(historyPage, (signal) => staffApi.history(id, historyPage, signal));
   const item = resource.data;
   return <StaffLayout area="Review" title={item?.title ?? "Resource review"} nav={reviewNav} active="/review">
-    <div className={form.actions}><Link href="/review">Back to queue</Link>
-      {admin && <Link href="/admin/hidden">Hidden resources</Link>}</div>
-    {notice && <p role="status">{notice}</p>}
-    {removed ? <Link href="/admin/hidden">Return to hidden resources</Link> : <>
+    <div className={css.buttons}><Link className={small} href="/review">Back to queue</Link>
+      {admin && <Link className={small} href="/admin/hidden">Hidden resources</Link>}</div>
+    {notice && <p className={surface.note} role="status">{notice}</p>}
+    {removed ? <Link className={surface.link} href="/admin/hidden">Return to hidden resources</Link> : <>
       <LoadFeedback {...resource} />
-      {item && <>
-        <section className={css.panel} aria-label="Resource metadata">
-          <div className={form.actions}><Status value={item.status} />
+      {item && <div className={css.reviewColumns}>
+        <div className={css.stack}>
+        <StaffCard icon="file" title={item.title} sub={<span className={css.dots}><Status value={item.status} />
             {item.is_escalated && <Status value="escalated" />}
-            {item.is_own_upload && <Badge tone="blue">Your upload</Badge>}
-          </div>
+            {item.is_own_upload && <StatusDot tone="blue">Your upload</StatusDot>}
+          </span>}>
           <dl className={css.meta}>
             <div><dt>Course</dt><dd>{item.course_code} · {item.course_title} · {item.school_abbreviation}</dd></div>
             <div><dt>Submitted by</dt><dd>{item.uploader_name}{item.uploader_year_tag ? ` · ${item.uploader_year_tag}` : ""}</dd></div>
@@ -227,33 +226,27 @@ function ResourceScreen({ id }: { id: string }) {
             {item.description && <div><dt>Description</dt><dd>{item.description}</dd></div>}
             {item.tags.length > 0 && <div><dt>Tags</dt><dd>{item.tags.join(", ")}</dd></div>}
           </dl>
-          {item.link_url && /^https?:\/\//i.test(item.link_url) && <a href={item.link_url} target="_blank" rel="noreferrer">Open submitted link (new tab)</a>}
-        </section>
-        <section className={css.panel}><h2>Files and automated checks</h2>
-          {item.content_check ? <div className={css.stack}>
-            <Status value={item.content_check.flagged ? "flagged" : "passed"} />
+          {item.link_url && /^https?:\/\//i.test(item.link_url) && <a className={surface.link} href={item.link_url} target="_blank" rel="noreferrer">Open submitted link (new tab)</a>}
+        </StaffCard>
+        <StaffCard icon="check" title="Files and automated checks" sub="Scans, duplicates and previews">
+        <div className={css.stack}>
+          {item.content_check ? <div className={css.checks}>
+            <p><Status value={item.content_check.flagged ? "flagged" : "passed"} /></p>
             <p>Checked <DateTime value={item.content_check.checked_at} /> · {label(item.content_check.provider)}</p>
-            {item.content_check.text_score !== undefined && <p>Text score {item.content_check.text_score} · Threshold {item.content_check.text_threshold}</p>}
-            {item.content_check.image_score !== undefined && <p>Image score {item.content_check.image_score} · Threshold {item.content_check.image_threshold}</p>}
+            {item.content_check.text_score !== undefined && <p>Text score {score(item.content_check.text_score)} · Threshold {item.content_check.text_threshold}</p>}
+            {item.content_check.image_score !== undefined && <p>Image score {score(item.content_check.image_score)} · Threshold {item.content_check.image_threshold}</p>}
             {item.content_check.action === "hold" && <p>This item is on hold. Approve or reject it to finish review.</p>}
-          </div> : <p>No content check result recorded.</p>}
-          {item.duplicate_flags.length > 0 && <><h3>Possible duplicates</h3><ul>
+          </div> : <p className={surface.muted}>No content check result recorded.</p>}
+          {item.duplicate_flags.length > 0 && <><h3 className={css.subhead}>Possible duplicates</h3><ul className={css.reports}>
             {item.duplicate_flags.map((flag) => <li key={flag.candidate_resource_id}>
               <Link href={`/review/${flag.candidate_resource_id}`}>{flag.candidate_title}</Link> · {Math.round(flag.similarity * 100)}% similar
             </li>)}
           </ul></>}
           {item.files.map((file) => <ResourceFile key={file.id} item={item} file={file} onPreview={history.reload} />)}
-          {!item.files.length && <p>No attached files.</p>}
-        </section>
-        <section className={css.panel}><h2>Reports</h2>
-          {!item.reports.length ? <p>No reports for this resource.</p> : <ul className={css.stack}>
-            {item.reports.map((report) => <li key={report.reporter_id}>
-              <strong>{report.reporter_name}</strong> · <DateTime value={report.created_at} />
-              <ReportReason reason={report.reason} />
-            </li>)}
-          </ul>}
-        </section>
-        <section className={css.panel}><h2>Moderation history</h2>
+          {!item.files.length && <p className={surface.muted}>No attached files.</p>}
+        </div>
+        </StaffCard>
+        <StaffCard icon="audit" title="Moderation history" sub="Every decision on this resource">
           <LoadFeedback {...history} />
           {history.data && <>
             <StaffList name="Moderation history" rowKey={(row) => row.id} items={history.data.items} empty="No moderation events recorded."
@@ -265,13 +258,29 @@ function ResourceScreen({ id }: { id: string }) {
               ]} />
             <Pagination value={history.data.pagination} onPage={setHistoryPage} />
           </>}
-        </section>
+        </StaffCard>
+        </div>
+        <div className={css.stack}>
         <DecisionForm key={item.status} item={item} admin={admin} onSuccess={() => {
           setNotice("Resource decision saved."); resource.reload(); history.reload();
         }} onRemoved={() => { setNotice("Resource permanently removed."); setRemoved(true); }} />
-      </>}
+        <StaffCard icon="report" title="Reports" sub={`${item.reports.length} from students`}>
+          {!item.reports.length ? <p className={surface.muted}>No reports for this resource.</p> : <ul className={css.reports}>
+            {item.reports.map((report) => <li key={report.reporter_id}>
+              <strong>{report.reporter_name}</strong> · <DateTime value={report.created_at} />
+              <ReportReason reason={report.reason} />
+            </li>)}
+          </ul>}
+        </StaffCard>
+        </div>
+      </div>}
     </>}
   </StaffLayout>;
+}
+
+/** Scores are long floats; three decimals are enough to compare with the threshold. */
+function score(value: number) {
+  return Number.isFinite(value) ? Number(value.toFixed(3)).toString() : String(value);
 }
 
 function ReportReason({ reason }: { reason: string }) {
@@ -299,10 +308,10 @@ function ResourceFile({ item, file, onPreview }: { item: ReviewDetail; file: Rev
   return <div className={css.panel}>
     <h3>{file.original_name}</h3>
     <p>{new Intl.NumberFormat("en-PK").format(file.byte_size)} bytes · {file.extracted_pages} extracted pages</p>
-    <p>File check <Status value={file.check_status} /> · Antivirus <Status value={file.antivirus_result} /></p>
+    <p className={css.dots}><span>File check <Status value={file.check_status} /></span><span>Antivirus <Status value={file.antivirus_result} /></span></p>
     {file.duplicate_of_file_id && <p>Matched an existing file.</p>}
     {file.extracted_preview && <details><summary>Extracted text</summary><p>{file.extracted_preview}</p></details>}
-    {allowed ? <div><button className={secondary} disabled={busy} onClick={async () => {
+    {allowed ? <div><button className={small} disabled={busy} onClick={async () => {
       setBusy(true); setError("");
       try {
         setTarget(reviewPreview ? await staffApi.preview(item.resource_id, file.id) : await api.download(item.resource_id, file.id));
@@ -310,14 +319,14 @@ function ResourceFile({ item, file, onPreview }: { item: ReviewDetail; file: Rev
       } catch (error) { setError(staffError(error)); }
       finally { setBusy(false); }
     }}>{busy ? "Preparing…" : reviewPreview ? (target ? "Refresh preview" : "Load preview") : "Get download link"}</button></div>
-      : <p>Signed file access is unavailable for this format or review state.</p>}
-    {error && <p className={form.error} role="alert">{error}</p>}
+      : <p className={surface.muted}>Signed file access is unavailable for this format or review state.</p>}
+    {error && <p className={surface.error} role="alert">{error}</p>}
     {allowed && target && (reviewPreview && file.detected_format === "pdf"
       ? <iframe className={css.preview} src={target.url} title={`PDF preview of ${file.original_name}`} referrerPolicy="no-referrer" />
       : reviewPreview && image
         // eslint-disable-next-line @next/next/no-img-element
         ? <img className={css.previewImage} src={target.url} alt={`Preview of ${file.original_name}`} referrerPolicy="no-referrer" />
-        : <a href={target.url} rel="noreferrer" download>Download {file.original_name}</a>)}
+        : <a className={surface.link} href={target.url} rel="noreferrer" download>Download {file.original_name}</a>)}
   </div>;
 }
 
@@ -335,7 +344,7 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
   const [remove, setRemove] = useState(false);
   if (!options.length) return <Empty><p>No review actions are available in this state.</p></Empty>;
   const required = decision === "changes_requested" || decision === "rejected";
-  return <section className={css.panel}><h2>Review decision</h2>
+  return <StaffCard icon="moderation" title="Review decision" sub="Approve, request changes or reject">
     <MutationForm action="Save decision" reason={required ? "required" : "optional"}
       confirm={["rejected", "hidden", "archived"].includes(decision)}
       onError={(error) => staffError(error, decision === "published" && item.is_own_upload)}
@@ -345,6 +354,6 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
     </MutationForm>
     {admin && item.status === "hidden" && (remove
       ? <MutationForm action="Permanently remove" confirm onSuccess={onRemoved} submit={(_, reason) => staffApi.removeResource(item.resource_id, reason)} />
-      : <div><button type="button" className={secondary} onClick={() => setRemove(true)}>Remove permanently</button></div>)}
-  </section>;
+      : <div><button type="button" className={small} onClick={() => setRemove(true)}>Remove permanently</button></div>)}
+  </StaffCard>;
 }

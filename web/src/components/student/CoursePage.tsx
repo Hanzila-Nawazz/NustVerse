@@ -1,16 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/PageHeader";
 import { ResourceList } from "@/components/browse/ResourceList";
+import { Card, PageFrame, surface } from "@/components/surface/Surface";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { api, errorMessage } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
+import { shortCampusName } from "@/lib/campus";
 import type { CourseDetail, Offering, Page, SearchResult } from "@/lib/api-types";
 import { groupCourseMaterials } from "@/lib/student";
-import formStyles from "@/components/ui/form.module.css";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { StudentPager } from "./StudentPager";
-import styles from "./StudentPage.module.css";
+import styles from "./CoursePage.module.css";
+
+const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
+
+/** Sort key for labels like "Fall 2026"; unknown terms go last. */
+function termRank(label: string) {
+  const match = /^(\w+)\s+(\d{4})$/.exec(label);
+  return match ? Number(match[2]) * 10 + (seasonOrder[match[1].toLowerCase()] ?? 0) : -1;
+}
 
 async function followsCourse(id: string, signal: AbortSignal) {
   for (let page = 1; page <= 500; page += 1) {
@@ -23,6 +31,7 @@ async function followsCourse(id: string, signal: AbortSignal) {
 
 export function CoursePage({ id }: { id: string }) {
   const [course, setCourse] = useState<CourseDetail>();
+  const [campus, setCampus] = useState<string>();
   const [offerings, setOfferings] = useState<Offering[]>();
   const [failure, setFailure] = useState("");
   const [offeringError, setOfferingError] = useState("");
@@ -35,7 +44,15 @@ export function CoursePage({ id }: { id: string }) {
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    api.course(id, signal).then(setCourse).catch((error) => {
+    api.course(id, signal).then((detail) => {
+      setCourse(detail);
+      // Campus name for the header; cached lists, so this is cheap.
+      Promise.all([listCatalogue("schools", {}, signal), listCatalogue("campuses", {}, signal)]).then(([schools, campuses]) => {
+        const school = schools.find((item) => item.id === detail.school_id);
+        const name = campuses.find((item) => item.id === school?.campus_id)?.name;
+        if (!signal.aborted && name) setCampus(shortCampusName(name));
+      }).catch(() => undefined);
+    }).catch((error) => {
       if (!signal.aborted) setFailure(errorMessage(error));
     });
     listCatalogue("offerings", { course_id: id }, signal).then(setOfferings).catch((error) => {
@@ -72,64 +89,98 @@ export function CoursePage({ id }: { id: string }) {
   }
 
   const active = search?.page === page ? search : undefined;
-  const terms = groupCourseMaterials(offerings ?? [], active?.result?.items ?? []);
-  const followControls = course ? (
-    <div className={styles.follow}>
-      <button type="button" className={`${formStyles.button} ${following ? formStyles.secondary : formStyles.primary}`} aria-pressed={following}
-        disabled={following === undefined || pending} onClick={() => void toggleFollow()}>
-        {following ? "Unfollow course" : "Follow course"}
-      </button>
-      {following === undefined && !followError ? <span className={styles.muted} role="status">Checking follow status…</span> : null}
-      {followError ? <p className={formStyles.error} role="alert">{followError}</p> : null}
-    </div>
+  const items = active?.result?.items ?? [];
+  const terms = groupCourseMaterials(offerings ?? [], items).sort((a, b) => termRank(b.label) - termRank(a.label));
+  const withFiles = terms.filter((term) => term.types.size > 0);
+  const more = active?.result?.pagination.has_more ?? false;
+
+  const follow = course ? (
+    <button type="button" className={following ? surface.secondary : surface.primary} aria-pressed={following}
+      disabled={following === undefined || pending} onClick={() => void toggleFollow()}>
+      {following === undefined ? "Checking…" : following ? "Following" : "Follow course"}
+    </button>
   ) : undefined;
 
   return (
-    <>
-      <PageHeader eyebrow={course?.code ?? "Catalogue"} title={course?.title ?? "Course"}
-        lead={course?.school_abbreviation ?? "Course offerings and resources"} actions={followControls}>
-        {course?.aliases.length ? <p className={styles.aliases}>Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
-        {terms.length > 1 ? (
+    <PageFrame>
+      <Card icon="book" level={1} index={0} actions={follow}
+        title={course ? <><span className={styles.code}>{course.code}</span>{course.title}</> : failure ? "Course" : "Loading course"}
+        sub={course ? [course.school_abbreviation, campus].filter(Boolean).join(" · ") : "Course offerings and files"}>
+        {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+        {followError ? <p className={surface.error} role="alert">{followError}</p> : null}
+        {course?.aliases.length ? <p className={surface.muted}>Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
+        {withFiles.length > 1 ? (
           <nav className={styles.termNav} aria-label="Terms on this page">
-            <ul>
-              {terms.map(({ label }, index) => (
-                <li key={label}><a href={`#course-term-${index}`}>{label}</a></li>
-              ))}
-            </ul>
+            <span className={styles.termNavLabel}>Jump to</span>
+            {withFiles.map(({ label }, index) => (
+              <a key={label} href={`#course-term-${index}`}>{label}</a>
+            ))}
           </nav>
         ) : null}
-      </PageHeader>
-      <div className={`container ${styles.body}`}>
-        {!course ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
-          : <Skeleton label="Loading course…" variant="cards" count={4} />) : (
-          <>
-            {!offerings && !offeringError ? <Skeleton label="Loading offerings…" variant="lines" count={2} /> : null}
-            {offeringError ? <p className={formStyles.error} role="alert">{offeringError}</p> : null}
-            {!active ? <Skeleton label="Loading course resources…" variant="cards" count={4} /> : null}
-            {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
-            {offerings?.length === 0 ? <p className={styles.note}>No offerings are listed for this course.</p> : null}
-            {active?.result?.items.length === 0 ? <p className={styles.note}>No published resources on this page.</p> : null}
-            {terms.map(({ label, instructors, types }, index) => (
-              <section className={`${styles.term} reveal`} key={label} aria-labelledby={`course-term-${index}`}
-                style={{ ["--i" as string]: Math.min(index, 5) }}>
+      </Card>
+
+      {course ? (
+        <div className={styles.columns}>
+          <Card icon="file" index={1} title={`${items.length} ${items.length === 1 ? "file" : "files"}${more || page > 1 ? ` on page ${page}` : ""}`}
+            sub="Grouped by term and material type, newest first">
+            {!active ? <Skeleton label="Loading course resources…" variant="lines" count={5} /> : null}
+            {active?.error ? <p className={surface.error} role="alert">{active.error}</p> : null}
+            {active?.result && !items.length ? (
+              <div className={surface.empty}>
+                <h2>No files yet</h2>
+                <p>Nothing has been published for this course on this page. Be the first to share a paper or notes.</p>
+                <Link className={surface.secondary} href="/contribute">Upload material</Link>
+              </div>
+            ) : null}
+            {withFiles.map(({ label, instructors, types }, index) => (
+              <section className={styles.term} key={label} aria-labelledby={`course-term-${index}`}>
                 <div className={styles.termHead}>
                   <h2 id={`course-term-${index}`}>{label}</h2>
-                  {instructors.size ? <p>{[...instructors].join(" / ")}</p> : null}
+                  {instructors.size ? <p>{[...instructors].join(", ")}</p> : null}
                 </div>
                 {[...types].map(([type, resources]) => (
                   <div className={styles.group} key={type}>
-                    <h3>{type} <span className={styles.groupCount} aria-hidden="true">{resources.length}</span></h3>
-                    <ResourceList resources={resources} headingLevel={4} />
+                    <h3>{type} <span className={styles.count}>{resources.length}</span></h3>
+                    <ResourceList resources={resources} headingLevel={4} inCourse />
                   </div>
                 ))}
-                {!types.size && active?.result?.items.length ? <p className={styles.muted}>No resources for this term on this page.</p> : null}
               </section>
             ))}
-            {active?.result ? <StudentPager page={page} more={active.result.pagination.has_more}
-              onPage={setPage} label="Course resource pages" /> : null}
-          </>
-        )}
-      </div>
-    </>
+            {active?.result && (page > 1 || more) ? (
+              <nav className={styles.pager} aria-label="Course resource pages">
+                <button type="button" className={`${surface.secondary} ${surface.small}`} disabled={page === 1}
+                  onClick={() => setPage(page - 1)}>Previous</button>
+                <span aria-current="page">Page {page}</span>
+                <button type="button" className={`${surface.secondary} ${surface.small}`} disabled={!more || page >= 500}
+                  onClick={() => setPage(page + 1)}>Next</button>
+              </nav>
+            ) : null}
+          </Card>
+
+          <Card icon="clock" index={2} title="Offerings" sub="Terms and instructors on record" as="aside" id="course-offerings">
+            {!offerings && !offeringError ? <Skeleton label="Loading offerings…" variant="lines" count={3} /> : null}
+            {offeringError ? <p className={surface.error} role="alert">{offeringError}</p> : null}
+            {offerings?.length === 0 ? <p className={surface.muted}>No offerings are listed for this course.</p> : null}
+            {terms.length && offerings?.length ? (
+              <ul className={`${surface.rows} ${styles.offerings}`}>
+                {terms.map(({ label, instructors, types }) => (
+                  <li key={label}>
+                    <span className={styles.offeringTerm}>{label}</span>
+                    <span className={styles.offeringPeople}>{[...instructors].join(", ") || "Unknown instructor"}</span>
+                    <span className={styles.offeringCount}>
+                      {[...types.values()].reduce((sum, list) => sum + list.length, 0) || ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={styles.sideFoot}>
+              <p className={surface.muted}>Have a paper or notes from this course?</p>
+              <Link className={`${surface.primary} ${surface.small}`} href="/contribute">Upload material</Link>
+            </div>
+          </Card>
+        </div>
+      ) : !failure ? <Skeleton label="Loading course…" variant="lines" count={6} /> : null}
+    </PageFrame>
   );
 }

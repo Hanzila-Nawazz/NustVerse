@@ -1,72 +1,77 @@
+/* Search bar and sort menu at the top of Browse. */
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-  padding: 1rem 1.15rem;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  align-items: center;
+  gap: 10px 16px;
 }
 
 .searchForm {
-  flex: 1 1 20rem;
+  display: flex;
+  flex: 1 1 420px;
+  gap: 8px;
   min-width: 0;
 }
 
-.label {
-  display: block;
-  margin-bottom: 0.4rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.searchRow {
+.searchBox {
+  position: relative;
   display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
 }
 
-.searchButton {
-  flex: none;
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  z-index: 1;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.searchInput {
+  min-height: 44px;
+  padding-left: 42px;
+  border-radius: 999px;
+}
+
+.searchForm > button {
+  min-height: 44px;
 }
 
 .sort {
+  display: flex;
   flex: none;
-  width: 10rem;
+  align-items: center;
+  gap: 8px;
 }
 
-.select {
-  width: 100%;
-}
-
-.count {
-  margin-left: auto;
-  padding-bottom: 0.7rem;
+.sortLabel {
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
 }
 
-.count span {
-  color: var(--text);
+.sortSelect {
+  width: auto;
+  min-width: 150px;
+  min-height: 44px;
+  border-radius: 999px;
+  padding-left: 16px;
 }
 
-@media (max-width: 559px) {
-  .toolbar {
-    align-items: stretch;
+@media (max-width: 639px) {
+  .searchForm {
+    flex-basis: 100%;
   }
 
-  .searchForm,
   .sort {
-    flex-basis: 100%;
     width: 100%;
   }
 
-  .count {
-    margin-left: 0;
-    padding-bottom: 0;
+  .sortSelect {
+    flex: 1;
   }
 }

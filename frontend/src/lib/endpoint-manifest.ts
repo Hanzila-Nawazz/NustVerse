@@ -315,6 +315,14 @@ export const endpoints = [
     "srs": "UPL8"
   },
   {
+    "operationId": "getDashboardStats",
+    "method": "GET",
+    "path": "/api/v1/me/dashboard-stats",
+    "guard": "Student",
+    "status": 200,
+    "srs": "UPL5-7 RES3-6 NOTF4"
+  },
+  {
     "operationId": "listMyResources",
     "method": "GET",
     "path": "/api/v1/me/resources",

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 123 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 124 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1434,6 +1434,39 @@
               "query": []
             },
             "description": "UPL8.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "getDashboardStats",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me/dashboard-stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "dashboard-stats"
+              ],
+              "query": []
+            },
+            "description": "UPL5-7 RES3-6 NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

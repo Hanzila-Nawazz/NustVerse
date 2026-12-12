@@ -1,0 +1,148 @@
+/* Course page: header card, files card and an offerings side card. */
+
+.code {
+  margin-right: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.termNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #e5eaf1;
+  font-size: 13px;
+}
+
+.termNavLabel {
+  color: var(--muted);
+}
+
+.termNav a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.termNav a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.term {
+  scroll-margin-top: calc(var(--sticky-header-height) + 16px);
+}
+
+.term + .term {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 2px solid var(--navy);
+}
+
+.termHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.termHead h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--navy);
+}
+
+.termHead p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.group {
+  margin-top: 10px;
+}
+
+.group h3 {
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid #e5eaf1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3d4f64;
+}
+
+.count {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #e5eaf1;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.offerings li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 13px;
+}
+
+.offeringTerm {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.offeringPeople {
+  color: var(--muted);
+}
+
+.offeringCount {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--primary);
+}
+
+.sideFoot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #e5eaf1;
+}
+
+@media (max-width: 1099px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,21 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import type { Bookmark, CatalogueRequest, CourseFollow, Notification, Page, Upload } from "@/lib/api-types";
+import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
 import { formatDate, statusLabels } from "@/lib/archive";
-import { notificationsChanged } from "@/lib/notifications";
-import { NotificationSettings } from "./NotificationSettings";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { StatusTracker } from "@/components/contribute/StatusTracker";
 import formStyles from "@/components/ui/form.module.css";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Card } from "@/components/ui/Card";
 import styles from "./ProfileTabs.module.css";
 
 const tabs = [
   { id: "bookmarks", label: "Saved bookmarks" },
   { id: "uploads", label: "My uploads" },
-  { id: "notifications", label: "Notifications" },
   { id: "requests", label: "Catalogue requests" },
   { id: "follows", label: "Course follows" },
 ] as const;
@@ -26,14 +24,12 @@ type Tab = (typeof tabs)[number]["id"];
 type Results =
   | ({ tab: "bookmarks" } & Page<Bookmark>)
   | ({ tab: "uploads" } & Page<Upload>)
-  | ({ tab: "notifications" } & Page<Notification>)
   | ({ tab: "requests" } & Page<CatalogueRequest>)
   | ({ tab: "follows" } & Page<CourseFollow>);
 
 const emptyLabels: Record<Tab, string> = {
   bookmarks: "No bookmarks yet. Open a resource in the archive and save it for later.",
   uploads: "No uploads yet.",
-  notifications: "No notifications yet.",
   requests: "No catalogue requests yet.",
   follows: "No followed courses yet.",
 };
@@ -50,15 +46,6 @@ const statusTone: Partial<Record<Upload["status"], BadgeTone>> = {
   rejected: "danger",
   check_failed: "danger",
 };
-
-function notificationLabel(item: Notification) {
-  // Status notifications carry the new state as `status`; older events used `to`.
-  const state = item.payload.status ?? item.payload.to;
-  if (typeof state === "string" && Object.hasOwn(statusLabels, state)) {
-    return statusLabels[state as Upload["status"]];
-  }
-  return item.kind.replaceAll("_", " ").replaceAll(".", " ");
-}
 
 export function ProfileTabs({ initialTab }: { initialTab?: string }) {
   const [tab, setTab] = useState<Tab>(() => tabs.find(({ id }) => id === initialTab)?.id ?? "bookmarks");
@@ -80,8 +67,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
     const load: Promise<Results> = tab === "bookmarks" ? api.bookmarks(page, signal).then((data) => ({ ...data, tab }))
       : tab === "uploads" ? api.uploads(page, signal).then((data) => ({ ...data, tab }))
       : tab === "requests" ? api.catalogueRequests(page, signal).then((data) => ({ ...data, tab }))
-      : tab === "follows" ? api.courseFollows(page, signal).then((data) => ({ ...data, tab }))
-      : api.notifications(page, signal).then((data) => ({ ...data, tab }));
+      : api.courseFollows(page, signal).then((data) => ({ ...data, tab }));
     load.then((data) => {
       if (signal.aborted) return;
       setResults(data);
@@ -95,13 +81,6 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
     });
     return () => controller.abort();
   }, [tab, page, reload]);
-
-  useEffect(() => {
-    if (tab !== "notifications") return;
-    function refresh() { setReload((value) => value + 1); }
-    window.addEventListener(notificationsChanged, refresh);
-    return () => window.removeEventListener(notificationsChanged, refresh);
-  }, [tab]);
 
   function show(nextTab: Tab, nextPage: number) {
     if (tab === nextTab && page === nextPage) return;
@@ -144,24 +123,6 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
     }
   }
 
-  async function markRead(notification: Notification) {
-    setPending(true);
-    setFailure("");
-    try {
-      await api.readNotification(notification.id);
-      setResults((current) => current?.tab === "notifications" ? {
-        ...current,
-        items: current.items.map((item) => item.id === notification.id ? { ...item, is_read: true } : item),
-      } : current);
-      setAnnouncement("Notification marked as read.");
-      window.dispatchEvent(new Event(notificationsChanged));
-    } catch (error) {
-      setFailure(errorMessage(error));
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function deleteDraft(upload: Upload) {
     setPending(true);
     setFailure("");
@@ -178,26 +139,10 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
     }
   }
 
-  async function markAllRead() {
-    setPending(true);
-    setFailure("");
-    try {
-      await api.readAllNotifications();
-      setAnnouncement("All notifications marked as read.");
-      window.dispatchEvent(new Event(notificationsChanged));
-    } catch (error) {
-      setFailure(errorMessage(error));
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
-    <section id="library" className={`${styles.section} reveal`} aria-labelledby="library-title" style={{ ["--i" as string]: 3 }}>
-      <div className={styles.head}>
-        <div><p className={styles.eyebrow}>Your library</p><h2 id="library-title">Saved and submitted</h2></div>
-        <p className={styles.headNote}>Bookmarks and uploads are attached to your verified NUST account.</p>
-      </div>
+    <div id="library" className={styles.section}>
+    <Card icon="bookmark" title="Saved and submitted" titleId="library-title" index={3}
+      sub="Bookmarks, uploads, requests and followed courses on your account">
       <div className={styles.tabs} role="tablist" aria-label="Profile library">
         {tabs.map((item, index) => (
           <button key={item.id} id={`profile-tab-${item.id}`} role="tab" type="button"
@@ -214,19 +159,15 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
           hidden={tab !== id} tabIndex={0} className={styles.panel}>
           {tab === id && loading ? <Skeleton label="Loading…" variant="list" count={3} /> : null}
           {tab === id && failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-          {tab === id && id === "notifications" ? <NotificationSettings /> : null}
           {results?.tab === id && !loading ? (
             <>
-              {results.tab === "notifications" && results.items.length ? <button type="button"
-                className={`${formStyles.button} ${formStyles.secondary}`} disabled={pending}
-                onClick={() => void markAllRead()}>Mark all as read</button> : null}
               {results.items.length ? (
                 <ul className={styles.list}>
                   {results.tab === "bookmarks" ? results.items.map((item) => (
                     <li className={styles.item} key={item.resource_id}>
                       <p className={styles.meta}>
                         <span className={styles.code}>{item.course_code}</span>
-                        <span aria-hidden="true">•</span><span>{item.resource_type_name}</span>
+                        <span aria-hidden="true">·</span><span>{item.resource_type_name}</span>
                       </p>
                       <h3 className={styles.itemTitle}>
                         <button type="button" className={styles.titleButton} onClick={() => setSelected(item.resource_id)}
@@ -244,12 +185,12 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                     <li className={styles.item} key={upload.id}>
                       <div className={styles.uploadTop}>
                         <p className={styles.meta}>
-                          <span className={styles.code}>{upload.course_code}</span><span>{upload.resource_type_name}</span>
+                          <span className={styles.code}>{upload.course_code}</span><span aria-hidden="true">·</span><span>{upload.resource_type_name}</span>
                         </p>
                         <Badge tone={statusTone[upload.status] ?? "neutral"}>{statusLabels[upload.status]}</Badge>
                       </div>
                       <h3 className={styles.uploadTitle}>{upload.title ?? "Untitled draft"}</h3>
-                      <p className={styles.byline}>Reference {upload.id} / Updated {formatDate(upload.updated_at)}</p>
+                      <p className={styles.byline}>Updated {formatDate(upload.updated_at)} · Reference <span className={styles.ref}>{upload.id}</span></p>
                       <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                         aria-expanded={tracking === upload.id}
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
@@ -272,17 +213,6 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                       {tracking === upload.id ? <StatusTracker resourceId={upload.id} headingLevel={4} /> : null}
                     </li>
                   )) : null}
-                  {results.tab === "notifications" ? results.items.map((item) => (
-                    <li className={styles.item} key={item.id}>
-                      <div className={styles.uploadTop}>
-                        <h3 className={styles.uploadTitle}>{item.resource_title ?? item.course_title ?? "Archive notification"}</h3>
-                        <Badge tone={item.is_read ? "neutral" : "blue"}>{item.is_read ? "Read" : "Unread"}</Badge>
-                      </div>
-                      <p className={styles.byline}>{notificationLabel(item)} / {formatDate(item.created_at)}</p>
-                      {!item.is_read ? <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                        disabled={pending} onClick={() => void markRead(item)}>Mark read</button> : null}
-                    </li>
-                  )) : null}
                   {results.tab === "requests" ? results.items.map((item) => (
                     <li className={styles.item} key={item.id}>
                       <div className={styles.uploadTop}>
@@ -291,14 +221,14 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                           {requestLabels[item.status]}
                         </Badge>
                       </div>
-                      <p className={styles.byline}>{item.proposed_code ? `${item.proposed_code} / ` : ""}{formatDate(item.created_at)}</p>
+                      <p className={styles.byline}>{item.proposed_code ? `${item.proposed_code} · ` : ""}{formatDate(item.created_at)}</p>
                       {item.details ? <p>{item.details}</p> : null}
                       {item.review_reason ? <p>{item.review_reason}</p> : null}
                     </li>
                   )) : null}
                   {results.tab === "follows" ? results.items.map((item) => (
                     <li className={styles.item} key={item.course_id}>
-                      <p className={styles.meta}>{item.course_code} / {item.school_abbreviation}</p>
+                      <p className={styles.meta}><span className={styles.code}>{item.course_code}</span><span aria-hidden="true">·</span><span>{item.school_abbreviation}</span></p>
                       <h3 className={styles.itemTitle}><Link href={`/courses/${item.course_id}`}>{item.course_title}</Link></h3>
                       <p className={styles.byline}>Followed {formatDate(item.followed_at)}</p>
                     </li>
@@ -319,6 +249,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
       ))}
       <p className={styles.srStatus} role="status" aria-live="polite">{announcement}</p>
       {selected ? <ResourceDetailDrawer id={selected} onClose={() => setSelected(undefined)} /> : null}
-    </section>
+    </Card>
+    </div>
   );
 }

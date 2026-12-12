@@ -2,19 +2,21 @@
 
 import { useState } from "react";
 import type { Option, School, SearchResult } from "@/lib/api-types";
+import { surface } from "@/components/surface/Surface";
 import { ResourceCard } from "./ResourceCard";
 import { ResourceDetailDrawer } from "./ResourceDetailDrawer";
-import styles from "./ResourceList.module.css";
 
 type ResourceListProps = {
   resources: SearchResult[];
   schools?: School[];
   headingLevel?: 2 | 4;
   campuses?: Option[];
+  /** Rows sit under one course: hide the course code and school. */
+  inCourse?: boolean;
   onResourceHidden?: () => void;
 };
 
-export function ResourceList({ resources, schools = [], campuses = [], onResourceHidden, headingLevel }: ResourceListProps) {
+export function ResourceList({ resources, schools = [], campuses = [], onResourceHidden, headingLevel, inCourse }: ResourceListProps) {
   const [selected, setSelected] = useState<{ id: string; campus?: string; download?: boolean } | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   const campusFor = (schoolId: string) =>
@@ -23,17 +25,19 @@ export function ResourceList({ resources, schools = [], campuses = [], onResourc
 
   return (
     <>
-      {visible.length ? <div className={`${styles.list} ${headingLevel === 4 ? styles.compact : ""}`}>
-        {visible.map((resource) => (
-          <ResourceCard
-            key={resource.id}
-            resource={resource}
-            headingLevel={headingLevel}
-            campus={campusFor(resource.school_id)}
-            onOpen={(download) => setSelected({ id: resource.id, campus: campusFor(resource.school_id), download })}
-          />
+      {visible.length ? <ul className={surface.rows}>
+        {visible.map((resource, index) => (
+          <li key={resource.id} style={{ ["--i" as string]: index }}>
+            <ResourceCard
+              resource={resource}
+              headingLevel={headingLevel}
+              inCourse={inCourse}
+              campus={campusFor(resource.school_id)}
+              onOpen={(download) => setSelected({ id: resource.id, campus: campusFor(resource.school_id), download })}
+            />
+          </li>
         ))}
-      </div> : null}
+      </ul> : null}
       {selected ? (
         <ResourceDetailDrawer
           id={selected.id}

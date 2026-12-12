@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/PageHeader";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { VerifyPanel } from "@/components/auth/VerifyPanel";
-import styles from "../(site)/profile/profile.module.css";
 
 export const metadata: Metadata = {
   title: "Verify your email",
@@ -11,11 +10,8 @@ export const metadata: Metadata = {
 
 export default function VerifyPage() {
   return (
-    <>
-      <PageHeader width="narrow" eyebrow="Verified student access" title="Verify your NUST email." />
-      <div className={`container ${styles.body}`}>
-        <div className={styles.inner}><VerifyPanel /></div>
-      </div>
-    </>
+    <AuthShell title="Verify your NUST email" lead="One step left before you can download and share course files.">
+      <VerifyPanel />
+    </AuthShell>
   );
 }

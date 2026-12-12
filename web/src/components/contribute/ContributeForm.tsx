@@ -4,18 +4,22 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, errorMessage, sessionUser } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
-import type { Campus, Contribution, Course, Instructor, Offering, Option, Quota, School, Term } from "@/lib/api-types";
-import { termLabel } from "@/lib/archive";
+import { shortCampusName } from "@/lib/campus";
+import type {
+  Campus, Contribution, Course, Instructor, Offering, Option, Profile, Quota, School, Term, Upload,
+} from "@/lib/api-types";
+import { statusLabels, termLabel } from "@/lib/archive";
 import { ContributionUpload, finalizeContribution, pendingContributionKey, type PendingContribution } from "@/lib/contribution";
 import {
-  ACCEPTED_FILE_TYPES, FILE_HINT, MAX_UPLOAD_BYTES, formatBytes, validateMaterialUrl, validateUploadFiles,
+  ACCEPTED_FILE_TYPES, FILE_HINT, MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, formatBytes, validateMaterialUrl, validateUploadFiles,
 } from "@/lib/validation";
-import { Badge } from "@/components/ui/Badge";
-import { Field, fieldDescribedBy } from "@/components/ui/Field";
-import formStyles from "@/components/ui/form.module.css";
+import { Card, PageFrame, StatusDot, surface } from "@/components/surface/Surface";
+import { Icon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatalogueRequestForm } from "./CatalogueRequestForm";
-import { StatusTracker } from "./StatusTracker";
+import { CourseCombobox } from "./CourseCombobox";
+import { FormField, describedBy } from "./FormField";
+import { StatusTracker, resourceTone } from "./StatusTracker";
 import styles from "./ContributeForm.module.css";
 
 type Source = "file" | "url";
@@ -27,14 +31,40 @@ const initialValues: Values = {
   campus: "", school: "", courseCode: "", term: "", instructor: "", title: "", type: "", notes: "",
 };
 const unknown = "unknown";
+const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
 type Options = {
   campuses: Campus[]; schools: School[]; courses: Course[]; terms: Term[];
   instructors: Instructor[]; types: Option[]; tags: Option[];
 };
 
+/** Latest term with an offering for the course, never the unknown term. */
+function latestTerm(items: Offering[]) {
+  const known = items.filter((item) => item.term_id && item.term_year);
+  known.sort((a, b) => (b.term_year ?? 0) - (a.term_year ?? 0) ||
+    (seasonOrder[(b.term_season ?? "").toLowerCase()] ?? 0) - (seasonOrder[(a.term_season ?? "").toLowerCase()] ?? 0));
+  return known[0]?.term_id ?? "";
+}
+
+function instructorsFor(items: Offering[], term: string) {
+  return Array.from(new Set(items.filter((item) => (item.term_id ?? unknown) === term).map((item) => item.instructor_id ?? unknown)));
+}
+
+/** School and campus from the profile, used for a new upload. */
+function homeValues(profile: Profile | undefined, schools: School[]): Values {
+  const school = profile?.school_id ?? profile?.locked_school_id ?? "";
+  const campus = schools.find((item) => item.id === school)?.campus_id ?? profile?.campus_id ?? "";
+  return { ...initialValues, school: campus ? school : "", campus };
+}
+
 export function ContributeForm({ editId }: { editId?: string }) {
   const [values, setValues] = useState(initialValues);
+  const [titleEdited, setTitleEdited] = useState(false);
   const [editing, setEditing] = useState<Contribution>();
+  const [profile, setProfile] = useState<Profile>();
+  const [picking, setPicking] = useState(false);
+  const [followed, setFollowed] = useState<Set<string>>(new Set());
+  const [programme, setProgramme] = useState<Set<string>>(new Set());
+  const [recent, setRecent] = useState<{ items?: Upload[]; error?: string }>();
   const [source, setSource] = useState<Source>("file");
   const [files, setFiles] = useState<File[]>([]);
   const [url, setUrl] = useState("");
@@ -69,7 +99,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
       listCatalogue("instructors", {}, signal), listCatalogue("resource-types", {}, signal),
       listCatalogue("tags", {}, signal), api.quota(signal),
       editId ? api.manage(editId, signal) : undefined,
-    ]).then(async ([campuses, schools, courses, terms, instructors, types, tags, quota, resource]) => {
+      api.profile(signal).catch(() => undefined),
+    ]).then(async ([campuses, schools, courses, terms, instructors, types, tags, quota, resource, me]) => {
       if (resource) {
         if (resource.status !== "draft" && resource.status !== "changes_requested") throw new ApiError(409, "invalid_state");
         const offering = resource.offering_id
@@ -78,6 +109,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
         if (signal.aborted) return;
         const course = courses.find((item) => item.id === offering?.course_id);
         setEditing(resource);
+        // Edit mode keeps the saved values; the profile never overrides them.
         setValues({
           campus: schools.find((item) => item.id === course?.school_id)?.campus_id ?? "",
           school: course?.school_id ?? "", courseCode: course?.id ?? "",
@@ -85,14 +117,35 @@ export function ContributeForm({ editId }: { editId?: string }) {
           instructor: offering ? offering.instructor_id ?? unknown : "",
           title: resource.title ?? "", notes: resource.description ?? "", type: resource.resource_type_id ?? "",
         });
+        setTitleEdited(Boolean(resource.title));
         setSource(resource.current_revision?.content_kind === "link" ? "url" : "file");
         setUrl(resource.current_revision?.link_url ?? "");
         setTags(resource.tags.map((tag) => tag.id));
+      } else {
+        setValues(homeValues(me, schools));
       }
+      setProfile(me);
       setCatalogue({ campuses, schools, courses, terms, instructors, types, tags });
       setQuota(quota);
+      if (me?.programme_id) {
+        listCatalogue("courses", { programme_id: me.programme_id }, signal)
+          .then((items) => setProgramme(new Set(items.map((item) => item.id)))).catch(() => undefined);
+      }
     }).catch((error) => {
       if (!signal.aborted) setLoadError(errorMessage(error));
+    });
+    // Followed courses are listed first in the course picker.
+    (async () => {
+      const ids = new Set<string>();
+      for (let page = 1; page <= 20; page += 1) {
+        const { items, pagination } = await api.courseFollows(page, signal);
+        items.forEach((item) => ids.add(item.course_id));
+        if (!pagination.has_more) break;
+      }
+      if (!signal.aborted) setFollowed(ids);
+    })().catch(() => undefined);
+    api.uploads(1, signal).then(({ items }) => setRecent({ items: items.slice(0, 5) })).catch((error) => {
+      if (!signal.aborted) setRecent({ error: errorMessage(error) });
     });
     return () => controller.abort();
   }, [editId]);
@@ -108,7 +161,19 @@ export function ContributeForm({ editId }: { editId?: string }) {
     if (!course) return;
     const controller = new AbortController();
     listCatalogue("offerings", { course_id: course }, controller.signal)
-      .then((items) => setOfferings({ course, items })).catch((error) => {
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        setOfferings({ course, items });
+        // Fill term and instructor only when they are still empty.
+        setValues((current) => {
+          if (current.courseCode !== course || current.term) return current;
+          const term = latestTerm(items);
+          if (!term) return current;
+          const people = instructorsFor(items, term);
+          upload.current = null;
+          return { ...current, term, instructor: people.length === 1 ? people[0] : "" };
+        });
+      }).catch((error) => {
         if (!controller.signal.aborted) setOfferingError(errorMessage(error));
       });
     return () => controller.abort();
@@ -135,19 +200,46 @@ export function ContributeForm({ editId }: { editId?: string }) {
 
   const courseOfferings = offerings?.course === values.courseCode ? offerings.items : [];
   const termOptions = Array.from(new Set(courseOfferings.map((item) => item.term_id ?? unknown)));
-  const instructorOptions = Array.from(new Set(courseOfferings
-    .filter((item) => (item.term_id ?? unknown) === values.term).map((item) => item.instructor_id ?? unknown)));
+  const instructorOptions = instructorsFor(courseOfferings, values.term);
+
+  const schoolCourses = (catalogue?.courses ?? []).filter((item) => item.school_id === values.school);
+  const selectedCourse = schoolCourses.find((item) => item.id === values.courseCode);
+  const selectedType = catalogue?.types.find((item) => item.id === values.type);
+  const selectedTerm = catalogue?.terms.find((item) => item.id === values.term);
+  const suggestedTitle = selectedCourse
+    ? `${selectedCourse.code}${selectedType ? ` ${selectedType.name}` : ""}${selectedTerm ? `, ${termLabel(selectedTerm.season, selectedTerm.year)}` : ""}`
+    : "";
+  const title = titleEdited ? values.title : suggestedTitle;
+
+  // Schools this student may upload to: null means any school.
+  const allowed = profile?.locked_school_id
+    ? Array.from(new Set([profile.locked_school_id, ...(profile.approved_school_ids ?? [])]))
+    : null;
+  const canChange = allowed === null || allowed.length > 1;
+  const schoolChoices = (catalogue?.schools ?? []).filter((item) => !allowed || allowed.includes(item.id) || item.id === values.school);
+  const campusChoices = (catalogue?.campuses ?? []).filter((item) => schoolChoices.some((school) => school.campus_id === item.id));
+  const showPicker = (picking && canChange) || !values.school;
+  const school = catalogue?.schools.find((item) => item.id === values.school);
+  const campus = catalogue?.campuses.find((item) => item.id === (school?.campus_id ?? values.campus));
 
   function update(key: keyof Values, value: string) {
     upload.current = null;
-    setValues((current) => ({
-      ...current,
-      ...(key === "campus" ? { school: "" } : {}),
-      ...(key === "campus" || key === "school" ? { courseCode: "" } : {}),
-      ...(key === "campus" || key === "school" || key === "courseCode" ? { term: "" } : {}),
-      ...(["campus", "school", "courseCode", "term"].includes(key) ? { instructor: "" } : {}),
-      [key]: value,
-    }));
+    if (key === "title") setTitleEdited(true);
+    setValues((current) => {
+      const next = {
+        ...current,
+        ...(key === "campus" ? { school: "" } : {}),
+        ...(key === "campus" || key === "school" ? { courseCode: "" } : {}),
+        ...(key === "campus" || key === "school" || key === "courseCode" ? { term: "" } : {}),
+        ...(["campus", "school", "courseCode", "term"].includes(key) ? { instructor: "" } : {}),
+        [key]: value,
+      };
+      if (key === "term" && value) {
+        const people = instructorsFor(courseOfferings, value);
+        if (people.length === 1) next.instructor = people[0];
+      }
+      return next;
+    });
     if (["campus", "school", "courseCode"].includes(key)) {
       setOfferings(undefined);
       setOfferingError("");
@@ -170,7 +262,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
     event.preventDefault();
     if (!catalogue || uploadController.current || job) return;
     const nextErrors: Record<string, string> = {};
-    const title = values.title.trim();
+    const cleanTitle = title.trim();
     const course = catalogue.courses.find((course) => course.id === values.courseCode && course.school_id === values.school);
     const offering = courseOfferings.find((item) =>
       (item.term_id ?? unknown) === values.term && (item.instructor_id ?? unknown) === values.instructor);
@@ -180,8 +272,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
     if (!course) nextErrors.courseCode = "Choose a course.";
     if (!values.term) nextErrors.term = "Choose a term.";
     if (!offering) nextErrors.instructor = "Choose an available instructor for this course and term.";
-    if (title.length < 5 || title.length > 120) nextErrors.title = "Use a title between 5 and 120 characters.";
     if (!type) nextErrors.type = "Choose a material type.";
+    if (cleanTitle.length < 5 || cleanTitle.length > 120) nextErrors.title = "Use a title between 5 and 120 characters.";
     if (values.notes.trim().length > 10000) nextErrors.notes = "Use up to 10,000 characters.";
     if (tags.length > 5) nextErrors.tags = "Choose up to five tags.";
     const sourceError = source === "file" ? keepFiles ? undefined : validateUploadFiles(files) : validateMaterialUrl(url);
@@ -190,12 +282,14 @@ export function ContributeForm({ editId }: { editId?: string }) {
     setErrors(nextErrors);
     setFailure("");
     if (Object.keys(nextErrors).length || !offering || !type || !course) {
-      document.getElementById(Object.keys(nextErrors)[0])?.focus();
+      if (nextErrors.campus || nextErrors.school) setPicking(true);
+      const first = Object.keys(nextErrors)[0];
+      window.requestAnimationFrame(() => document.getElementById(first === "tags" ? "tags-0" : first)?.focus());
       return;
     }
     const term = catalogue.terms.find((item) => item.id === offering.term_id);
     upload.current ??= new ContributionUpload(
-      { title, description: values.notes.trim(), tag_ids: tags, offering_id: offering.id, resource_type_id: type.id },
+      { title: cleanTitle, description: values.notes.trim(), tag_ids: tags, offering_id: offering.id, resource_type_id: type.id },
       { content_kind: source === "file" ? "files" : "link", link_url: source === "url" ? url.trim() : undefined, confirm_sharing_rights: rights },
       source === "file" ? files : [],
       { course: `${course.code} / ${termLabel(term?.season, term?.year)}`, type: type.name,
@@ -223,7 +317,9 @@ export function ContributeForm({ editId }: { editId?: string }) {
   function resetForm() {
     if (jobKey) sessionStorage.removeItem(jobKey);
     if (!editId) {
-      setValues(initialValues);
+      setValues(homeValues(profile, catalogue?.schools ?? []));
+      setTitleEdited(false);
+      setPicking(false);
       setSource("file");
       setFiles([]);
       setUrl("");
@@ -241,156 +337,266 @@ export function ContributeForm({ editId }: { editId?: string }) {
     api.quota().then(setQuota).catch((error) => setLoadError(errorMessage(error)));
   }
 
+  const ready = Boolean(catalogue && quota);
+
+  const side = (
+    <div className={styles.side}>
+      <Card icon="shield" title="Before you upload" sub="Every file is scanned and reviewed" index={1} as="aside" id="upload-rules">
+        {quota ? (
+          <p className={styles.quota} role="status">
+            <span className={styles.quotaNumber}>{quota.remaining_today}</span>
+            <span>of {quota.daily_limit} uploads left today</span>
+          </p>
+        ) : null}
+        <ul className={`${surface.rows} ${styles.rules}`}>
+          <li><b>Pick the offering.</b> The course, term and instructor the material was used in.</li>
+          <li><b>Share only what you may share.</b> No live exam papers or paid material.</li>
+          <li><b>Common formats.</b> PDF, DOCX, PPTX, XLSX, JPG, PNG or ZIP, up to {MAX_UPLOAD_FILES} files of {formatBytes(MAX_UPLOAD_BYTES)} each, or a public link.</li>
+          <li><b>Review takes a little while.</b> Files are scanned, checked for duplicates and read by a moderator.</li>
+        </ul>
+      </Card>
+      <Card icon="clock" title="Your recent submissions" sub="Latest five" index={2} as="aside" id="upload-recent"
+        actions={<Link className={surface.link} href="/profile?tab=uploads">All uploads</Link>}>
+        {!recent ? <Skeleton label="Loading your uploads…" variant="lines" count={3} /> : null}
+        {recent?.error ? <p className={surface.error} role="alert">{recent.error}</p> : null}
+        {recent?.items?.length === 0 ? <p className={surface.muted}>Nothing yet. Your first upload will show here.</p> : null}
+        {recent?.items?.length ? (
+          <ul className={`${surface.rows} ${styles.recent}`}>
+            {recent.items.map((item) => (
+              <li key={item.id}>
+                <span className={styles.recentCode}>{item.course_code ?? ""}</span>
+                <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
+                <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Card>
+      <StatusTracker />
+    </div>
+  );
+
   if (job) {
     return (
-      <section className={styles.receipt} id="submission-status" aria-labelledby="receipt-title">
-        <Badge tone="blue">{receipt ? "Submission received" : "Draft saved"}</Badge>
-        <h2 id="receipt-title">{receipt ? "Your file is queued for review." : "Finalizing your submission."}</h2>
-        {receipt ? <p className={styles.receiptLead}>Reference <strong>{receipt.reference}</strong>. Check your profile for updates after the scan and moderator review.</p> : null}
-        {progress ? <p className={styles.receiptLead} role="status">{progress}</p> : null}
-        {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-        <dl className={styles.receiptGrid}>
-          <div><dt>Resource</dt><dd>{job.metadata.title}</dd></div>
-          <div><dt>Course</dt><dd>{job.course}</dd></div>
-          <div><dt>Source</dt><dd>{job.source}</dd></div>
-          <div><dt>Material type</dt><dd>{job.type}</dd></div>
-        </dl>
-        {failure ? <div className={formStyles.actions}>
-          <button type="button" className={`${formStyles.button} ${formStyles.primary}`}
-            onClick={() => { setFailure(""); setRetry((count) => count + 1); }}>Retry submission</button>
-          <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
-            onClick={resetForm}>Back to form</button>
-        </div> : null}
-        {receipt && editId ? <Link className={`${formStyles.button} ${formStyles.secondary}`}
-          href="/profile?tab=uploads">Back to my uploads</Link> : null}
-        {receipt && !editId ? <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
-          onClick={resetForm}>Submit another file</button> : null}
-        <StatusTracker key={receipt?.reference ?? job.id} resourceId={job.id} initial={receipt?.resource} />
-      </section>
+      <PageFrame>
+        <div className={styles.columns}>
+          <div className={styles.mainColumn}>
+            <Card icon="check" level={1} index={0} id="submission-status"
+              title={receipt ? "Your file is queued for review" : "Finalizing your submission"}
+              sub={receipt ? "Submission received" : "Draft saved"}>
+              {receipt ? <p className={surface.note}>Reference <span className={surface.mono}>{receipt.reference}</span>. Check your profile for updates after the scan and moderator review.</p> : null}
+              {progress ? <p className={surface.muted} role="status">{progress}</p> : null}
+              {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+              <dl className={styles.receiptGrid}>
+                <div><dt>Resource</dt><dd>{job.metadata.title}</dd></div>
+                <div><dt>Course</dt><dd>{job.course}</dd></div>
+                <div><dt>Source</dt><dd>{job.source}</dd></div>
+                <div><dt>Material type</dt><dd>{job.type}</dd></div>
+              </dl>
+              <div className={styles.buttons}>
+                {failure ? <>
+                  <button type="button" className={surface.primary}
+                    onClick={() => { setFailure(""); setRetry((count) => count + 1); }}>Retry submission</button>
+                  <button type="button" className={surface.secondary} onClick={resetForm}>Back to form</button>
+                </> : null}
+                {receipt && editId ? <Link className={surface.secondary} href="/profile?tab=uploads">Back to my uploads</Link> : null}
+                {receipt && !editId ? <button type="button" className={surface.secondary} onClick={resetForm}>Submit another file</button> : null}
+              </div>
+            </Card>
+            <StatusTracker key={receipt?.reference ?? job.id} resourceId={job.id} initial={receipt?.resource} />
+          </div>
+          <div className={styles.side}>
+            <Card icon="clock" title="Your recent submissions" sub="Latest five" index={1} as="aside" id="upload-recent"
+              actions={<Link className={surface.link} href="/profile?tab=uploads">All uploads</Link>}>
+              {recent?.items?.length ? (
+                <ul className={`${surface.rows} ${styles.recent}`}>
+                  {recent.items.map((item) => (
+                    <li key={item.id}>
+                      <span className={styles.recentCode}>{item.course_code ?? ""}</span>
+                      <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
+                      <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className={surface.muted}>Your uploads appear here once they are saved.</p>}
+            </Card>
+          </div>
+        </div>
+      </PageFrame>
     );
   }
 
-  function options(id: keyof Values, label: string, items: Option[], placeholder: string) {
+  function select(id: keyof Values, label: string, items: Option[], placeholder: string) {
     return (
-      <Field id={id} label={label} required error={errors[id]}>
-        <select id={id} className={formStyles.select} value={values[id]} onChange={(event) => update(id, event.target.value)} required
-          aria-invalid={Boolean(errors[id])} aria-describedby={fieldDescribedBy(id, undefined, errors[id])}>
+      <FormField id={id} label={label} required error={errors[id]}>
+        <select id={id} className={surface.select} value={values[id]} onChange={(event) => update(id, event.target.value)} required
+          aria-invalid={Boolean(errors[id])} aria-describedby={describedBy(id, undefined, errors[id])}>
           <option value="">{placeholder}</option>
           {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-      </Field>
+      </FormField>
     );
   }
 
-  const ready = Boolean(catalogue && quota);
   return (
-    <>
-      <form className={styles.card} onSubmit={handleSubmit} noValidate>
-        <div className={styles.cardHead}>
-          <div><p className={styles.eyebrow}>Submission</p><h2>{editId ? "Edit material details" : "Material details"}</h2></div>
-          <p className={styles.cardNote}>Fields marked * are required. Files are reviewed before publication.</p>
-        </div>
-        {!ready ? (loadError ? <p className={formStyles.error} role="alert">{loadError}</p>
-          : <Skeleton label="Loading catalogue and upload quota…" variant="lines" count={4} />) : null}
-        {editing?.last_review_reason ? <p>Reviewer feedback: {editing.last_review_reason}</p> : null}
-        {quota ? <p role="status">{quota.remaining_today} of {quota.daily_limit} uploads remaining today.</p> : null}
-        <fieldset className={formStyles.busyFields} disabled={uploading || !ready}>
-          <div className={styles.grid}>
-            {options("campus", "Campus", catalogue?.campuses ?? [], "Choose a campus")}
-            {options("school", "School", (catalogue?.schools ?? []).filter((item) => item.campus_id === values.campus)
-              .map((item) => ({ id: item.id, name: item.abbreviation })), "Choose a school")}
-            {options("courseCode", "Course code", (catalogue?.courses ?? []).filter((item) => item.school_id === values.school)
-              .map((item) => ({ id: item.id, name: `${item.code} / ${item.title}` })), "Choose a course")}
-            {options("term", "Semester or term", termOptions.map((id) => {
-              const term = catalogue?.terms.find((item) => item.id === id);
-              return { id, name: termLabel(term?.season, term?.year) };
-            }), values.courseCode && !offerings && !offeringError ? "Loading terms…" : "Choose a term")}
-            {options("instructor", "Instructor", instructorOptions.map((id) => ({
-              id, name: catalogue?.instructors.find((item) => item.id === id)?.name ?? "Unknown instructor",
-            })), "Choose an instructor")}
-            {options("type", "Material type", catalogue?.types ?? [], "Choose a material type")}
-            {offeringError ? <p className={formStyles.error} role="alert">{offeringError}</p> : null}
-            {values.courseCode && offerings?.course === values.courseCode && !courseOfferings.length
-              ? <p className={formStyles.feedback}>This course has no available offerings.</p> : null}
-            <Field id="title" label="Resource title" required className={styles.full} error={errors.title}>
-              <input id="title" className={formStyles.input} placeholder="Operating Systems final exam, Fall 2026" value={values.title} onChange={(event) => update("title", event.target.value)} required
-                maxLength={120} aria-invalid={Boolean(errors.title)} aria-describedby={fieldDescribedBy("title", undefined, errors.title)} />
-            </Field>
-            <Field id="notes" label="Notes or tags" className={styles.full} error={errors.notes}>
-              <textarea id="notes" className={formStyles.textarea} placeholder="What does this cover? Any chapters or topics worth calling out?" value={values.notes} maxLength={10000}
-                onChange={(event) => update("notes", event.target.value)} aria-describedby={fieldDescribedBy("notes", undefined, errors.notes)} />
-            </Field>
-            {catalogue?.tags.length ? <Field id="tags" label="Tags" hint="Choose up to five." className={styles.full} error={errors.tags}>
-              <select id="tags" className={formStyles.select} multiple value={tags} onChange={(event) => {
-                upload.current = null;
-                setTags(Array.from(event.target.selectedOptions, (option) => option.value));
-              }} aria-describedby={fieldDescribedBy("tags", true, errors.tags)}>
-                {catalogue.tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-              </select>
-            </Field> : null}
-          </div>
-          <fieldset className={styles.source}>
-            <legend className={styles.legend}>Source</legend>
-            <div className={styles.switcher}>
-              {(["file", "url"] as const).map((item) => (
-                <button key={item} type="button" className={styles.switchButton} aria-pressed={source === item}
-                  onClick={() => { if (source !== item) upload.current = null; setSource(item); }}>
-                  {item === "file" ? "Upload file" : "Submit URL"}
+    <PageFrame>
+      <div className={styles.columns}>
+        <div className={styles.mainColumn}>
+          <form className={styles.form} onSubmit={handleSubmit} noValidate aria-labelledby="upload-form-title">
+            <Card icon="upload" level={1} index={0} id="upload-form" as="div"
+              title={editId ? "Edit material" : "Upload material"}
+              sub={editId ? "Update the details and resubmit for review." : "Share a past paper, lab manual, notes or slides with your batch."}>
+              {!ready ? (loadError ? <p className={surface.error} role="alert">{loadError}</p>
+                : <Skeleton label="Loading catalogue and upload quota…" variant="lines" count={4} />) : null}
+              {editing?.last_review_reason ? (
+                <p className={styles.feedback}><b>Reviewer feedback.</b> {editing.last_review_reason}</p>
+              ) : null}
+              <fieldset className={styles.fields} disabled={uploading || !ready}>
+                <div className={styles.where}>
+                  {!showPicker && school ? (
+                    <p className={styles.whereLine}>
+                      <Icon name="home" size={16} />
+                      <span>Uploading to <b>{[school.abbreviation, campus?.name ? shortCampusName(campus.name) : ""].filter(Boolean).join(" · ")}</b></span>
+                      {canChange ? <button type="button" className={surface.link} onClick={() => setPicking(true)}
+                        aria-label={`Change school, currently ${school.abbreviation}`}>Change</button> : null}
+                    </p>
+                  ) : ready ? (
+                    <div className={styles.pair}>
+                      {select("campus", "Campus", campusChoices.map((item) => ({ id: item.id, name: shortCampusName(item.name) })), "Choose a campus")}
+                      {select("school", "School", schoolChoices.filter((item) => item.campus_id === values.campus)
+                        .map((item) => ({ id: item.id, name: item.abbreviation })), "Choose a school")}
+                      {picking && values.school ? (
+                        <button type="button" className={`${surface.link} ${styles.pairDone}`} onClick={() => setPicking(false)}>Done</button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className={styles.grid}>
+                  <FormField id="courseCode" label="Course" required className={styles.full} error={errors.courseCode}
+                    hint={followed.size || programme.size ? "Courses you follow and your programme's courses are listed first." : undefined}>
+                    <CourseCombobox id="courseCode" courses={schoolCourses} value={values.courseCode} followed={followed}
+                      programme={programme} invalid={Boolean(errors.courseCode)} disabled={!values.school}
+                      describedBy={describedBy("courseCode", followed.size || programme.size, errors.courseCode)}
+                      onChange={(id) => update("courseCode", id)} />
+                  </FormField>
+                  {select("type", "Material type", catalogue?.types ?? [], "Choose a material type")}
+                  {select("term", "Term", termOptions.map((id) => {
+                    const term = catalogue?.terms.find((item) => item.id === id);
+                    return { id, name: termLabel(term?.season, term?.year) };
+                  }), values.courseCode && !offerings && !offeringError ? "Loading terms…" : values.courseCode ? "Choose a term" : "Pick a course first")}
+                  {select("instructor", "Instructor", instructorOptions.map((id) => ({
+                    id, name: catalogue?.instructors.find((item) => item.id === id)?.name ?? "Unknown instructor",
+                  })), values.term ? "Choose an instructor" : "Pick a term first")}
+                  {offeringError ? <p className={`${surface.error} ${styles.full}`} role="alert">{offeringError}</p> : null}
+                  {values.courseCode && offerings?.course === values.courseCode && !courseOfferings.length
+                    ? <p className={`${surface.muted} ${styles.full}`}>This course has no offerings yet. Request one below.</p> : null}
+                  <FormField id="title" label="Title" required className={styles.full} error={errors.title}
+                    hint={!titleEdited && suggestedTitle ? "Suggested from the course, type and term. Edit it if you like." : undefined}>
+                    <input id="title" className={surface.input} placeholder="CS-212 Final exam, Fall 2026" value={title}
+                      onChange={(event) => update("title", event.target.value)} required maxLength={120}
+                      aria-invalid={Boolean(errors.title)}
+                      aria-describedby={describedBy("title", !titleEdited && suggestedTitle, errors.title)} />
+                  </FormField>
+                  <FormField id="notes" label="Notes" className={styles.full} error={errors.notes}>
+                    <textarea id="notes" className={surface.textarea} placeholder="What does this cover? Any chapters or topics worth calling out?"
+                      value={values.notes} maxLength={10000} onChange={(event) => update("notes", event.target.value)}
+                      aria-describedby={describedBy("notes", undefined, errors.notes)} />
+                  </FormField>
+                  {catalogue?.tags.length ? (
+                    <fieldset className={`${styles.full} ${styles.tags}`} aria-describedby={describedBy("tags", true, errors.tags)}>
+                      <legend className={surface.label}>Tags</legend>
+                      <div className={styles.tagList}>
+                        {catalogue.tags.map((tag, index) => {
+                          const checked = tags.includes(tag.id);
+                          return (
+                            <label key={tag.id} className={styles.check}>
+                              <input id={`tags-${index}`} type="checkbox" checked={checked} disabled={!checked && tags.length >= 5}
+                                onChange={(event) => {
+                                  upload.current = null;
+                                  setTags((current) => event.target.checked ? [...current, tag.id] : current.filter((item) => item !== tag.id));
+                                }} />
+                              <span>{tag.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className={styles.hint} id="tags-hint">Choose up to five.</p>
+                      {errors.tags ? <p className={styles.error} id="tags-error">{errors.tags}</p> : null}
+                    </fieldset>
+                  ) : null}
+                </div>
+
+                <div className={styles.sourceHead}>
+                  <span className={surface.label} id="source-label">Material</span>
+                  <div className={styles.switcher} role="group" aria-labelledby="source-label">
+                    {(["file", "url"] as const).map((item) => (
+                      <button key={item} type="button" className={styles.switchButton} aria-pressed={source === item}
+                        onClick={() => { if (source !== item) upload.current = null; setSource(item); }}>
+                        {item === "file" ? "Upload files" : "Share a link"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {source === "file" ? (
+                  <div className={styles.fileField}>
+                    <span className={surface.srOnly} id="file-label">{existingFiles.length ? "Replacement files" : "Files"}</span>
+                    {existingFiles.length ? <p className={surface.muted}>
+                      Current files: {existingFiles.map((file) => file.original_name).join(", ")}.
+                      {keepFiles ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
+                    </p> : null}
+                    <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
+                      onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(event) => { event.preventDefault(); setDragging(false); if (ready) chooseFiles(Array.from(event.dataTransfer.files)); }}>
+                      <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple required={!keepFiles}
+                        onChange={(event) => chooseFiles(Array.from(event.target.files ?? []))} aria-invalid={Boolean(errors.file)}
+                        aria-labelledby="file-label file-drop-title"
+                        aria-describedby={describedBy("file", FILE_HINT, errors.file)} />
+                      <label className={styles.dropLabel} htmlFor="file">
+                        <span className={styles.dropIcon} aria-hidden="true"><Icon name="upload" size={18} /></span>
+                        <span className={styles.dropTitle} id="file-drop-title">
+                          {files.length ? files.map((file) => `${file.name} (${formatBytes(file.size)})`).join(", ") : "Choose files or drop them here"}
+                        </span>
+                        <span className={styles.hint} id="file-hint">{FILE_HINT} Up to five files. Duplicates are rejected by SHA-256 hash.</span>
+                      </label>
+                    </div>
+                    {errors.file ? <p className={styles.error} id="file-error">{errors.file}</p> : null}
+                  </div>
+                ) : (
+                  <FormField id="url" label="Material link" required hint="Use a public link. Drive folders and private links are not accepted." error={errors.url}>
+                    <input id="url" className={surface.input} type="url" inputMode="url" placeholder="https://drive.google.com/file/..." required
+                      value={url} maxLength={4096} onChange={(event) => { upload.current = null; setUrl(event.target.value); }}
+                      aria-invalid={Boolean(errors.url)} aria-describedby={describedBy("url", true, errors.url)} />
+                  </FormField>
+                )}
+                <div className={styles.rights}>
+                  <label className={styles.check}>
+                    <input id="rights" type="checkbox" checked={rights} required aria-invalid={Boolean(errors.rights)}
+                      aria-describedby={errors.rights ? "rights-error" : undefined}
+                      onChange={(event) => { upload.current = null; setRights(event.target.checked); }} />
+                    <span>I have permission to share this material and it is not a live exam paper.</span>
+                  </label>
+                  {errors.rights ? <p className={styles.error} id="rights-error">{errors.rights}</p> : null}
+                </div>
+              </fieldset>
+              {progress ? <p className={surface.muted} role="status">{progress}</p> : null}
+              {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+              <div className={styles.footer}>
+                <p className={surface.muted}>
+                  {quota ? `${quota.remaining_today} of ${quota.daily_limit} uploads left today. ` : ""}Reviewed before publication.
+                </p>
+                <button className={surface.primary} type="submit"
+                  disabled={!ready || uploading || (!editing?.first_submitted_at && quota?.remaining_today === 0)}>
+                  {editing?.first_submitted_at ? "Resubmit for review" : "Submit for review"}
                 </button>
-              ))}
-            </div>
-          </fieldset>
-          {source === "file" ? (
-            <div className={styles.fileField}>
-              <span className={styles.fileLabel} id="file-label">{existingFiles.length ? "Replacement files" : "File"}</span>
-              {existingFiles.length ? <p className={formStyles.feedback}>
-                Current files: {existingFiles.map((file) => file.original_name).join(", ")}.
-                {keepFiles ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
-              </p> : null}
-              <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
-                onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => { event.preventDefault(); setDragging(false); if (ready) chooseFiles(Array.from(event.dataTransfer.files)); }}>
-                <input id="file" className={styles.fileInput} type="file" accept={ACCEPTED_FILE_TYPES} multiple required={!keepFiles}
-                  onChange={(event) => chooseFiles(Array.from(event.target.files ?? []))} aria-invalid={Boolean(errors.file)}
-                  aria-labelledby="file-label file-drop-title"
-                  aria-describedby={fieldDescribedBy("file", FILE_HINT, errors.file)} />
-                <label className={styles.dropLabel} htmlFor="file">
-                  <span className={styles.dropTitle} id="file-drop-title">
-                    {files.length ? files.map((file) => `${file.name} (${formatBytes(file.size)})`).join(", ") : "Choose a file or drag it here"}
-                  </span>
-                  <span className={styles.dropHint} id="file-hint">{FILE_HINT} Up to five files. Duplicate files are rejected by SHA-256 hash.</span>
-                </label>
               </div>
-              {errors.file ? <p className={styles.error} id="file-error">{errors.file}</p> : null}
-            </div>
-          ) : (
-            <Field id="url" label="Material URL" required hint="Use a public link. Drive folders and private links are not accepted." error={errors.url}>
-              <input id="url" className={formStyles.input} type="url" inputMode="url" placeholder="https://drive.google.com/file/..." required
-                value={url} maxLength={4096} onChange={(event) => { upload.current = null; setUrl(event.target.value); }}
-                aria-invalid={Boolean(errors.url)} aria-describedby={fieldDescribedBy("url", true, errors.url)} />
-            </Field>
-          )}
-          <div className={styles.rights}>
-            <label className={styles.check}>
-              <input id="rights" type="checkbox" checked={rights} required aria-invalid={Boolean(errors.rights)}
-                aria-describedby={errors.rights ? "rights-error" : undefined}
-                onChange={(event) => { upload.current = null; setRights(event.target.checked); }} />
-              <span>I confirm that I have permission to share this material and that it does not contain a live exam paper.</span>
-            </label>
-            {errors.rights ? <p className={styles.error} id="rights-error">{errors.rights}</p> : null}
-          </div>
-        </fieldset>
-        {progress ? <p className={formStyles.feedback} role="status">{progress}</p> : null}
-        {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-        <div className={styles.footer}>
-          <p className={styles.footerNote}>Uploads are limited to {formatBytes(MAX_UPLOAD_BYTES)} per file.</p>
-          <button className={`${formStyles.button} ${formStyles.primary}`} type="submit"
-            disabled={!ready || uploading || (!editing?.first_submitted_at && quota?.remaining_today === 0)}>{editing?.first_submitted_at ? "Resubmit for review" : "Submit for review"}</button>
+            </Card>
+          </form>
+          <CatalogueRequestForm />
         </div>
-      </form>
-      <CatalogueRequestForm />
-      <StatusTracker />
-    </>
+        {side}
+      </div>
+    </PageFrame>
   );
 }

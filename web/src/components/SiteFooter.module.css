@@ -1,88 +1,41 @@
+/* One-line footer shared by every page. */
+
 .footer {
-  margin-top: 0;
-  background: var(--surface);
   border-top: 1px solid var(--hairline);
-  color: var(--muted);
-  font-size: var(--text-sm);
+  background: var(--canvas);
 }
 
-.grid {
-  display: grid;
-  gap: var(--space-5) var(--space-7);
-  padding-block: var(--space-6);
-}
-
-.about {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 36ch;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.brand:hover {
-  color: var(--text);
-}
-
-.brandName {
-  font-weight: 600;
-}
-
-.blurb {
-  line-height: 1.6;
-}
-
-.column {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-}
-
-.heading {
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.list {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.list a {
-  color: var(--muted);
-  text-decoration: none;
-  transition: color var(--duration-fast) ease;
-}
-
-.list a:hover {
-  color: var(--blue);
-  text-decoration: underline;
-}
-
-.bottom {
+.row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
-  padding-block: var(--space-4);
-  border-top: 1px solid var(--hairline);
-  font-size: var(--text-xs);
+  gap: 12px 24px;
+  padding-block: 22px;
 }
 
-.bottom a {
+.copy {
+  margin: 0;
+  font-size: 13px;
   color: var(--muted);
 }
 
-@media (min-width: 760px) {
-  .grid {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links a {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--primary);
 }

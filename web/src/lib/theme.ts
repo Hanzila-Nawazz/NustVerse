@@ -6,7 +6,7 @@ export const themeKey = "nustverse.theme";
  * stored theme (or the system preference on a first visit, dark otherwise)
  * and sends signed-in visitors from the landing page to their dashboard.
  */
-export const themeBootScript = `(function(){try{var d=document.documentElement;d.classList.add("js");var t=localStorage.getItem("${themeKey}");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}d.setAttribute("data-theme",t);if(location.pathname==="/"&&localStorage.getItem("nustverse.refresh"))location.replace("/dashboard")}catch(e){}})();`;
+export const themeBootScript = `(function(){try{var d=document.documentElement;d.classList.add("js");d.setAttribute("data-theme","light");if(location.pathname==="/"&&localStorage.getItem("nustverse.refresh"))location.replace("/dashboard")}catch(e){}})();`;
 
 export function currentTheme(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";

@@ -156,7 +156,12 @@ export type Upload = {
 export type Notification = {
   id: string;
   kind: string;
+  topic?: string;
+  /** Present only while the resource is published or owned by the reader. */
+  resource_id?: string;
   resource_title?: string;
+  course_id?: string;
+  course_code?: string;
   course_title?: string;
   payload: Record<string, unknown>;
   is_read: boolean;
@@ -220,3 +225,21 @@ export type CourseFollow = {
 };
 
 export type NotificationPreferences = { email_enabled: boolean };
+
+/** GET /me/dashboard-stats: this week (Monday to Sunday) in the platform timezone. */
+export type DashboardDay = { date: string; new_files: number; downloads: number; bookmarks: number; actions: number };
+export type DashboardWeekTotals = { new_files: number; downloads: number; bookmarks: number; actions: number };
+export type DashboardNewFile = {
+  resource_id: string; title: string; course_code: string; resource_type_name?: string; published_at: string;
+};
+export type DashboardStats = {
+  timezone: string; week_start: string; today: string;
+  days: DashboardDay[];
+  previous_week: DashboardWeekTotals;
+  /** 7 rows (Monday first) of 24 hourly counts. */
+  new_files_by_hour: number[][];
+  new_files: DashboardNewFile[];
+  uploads: { published: number; in_review: number; changes_requested: number; total: number };
+  followed_courses: number;
+  streak_days: number;
+};

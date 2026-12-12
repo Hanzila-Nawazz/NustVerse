@@ -1,0 +1,133 @@
+/* Auth and verify pages: form card plus campus photo, dashboard container. */
+
+.page {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: var(--max-width);
+  min-height: calc(100dvh - var(--sticky-header-height));
+  margin: 0 auto;
+  padding: 24px var(--gutter) 48px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(22px, 3.2vw, 40px);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  background: #ffffff;
+  animation: nv-auth-in 0.55s var(--ease-out) both;
+}
+
+.card > :last-child {
+  width: 100%;
+  max-width: 30rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  align-self: flex-start;
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--navy);
+}
+
+.intro {
+  max-width: 30rem;
+  margin-top: clamp(24px, 5vh, 56px);
+}
+
+.title {
+  color: var(--navy);
+  font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.lead {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+/* ---------- Photo ---------- */
+
+.photo {
+  position: relative;
+  order: -1;
+  min-height: 140px;
+  overflow: hidden;
+  border-radius: 22px;
+  isolation: isolate;
+  animation: nv-auth-fade 0.8s ease-out both;
+}
+
+.photoImage {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 60%;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, rgba(6, 18, 43, 0.94) 0%, rgba(10, 47, 134, 0.78) 45%, rgba(21, 87, 214, 0.25) 100%);
+}
+
+.line {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 20px;
+  max-width: 22ch;
+  color: #ffffff;
+  font-size: clamp(1.25rem, 2.4vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+@keyframes nv-auth-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes nv-auth-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (min-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: stretch;
+  }
+
+  .photo {
+    order: 0;
+    min-height: 560px;
+  }
+
+  .line {
+    left: 36px;
+    bottom: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .photo {
+    animation: none;
+  }
+}

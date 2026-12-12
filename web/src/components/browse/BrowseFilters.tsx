@@ -1,157 +1,135 @@
 "use client";
 
-import Form from "next/form";
-
 import Link from "next/link";
-import { useRef, useState } from "react";
-import type { Option, School } from "@/lib/api-types";
-import type { SortKey } from "@/lib/archive";
-import formStyles from "@/components/ui/form.module.css";
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+import type { Course, Instructor, Option, Programme, School, Term } from "@/lib/api-types";
+import { termLabel } from "@/lib/archive";
+import { surface } from "@/components/surface/Surface";
 import styles from "./BrowseFilters.module.css";
 
-export const groups = [
-  { key: "campus", label: "Campus" },
-  { key: "school", label: "School" },
-  { key: "programme", label: "Programme" },
-  { key: "course", label: "Course code" },
-  { key: "instructor", label: "Instructor" },
-  { key: "term", label: "Term" },
-  { key: "type", label: "Material type" },
-  { key: "format", label: "File format" },
-] as const;
-
-export type FilterKey = (typeof groups)[number]["key"];
+export const filterKeys = ["campus", "school", "programme", "course", "instructor", "term", "type", "format"] as const;
+export type FilterKey = (typeof filterKeys)[number];
 export type BrowseFilterValues = Partial<Record<FilterKey, string>>;
 
-type BrowseFiltersProps = {
-  options: Record<FilterKey, Option[]>;
+/** URL value meaning "every school", so the profile default does not come back. */
+export const ALL_SCHOOLS = "all";
+
+export type BrowseCatalogue = {
+  campuses: Option[];
   schools: School[];
+  programmes: Programme[];
+  courses: Course[];
+  instructors: Instructor[];
+  terms: Term[];
+  types: Option[];
+};
+
+const formats = ["pdf", "docx", "pptx", "xlsx", "jpg", "png", "zip"];
+const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
+
+type BrowseFiltersProps = {
+  catalogue: BrowseCatalogue;
+  /** Filters as shown, including the profile default and the "all" school value. */
   selected: BrowseFilterValues;
-  q: string;
-  sort: SortKey;
+  /** Current URL query, kept for q and sort. */
+  query: string;
   pending: boolean;
 };
 
-export function BrowseFilters({
-  options,
-  selected,
-  q,
-  sort,
-  schools,
-  pending,
-}: BrowseFiltersProps) {
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+export function BrowseFilters({ catalogue, selected, query, pending }: BrowseFiltersProps) {
+  const router = useRouter();
+  const id = useId();
+  const extra = Boolean(selected.programme || selected.instructor || selected.format);
+  const [more, setMore] = useState(extra);
+  const school = selected.school === ALL_SCHOOLS ? "" : selected.school ?? "";
+  const campus = selected.campus ?? "";
 
-  const [campus, setCampus] = useState(selected.campus ?? "");
-  const [school, setSchool] = useState(selected.school ?? "");
-  // Narrow long option lists (thousands of course codes) without unmounting
-  // radios, so a checked option is still submitted when it is filtered out.
-  const [narrow, setNarrow] = useState<Partial<Record<FilterKey, string>>>({});
-  const activeCount = Object.values(selected).filter(Boolean).length;
+  const schools = catalogue.schools.filter((item) => !campus || item.campus_id === campus);
+  const courses = school ? catalogue.courses.filter((item) => item.school_id === school || item.id === selected.course) : [];
+  const programmes = school ? catalogue.programmes.filter((item) => item.school_id === school || item.id === selected.programme) : [];
+  // A course or programme from a link may sit outside the chosen school: keep it visible.
+  if (!school && selected.course) courses.push(...catalogue.courses.filter((item) => item.id === selected.course));
+  if (!school && selected.programme) programmes.push(...catalogue.programmes.filter((item) => item.id === selected.programme));
+  const terms = [...catalogue.terms].sort((a, b) => b.year - a.year ||
+    (seasonOrder[b.season.toLowerCase()] ?? 0) - (seasonOrder[a.season.toLowerCase()] ?? 0));
 
-  const resetParams = new URLSearchParams();
-  if (q) resetParams.set("q", q);
-  if (sort !== "newest") resetParams.set("sort", sort);
-  const resetQuery = resetParams.toString();
-  const resetHref = resetQuery ? `/browse?${resetQuery}` : "/browse";
+  function go(changes: BrowseFilterValues) {
+    const next = new URLSearchParams(query);
+    for (const key of filterKeys) {
+      const value = key in changes ? changes[key] : selected[key];
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    next.delete("page");
+    router.push(`/browse?${next}`);
+  }
+
+  function chooseCampus(value: string) {
+    const inCampus = catalogue.schools.filter((item) => !value || item.campus_id === value);
+    const keep = inCampus.some((item) => item.id === school);
+    const only = inCampus.length === 1 ? inCampus[0].id : "";
+    const nextSchool = keep ? school : only;
+    go({
+      campus: value,
+      school: nextSchool || ALL_SCHOOLS,
+      ...(nextSchool === school ? {} : { course: "", programme: "" }),
+    });
+  }
+
+  function chooseSchool(value: string) {
+    go({ school: value || ALL_SCHOOLS, course: "", programme: "" });
+  }
+
+  const clear = new URLSearchParams();
+  const params = new URLSearchParams(query);
+  for (const key of ["q", "sort"]) {
+    const value = params.get(key);
+    if (value) clear.set(key, value);
+  }
+  clear.set("school", ALL_SCHOOLS);
+  const active = filterKeys.some((key) => key === "school" ? Boolean(school) : Boolean(selected[key]));
+
+  function select(key: FilterKey, label: string, items: Option[], all: string, onChange?: (value: string) => void,
+    disabled = false) {
+    const value = key === "school" ? school : selected[key] ?? "";
+    return (
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor={`${id}-${key}`}>{label}</label>
+        <select id={`${id}-${key}`} className={`${surface.select} ${styles.select}`} value={value}
+          disabled={pending || disabled}
+          onChange={(event) => (onChange ?? ((next: string) => go({ [key]: next })))(event.target.value)}>
+          <option value="">{all}</option>
+          {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </div>
+    );
+  }
 
   return (
-    <aside className={styles.sidebar} aria-label="Filter the archive" onKeyDown={(event) => {
-      if (event.key !== "Escape" || !open || !toggle.current?.getClientRects().length) return;
-      event.preventDefault();
-      setOpen(false);
-      toggle.current.focus();
-    }}>
-      <button
-        ref={toggle}
-        type="button"
-        className={styles.toggle}
-        aria-expanded={open}
-        aria-controls="filter-panel"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span>Filters</span>
-        {activeCount > 0 ? (
-          <span className={styles.count}>{activeCount}</span>
-        ) : null}
-        <span className={styles.chevron} aria-hidden="true">
-          {open ? "−" : "+"}
-        </span>
-      </button>
-
-      <Form
-        id="filter-panel"
-        className={styles.panel}
-        data-open={open}
-        action="/browse"
-      >
-        {q ? <input type="hidden" name="q" value={q} /> : null}
-        <input type="hidden" name="sort" value={sort} />
-
-        <div className={styles.head}>
-          <h2 className={styles.title}>Filters</h2>
-          <Link className={styles.reset} href={resetHref}>
-            Reset filters
-          </Link>
-        </div>
-
-        {groups.map((group) => {
-          const available = group.key === "school" && campus
-            ? options.school.filter((option) => schools.some((item) => item.id === option.id && item.campus_id === campus))
-            : options[group.key];
-          return (
-          <fieldset className={styles.group} key={group.key}>
-            <legend className={styles.legend}>{group.label}</legend>
-            {available.length > 12 ? (
-              <input type="search" className={styles.narrow} value={narrow[group.key] ?? ""}
-                aria-label={`Find a ${group.label.toLowerCase()}`} placeholder={`Find a ${group.label.toLowerCase()}`}
-                onChange={(event) => setNarrow((current) => ({ ...current, [group.key]: event.target.value }))}
-                onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
-            ) : null}
-            <div className={`${styles.options} ${available.length > 12 ? styles.scroll : ""}`}>
-              {[{ id: "", name: "All" }, ...available].map((option) => (
-                <label className={styles.option} key={option.id}
-                  hidden={Boolean(option.id && narrow[group.key]?.trim() &&
-                    !option.name.toLowerCase().includes(narrow[group.key]!.trim().toLowerCase()))}>
-                  <input
-                    type="radio"
-                    name={group.key}
-                    value={option.id}
-                    defaultChecked={group.key === "campus" || group.key === "school"
-                      ? undefined : (selected[group.key] ?? "") === option.id}
-                    checked={group.key === "campus" ? campus === option.id
-                      : group.key === "school" ? school === option.id : undefined}
-                    onChange={() => {
-                      if (group.key === "campus") {
-                        setCampus(option.id);
-                        if (!schools.some((item) => item.id === school && (!option.id || item.campus_id === option.id))) setSchool("");
-                      }
-                      if (group.key === "school") setSchool(option.id);
-                    }}
-                  />
-                  <span>{option.name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          );
-        })}
-
-        {campus && !school ? <p className={formStyles.feedback}>Choose a school to filter by campus.</p> : null}
-        <div className={styles.actions}>
-          <button
-            className={`${formStyles.button} ${formStyles.primary} ${styles.apply}`}
-            type="submit"
-            disabled={pending || Boolean(campus && !school)}
-          >
-            Apply filters
+    <div className={styles.filters} role="group" aria-label="Filter the archive">
+      <div className={styles.row}>
+        {select("campus", "Campus", catalogue.campuses, "All campuses", chooseCampus)}
+        {select("school", "School", schools.map((item) => ({ id: item.id, name: item.abbreviation })), "All schools", chooseSchool)}
+        {select("course", "Course", courses.map((item) => ({ id: item.id, name: item.code })),
+          school ? "All courses" : "Pick a school first", undefined, !school && !selected.course)}
+        {select("term", "Term", terms.map((item) => ({ id: item.id, name: termLabel(item.season, item.year) })), "Any term")}
+        {select("type", "Material type", catalogue.types, "Any type")}
+        <div className={styles.tools}>
+          <button type="button" className={surface.link} aria-expanded={more} aria-controls={`${id}-more`}
+            onClick={() => setMore((value) => !value)}>
+            {more ? "Fewer filters" : "More filters"}
           </button>
-          <Link className={styles.clear} href={resetHref}>
-            Clear all
-          </Link>
+          {active ? <Link className={surface.link} href={`/browse?${clear}`}>Clear</Link> : null}
         </div>
-      </Form>
-    </aside>
+      </div>
+      <div id={`${id}-more`} className={styles.row} hidden={!more}>
+        {select("programme", "Programme", programmes, school ? "Any programme" : "Pick a school first",
+          undefined, !school && !selected.programme)}
+        {select("instructor", "Instructor", [...catalogue.instructors].sort((a, b) => a.name.localeCompare(b.name)), "Any instructor")}
+        {select("format", "File format", formats.map((item) => ({ id: item, name: item.toUpperCase() })), "Any format")}
+      </div>
+      {campus && !school ? <p className={surface.muted}>Pick a school to narrow results to this campus.</p> : null}
+    </div>
   );
 }

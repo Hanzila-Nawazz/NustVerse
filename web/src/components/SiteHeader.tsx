@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
-import { ThemeToggle } from "./ThemeToggle";
 import { api, errorMessage, sessionUser } from "@/lib/api";
 import { hasStaffAccess } from "@/lib/staffApi";
 import { useStaffSession } from "@/lib/staffSession";
@@ -14,6 +13,13 @@ import { useSession } from "@/lib/session";
 import formStyles from "@/components/ui/form.module.css";
 import { site } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
+
+// Shown in the mobile drawer; the avatar menu covers them on wide screens.
+const accountLinks = [
+  { href: "/notifications", label: "Notifications" },
+  { href: "/profile", label: "Profile" },
+  { href: "/settings", label: "Settings" },
+];
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -99,14 +105,14 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
-            {user ? (
-              <li className={styles.drawerOnly}>
-                <Link className={styles.navLink} href="/profile" onClick={closeMenu}
-                  aria-current={isActive(pathname, "/profile") ? "page" : undefined}>
-                  Profile
+            {user ? accountLinks.map((item) => (
+              <li key={item.href} className={styles.drawerOnly}>
+                <Link className={styles.navLink} href={item.href} onClick={closeMenu}
+                  aria-current={isActive(pathname, item.href) ? "page" : undefined}>
+                  {item.label}
                 </Link>
               </li>
-            ) : (
+            )) : (
               <li className={styles.drawerOnly}>
                 <Link className={styles.navLink} href={site.signIn.href} onClick={closeMenu}
                   aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
@@ -129,16 +135,12 @@ export function SiteHeader() {
                 placeholder="Search courses" aria-label="Search by course code, title, or instructor" />
             </form>
           ) : null}
-          <ThemeToggle />
           {user ? <HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /> : null}
           {user ? (
             <AccountMenu account={account} pending={pending} onSignOut={() => void signOut()}
               links={[
-                { href: "/dashboard", label: "Dashboard" },
                 { href: "/profile", label: "Profile" },
-                { href: "/profile?tab=uploads#library-title", label: "My uploads" },
-                { href: "/profile?tab=bookmarks#library-title", label: "Saved bookmarks" },
-                { href: "/contribute", label: "Share material" },
+                { href: "/settings", label: "Settings" },
               ]}
               staffLinks={[
                 ...(canReview ? [{ href: "/review", label: "Review queue" }] : []),

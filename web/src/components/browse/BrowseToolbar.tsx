@@ -1,69 +1,47 @@
 "use client";
 
-import { SearchCombobox } from "./SearchCombobox";
 import Form from "next/form";
-
 import { useId } from "react";
 import type { SortKey } from "@/lib/archive";
+import { Icon } from "@/components/ui/Icon";
+import { surface } from "@/components/surface/Surface";
 import type { BrowseFilterValues } from "./BrowseFilters";
-import formStyles from "@/components/ui/form.module.css";
+import { SearchCombobox } from "./SearchCombobox";
 import styles from "./BrowseToolbar.module.css";
 
 type BrowseToolbarProps = {
   q: string;
   sort: SortKey;
+  /** Filters as shown on the page, so a new search keeps them. */
   filters: BrowseFilterValues;
-  count?: number;
   pending: boolean;
 };
 
-export function BrowseToolbar({ q, sort, filters, count, pending }: BrowseToolbarProps) {
+export function BrowseToolbar({ q, sort, filters, pending }: BrowseToolbarProps) {
   const searchId = useId();
   const sortId = useId();
-  const filterEntries = Object.entries(filters).map(([name, value]) => ({ name, value }));
+  const filterEntries = Object.entries(filters).filter(([, value]) => value).map(([name, value]) => ({ name, value: value! }));
 
   return (
     <div className={styles.toolbar}>
       <Form className={styles.searchForm} action="/browse" role="search">
         <input type="hidden" name="sort" value={sort} />
         {filterEntries.map((entry) => (
-          <input
-            key={`${entry.name}-${entry.value}`}
-            type="hidden"
-            name={entry.name}
-            value={entry.value}
-          />
+          <input key={`${entry.name}-${entry.value}`} type="hidden" name={entry.name} value={entry.value} />
         ))}
-
-        <label className={styles.label} htmlFor={searchId}>
-          Search the archive
-        </label>
-        <div className={styles.searchRow}>
-          <SearchCombobox id={searchId} initial={q} className={formStyles.input}
-            placeholder="Course code, title, or instructor" />
-          <button
-            className={`${formStyles.button} ${formStyles.primary} ${styles.searchButton}`}
-            type="submit"
-            disabled={pending}
-          >
-            Search
-          </button>
+        <label className={surface.srOnly} htmlFor={searchId}>Search the archive</label>
+        <div className={styles.searchBox}>
+          <Icon name="search" size={18} className={styles.searchIcon} />
+          <SearchCombobox id={searchId} initial={q} className={`${surface.input} ${styles.searchInput}`}
+            placeholder="Search by course code, title or instructor" />
         </div>
+        <button className={surface.primary} type="submit" disabled={pending}>Search</button>
       </Form>
 
       <div className={styles.sort}>
-        <label className={styles.label} htmlFor={sortId}>
-          Sort by
-        </label>
-        <select
-          id={sortId}
-          className={`${formStyles.select} ${styles.select}`}
-          name="sort"
-          defaultValue={sort}
-          disabled={pending}
-          onChange={(event) => event.currentTarget.form?.requestSubmit()}
-          form="sort-form"
-        >
+        <label className={styles.sortLabel} htmlFor={sortId}>Sort</label>
+        <select id={sortId} className={`${surface.select} ${styles.sortSelect}`} name="sort" defaultValue={sort}
+          disabled={pending} form="sort-form" onChange={(event) => event.currentTarget.form?.requestSubmit()}>
           <option value="newest">Newest</option>
           <option value="helpful">Most helpful</option>
           <option value="relevance">Relevance</option>
@@ -71,19 +49,10 @@ export function BrowseToolbar({ q, sort, filters, count, pending }: BrowseToolba
         <Form id="sort-form" action="/browse" hidden>
           {q ? <input type="hidden" name="q" value={q} /> : null}
           {filterEntries.map((entry) => (
-            <input
-              key={`sort-${entry.name}-${entry.value}`}
-              type="hidden"
-              name={entry.name}
-              value={entry.value}
-            />
+            <input key={`sort-${entry.name}-${entry.value}`} type="hidden" name={entry.name} value={entry.value} />
           ))}
         </Form>
       </div>
-
-      <p className={styles.count} aria-live="polite">
-        {count === undefined ? null : <><span>{count}</span> {count === 1 ? "resource" : "resources"}</>}
-      </p>
     </div>
   );
 }

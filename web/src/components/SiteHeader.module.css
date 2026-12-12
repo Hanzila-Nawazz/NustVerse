@@ -162,13 +162,21 @@
   box-shadow: var(--ring);
 }
 
-.signIn {
-  min-height: 2.375rem;
-  padding-block: 0.4rem;
+.tools a.signIn {
+  min-height: 2.5rem;
+  padding: 0.4rem 1.25rem;
+  border-color: var(--navy);
+  border-radius: 999px;
+  background: var(--navy);
 }
 
-.signIn[aria-current="page"] {
-  background: var(--primary-hover);
+.tools a.signIn:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.tools a.signIn[aria-current="page"] {
+  background: var(--primary);
 }
 
 .menuButton {

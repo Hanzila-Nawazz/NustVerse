@@ -266,6 +266,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | GET | `/api/v1/catalogue/requests/queue` | catalogueQueue | Reviewer | CAT5 MOD1 ADM2 |
 | POST | `/api/v1/catalogue/requests/{id}/review` | reviewCatalogueRequest | Reviewer | CAT5 ADM2 ADM4 |
 | GET | `/api/v1/me/upload-quota` | getQuota | Student | UPL8 |
+| GET | `/api/v1/me/dashboard-stats` | getDashboardStats | Student | UPL5-7 RES3-6 NOTF4 |
 | GET | `/api/v1/me/resources` | listMyResources | Student | UPL5-7 PER4 |
 | POST | `/api/v1/resources/drafts` | createDraft | Student | UPL1 UPL5-6 |
 | GET | `/api/v1/resources/{id}/manage` | manageContribution | Owner | UPL5-7 CHK3-6 |

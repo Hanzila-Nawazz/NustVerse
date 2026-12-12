@@ -90,6 +90,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | catalogueQueue | GET | /api/v1/catalogue/requests/queue | Reviewer | CatalogueRequestQueueQuery | 200 ListResponse<CatalogueRequest> | CAT5 MOD1 ADM2 | none |
 | reviewCatalogueRequest | POST | /api/v1/catalogue/requests/{id}/review | Reviewer | ReviewCatalogueRequestInput | 200 CatalogueRequest | CAT5 ADM2 ADM4 | none |
 | getQuota | GET | /api/v1/me/upload-quota | Student | none | 200 UploadQuotaStatus | UPL8 | none |
+| getDashboardStats | GET | /api/v1/me/dashboard-stats | Student | none | 200 DashboardStats | UPL5-7 RES3-6 NOTF4 | none |
 | listMyResources | GET | /api/v1/me/resources | Student | Page; status?:ResourceStatus | 200 ListResponse<ContributionSummary> | UPL5-7 PER4 | none |
 | createDraft | POST | /api/v1/resources/drafts | Student | CreateDraftInput | 201 ContributionDetail | UPL1 UPL5-6 | none |
 | manageContribution | GET | /api/v1/resources/{id}/manage | Owner | path id:uuid | 200 ContributionDetail | UPL5-7 CHK3-6 | none |
@@ -201,7 +202,7 @@ private operational handlers, defined in services/pkg/telemetry siblings, never 
 | GET | /metrics | private scraper network | 200 text/plain Prometheus counters/gauges | MNT1-3 REL1 | none |
 
 HEALTH_ADDR=:8080 inside each worker container; no host/public port. These operational exceptions are not
-Next business route targets and do not add any public application method to the 123-method inventory.
+Next business route targets and do not add any public application method to the 124-method inventory.
 
 ## Institutional school lock (owner decision 29 November 2026)
 - GET /api/v1/me/profile includes locked_school_id for the verified email domain and approved_school_ids for its audited overrides. Public profile responses do not expose these fields.

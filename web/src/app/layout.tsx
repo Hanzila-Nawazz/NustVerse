@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { StaffSessionProvider } from "@/lib/staffSession";
 import { site } from "@/lib/site";
 import { themeBootScript } from "@/lib/theme";
+import { DevDemoSession } from "@/components/DevDemoSession";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import "./globals.css";
 
@@ -61,7 +62,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f7fa" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1220" },
+    { media: "(prefers-color-scheme: dark)", color: "#f5f7fa" },
   ],
 };
 
@@ -70,7 +71,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     // The boot script sets data-theme and the js class before hydration.
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
@@ -86,6 +87,7 @@ export default function RootLayout({
         </StaffSessionProvider>
         <SiteFooter />
         <ScrollReveal />
+        <DevDemoSession />
       </body>
     </html>
   );

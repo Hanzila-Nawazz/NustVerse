@@ -6,7 +6,8 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
 import type { Campus, Profile, Programme, Residence, School } from "@/lib/api-types";
 import { clearSignup, signupName } from "@/lib/auth";
-import { Badge } from "@/components/ui/Badge";
+import { CardHead } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
 import { useSession } from "@/lib/session";
@@ -53,9 +54,9 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
   const user = useSession();
   const { refresh: refreshAccount } = useStaffSession();
   const [locked, setLocked] = useState(false);
-  const [privacy, setPrivacy] = useState<{ section: string; residence: Residence | ""; showSection: boolean; showResidence: boolean }>({
+  // Visibility of these two lives in Settings; the profile keeps the values.
+  const [privacy, setPrivacy] = useState<{ section: string; residence: Residence | "" }>({
     section: profile.section ?? "", residence: profile.residence ?? "",
-    showSection: profile.show_section, showResidence: profile.show_residence,
   });
   const [current, setCurrent] = useState(profile);
   const [values, setValues] = useState<Values>(() => {
@@ -114,7 +115,7 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
         display_name: name, programme_id: values.programme,
         admission_year: current.admission_year ?? admissionYear,
         section: privacy.section.trim() || null, residence: privacy.residence || null,
-        show_section: privacy.showSection, show_residence: privacy.showResidence,
+        show_section: current.show_section, show_residence: current.show_residence,
       });
       setCurrent(result);
       refreshAccount();
@@ -150,20 +151,15 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
         />
       </div>
       <div className={styles.main}>
-        {!current.is_profile_complete ? <div className={`${styles.banner} reveal`}>
-          <div>
-            <p className={styles.bannerTitle}>Complete your academic details</p>
-            <p>Your NUST email is verified. Finish the remaining details to unlock uploads, bookmarks, and helpful votes.</p>
-          </div>
-          <Badge tone="success">Email verified</Badge>
+        {!current.is_profile_complete ? <div className={styles.banner}>
+          <p className={styles.bannerTitle}>Complete your academic details</p>
+          <p>Your NUST email is verified. Finish the details below to unlock uploads, bookmarks and helpful votes.</p>
         </div> : null}
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           <fieldset className={formStyles.busyFields} disabled={pending}>
-            <section className={`${styles.card} reveal`} aria-labelledby="profile-card-title" style={{ ["--i" as string]: 1 }}>
-              <div className={styles.head}>
-                <div><p className={styles.eyebrow}>Academic profile</p><h2 id="profile-card-title">Student details</h2></div>
-                <p className={styles.headNote}>These details appear on uploads and keep bookmarks tied to your batch.</p>
-              </div>
+            <section className={styles.card} aria-labelledby="profile-card-title" style={{ ["--i" as string]: 1 }}>
+              <CardHead icon="user" title="Student details" titleId="profile-card-title"
+                sub="Shown on your uploads and keeps bookmarks tied to your batch" />
               <div className={styles.grid}>
                 <Field id="fullName" label="Full name" required error={errors.fullName}>
                   <input id="fullName" className={formStyles.input} name="fullName" autoComplete="name" required
@@ -174,9 +170,10 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
                   <div className={styles.emailRow}>
                     <input id="profile-email" className={formStyles.input} type="email" value={current.email} readOnly
                       aria-describedby="profile-email-hint" />
-                    <Badge tone="success">Verified</Badge>
                   </div>
-                  <p className={styles.hiddenHint} id="profile-email-hint">This address is locked to your verified NUST account.</p>
+                  <p className={styles.verifiedHint} id="profile-email-hint">
+                    <Icon name="check" size={14} /> Verified. This address is locked to your NUST account.
+                  </p>
                 </Field>
                 <Field id="batch" label="Batch" required hint="Use your four-digit admission year." error={errors.batch}>
                   <input id="batch" className={formStyles.input} name="batch" inputMode="numeric" maxLength={4} required
@@ -197,7 +194,7 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
                       <option key={school.id} value={school.id}>{school.abbreviation}</option>)}
                   </select>
                 </Field>
-                <Field id="programme" label="Programme" required className={styles.full} error={errors.programme}>
+                <Field id="programme" label="Programme" required error={errors.programme}>
                   <select id="programme" className={formStyles.select} value={values.programme} onChange={(event) => update("programme", event.target.value)} required
                     aria-invalid={Boolean(errors.programme)} aria-describedby={fieldDescribedBy("programme", undefined, errors.programme)}>
                     <option value="">Choose a programme</option>
@@ -206,9 +203,11 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
                 </Field>
               </div>
             </section>
-            <fieldset className={`${styles.card} ${styles.privacy} reveal`} style={{ ["--i" as string]: 2 }}>
-              <legend className={styles.privacyLegend}>Profile privacy</legend>
-              <p className={styles.privacyNote}>Choose what other students see on your public profile.</p>
+            <div className={styles.card} style={{ ["--i" as string]: 2 }}>
+            <CardHead icon="home" title="Section and residence"
+              sub={<>Optional. Choose whether they show on your public profile in <Link href="/settings#privacy">Settings</Link></>} />
+            <fieldset className={styles.privacy}>
+              <legend className="srOnly">Section and residence</legend>
               <div className={styles.grid}>
                 <Field id="profile-section" label="Section">
                   <input id="profile-section" className={formStyles.input} maxLength={30} value={privacy.section}
@@ -222,12 +221,9 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
                     <option value="day_scholar">Day scholar</option>
                   </select>
                 </Field>
-                <label className={styles.toggle}><input type="checkbox" checked={privacy.showSection}
-                  onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, showSection: event.target.checked }); }} /> Show section on public profile</label>
-                <label className={styles.toggle}><input type="checkbox" checked={privacy.showResidence}
-                  onChange={(event) => { setSaved(false); setPrivacy({ ...privacy, showResidence: event.target.checked }); }} /> Show residence on public profile</label>
               </div>
             </fieldset>
+            </div>
           </fieldset>
           <div className={styles.saveBar} data-saved={saved || undefined}>
             <div className={styles.saveText}>
@@ -246,10 +242,10 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
             </div>
           </div>
         </form>
-        {current.locked_school_id || locked ? <SchoolChangeForm open={locked}
+        {locked ? <SchoolChangeForm open={locked}
           schools={choices.schools.filter((school) => !schools.some((allowedSchool) => allowedSchool.id === school.id))} /> : null}
-        {current.is_profile_complete ? <ProfileTabs initialTab={tab} /> : null}
       </div>
+      {current.is_profile_complete ? <div className={styles.library}><ProfileTabs initialTab={tab} /></div> : null}
     </div>
   );
 }

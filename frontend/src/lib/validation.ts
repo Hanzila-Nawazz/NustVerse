@@ -127,6 +127,9 @@ const resourceFields = { id:uuid,title:z.string(),description:optText,status:res
 export const resourceDetailSchema = z.object({...resourceFields,files:z.array(fileViewSchema),tags:z.array(tagRef),has_reported:z.boolean(),is_owner:z.boolean(),updated_at:timestamp}) satisfies z.ZodType<DTO.ResourceDetail>;
 const draftFields = { offering_id:uuid.optional(),resource_type_id:uuid.optional(),title:z.string().trim().max(120).optional(),description:z.string().trim().max(10000).optional(),tag_ids:tags.optional() };
 export const getQuotaSchema = op(z.object({used_today:z.number().int(),daily_limit:z.number().int(),remaining_today:z.number().int(),timezone:z.string(),upload_date:z.iso.date()}));
+const count = z.number().int().nonnegative();
+const dashboardTotals = { new_files: count, downloads: count, bookmarks: count, actions: count };
+export const getDashboardStatsSchema = op(z.object({timezone:z.string(),week_start:z.iso.date(),today:z.iso.date(),days:z.array(z.object({date:z.iso.date(),...dashboardTotals})).length(7),previous_week:z.object(dashboardTotals),new_files_by_hour:z.array(z.array(count).length(24)).length(7),new_files:z.array(z.object({resource_id:uuid,title:z.string(),course_code:z.string(),resource_type_name:optText,published_at:timestamp})).max(8),uploads:z.object({published:count,in_review:count,changes_requested:count,total:count}),followed_courses:count,streak_days:count}) satisfies z.ZodType<DTO.DashboardStats>);
 export const listMyResourcesSchema = op(listSchema(contributionSummarySchema),200,z.strictObject({...page,status:resourceStatus.optional()}));
 export const createDraftSchema = op(contributionDetailSchema,201,empty,z.strictObject(draftFields));
 export const manageContributionSchema = op(contributionDetailSchema,200,empty,noBody,idParams);
@@ -256,6 +259,7 @@ export const schemas = {
   updateTerm: updateTermSchema,
   updateOffering: updateOfferingSchema,
   getQuota: getQuotaSchema,
+  getDashboardStats: getDashboardStatsSchema,
   listMyResources: listMyResourcesSchema,
   createDraft: createDraftSchema,
   manageContribution: manageContributionSchema,

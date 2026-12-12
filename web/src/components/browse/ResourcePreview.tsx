@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { ResourceFile, SignedDownload } from "@/lib/api-types";
 import { previewType } from "@/lib/student";
-import formStyles from "@/components/ui/form.module.css";
+import { surface } from "@/components/surface/Surface";
 import styles from "./ResourceDetailDrawer.module.css";
 
 export function ResourcePreview({ resourceId, files }: { resourceId: string; files: ResourceFile[] }) {
@@ -35,10 +35,10 @@ export function ResourcePreview({ resourceId, files }: { resourceId: string; fil
   return (
     <section className={styles.section} aria-labelledby="drawer-preview">
       <h3 id="drawer-preview">Preview</h3>
-      <div className={formStyles.actions}>
+      <div className={styles.buttons}>
         {available.map((item) => (
           <button key={item.id} type="button" aria-pressed={selected === item.id}
-            className={`${formStyles.button} ${formStyles.secondary}`}
+            className={`${surface.secondary} ${surface.small}`}
             onClick={() => {
               setPreview(undefined);
               setSelected(item.id);
@@ -49,7 +49,7 @@ export function ResourcePreview({ resourceId, files }: { resourceId: string; fil
         ))}
       </div>
       {file && !current ? <p role="status">Loading preview…</p> : null}
-      {current?.error ? <p className={formStyles.error} role="alert">{current.error}</p> : null}
+      {current?.error ? <p className={surface.error} role="alert">{current.error}</p> : null}
       {file && current?.signed ? previewType(file.detected_format) === "pdf" ? (
         <iframe className={styles.pdfPreview} title={`Preview of ${file.original_name}`}
           src={current.signed.url} referrerPolicy="no-referrer" />

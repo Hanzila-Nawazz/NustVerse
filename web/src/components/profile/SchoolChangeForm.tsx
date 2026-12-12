@@ -7,7 +7,11 @@ import { Field } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./ProfileForm.module.css";
 
-export function SchoolChangeForm({ schools, open }: { schools: School[]; open: boolean }) {
+export function SchoolChangeForm({ schools, open, className }: {
+  schools: School[]; open: boolean;
+  /** Replaces the default card look, for use inside another card. */
+  className?: string;
+}) {
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +42,7 @@ export function SchoolChangeForm({ schools, open }: { schools: School[]; open: b
 
   if (!schools.length) return null;
   return (
-    <details className={styles.card} open={open || undefined}>
+    <details className={className ?? styles.card} open={open || undefined}>
       <summary>Request a school change</summary>
       <form className={styles.form} onSubmit={submit}>
         <fieldset className={formStyles.busyFields} disabled={pending}>

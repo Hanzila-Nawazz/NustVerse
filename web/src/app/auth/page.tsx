@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthPanel } from "@/components/auth/AuthPanel";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { isGateReason, safeNext } from "@/lib/auth";
-import { Logo } from "@/components/Logo";
-import { HeroScene } from "@/components/landing/HeroScene";
-import styles from "./auth.module.css";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -32,32 +29,8 @@ export default async function AuthPage({
   const next = safeNext(requestedNext);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.formSide}>
-        <div className={`${styles.formInner} reveal`}>
-          <Link className={styles.back} href="/">
-            <Logo size={26} />
-            <span>NustVerse</span>
-          </Link>
-
-          <div className={styles.intro}>
-            <h1 className={styles.title}>Sign in</h1>
-            <p className={styles.lead}>
-              Use your official NUST email to download, bookmark and share course files.
-            </p>
-          </div>
-
-          <AuthPanel reason={reason} next={next} />
-        </div>
-      </div>
-
-      <div className={styles.artSide}>
-        <div className={styles.artInner}>
-          <p className={styles.artTitle}>Your courses, your batch, one place.</p>
-          <p className={styles.artLead}>Follow courses, save files and track your uploads from your dashboard.</p>
-          <HeroScene />
-        </div>
-      </div>
-    </div>
+    <AuthShell title="Sign in" lead="Use your official NUST email to download, bookmark and share course files.">
+      <AuthPanel reason={reason} next={next} />
+    </AuthShell>
   );
 }

@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/PageHeader";
 import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
-import { Badge } from "@/components/ui/Badge";
 import { api, errorMessage } from "@/lib/api";
 import type { Page, PublicProfile, Upload } from "@/lib/api-types";
 import { formatDate } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Avatar } from "@/components/ui/Avatar";
-import listStyles from "@/components/profile/ProfileTabs.module.css";
+import { Card, cardStyles } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { StudentPager } from "./StudentPager";
-import styles from "./StudentPage.module.css";
+import styles from "./PublicProfile.module.css";
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
 export function PublicProfilePage({ id }: { id: string }) {
   const [profile, setProfile] = useState<PublicProfile>();
@@ -40,47 +43,68 @@ export function PublicProfilePage({ id }: { id: string }) {
   }, [id, page]);
 
   const active = uploads?.page === page ? uploads : undefined;
+  const academic = profile ? [profile.programme_name, profile.school_abbreviation, profile.campus_code].filter(Boolean) : [];
+  const personal = profile ? [
+    profile.admission_year ? `Batch ${profile.admission_year}` : undefined,
+    profile.year_tag,
+    profile.section ? `Section ${profile.section}` : undefined,
+    profile.residence ? (profile.residence === "hostellite" ? "Hostellite" : "Day scholar") : undefined,
+  ].filter(Boolean) : [];
+
   return (
-    <>
-      <PageHeader eyebrow="Student profile" title={profile?.display_name ?? "Student profile"}
-        lead={[profile?.programme_name, profile?.school_abbreviation, profile?.campus_code].filter(Boolean).join(" / ")}
-        actions={profile ? <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" /> : undefined} />
-      <div className={`container ${styles.body}`}>
-        {!profile ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
-          : <Skeleton label="Loading profile…" variant="list" count={3} />) : (
-          <>
-            <div className={`${formStyles.actions} reveal`}>
-              {profile.admission_year ? <Badge>Batch {profile.admission_year}</Badge> : null}
-              {profile.year_tag ? <Badge>{profile.year_tag}</Badge> : null}
-              {profile.section ? <Badge>Section {profile.section}</Badge> : null}
-              {profile.residence ? <Badge>{profile.residence === "hostellite" ? "Hostellite" : "Day scholar"}</Badge> : null}
-              <Badge tone="blue">{profile.published_resource_count} published</Badge>
-              <Badge tone="blue">{profile.helpful_vote_total} helpful votes</Badge>
+    <div className={cardStyles.page}>
+      {!profile ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
+        : <Skeleton label="Loading profile…" variant="lines" count={3} />) : (
+        <div className={styles.layout}>
+          <div className={styles.side}>
+          <section className={styles.identity} aria-labelledby="public-name">
+            <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" className={styles.avatar} />
+            <div className={styles.who}>
+              <h1 id="public-name" className={styles.name}>{profile.display_name}</h1>
+              {academic.length ? <p className={styles.line}>{academic.join(" · ")}</p> : null}
+              {personal.length ? <p className={styles.muted}>{personal.join(" · ")}</p> : null}
             </div>
-            <section className={listStyles.section} aria-labelledby="published-title">
-              <div className={listStyles.head}><h2 id="published-title">Published resources</h2></div>
-              <div className={listStyles.panel}>
-                {!active ? <Skeleton label="Loading published resources…" variant="list" count={3} /> : null}
-                {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
-                {active?.result?.items.length === 0 ? <p className={listStyles.empty}>No published resources on this page.</p> : null}
-                {active?.result?.items.length ? <ul className={listStyles.list}>
-                  {active.result.items.map((item) => <li key={item.id} className={listStyles.item}>
-                    <p className={listStyles.meta}>{item.course_code} / {item.resource_type_name}</p>
-                    <h3 className={listStyles.itemTitle}>
-                      <button type="button" className={listStyles.titleButton} aria-haspopup="dialog"
-                        onClick={() => setSelected(item.id)}>{item.title}</button>
-                    </h3>
-                    <p className={listStyles.byline}>{item.course_title} / {formatDate(item.published_at ?? item.updated_at)}</p>
-                  </li>)}
-                </ul> : null}
-                {active?.result ? <StudentPager page={page} more={active.result.pagination.has_more}
-                  onPage={setPage} label="Published resource pages" /> : null}
-              </div>
-            </section>
-          </>
-        )}
-      </div>
+            <dl className={styles.stats}>
+              <div><dt>Published</dt><dd>{profile.published_resource_count}</dd></div>
+              <div><dt>Helpful votes</dt><dd>{profile.helpful_vote_total}</dd></div>
+            </dl>
+          </section>
+          </div>
+
+          <Card icon="file" title="Published resources" titleId="published-title" index={1}
+            sub={plural(profile.published_resource_count, "file shared with the archive", "files shared with the archive")}>
+            {!active ? <Skeleton label="Loading published resources…" variant="list" count={3} /> : null}
+            {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
+            {active?.result?.items.length === 0 ? <p className={cardStyles.empty}>No published resources on this page.</p> : null}
+            {active?.result?.items.length ? (
+              <ul className={cardStyles.rows}>
+                {active.result.items.map((item, index) => (
+                  <li key={item.id} className={styles.rise} style={{ ["--i" as string]: index }}>
+                    <button type="button" className={styles.row} aria-haspopup="dialog" onClick={() => setSelected(item.id)}>
+                      <span className={styles.code}>{item.course_code}</span>
+                      <span className={styles.rowText}>
+                        <span className={styles.rowTitle}>{item.title}</span>
+                        <span className={styles.rowSub}>
+                          {[item.resource_type_name, item.course_title].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <time className={styles.date} dateTime={item.published_at ?? item.updated_at}>
+                        {formatDate(item.published_at ?? item.updated_at)}
+                      </time>
+                      <Icon name="arrow" size={16} className={styles.arrow} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {active?.result ? <div className={styles.pager}>
+              <StudentPager page={page} more={active.result.pagination.has_more}
+                onPage={setPage} label="Published resource pages" />
+            </div> : null}
+          </Card>
+        </div>
+      )}
       {selected ? <ResourceDetailDrawer id={selected} onClose={() => setSelected(undefined)} /> : null}
-    </>
+    </div>
   );
 }

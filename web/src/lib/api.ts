@@ -1,5 +1,5 @@
 import type {
-  AvatarContentType, AvatarUploadTarget, CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow,
+  AvatarContentType, AvatarUploadTarget, DashboardStats, CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow,
   NotificationPreferences, PublicProfile, RelatedResource, SearchSuggestion, SignedDownload,
 } from "./api-types";
 import type {
@@ -321,6 +321,7 @@ export const api = {
   download: (id: string, file: string, disposition: SignedDownload["disposition"] = "attachment", signal?: AbortSignal) =>
     post<SignedDownload>(`/resources/${id}/files/${file}/download-url`, { disposition }, { signal }),
   quota: (signal?: AbortSignal) => request<Quota>("/me/upload-quota", { signal }),
+  dashboardStats: (signal?: AbortSignal) => request<DashboardStats>("/me/dashboard-stats", { signal }),
   createDraft: (body: DraftInput, signal: AbortSignal) => post<Contribution>("/resources/drafts", body, { signal }),
   createRevision: (id: string, body: RevisionInput, signal: AbortSignal) =>
     post<{ id: string }>(`/resources/${id}/revisions`, body, { signal }),

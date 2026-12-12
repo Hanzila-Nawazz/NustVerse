@@ -94,7 +94,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
           <Avatar name={name} email={email} src={account?.avatar_url} size="lg" />
           <div className={styles.identityText}>
             <p className={styles.name}>{name || (account ? "Your account" : "Loading account")}</p>
-            {email ? <p className={styles.email}>{email}</p> : null}
+            {email ? <p className={styles.email} title={email}>{email}</p> : null}
           </div>
         </div>
         <div className={styles.group} role="none">

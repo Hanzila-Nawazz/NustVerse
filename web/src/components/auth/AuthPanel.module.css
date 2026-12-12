@@ -7,11 +7,11 @@
   flex-direction: column;
   gap: 0.3rem;
   margin-bottom: 1.25rem;
-  padding: 0.8rem 0.9rem;
-  background: var(--surface-2);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: 12px;
 }
 
 .noticeLabel {
@@ -30,39 +30,36 @@
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  gap: 0.25rem;
+  gap: 4px;
   margin-top: var(--space-5);
-  padding: 0.3rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: #f4f7fb;
 }
 
 .tab {
-  min-height: 2.5rem;
+  min-height: 2.375rem;
   padding: 0 1rem;
-  border: 0;
-  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color var(--duration-fast) ease, background-color 220ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: color var(--duration-fast) ease, background-color 0.3s var(--ease-out), border-color 0.3s ease;
 }
 
 .tab:hover {
   color: var(--navy);
 }
 
-.tab:active {
-  transform: scale(0.97);
-}
-
 .tab[aria-selected="true"] {
-  background: var(--surface);
+  border-color: var(--card-border);
+  background: #ffffff;
   color: var(--navy);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 0 0 1px var(--hairline);
+  box-shadow: 0 1px 2px rgba(13, 34, 58, 0.06);
 }
 
 .provider {
@@ -82,7 +79,7 @@
 .providerDivider::before,
 .providerDivider::after {
   flex: 1;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--card-border);
   content: "";
 }
 
@@ -109,9 +106,9 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--blue);
-  font-size: 0.88rem;
-  font-weight: 500;
+  color: var(--accent-blue);
+  font-size: 0.85rem;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -169,14 +166,14 @@
 .confirmation {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
   align-items: flex-start;
   margin-top: 1.1rem;
-  padding: 1rem;
-  background: var(--tint);
-  border: 1px solid var(--blue-border);
-  border-radius: var(--radius-sm);
-  border-left: 3px solid var(--blue);
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: 12px;
 }
 
 .confirmation p {
@@ -190,13 +187,24 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.9rem;
+  gap: 0.8rem;
   margin-top: 1.5rem;
-  padding: 1.35rem;
-  background: var(--surface-2);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  border-top: 3px solid var(--blue);
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--card-border);
+}
+
+/* Small status line: icon plus text, no pill. */
+.statusLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-blue);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.statusLine[data-tone="success"] {
+  color: #1f8a5b;
 }
 
 .terminal .altTitle {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { Contribution, ResourceStatus } from "@/lib/api-types";
-import { statusLabels } from "@/lib/archive";
+import { heldLabel, isHeld, statusLabels } from "@/lib/archive";
 import { Card, StatusDot, surface, type Tone } from "@/components/surface/Surface";
 import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./StatusTracker.module.css";
@@ -11,12 +11,18 @@ import styles from "./StatusTracker.module.css";
 const stages = [
   { title: "Quarantined", detail: "Held in an isolated bucket and never served directly." },
   { title: "Malware and hash scan", detail: "ClamAV checks the file and its SHA-256 is compared with existing uploads." },
+  { title: "Content check", detail: "AI models and a word list look for abusive language and nudity. A flagged file waits for a moderator's decision." },
   { title: "Moderator review", detail: "A moderator checks the course, term, instructor and sharing rights." },
   { title: "Published", detail: "The file appears in the archive with a signed download link." },
 ] as const;
 
 // The last review reason describes these states. After a resubmission it is out of date.
 const reviewed: ResourceStatus[] = ["changes_requested", "rejected", "hidden", "archived"];
+
+const found = {
+  text: "Abusive or offensive language in the title, description or file text.",
+  image: "An image that looks like nudity or sexual content.",
+};
 
 /** Dot colour for a resource status. */
 export function resourceTone(status: ResourceStatus): Tone {
@@ -59,13 +65,15 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
     };
   }, [resourceKey]);
 
-  const activeStage = status?.status === "processing" ? 1
-    : status?.status === "pending_review" || status?.status === "changes_requested" || status?.status === "rejected" ? 2
+  const activeStage = status?.status === "processing" ? status.current_revision?.check_status === "passed" ? 2 : 1
+    : status?.status === "pending_review" || status?.status === "changes_requested" || status?.status === "rejected" ? 3
     : status?.status === "published" ? stages.length
     : status?.status === "draft" && status.current_revision ? 0
     : status?.status === "check_failed" ? 1 : undefined;
   const failed = status?.status === "check_failed" || status?.status === "rejected" ||
     status?.status === "changes_requested";
+  const flags = status?.content_flags ?? [];
+  const held = !!status && isHeld(status);
   const StageTitle = headingLevel === 4 ? "h5" : "h3";
 
   const body = (
@@ -73,16 +81,23 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
       {resourceKey && !status && !failure ? <Skeleton label="Loading submission status…" variant="lines" count={3} /> : null}
       {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
       {status ? <p className={styles.current} role="status">
-        <StatusDot tone={resourceTone(status.status)}>{statusLabels[status.status]}</StatusDot>
+        <StatusDot tone={held ? "danger" : resourceTone(status.status)}>{held ? heldLabel : statusLabels[status.status]}</StatusDot>
         {status.last_review_reason && reviewed.includes(status.status)
           ? <span className={surface.muted}>Reviewer: {status.last_review_reason}</span> : null}
       </p> : null}
+      {held ? <div className={styles.held}>
+        <p><strong>The automatic check found:</strong></p>
+        <ul>{flags.map((flag) => <li key={flag}>{found[flag]}</li>)}</ul>
+        <p>Other students cannot see this upload. A moderator will open it and either approve or reject it, and you will get the decision in your notifications.</p>
+        <p>The check can be wrong. If your upload is fine, you do not need to do anything.</p>
+      </div> : null}
       <ol className={`${surface.rows} ${styles.list}`}>
         {stages.map((stage, index) => {
           const state = activeStage === undefined ? "pending"
             : index < activeStage ? "done" : index === activeStage ? "active" : "pending";
-          const label = state === "done" ? "Done" : state === "active" ? status?.status === "rejected" ? statusLabels.rejected : failed ? "Needs attention" : "In progress" : "Waiting";
-          const tone: Tone = state === "done" ? "success" : state === "active" ? status?.status === "rejected" ? "danger" : failed ? "warning" : "blue" : "neutral";
+          const flagged = index === 2 && state === "done" && flags.length > 0;
+          const label = flagged ? "Flagged" : state === "done" ? "Done" : state === "active" ? status?.status === "rejected" ? statusLabels.rejected : failed ? "Needs attention" : "In progress" : "Waiting";
+          const tone: Tone = flagged ? "danger" : state === "done" ? "success" : state === "active" ? status?.status === "rejected" ? "danger" : failed ? "warning" : "blue" : "neutral";
           return (
             <li className={styles.stage} data-state={state} key={stage.title}>
               <div className={styles.stageBody}>

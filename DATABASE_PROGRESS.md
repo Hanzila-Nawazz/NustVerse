@@ -475,3 +475,10 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 
 - Reported by Hanzila: a student who is also a moderator could reject an instructor request. CAT5 gives the final decision to an administrator.
 - `20261213000400_catalogue_final_decision.sql`: a moderator can only send another student's request to an administrator. Moderators can no longer reject a request or handle their own. This covers every request type. The API and the review screen follow the same rule.
+
+## Two administrators on one entry, and abuse in Urdu and Punjabi - 13 December 2026
+
+- Catalogue entries, terms, offerings, roles, settings and review scopes: the form sends the values it opened with in `expected`. If someone changed them since, the API saves nothing and returns `409 stale_edit`. Admin writes already run one at a time, so no save can slip in between. No migration. `expected` is optional, so older clients keep working.
+- Content check: the text model only knows English. Roman Urdu abuse scored 0.149 and Urdu script 0.001 against a limit of 0.85. `abuse.py` adds a word list for Roman Urdu, Punjabi and Urdu script; a match scores 1.0 and holds the file for a moderator. Words with an ordinary meaning are left out.
+- The upload progress screen now lists the content check. When it holds a file the uploader sees what was found (`content_flags` on the contribution: `text`, `image`), that nobody else can see it, and what happens next. The reviewer sees each finding with its score and limit.
+- Not covered: pictures inside DOCX, PPTX, XLSX and ZIP files, and text inside photos.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CataloguePayload, CatalogueRow, CatalogueSection } from "@/lib/staffApi";
+import type { CataloguePayload, CatalogueRow, CatalogueSection, Seen } from "@/lib/staffApi";
 import { staffApi } from "@/lib/staffApi";
 import { can } from "@/lib/permissions";
 import { usePermissions } from "@/lib/staffSession";
@@ -47,6 +47,13 @@ const activeSections = new Set<CatalogueSection>(["campuses", "schools", "progra
 
 function record(row?: CatalogueRow) {
   return (row ?? {}) as Record<string, string | number | boolean | string[] | undefined>;
+}
+
+function seen(names: string[], values: ReturnType<typeof record>): Seen {
+  return Object.fromEntries(names.map((field) => {
+    const value = values[field];
+    return [field, value === undefined || Array.isArray(value) ? null : value];
+  }));
 }
 
 export function AdminCatalogue({ section, title, icon }: { section: CatalogueSection; title: string; icon: AdminIconName }) {
@@ -113,9 +120,9 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
     {editor && <Drawer title={editor.mode === "create" ? `Add to ${title.toLowerCase()}` : catalogueLabel(editor.row)}
       onClose={() => setEditor(undefined)}>
       {(editor.mode === "create" || editor.mode === "edit") && <CatalogueEditor section={section}
-        row={editor.mode === "edit" ? editor.row : undefined} onSaved={() => onSaved("Catalogue entry saved.")} />}
+        row={editor.mode === "edit" ? editor.row : undefined} onSaved={() => onSaved("Catalogue entry saved.")} onStale={list.reload} />}
       {editor.mode === "active" && "is_active" in editor.row && <Activation section={section} row={editor.row}
-        onSaved={() => onSaved("Catalogue status updated.")} />}
+        onSaved={() => onSaved("Catalogue status updated.")} onStale={list.reload} />}
       {editor.mode === "links" && (section === "courses" || section === "instructors") && <CatalogueLinks section={section}
         id={editor.row.id} onChanged={list.reload} canEdit={canEdit} canRemove={canRemove} schoolIds={"school_ids" in editor.row ? editor.row.school_ids ?? [] : []} />}
       {editor.mode === "merge" && "course_id" in editor.row && <MergeOffering row={editor.row}
@@ -142,14 +149,16 @@ function catalogueColumns(section: CatalogueSection, schools: { value: string; l
   }
 }
 
-function CatalogueEditor({ section, row, onSaved }: { section: CatalogueSection; row?: CatalogueRow; onSaved: () => void }) {
+function CatalogueEditor({ section, row, onSaved, onStale }: {
+  section: CatalogueSection; row?: CatalogueRow; onSaved: () => void; onStale: () => void;
+}) {
   const specs = fields[section].filter((field) => !row || !field.fixed);
   const values = record(row);
   const choices = useLoad(section, async (signal) => new Map(await Promise.all(specs.flatMap((field) =>
     field.choices ? [catalogueChoices(field.choices, signal).then((items) => [field.name, items] as const)] : []))));
   return <>
     <LoadFeedback {...choices} />
-    {choices.data && <MutationForm action={row ? "Save changes" : "Create entry"} onSuccess={onSaved} submit={(data, reason) => {
+    {choices.data && <MutationForm action={row ? "Save changes" : "Create entry"} onSuccess={onSaved} onStale={onStale} submit={(data, reason) => {
       const body: CataloguePayload = { reason };
       for (const field of specs) {
         const value = formText(data, field.name);
@@ -167,6 +176,7 @@ function CatalogueEditor({ section, row, onSaved }: { section: CatalogueSection;
         }
       }
       if (row && Object.keys(body).length === 1) throw new FormError("Change at least one field before saving.");
+      if (row) body.expected = seen(specs.filter((field) => !field.multiple).map((field) => field.name), values);
       return staffApi.saveCatalogue(section, body, row?.id);
     }}>
       {specs.map((field) => {
@@ -196,11 +206,13 @@ function CatalogueEditor({ section, row, onSaved }: { section: CatalogueSection;
   </>;
 }
 
-function Activation({ section, row, onSaved }: {
-  section: CatalogueSection; row: CatalogueRow & { is_active: boolean }; onSaved: () => void;
+function Activation({ section, row, onSaved, onStale }: {
+  section: CatalogueSection; row: CatalogueRow & { is_active: boolean }; onSaved: () => void; onStale: () => void;
 }) {
-  return <MutationForm action={row.is_active ? "Deactivate" : "Activate"} confirm={row.is_active} onSuccess={onSaved}
-    submit={(_, reason) => staffApi.saveCatalogue(section, { is_active: !row.is_active, reason }, row.id)} />;
+  return <MutationForm action={row.is_active ? "Deactivate" : "Activate"} confirm={row.is_active} onSuccess={onSaved} onStale={onStale}
+    submit={(_, reason) => staffApi.saveCatalogue(section, {
+      is_active: !row.is_active, expected: { is_active: row.is_active }, reason,
+    }, row.id)} />;
 }
 
 function MergeOffering({ row, onSaved }: { row: CatalogueRow<"offerings">; onSaved: () => void }) {

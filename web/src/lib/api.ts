@@ -126,6 +126,7 @@ const messages: Record<string, string> = {
   avatar_too_large: "Choose an image of 2 MB or less.",
   duplicate_report: "You have already reported this resource.",
   own_resource: "You cannot report your own file.",
+  stale_edit: "Someone else changed this while you had it open, so nothing was saved. Close it and open it again to see the latest version.",
   conflict: "This action conflicts with an existing record or has already been completed.",
   invalid_state: "This action is unavailable in the resource's current state.",
   idempotency_conflict: "This submission has already been used for another revision.",

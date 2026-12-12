@@ -327,7 +327,7 @@ function Settings() {
           aria-label={`${editing === row.key ? "Close editor for" : "Edit"} ${row.key}`}
           onClick={() => setEditing(editing === row.key ? undefined : row.key)}>{editing === row.key ? "Close" : "Edit"}</button>}
         {canEdit && editing === row.key && <div className={css.settingEditor}>
-          <SettingEditor setting={row} onSuccess={() => {
+          <SettingEditor setting={row} onStale={list.reload} onSuccess={() => {
             setEditing(undefined); setNotice(`Saved ${row.key}.`); list.reload();
           }} />
         </div>}
@@ -336,18 +336,20 @@ function Settings() {
   </StaffCard>;
 }
 
-function SettingEditor({ setting, onSuccess }: { setting: Setting; onSuccess: () => void }) {
+function SettingEditor({ setting, onSuccess, onStale }: { setting: Setting; onSuccess: () => void; onStale: () => void }) {
+  // Kept from when the editor was opened: the list behind it can reload meanwhile.
+  const [seen] = useState(setting.value);
   const { value, value_type: type } = setting;
   const numeric = type === "integer" || type === "number";
   return <>
     <p>Default value: {settingText(setting.default_value)}</p>
-    <MutationForm action="Save setting" onSuccess={onSuccess}
+    <MutationForm action="Save setting" onSuccess={onSuccess} onStale={onStale}
       submit={(data, reason) => {
         const text = formText(data, "value");
         if (!text && type !== "enum_list") throw new FormError("Enter a value.");
         const next = type === "enum_list" ? data.getAll("value").map(String)
           : numeric ? Number(text) : type === "boolean" ? text === "true" : text;
-        return staffApi.saveSetting(setting.key, next, reason);
+        return staffApi.saveSetting(setting.key, next, seen, reason);
       }}>
       {type === "boolean" ? <Select name="value" label="Value" defaultValue={String(value)}
         options={[{ value: "true", label: "Enabled" }, { value: "false", label: "Disabled" }]} />

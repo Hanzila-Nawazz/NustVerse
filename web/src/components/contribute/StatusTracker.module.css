@@ -8,6 +8,23 @@
   margin: 0 0 6px;
 }
 
+.held {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--navy);
+}
+
+.held p,
+.held ul {
+  margin: 0 0 6px;
+}
+
+.held ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+
 .list {
   margin: 0;
 }

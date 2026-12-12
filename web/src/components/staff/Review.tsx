@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAllowed, useStaffSession } from "@/lib/staffSession";
 import {
   allStaffPages, hasStaffAccess, staffApi, staffError, type CatalogueDecision, type CatalogueKind,
-  type CatalogueRequest, type CatalogueRequestStatus, type QueueItem, type ReportedResource, type ReviewDecision,
+  type CatalogueRequest, type CatalogueRequestStatus, type ContentCheck, type QueueItem, type ReportedResource, type ReviewDecision,
   type ReviewDetail, type ReviewFile,
 } from "@/lib/staffApi";
 import type { Page } from "@/lib/api-types";
@@ -94,7 +94,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
           { label: "Status", cell: (item) => <div className={css.dots}><Status value={item.status} />
             {item.is_own_upload && <StatusDot tone="blue">Your upload</StatusDot>}
             {item.is_escalated && <Status value="escalated" />}
-            {item.content_check?.flagged && <Status value="flagged" />}</div> },
+            {item.content_check?.flagged && <StatusDot tone="danger">Flagged: {reasons(item.content_check)}</StatusDot>}</div> },
           { label: "Waiting since", cell: (item) => <DateTime value={item.pending_since} />, nowrap: true },
         ]} />
       <Pagination value={result.data.pagination} onPage={setPage} />
@@ -319,11 +319,11 @@ function ResourceScreen({ id }: { id: string }) {
         <StaffCard icon="check" title="Files and automated checks" sub="Scans, duplicates and previews">
         <div className={css.stack}>
           {item.content_check ? <div className={css.checks}>
-            <p><Status value={item.content_check.flagged ? "flagged" : "passed"} /></p>
+            <p>{item.content_check.flagged ? <StatusDot tone="danger">Flagged: {reasons(item.content_check)}</StatusDot> : <Status value="passed" />}</p>
             <p>Checked <DateTime value={item.content_check.checked_at} /> · {label(item.content_check.provider)}</p>
-            {item.content_check.text_score !== undefined && <p>Text score {score(item.content_check.text_score)} · Threshold {item.content_check.text_threshold}</p>}
-            {item.content_check.image_score !== undefined && <p>Image score {score(item.content_check.image_score)} · Threshold {item.content_check.image_threshold}</p>}
-            {item.content_check.action === "hold" && <p>This item is on hold. Approve or reject it to finish review.</p>}
+            {item.content_check.text_score !== undefined && <p>Abusive language: {finding(item.content_check.text_score, item.content_check.text_threshold)}</p>}
+            {item.content_check.image_score !== undefined && <p>Nudity in images: {finding(item.content_check.image_score, item.content_check.image_threshold)}</p>}
+            {item.content_check.action === "hold" && <p>The check held this upload, so nobody else can see it. Open the files and decide: approve it if the check is wrong, or reject it with a reason.</p>}
           </div> : <p className={surface.muted}>No content check result recorded.</p>}
           {item.duplicate_flags.length > 0 && <><h3 className={css.subhead}>Possible duplicates</h3><ul className={css.reports}>
             {item.duplicate_flags.map((flag) => <li key={flag.candidate_resource_id}>
@@ -367,8 +367,16 @@ function ResourceScreen({ id }: { id: string }) {
 }
 
 /** Scores are long floats; three decimals are enough to compare with the threshold. */
-function score(value: number) {
-  return Number.isFinite(value) ? Number(value.toFixed(3)).toString() : String(value);
+function reasons(check: ContentCheck) {
+  return [
+    (check.text_score ?? 0) >= check.text_threshold && "abusive language",
+    (check.image_score ?? 0) >= check.image_threshold && "nudity",
+  ].filter(Boolean).join(" and ");
+}
+
+function finding(score: number, threshold: number) {
+  const percent = (value: number) => `${Math.round(value * 1000) / 10}%`;
+  return `${score >= threshold ? "found" : "not found"} (score ${percent(score)}, held from ${percent(threshold)})`;
 }
 
 function ReportReason({ reason }: { reason: string }) {

@@ -60,7 +60,7 @@ const segment = encodeURIComponent;
 export type ResourceStatus = "draft" | "processing" | "pending_review" | "published" |
   "changes_requested" | "rejected" | "hidden" | "archived" | "check_failed";
 export type ReviewDecision = "published" | "changes_requested" | "rejected" | "hidden" | "archived";
-type ContentCheck = {
+export type ContentCheck = {
   provider: string; text_score?: number; image_score?: number; flagged: boolean;
   text_threshold: number; image_threshold: number; action?: "hold"; checked_at: string;
 };
@@ -153,7 +153,9 @@ export type CatalogueRow<K extends CatalogueSection = CatalogueSection> = Catalo
 export type CourseDetail = CatalogueRow<"courses"> & {
   aliases: { id: string; alias: string }[]; programmes: CatalogueRow<"programmes">[];
 };
-export type CataloguePayload = Record<string, string | number | boolean | string[] | null> & { reason: string };
+export type CataloguePayload = Record<string, string | number | boolean | string[] | null | Seen> & { reason: string; expected?: Seen };
+/** Values shown when the form was opened; the API refuses the save if someone changed them since. */
+export type Seen = Record<string, string | number | boolean | null>;
 type CatalogueFilters = Paging & {
   include_inactive?: boolean; q?: string; school_id?: string; programme_id?: string;
   course_id?: string; campus_id?: string; term_id?: string; instructor_id?: string;
@@ -222,8 +224,8 @@ export const staffApi = {
   deleteRole: (code: string, reason: string) => write<void>("DELETE", `/admin/roles/${segment(code)}`, { reason }),
   roleUsers: (code: string, page: number, signal?: AbortSignal) =>
     get<Page<StaffUser>>(`/admin/roles/${segment(code)}/users`, { page }, signal),
-  scopes: (id: string, scopes: ScopeInput[], reason: string) =>
-    write<StaffUser>("PUT", `/admin/users/${segment(id)}/moderator-scopes`, { scopes, reason }),
+  scopes: (id: string, scopes: ScopeInput[], seen: ScopeInput[], reason: string) =>
+    write<StaffUser>("PUT", `/admin/users/${segment(id)}/moderator-scopes`, { scopes, expected: { scopes: seen }, reason }),
   suspension: (id: string, suspend: boolean, reason: string) =>
     write<StaffUser>("POST", `/admin/users/${segment(id)}/${suspend ? "suspend" : "unsuspend"}`, { reason }),
   support: (filters: Paging & { status?: SupportStatus; category?: SupportCategory }, signal?: AbortSignal) =>
@@ -233,8 +235,8 @@ export const staffApi = {
   audit: (filters: Paging & { actor_id?: string; entity_type?: string; entity_id?: string; action?: string }, signal?: AbortSignal) =>
     get<Page<AuditEntry>>("/admin/audit-logs", filters, signal),
   settings: (signal?: AbortSignal) => get<{ items: Setting[] }>("/admin/settings", {}, signal),
-  saveSetting: (key: string, value: SettingValue, reason: string) =>
-    write<Setting>("PATCH", `/admin/settings/${segment(key)}`, { value, reason }),
+  saveSetting: (key: string, value: SettingValue, seen: SettingValue, reason: string) =>
+    write<Setting>("PATCH", `/admin/settings/${segment(key)}`, { value, expected: { value: seen }, reason }),
   noResults: (page: number, signal?: AbortSignal) => get<Page<NoResultQuery>>("/admin/no-result-queries", { page }, signal),
 };
 

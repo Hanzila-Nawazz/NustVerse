@@ -4,6 +4,7 @@
 !fetch_models.py
 !worker.py
 !screening.py
+!abuse.py
 !test_worker.py
 !APACHE-2.0
 !MODEL-NOTICES

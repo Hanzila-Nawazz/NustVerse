@@ -73,12 +73,12 @@ describe("staff API", () => {
 
   it("uses explicit mutation methods and includes the audit reason", async () => {
     await staffApi.revokeRole("user", "moderator", "Role rotation");
-    await staffApi.saveSetting("uploads.daily_limit", 10, "Capacity");
+    await staffApi.saveSetting("uploads.daily_limit", 10, 5, "Capacity");
     expect(request).toHaveBeenNthCalledWith(1, "/admin/users/user/roles/moderator", {
       method: "DELETE", body: { reason: "Role rotation" },
     });
     expect(request).toHaveBeenNthCalledWith(2, "/admin/settings/uploads.daily_limit", {
-      method: "PATCH", body: { value: 10, reason: "Capacity" },
+      method: "PATCH", body: { value: 10, expected: { value: 5 }, reason: "Capacity" },
     });
   });
 

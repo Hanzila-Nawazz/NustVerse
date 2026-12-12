@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import 'server-only';
 import type { PoolClient } from 'pg';
 import { authorize, loadActor, type Actor, type Guard } from '../auth';
@@ -18,6 +19,18 @@ export async function actorTx<T>(ctx: RequestContext, guard: Guard, readOnly: bo
     await authorize(actor, guard);
     return fn(tx, actor);
   }, { readOnly, signal: ctx.signal });
+}
+/**
+ * Refuses a save when the entry changed after the administrator opened it. `expected` holds the values they saw.
+ * Admin writes run one at a time (see actorTx), so nothing can change between this check and the update.
+ */
+export function assertUnchanged(expected: Record<string, unknown> | undefined, current: Record<string, unknown>): void {
+  if (!expected) return;
+  const plain = (value: unknown) => value === undefined || value === '' ? null : value;
+  for (const [field, value] of Object.entries(expected)) {
+    if (!Object.hasOwn(current, field)) throw new AppError(422, 'validation_error');
+    if (!isDeepStrictEqual(plain(value), plain(current[field]))) throw new AppError(409, 'stale_edit');
+  }
 }
 export function omitNulls<T>(value: T): T {
   return JSON.parse(JSON.stringify(value, (_key, v) => v === null ? undefined : v));

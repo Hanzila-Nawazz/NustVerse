@@ -417,6 +417,8 @@ export interface ContributionSummary {
   resource_type_name?: string;
   updated_at: string;
   published_at?: string;
+  /** Only in the uploader's own list: what the content check found in the current revision. */
+  content_flags?: ('text' | 'image')[];
 }
 
 export interface ContributionDetail {
@@ -435,6 +437,8 @@ export interface ContributionDetail {
   updated_at: string;
   tags: TagRef[];
   current_revision?: ResourceRevisionView;
+  /** Present once the content check has run. Says what held the current revision for a moderator; empty when nothing did. */
+  content_flags?: ('text' | 'image')[];
   revisions: ResourceRevisionView[];
   catalogue_requests: LinkedCatalogueRequest[];
   duplicate_flags?: DuplicateFlagView[];

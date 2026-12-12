@@ -11,6 +11,7 @@ import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/sur
 import { useSession } from "@/lib/session";
 import { devDemoPending } from "@/components/DevDemoSession";
 import { useStaffSession } from "@/lib/staffSession";
+import { ApiError } from "@/lib/api";
 import { staffError, type StaffArea } from "@/lib/staffApi";
 import { canOpen } from "@/lib/permissions";
 import type { Page } from "@/lib/api-types";
@@ -282,10 +283,12 @@ export function formText(data: FormData, key: string) {
   return String(data.get(key) ?? "").trim();
 }
 
-export function MutationForm({ children, action, reason = "required", reasonLength = [1, 2000], confirm, submit, onSuccess, onError }: {
+export function MutationForm({ children, action, reason = "required", reasonLength = [1, 2000], confirm, submit, onSuccess, onError, onStale }: {
   children?: ReactNode; action: string; reason?: "required" | "optional" | "none"; reasonLength?: [number, number]; confirm?: boolean;
   submit: (data: FormData, reason: string) => Promise<unknown>;
   onSuccess: () => void; onError?: (error: unknown) => string;
+  /** Someone else saved first: reload the list behind the form so that opening the entry again shows their version. */
+  onStale?: () => void;
 }) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
@@ -303,6 +306,7 @@ export function MutationForm({ children, action, reason = "required", reasonLeng
       setConfirmation(undefined);
       onSuccess();
     } catch (error) {
+      if (onStale && error instanceof ApiError && error.code === "stale_edit") onStale();
       setFailure(onError ? onError(error) : error instanceof FormError ? error.message : staffError(error));
     } finally {
       setPending(false);

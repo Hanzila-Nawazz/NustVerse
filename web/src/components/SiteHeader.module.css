@@ -2,10 +2,10 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.92);
+  /* Solid on purpose: backdrop-filter would trap the fixed mobile drawer. */
+  background: var(--surface);
   border-bottom: 1px solid var(--hairline);
-  backdrop-filter: saturate(1.4) blur(10px);
-  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  box-shadow: 0 1px 3px rgba(13, 34, 58, 0.04);
 }
 
 .inner {

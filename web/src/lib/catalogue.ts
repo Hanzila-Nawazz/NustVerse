@@ -6,17 +6,50 @@ import type { Catalogue, Page } from "./api-types";
 const ttl = 5 * 60 * 1000;
 const batch = 4;
 const cache = new Map<string, { at: number; items: unknown[] }>();
+const storageKey = "nustverse.catalogue";
+
+type Entry = { at: number; items: unknown[] };
+
+// Full page loads lose the in-memory map, so finished lists are also kept in
+// sessionStorage (same tab only). Storage errors simply skip persistence.
+function stored(key: string): Entry | undefined {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(storageKey) ?? "{}") as Record<string, Entry>;
+    return all[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function store(key: string, entry: Entry) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(storageKey) ?? "{}") as Record<string, Entry>;
+    for (const [name, value] of Object.entries(all)) if (Date.now() - value.at >= ttl) delete all[name];
+    all[key] = entry;
+    sessionStorage.setItem(storageKey, JSON.stringify(all));
+  } catch {
+    // Quota exceeded or storage unavailable: memory cache still applies.
+  }
+}
 
 export function clearCatalogueCache() {
   cache.clear();
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // Storage unavailable.
+  }
 }
 
 export async function listCatalogue<K extends keyof Catalogue>(
   name: K, filters: Record<string, string> = {}, signal?: AbortSignal,
 ) {
   const key = `${sessionUser() ?? ""}|${query(`/catalogue/${name}`, filters)}`;
-  const cached = cache.get(key);
-  if (cached && Date.now() - cached.at < ttl) return cached.items.slice() as Catalogue[K][];
+  const cached = cache.get(key) ?? (typeof window === "undefined" ? undefined : stored(key));
+  if (cached && Date.now() - cached.at < ttl) {
+    cache.set(key, cached);
+    return cached.items.slice() as Catalogue[K][];
+  }
 
   const fetchPage = (page: number) => request<Page<Catalogue[K]>>(
     query(`/catalogue/${name}`, { ...filters, page, per_page: 100 }), { signal },
@@ -37,6 +70,8 @@ export async function listCatalogue<K extends keyof Catalogue>(
       if (!more) break;
     }
   }
-  cache.set(key, { at: Date.now(), items });
+  const entry = { at: Date.now(), items };
+  cache.set(key, entry);
+  if (typeof window !== "undefined") store(key, entry);
   return items.slice();
 }

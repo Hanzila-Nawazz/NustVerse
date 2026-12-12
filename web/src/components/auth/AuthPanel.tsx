@@ -12,6 +12,7 @@ import { landingCampuses } from "@/lib/landingCatalogue";
 import { useSession } from "@/lib/session";
 import { Icon } from "@/components/ui/Icon";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./AuthPanel.module.css";
 
@@ -333,10 +334,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   required
                   error={errors["signin-password"]}
                 >
-                  <input
+                  <PasswordInput
                     id="signin-password"
-                    className={formStyles.input}
-                    type="password"
                     name="password"
                     autoComplete="current-password"
                     required
@@ -459,10 +458,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   hint={PASSWORD_HINT}
                   error={errors["signup-password"]}
                 >
-                  <input
+                  <PasswordInput
                     id="signup-password"
-                    className={formStyles.input}
-                    type="password"
                     name="new-password"
                     autoComplete="new-password"
                     required
@@ -483,10 +480,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   required
                   error={errors["signup-confirm"]}
                 >
-                  <input
+                  <PasswordInput
                     id="signup-confirm"
-                    className={formStyles.input}
-                    type="password"
                     name="confirm-password"
                     autoComplete="new-password"
                     required

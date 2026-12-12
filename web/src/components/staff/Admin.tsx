@@ -99,7 +99,7 @@ function Overview() {
     { href: "/review", label: "Resources waiting for review", count: data?.pending_review_resources, icon: "queue" },
     { href: "/admin/support", label: "Support requests", count: data?.pending_support_requests, icon: "support" },
     { href: "/review/catalogue", label: "Catalogue requests", count: catalogueRequests, icon: "inbox" },
-    { href: "/admin/hidden", label: "Hidden resources", count: data?.hidden_resources, icon: "hidden" },
+    { href: "/admin/hidden", label: "Hidden and archived", count: data?.hidden_resources, icon: "hidden" },
   ];
   return <>
     {stats.error ? <LoadFeedback {...stats} /> : null}
@@ -117,7 +117,7 @@ function Overview() {
         <Numbers items={[["Total", data?.total_users], ["Verified", data?.verified_active_users], ["Suspended", data?.suspended_users]]} />
       </StaffCard>
       <StaffCard icon="file" title="Content" sub="Resources in the archive" index={2}>
-        <Numbers items={[["Published", data?.published_resources], ["Hidden", data?.hidden_resources], ["Failed checks", data?.check_failed_resources]]} />
+        <Numbers items={[["Published", data?.published_resources], ["Hidden or archived", data?.hidden_resources], ["Failed checks", data?.check_failed_resources]]} />
       </StaffCard>
     </div>
     <StaffCard icon="overview" title="Sections" sub="Open a section to manage it" index={3}>
@@ -137,13 +137,14 @@ function Overview() {
 function HiddenResources() {
   const [page, setPage] = useState(1);
   const list = useLoad(page, (signal) => staffApi.hidden(page, signal));
-  return <StaffCard icon="hidden" title="Hidden resources" sub="Taken out of the archive by moderators or reports">
+  return <StaffCard icon="hidden" title="Hidden and archived" sub="Students cannot see these. Open one to restore it or remove it permanently.">
     <LoadFeedback {...list} />
     {list.data && <>
-      <StaffList name="Hidden resources" items={list.data.items} rowKey={(row) => row.id} empty="No hidden resources."
+      <StaffList name="Hidden and archived resources" items={list.data.items} rowKey={(row) => row.id} empty="No hidden or archived resources."
         columns={[
           { label: "Resource", cell: (row) => <Link href={`/review/${row.id}`}>{row.title}</Link> },
           { label: "Course", cell: (row) => <span className={surface.mono}>{row.course_code}</span>, nowrap: true },
+          { label: "Status", cell: (row) => <Status value={row.status} />, nowrap: true },
           { label: "Updated", cell: (row) => <DateTime value={row.updated_at} />, nowrap: true },
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />

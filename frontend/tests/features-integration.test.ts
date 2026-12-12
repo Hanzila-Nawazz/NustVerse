@@ -260,6 +260,14 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
     await expect(call('downloadURL',{params:{id:resourceId,fileId},body:{}})).rejects.toMatchObject({status:404});
     const published=await call('getResource',{params:{id:resourceId}});expect(published.content_kind).toBe('link');expect(published.files).toEqual([]);
+    await call('reviewResource',{params:{id:resourceId},body:{decision:'archived',reason}},adminId);
+    await expect(call('getResource',{params:{id:resourceId}})).rejects.toMatchObject({status:404});
+    expect((await call('hiddenResources',{},adminId)).items).toEqual(expect.arrayContaining([expect.objectContaining({id:resourceId,status:'archived'})]));
+    // Only an administrator who is not the uploader can restore, and archived goes back to published only.
+    await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'published'}})).rejects.toHaveProperty('code','42501');
+    await expect(call('reviewResource',{params:{id:resourceId},body:{decision:'hidden',reason}},adminId)).rejects.toHaveProperty('code','P0001');
+    await call('reviewResource',{params:{id:resourceId},body:{decision:'published'}},adminId);
+    expect((await call('getResource',{params:{id:resourceId}})).title).toBe(published.title);
     await call('reviewResource',{params:{id:resourceId},body:{decision:'hidden',reason}},adminId);
   });
   it('requires approved and selected catalogue choices and rolls back quota failures',async()=>{

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAllowed, useStaffSession } from "@/lib/staffSession";
 import {
   allStaffPages, hasStaffAccess, staffApi, staffError, type CatalogueDecision, type CatalogueKind,
@@ -221,7 +221,7 @@ function ReportsQueue() {
         ]} />
       <Pagination value={reports.data.pagination} onPage={setPage} />
     </>}
-    {admin && <Link className={surface.link} href="/admin/hidden">View hidden resources</Link>}
+    {admin && <Link className={surface.link} href="/admin/hidden">View hidden and archived</Link>}
     {dismissing && <Drawer title={`Dismiss reports: ${dismissing.title}`} onClose={() => setDismissing(undefined)}>
       <p className={surface.muted}>The resource stays {dismissing.status}. {dismissing.report_count === 1
         ? "Its open report is" : `Its ${dismissing.report_count} open reports are`} marked resolved with your reason.</p>
@@ -257,9 +257,9 @@ function ResourceScreen({ id }: { id: string }) {
   const item = resource.data;
   return <StaffLayout area="Review" title={item?.title ?? "Resource review"} nav={reviewNav} active="/review">
     <div className={css.buttons}><Link className={small} href="/review">Back to queue</Link>
-      {admin && <Link className={small} href="/admin/hidden">Hidden resources</Link>}</div>
+      {admin && <Link className={small} href="/admin/hidden">Hidden and archived</Link>}</div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
-    {removed ? <Link className={surface.link} href="/admin/hidden">Return to hidden resources</Link> : <>
+    {removed ? <Link className={surface.link} href="/admin/hidden">Return to hidden and archived</Link> : <>
       <LoadFeedback {...resource} />
       {item && <div className={css.reviewColumns}>
         <div className={css.stack}>
@@ -390,7 +390,9 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
   const options: ReviewDecision[] = item.status === "pending_review"
     ? ["published", ...(item.content_check?.action === "hold" ? [] : ["changes_requested" as const]), "rejected"]
     : item.status === "published" ? ["hidden", "archived"]
-    : item.status === "hidden" ? (admin ? ["published", "archived"] : ["archived"]) : [];
+    : item.status === "hidden" ? (admin ? ["published", "archived"] : ["archived"])
+    : item.status === "archived" && admin ? ["published"] : [];
+  const restorable = item.status === "hidden" || item.status === "archived";
   const [decision, setDecision] = useState<ReviewDecision>(options[0]);
   const [remove, setRemove] = useState(false);
   if (item.is_own_upload && item.status === "pending_review") {
@@ -398,15 +400,18 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
   }
   if (!options.length) return <Empty><p>No review actions are available in this state.</p></Empty>;
   const required = decision === "changes_requested" || decision === "rejected";
-  return <StaffCard icon="moderation" title="Review decision" sub="Approve, request changes or reject">
+  return <StaffCard icon="moderation" title="Review decision"
+    sub={restorable ? "Restore puts it back in the archive for students" : "Approve, request changes or reject"}>
     <MutationForm action="Save decision" reason={required ? "required" : "optional"}
       confirm={["rejected", "hidden", "archived"].includes(decision)}
-      onError={(error) => staffError(error, decision === "published" && item.is_own_upload)}
+      onError={(error) => restorable && error instanceof ApiError && error.code === "conflict"
+        ? "The same file was uploaded again since. Archive or remove the newer copy first."
+        : staffError(error, decision === "published" && item.is_own_upload)}
       submit={(_, reason) => staffApi.review(item.resource_id, { decision, reason: reason || undefined })} onSuccess={onSuccess}>
       <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value as ReviewDecision)}
-        options={options.map((value) => ({ value, label: item.status === "hidden" && value === "published" ? "Restore" : decisionLabels[value] }))} />
+        options={options.map((value) => ({ value, label: restorable && value === "published" ? "Restore" : decisionLabels[value] }))} />
     </MutationForm>
-    {admin && item.status === "hidden" && (remove
+    {admin && restorable && (remove
       ? <MutationForm action="Permanently remove" confirm onSuccess={onRemoved} submit={(_, reason) => staffApi.removeResource(item.resource_id, reason)} />
       : <div><button type="button" className={small} onClick={() => setRemove(true)}>Remove permanently</button></div>)}
   </StaffCard>;

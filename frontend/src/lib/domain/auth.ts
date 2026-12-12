@@ -20,6 +20,7 @@ function sendPublicAuthEmail(ctx: RequestContext, operation: string, send: () =>
     }
   });
 }
+const passwordRefusals = ['password_weak', 'password_leaked', 'password_unchanged'] as const;
 /** Mails a link that lets the owner of this exact inbox choose a password, whether or not the address has an account. */
 async function sendPasswordLink(ctx: RequestContext, email: string): Promise<void> {
   const { exists } = await ctx.deps.auth.register({ email });
@@ -75,7 +76,14 @@ export const operations = {
     // A password set before the inbox was confirmed could belong to someone else, so the link holder always chooses it.
     if (input.body.type === 'signup' || input.body.type === 'recovery') {
       if (!('access_token' in verification)) throw new AppError(401, 'unauthorized');
-      await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password });
+      try { await ctx.deps.auth.changePassword(verification.access_token, { password: input.body.password }); }
+      catch (error) {
+        const refused = passwordRefusals.find(code => error instanceof AppError && error.code === code);
+        if (!refused) throw error;
+        // The link is spent, so the holder gets the session and sets another password with PATCH /auth/password.
+        // Older sessions end there, once the password is set.
+        return { ...verification, password_refused: refused };
+      }
     }
     if ('access_token' in verification) await endOtherSessions(ctx.deps.db, verification.access_token);
     return verification;
@@ -117,6 +125,7 @@ export const operations = {
   },
   async changePassword(ctx: RequestContext, input: OperationInput<'changePassword'>) {
     await ctx.deps.auth.changePassword(accessToken(ctx), input.body);
+    await endOtherSessions(ctx.deps.db, accessToken(ctx));
   },
   async beforeUserCreated(ctx: RequestContext, input: OperationInput<'beforeUserCreated'>) {
     if (!await allowed(ctx, input.body.user.email)) throw new AppError(403, 'email_domain_not_allowed');

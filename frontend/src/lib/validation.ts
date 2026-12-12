@@ -73,7 +73,9 @@ export const finishAzureOAuthSchema = op(sessionTokensSchema, 200, empty, z.stri
 }));
 export const refreshSessionSchema = op(sessionTokensSchema, 200, empty, z.strictObject({ refresh_token: text(8192) }));
 export const logoutSchema = op(z.undefined(), 204);
-export const verifyEmailSchema = op(z.union([sessionTokensSchema, z.object({ email_change_pending: z.boolean() })]), 200, empty, z.discriminatedUnion('type', [
+// Auth may refuse a password this schema accepts. The link is used by then, so the session still comes back.
+const passwordRefusal = z.enum(['password_weak', 'password_leaked', 'password_unchanged']);
+export const verifyEmailSchema = op(z.union([sessionTokensSchema.extend({ password_refused: passwordRefusal.optional() }), z.object({ email_change_pending: z.boolean() })]), 200, empty, z.discriminatedUnion('type', [
   z.strictObject({ token_hash: tokenHash, type: z.enum(['email_change', 'invite', 'magiclink']) }),
   z.strictObject({ token_hash: tokenHash, type: z.enum(['signup', 'recovery']), password }),
 ]));

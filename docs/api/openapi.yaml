@@ -946,9 +946,12 @@ paths:
         - auth
       summary: verifyEmail
       description: "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request
-        and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery
-        also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change,
-        email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. "
+        and return a session after setting it, so only the person who opened the inbox link knows the password. When
+        Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or
+        password_unchanged: the link is used, so keep the returned session and send another password to PATCH
+        /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens.
+        For email_change, email_change_pending is true after the first confirmation and false after both inboxes
+        confirm. Guard: Public. "
       security: []
       requestBody:
         required: true
@@ -1057,6 +1060,12 @@ paths:
                         required:
                           - id
                           - email_verified
+                      password_refused:
+                        type: string
+                        enum:
+                          - password_weak
+                          - password_leaked
+                          - password_unchanged
                     required:
                       - access_token
                       - refresh_token
@@ -1642,8 +1651,9 @@ paths:
       summary: changePassword
       description: "AUTH2 SEC2. Accepts a new password and, when required by Auth, the numeric nonce from POST
         /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the
-        proof. Updates the password and revokes other sessions. Guard: Verified. Verified email and active account.
-        Complete profile is not required."
+        proof, and 422 password_weak, password_leaked or password_unchanged when Auth refuses the password. Updates the
+        password and revokes other sessions. Guard: Verified. Verified email and active account. Complete profile is not
+        required."
       security:
         - bearerAuth: []
       requestBody:

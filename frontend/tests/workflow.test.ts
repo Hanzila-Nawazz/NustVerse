@@ -70,19 +70,28 @@ describe('Auth domain orchestration',()=>{
     expect(verifyEmailSchema.body.safeParse({token_hash:'proof',type:'signup'}).success).toBe(false);
     expect(registerSchema.body.safeParse({email:'a@example.test',password:'planted123'}).success).toBe(false);
   });
+  it.each(['signup','recovery'] as const)('keeps the session of a used %s link when Auth refuses the password',async type=>{
+    const deps=makeDeps(()=>[{current:true}]),ctx=context(deps);
+    const input={...noInput,body:{token_hash:'proof',type,password:'chosen123'}};
+    vi.mocked(deps.auth.changePassword).mockRejectedValueOnce(new AppError(422,'password_weak'));
+    expect(await auth.verifyEmail(ctx,input)).toMatchObject({access_token:session.access_token,password_refused:'password_weak'});
+    vi.mocked(deps.auth.changePassword).mockRejectedValueOnce(new AppError(503,'dependency_unavailable'));
+    await expect(auth.verifyEmail(ctx,input)).rejects.toMatchObject({status:503});
+    expect(await auth.verifyEmail(ctx,input)).not.toHaveProperty('password_refused');
+  });
   it('validates the new address before calling Auth and uses only the caller JWT for account changes',async()=>{
-    const ctx=context();ctx.accessToken='caller';
+    const ctx=context();ctx.accessToken=session.access_token;
     const change={...noInput,body:{email:'new@example.test'}};
     vi.mocked(ctx.deps.db.query).mockRejectedValueOnce({code:'23514',constraint:'auth_email_change_allowed_domain'});
     await expect(auth.requestEmailChange(ctx,change)).rejects.toMatchObject({constraint:'auth_email_change_allowed_domain'});
     expect(ctx.deps.auth.requestEmailChange).not.toHaveBeenCalled();
     expect(await auth.requestEmailChange(ctx,change)).toEqual({verification_required:true});
     expect(ctx.deps.db.query).toHaveBeenCalledWith('SELECT app_private.assert_email_change($1,$2)',[ctx.actor!.id,'new@example.test']);
-    expect(ctx.deps.auth.requestEmailChange).toHaveBeenCalledWith('caller','new@example.test');
+    expect(ctx.deps.auth.requestEmailChange).toHaveBeenCalledWith(session.access_token,'new@example.test');
     await auth.requestReauthentication(ctx);
-    expect(ctx.deps.auth.requestReauthentication).toHaveBeenCalledWith('caller');
+    expect(ctx.deps.auth.requestReauthentication).toHaveBeenCalledWith(session.access_token);
     await auth.changePassword(ctx,{...noInput,body:{password:'updated123',nonce:'012345'}});
-    expect(ctx.deps.auth.changePassword).toHaveBeenCalledWith('caller',{password:'updated123',nonce:'012345'});
+    expect(ctx.deps.auth.changePassword).toHaveBeenCalledWith(session.access_token,{password:'updated123',nonce:'012345'});
   });
 });
 describe('profile privacy and state',()=>{

@@ -215,11 +215,16 @@ describe('Supabase boundary and signed hook',()=>{
   it.each([
     ['reauthentication_needed',403,'reauthentication_required'],
     ['reauthentication_not_valid',403,'reauthentication_invalid'],
-    ['same_password',422,'validation_error'],
+    ['same_password',422,'password_unchanged'],
+    ['weak_password',422,'password_weak'],
     ['email_exists',409,'email_unavailable'],
   ])('maps Auth account errors %s',async(providerCode,status,code)=>{
     vi.stubGlobal('fetch',vi.fn(async()=>Response.json({error_code:providerCode,msg:'private'},{status:400})));
     await expect(supabase.changePassword('caller',{password:'updated123'})).rejects.toMatchObject({status,code});
+  });
+  it('reports a leaked password apart from a weak one',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({error_code:'weak_password',msg:'private',weak_password:{reasons:['pwned']}},{status:422})));
+    await expect(supabase.changePassword('caller',{password:'updated123'})).rejects.toMatchObject({status:422,code:'password_leaked'});
   });
   it.each([400,401,422,429,500])('sanitizes Auth status %i',async status=>{
     vi.stubGlobal('fetch',vi.fn(async()=>Response.json({code:'invalid_credentials',msg:'secret-email'},{status})));

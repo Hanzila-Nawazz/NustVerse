@@ -28,10 +28,13 @@ function isActive(pathname: string, href: string) {
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const user = useSession();
+  const session = useSession();
+  // An emailed link acts on the account it was sent to, so that page never shows who is signed in here.
+  const onVerifyPage = pathname.startsWith("/verify");
+  const user = onVerifyPage ? null : session;
   const { profile, permissions, account } = useStaffSession();
-  const canReview = canOpen(profile, permissions, "review");
-  const canAdmin = canOpen(profile, permissions, "admin");
+  const canReview = Boolean(user) && canOpen(profile, permissions, "review");
+  const canAdmin = Boolean(user) && canOpen(profile, permissions, "admin");
   // Upload hides once permissions say this account cannot upload.
   const canUpload = !permissions || can(permissions, "upload", "edit");
   // Browse and Upload need a NUST sign-in, so signed-out visitors only get the school list.
@@ -47,8 +50,8 @@ export function SiteHeader() {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
   // The sign-in page is the form itself, so it needs no Sign in button.
-  const onAuthPage = pathname.startsWith("/auth");
-  const showSearch = pathname !== "/" && !pathname.startsWith("/browse") && !pathname.startsWith("/auth") &&
+  const onAuthPage = pathname.startsWith("/auth") || onVerifyPage;
+  const showSearch = pathname !== "/" && !onVerifyPage && !pathname.startsWith("/browse") && !pathname.startsWith("/auth") &&
     !pathname.startsWith("/dashboard");
 
   // Lock page scroll behind the mobile drawer.
@@ -62,11 +65,11 @@ export function SiteHeader() {
   // Public pages have no sign-in gate, so the header opens sign in when the session was ended elsewhere.
   useEffect(() => {
     const open = () => {
-      if (!pathname.startsWith("/auth")) router.replace(`/auth?next=${encodeURIComponent(pathname)}`);
+      if (!onAuthPage) router.replace(`/auth?next=${encodeURIComponent(pathname)}`);
     };
     window.addEventListener(sessionEndedEvent, open);
     return () => window.removeEventListener(sessionEndedEvent, open);
-  }, [pathname, router]);
+  }, [onAuthPage, pathname, router]);
 
   function closeMenu() {
     if (!menuOpen) return;

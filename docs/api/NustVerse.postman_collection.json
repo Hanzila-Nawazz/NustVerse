@@ -462,7 +462,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -511,7 +511,7 @@
                     }
                   }
                 },
-                "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+                "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
               },
               "status": "OK",
               "code": 200,
@@ -560,7 +560,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -610,7 +610,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -660,7 +660,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -710,7 +710,7 @@
                 }
               }
             },
-            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH3-4. Submit the callback token_hash and type. Signup and recovery require password in the same request and return a session after setting it, so only the person who opened the inbox link knows the password. When Auth refuses the password, the response is still 200 and password_refused is password_weak, password_leaked or password_unchanged: the link is used, so keep the returned session and send another password to PATCH /auth/password. Recovery also revokes other sessions. Provider invite and magiclink links return session tokens. For email_change, email_change_pending is true after the first confirmation and false after both inboxes confirm. Guard: Public. \nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [
             {
@@ -927,7 +927,7 @@
                 }
               }
             },
-            "description": "AUTH2 SEC2. Accepts a new password and, when required by Auth, the numeric nonce from POST /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the proof. Updates the password and revokes other sessions. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "AUTH2 SEC2. Accepts a new password and, when required by Auth, the numeric nonce from POST /auth/reauthenticate. Returns 403 reauthentication_required or reauthentication_invalid when Auth rejects the proof, and 422 password_weak, password_leaked or password_unchanged when Auth refuses the password. Updates the password and revokes other sessions. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 204. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

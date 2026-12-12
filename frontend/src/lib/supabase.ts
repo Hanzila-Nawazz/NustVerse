@@ -115,10 +115,13 @@ async function bearerRequest(accessToken: string, path: string, method: string, 
   }
   catch { throw new AppError(503, 'dependency_unavailable'); }
   if (response.ok) return;
-  const code = response.status < 500 ? (await response.json().catch(() => null))?.error_code : undefined;
+  const failure = response.status < 500 ? await response.json().catch(() => null) : null;
+  const code = failure?.error_code;
   if (code === 'reauthentication_needed') throw new AppError(403, 'reauthentication_required');
   if (code === 'reauthentication_not_valid') throw new AppError(403, 'reauthentication_invalid');
-  if (code === 'weak_password' || code === 'same_password' || code === 'email_address_invalid') throw new AppError(422, 'validation_error');
+  if (code === 'weak_password') throw new AppError(422, failure.weak_password?.reasons?.includes('pwned') ? 'password_leaked' : 'password_weak');
+  if (code === 'same_password') throw new AppError(422, 'password_unchanged');
+  if (code === 'email_address_invalid') throw new AppError(422, 'validation_error');
   if (code === 'email_exists' || code === 'user_already_exists') throw new AppError(409, 'email_unavailable');
   authError({ status: response.status, code });
 }

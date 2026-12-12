@@ -113,6 +113,9 @@ const messages: Record<string, string> = {
   forbidden: "You do not have access to this action.",
   not_found: "This item is no longer available.",
   validation_error: "Check the information you entered and try again.",
+  password_weak: "That password is too weak. Use a capital letter, a small letter, a number and a symbol such as ! or @.",
+  password_leaked: "That password is in a list of leaked passwords, so anyone could guess it. Choose a different one.",
+  password_unchanged: "That is already your password. Choose a different one, or go back and sign in with it.",
   invalid_catalogue_choice: "Choose an available option from the catalogue.",
   unresolved_catalogue_choice: "Some catalogue choices still require approval.",
   rate_limited: "Too many requests. Wait a moment and try again.",
@@ -312,7 +315,10 @@ export const api = {
     post<{ authorize_url: string }>("/auth/oauth/azure/start", { redirect_origin: redirectOrigin, code_challenge: codeChallenge }, { public: true }),
   finishAzureOAuth: (code: string, codeVerifier: string) =>
     post<Session>("/auth/oauth/callback", { code, code_verifier: codeVerifier }, { public: true }),
-  verify: (body: Verification) => post<Session | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
+  verify: (body: Verification) => post<(Session & { password_refused?: string }) | { email_change_pending: boolean }>("/auth/verify", body, { public: true }),
+  /** Sets a password with the session an emailed link opened, before that session is stored in this browser. */
+  choosePassword: (session: Session, password: string) =>
+    send<void>("/auth/password", { method: "PATCH", body: { password } }, session.access_token),
   resend: (email: string) => post<{ verification_required: true; email: string }>("/auth/resend", { email }, { public: true }),
   reset: (email: string) => post<{ accepted: true; email: string }>("/auth/password-reset", { email }, { public: true }),
   async logout() {

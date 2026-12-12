@@ -463,6 +463,49 @@ export interface UploadQuotaStatus {
   upload_date: string;
 }
 
+export interface DashboardDay {
+  date: string;
+  new_files: number;
+  downloads: number;
+  bookmarks: number;
+  actions: number;
+}
+
+export interface DashboardWeekTotals {
+  new_files: number;
+  downloads: number;
+  bookmarks: number;
+  actions: number;
+}
+
+export interface DashboardNewFile {
+  resource_id: string;
+  title: string;
+  course_code: string;
+  resource_type_name?: string;
+  published_at: string;
+}
+
+export interface DashboardUploadCounts {
+  published: number;
+  in_review: number;
+  changes_requested: number;
+  total: number;
+}
+
+export interface DashboardStats {
+  timezone: string;
+  week_start: string;
+  today: string;
+  days: DashboardDay[];
+  previous_week: DashboardWeekTotals;
+  new_files_by_hour: number[][];
+  new_files: DashboardNewFile[];
+  uploads: DashboardUploadCounts;
+  followed_courses: number;
+  streak_days: number;
+}
+
 export interface CreateDraftInput {
   offering_id?: string;
   resource_type_id?: string;
@@ -1090,3 +1133,6 @@ SupportRequestCategory adds school_change. SupportRequest and CreateSupportReque
 ## Content checks
 
 `ContentCheckResult` exposes provider, optional modality scores in [0, 1], thresholds, flag, optional hold action and check time only through the reviewer queue/detail contracts.
+
+## Profile avatars - 12 December 2026
+MyProfile and PublicProfile add `avatar_url: string | null`, a signed inline GET of at most 300 seconds. Storage keys and the stored image type never appear in a DTO. `AvatarUploadInput` is {content_type: AvatarContentType, byte_size: 1..2097152}; `AvatarUploadTarget` is {upload_key, upload: PresignedPut, expires_at}; `SetAvatarInput` is {upload_key}. AvatarContentType is image/jpeg, image/png or image/webp.

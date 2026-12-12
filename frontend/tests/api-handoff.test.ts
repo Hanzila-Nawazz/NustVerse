@@ -56,6 +56,8 @@ function artifacts() {
     if (endpoint.operationId === 'requestEmailChange') body = {email:'{{new_email}}'};
     if (endpoint.operationId === 'finishAzureOAuth') body = {code:'{{oauth_code}}',code_verifier:'{{code_verifier}}'};
     if (endpoint.operationId === 'changePassword') body = {password:'{{new_password}}'};
+    if (endpoint.operationId === 'createAvatarUploadURL') body = {content_type:'image/png',byte_size:1024};
+    if (endpoint.operationId === 'setAvatar') body = {upload_key:`${uuid}/eeeeeeee-2222-4222-8222-222222222222`};
     if (body) { expect(operationSchema.body.safeParse(resolve(body)).success, `${endpoint.operationId} body: ${JSON.stringify(body)}`).toBe(true); if (!media!.examples) media!.example = resolve(body); }
     for (const example of Object.values(media?.examples ?? {})) {
       if ('value' in example) expect(operationSchema.body.safeParse(example.value).success, `${endpoint.operationId} named example`).toBe(true);
@@ -122,6 +124,6 @@ describe('frontend handoff artifacts',()=>{
     if(process.env.WRITE_API_DOCS==='1') {mkdirSync(directory,{recursive:true});writeFileSync(`${directory}/openapi.yaml`,yaml);writeFileSync(`${directory}/NustVerse.postman_collection.json`,json);}
     expect(parse(readFileSync(`${directory}/openapi.yaml`,'utf8'))).toEqual(document);
     expect(JSON.parse(readFileSync(`${directory}/NustVerse.postman_collection.json`,'utf8'))).toEqual(collection);
-    expect(collection.item.flatMap(g=>g.item)).toHaveLength(126);
+    expect(collection.item.flatMap(g=>g.item)).toHaveLength(130);
   });
 });

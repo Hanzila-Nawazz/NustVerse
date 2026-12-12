@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/PageHeader";
 import { ProfileForm } from "@/components/profile/ProfileForm";
+import { PageTitle, cardStyles } from "@/components/ui/Card";
 import { Protected } from "@/lib/session";
 import { safeNext } from "@/lib/auth";
-import styles from "./profile.module.css";
 
 export const metadata: Metadata = {
   title: "Your profile",
@@ -18,21 +17,12 @@ export default async function ProfilePage({ searchParams }: {
   const { next, tab } = await searchParams;
   const destination = safeNext(typeof next === "string" ? next : undefined, "");
   return (
-    <>
-      <PageHeader
-        width="medium"
-        eyebrow="Profile"
-        title="Your academic profile."
-        lead="Keep your details current so uploads and bookmarks stay attached to the right batch."
-      />
-
-      <div className={`container ${styles.body}`}>
-        <div className={styles.inner}>
-          <Protected next={destination ? `/profile?next=${encodeURIComponent(destination)}` : "/profile"}>
-            <ProfileForm key={tab} next={destination} tab={tab} />
-          </Protected>
-        </div>
-      </div>
-    </>
+    <div className={`${cardStyles.page} ${cardStyles.wide}`}>
+      <PageTitle title="Your profile"
+        lead="Your photo, name and academic details. They appear on your uploads and public profile." />
+      <Protected next={destination ? `/profile?next=${encodeURIComponent(destination)}` : "/profile"}>
+        <ProfileForm key={tab} next={destination} tab={tab} />
+      </Protected>
+    </div>
   );
 }

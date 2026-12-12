@@ -8,7 +8,7 @@ import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/valida
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
 import { startMicrosoftSignIn } from "@/lib/microsoft";
 import { useSession } from "@/lib/session";
-import { Badge } from "@/components/ui/Badge";
+import { Icon } from "@/components/ui/Icon";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./AuthPanel.module.css";
@@ -35,6 +35,10 @@ function focusAfterRender(id: string | undefined) {
 
 export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [tab, setTab] = useState<Tab>("signin");
+  // Landing page "Create account" links open the sign-up tab with ?tab=signup.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "signup") setTab("signup");
+  }, []);
   const [view, setView] = useState<View>("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -509,7 +513,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
           {sent ? (
             <div id="auth-email-sent" className={styles.confirmation} role="status" tabIndex={-1}>
-              <Badge tone="blue">Email sent</Badge>
+              <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
               <p>
                 Check the inbox for {email.trim().toLowerCase()}. The link
                 expires in 24 hours.
@@ -557,7 +561,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {view === "verify-sent" && !signedIn ? (
         <div className={styles.terminal}>
-          <Badge tone="blue">Verification sent</Badge>
+          <p className={styles.statusLine}><Icon name="mail" size={15} /> Verification sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
             We sent a verification link to <strong>{signupEmail}</strong>. Open
@@ -590,7 +594,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {signedIn ? (
         <div className={styles.terminal}>
-          <Badge tone="success">Signed in</Badge>
+          <p className={styles.statusLine} data-tone="success"><Icon name="check" size={15} /> Signed in</p>
           <h2 id="auth-signed-in" className={styles.altTitle} tabIndex={-1}>You are signed in.</h2>
           <p className={styles.altLead}>
             Continue to the archive or open your academic profile.

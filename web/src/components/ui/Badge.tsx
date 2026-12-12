@@ -1,6 +1,6 @@
 import styles from "./Badge.module.css";
 
-export type BadgeTone = "neutral" | "blue" | "success" | "warning" | "danger";
+export type BadgeTone = "neutral" | "blue" | "success" | "warning" | "danger" | "accent";
 
 type BadgeProps = {
   children: React.ReactNode;

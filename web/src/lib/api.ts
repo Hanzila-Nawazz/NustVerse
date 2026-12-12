@@ -1,6 +1,6 @@
 import type {
-  CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow, NotificationPreferences,
-  PublicProfile, RelatedResource, SearchSuggestion, SignedDownload,
+  AvatarContentType, AvatarUploadTarget, DashboardStats, CatalogueRequest, CatalogueRequestInput, CourseDetail, CourseFollow,
+  NotificationPreferences, PublicProfile, RelatedResource, SearchSuggestion, SignedDownload,
 } from "./api-types";
 import type {
   Bookmark, Catalogue, Contribution, DraftInput, MetadataInput, Notification,
@@ -101,6 +101,8 @@ const messages: Record<string, string> = {
   upload_quota_exceeded: "You have reached today's upload limit.",
   upload_not_finalized: "The uploaded file is still waiting to be finalized.",
   invalid_upload: "The uploaded file could not be verified. Check the file and try again.",
+  avatar_type: "Choose a JPEG, PNG or WebP image.",
+  avatar_too_large: "Choose an image of 2 MB or less.",
   duplicate_report: "You have already reported this resource.",
   conflict: "This action conflicts with an existing record or has already been completed.",
   invalid_state: "This action is unavailable in the resource's current state.",
@@ -264,6 +266,21 @@ export async function listCatalogue<K extends keyof Catalogue>(
   return items;
 }
 
+export const avatarContentTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+export const avatarMaxBytes = 2_097_152;
+
+// Signed storage PUT. Never sends the API bearer token to storage.
+async function putSigned(upload: UploadTarget["upload"], file: File, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const headers = new Headers(upload.headers);
+  const length = headers.get("Content-Length");
+  if (length !== null && length !== String(file.size)) throw new ApiError(0, "invalid_upload");
+  // Browsers forbid setting Content-Length. The File body supplies the signed value.
+  headers.delete("Content-Length");
+  const { response } = await fetchResponse(upload.url, { method: upload.method, headers, body: file, signal }, 120_000);
+  if (!response.ok) throw new ApiError(response.status, "invalid_upload");
+}
+
 export const api = {
   allowedDomains: (signal?: AbortSignal) => request<{ domains: string[] }>("/auth/allowed-domains", { public: true, signal }),
   register: (email: string, password: string) => post<{ verification_required: true }>("/auth/register", { email, password }, { public: true }),
@@ -304,22 +321,13 @@ export const api = {
   download: (id: string, file: string, disposition: SignedDownload["disposition"] = "attachment", signal?: AbortSignal) =>
     post<SignedDownload>(`/resources/${id}/files/${file}/download-url`, { disposition }, { signal }),
   quota: (signal?: AbortSignal) => request<Quota>("/me/upload-quota", { signal }),
+  dashboardStats: (signal?: AbortSignal) => request<DashboardStats>("/me/dashboard-stats", { signal }),
   createDraft: (body: DraftInput, signal: AbortSignal) => post<Contribution>("/resources/drafts", body, { signal }),
   createRevision: (id: string, body: RevisionInput, signal: AbortSignal) =>
     post<{ id: string }>(`/resources/${id}/revisions`, body, { signal }),
   uploadUrl: (revision: string, body: { slot: number; original_name: string; byte_size: number; content_type?: string }, signal: AbortSignal) =>
     post<UploadTarget>(`${revision}/upload-urls`, body, { signal }),
-  async uploadFile(target: UploadTarget, file: File, signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    const { url, method } = target.upload;
-    const headers = new Headers(target.upload.headers);
-    const length = headers.get("Content-Length");
-    if (length !== null && length !== String(file.size)) throw new ApiError(0, "invalid_upload");
-    // Browsers forbid setting Content-Length. The File body supplies the signed value.
-    headers.delete("Content-Length");
-    const { response } = await fetchResponse(url, { method, headers, body: file, signal }, 120_000);
-    if (!response.ok) throw new ApiError(response.status, "invalid_upload");
-  },
+  uploadFile: (target: UploadTarget, file: File, signal?: AbortSignal) => putSigned(target.upload, file, signal),
   removeFile: (revision: string, file: string, signal: AbortSignal) =>
     request<void>(`${revision}/files/${file}`, { method: "DELETE", signal }),
   completeFile: (revision: string, target: Pick<UploadTarget, "file_id" | "session_id">, signal: AbortSignal) =>
@@ -354,4 +362,17 @@ export const api = {
   requestSchoolChange: (requested_school_id: string, reason: string) =>
     post<{ id: string }>("/me/support-requests", { category: "school_change", requested_school_id, reason }),
   manage: (id: string, signal?: AbortSignal) => request<Contribution>(`/resources/${id}/manage`, { signal }),
+  avatarUploadURL: (contentType: AvatarContentType, byteSize: number, signal?: AbortSignal) =>
+    post<AvatarUploadTarget>("/me/avatar/upload-url", { content_type: contentType, byte_size: byteSize }, { signal }),
+  setAvatar: (uploadKey: string, signal?: AbortSignal) =>
+    request<Profile>("/me/avatar", { method: "PUT", body: { upload_key: uploadKey }, signal }),
+  removeAvatar: (signal?: AbortSignal) => request<Profile>("/me/avatar", { method: "DELETE", signal }),
+  /** Requests a signed URL, PUTs the file straight to private storage, then sets it. Returns the updated profile. */
+  async uploadAvatar(file: File, signal?: AbortSignal): Promise<Profile> {
+    if (!(avatarContentTypes as readonly string[]).includes(file.type)) throw new ApiError(0, "avatar_type");
+    if (file.size < 1 || file.size > avatarMaxBytes) throw new ApiError(0, "avatar_too_large");
+    const target = await api.avatarUploadURL(file.type as AvatarContentType, file.size, signal);
+    await putSigned(target.upload, file, signal);
+    return api.setAvatar(target.upload_key, signal);
+  },
 };

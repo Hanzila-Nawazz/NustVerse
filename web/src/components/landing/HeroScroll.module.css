@@ -1,0 +1,405 @@
+/* Landing hero. Without the scroll animation (narrow screens, reduced motion,
+   no JS) the phone already shows its files. With it, the stage is pinned and
+   the file cards slide into the phone as the page scrolls. */
+
+.hero {
+  position: relative;
+  background: #bcd5ff;
+}
+
+.hero[data-animated="true"] {
+  height: 460vh;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  justify-items: center;
+  padding: 48px var(--gutter) 64px;
+  overflow: hidden;
+  isolation: isolate;
+  /* The gradient belongs to the visible stage, not the tall scroll area. */
+  background: linear-gradient(172deg, #0a2f86 0%, #1557d6 38%, #4a8cf3 70%, #bcd5ff 100%);
+}
+
+.hero[data-animated="true"] .stage {
+  position: sticky;
+  top: var(--sticky-header-height);
+  display: block;
+  height: calc(100svh - var(--sticky-header-height));
+  min-height: 620px;
+  padding: 0;
+}
+
+.bigWord {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  z-index: 0;
+  margin: 0;
+  font-size: clamp(7rem, 20vw, 20rem);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.065em;
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  user-select: none;
+  will-change: transform;
+}
+
+/* ---------- Phone ---------- */
+
+.phone {
+  position: relative;
+  z-index: 1;
+  order: 2;
+  width: min(300px, 84vw);
+  aspect-ratio: 0.49;
+  padding: 8px;
+  border-radius: 46px;
+  background: #0b1220;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 40px 80px rgba(3, 14, 45, 0.4);
+}
+
+.hero[data-animated="true"] .phone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  height: min(620px, calc(100% - 72px));
+  transform: translate(-50%, -50%);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 38px;
+  overflow: hidden;
+  background: #f6f8fb;
+}
+
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 22px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.island {
+  width: 78px;
+  height: 23px;
+  border-radius: 14px;
+  background: #05070b;
+}
+
+.battery {
+  width: 22px;
+  height: 10px;
+  border: 1.5px solid var(--navy);
+  border-radius: 3px;
+}
+
+.appBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 6px;
+}
+
+.appLogo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--navy);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.appName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.course {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 18px 0;
+  border-bottom: 1px solid #e3e9f0;
+}
+
+.courseCode {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--primary);
+}
+
+.courseTitle {
+  margin: 4px 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.tabs {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tabs > * {
+  padding-bottom: 9px;
+}
+
+.tabs b {
+  font-weight: 600;
+  color: var(--navy);
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.slot {
+  position: relative;
+  height: 58px;
+}
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px 0 54px;
+  border: 1px dashed #d3dce7;
+  border-radius: 12px;
+}
+
+.skeleton i {
+  display: block;
+  height: 7px;
+  border-radius: 4px;
+  background: #e5ebf2;
+}
+
+.skeleton i:first-child {
+  width: 62%;
+}
+
+.skeleton i:last-child {
+  width: 38%;
+}
+
+.hero[data-animated="true"] .skeleton {
+  display: flex;
+}
+
+.hero[data-animated="true"] .slotRow {
+  visibility: hidden;
+}
+
+/* ---------- File row: the same look in the phone list and on the cards ---------- */
+
+.slotRow,
+.card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  height: 58px;
+  padding: 0 12px;
+  border: 1px solid #e3e9f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.card {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  box-shadow: 0 calc(var(--lift, 0) * 18px + 1px) calc(var(--lift, 0) * 40px + 2px)
+    rgba(6, 18, 43, calc(0.05 + var(--lift, 0) * 0.17));
+  will-change: transform;
+}
+
+.hero[data-animated="true"] .card {
+  display: grid;
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #e5484d;
+}
+
+.glyph[data-format="docx"] {
+  background: #2f6fde;
+}
+
+.glyph[data-format="pptx"] {
+  background: #ee7d2e;
+}
+
+.rowText {
+  min-width: 0;
+}
+
+.rowTitle,
+.rowMeta {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.rowMeta,
+.rowSize {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* ---------- Intro ---------- */
+
+.intro {
+  position: relative;
+  z-index: 2;
+  order: 1;
+  width: 100%;
+  max-width: 520px;
+}
+
+.hero[data-animated="true"] .intro {
+  position: absolute;
+  bottom: clamp(32px, 6vh, 64px);
+  left: max(var(--gutter), calc((100% - var(--max-width)) / 2 + var(--gutter)));
+  width: min(420px, 30vw);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 2.7vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--navy);
+}
+
+.lead {
+  margin: 12px 0 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #1f3256;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  transition: background var(--duration-fast) ease;
+}
+
+.primary:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.secondary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.secondary:hover {
+  color: var(--navy);
+  text-decoration: underline;
+}
+
+.totals {
+  margin: 18px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #1f3256;
+}
+
+/* Narrow screens keep the word small and above the phone. */
+@media (max-width: 899px) {
+  .bigWord {
+    top: auto;
+    bottom: 360px;
+    font-size: 27vw;
+  }
+
+  .intro {
+    color: #fff;
+  }
+
+  .title,
+  .lead,
+  .totals,
+  .secondary,
+  .secondary:hover {
+    color: #fff;
+  }
+
+  .primary {
+    background: #fff;
+    color: var(--navy);
+  }
+
+  .primary:hover {
+    background: #dbe8fb;
+    color: var(--navy);
+  }
+}

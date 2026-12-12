@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
 import type { Verification } from "@/lib/api-types";
 import { PASSWORD_HINT, validatePassword } from "@/lib/validation";
-import { Badge } from "@/components/ui/Badge";
+import { Icon } from "@/components/ui/Icon";
 import { Field } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./AuthPanel.module.css";
@@ -73,7 +73,7 @@ export function VerifyPanel() {
       ) : null}
       {confirmation ? (
         <div className={styles.confirmation} role="status">
-          <Badge tone="blue">Email confirmation</Badge>
+          <p className={styles.statusLine}><Icon name="mail" size={15} /> Email confirmation</p>
           <p>{confirmation}</p>
           <Link className={styles.textButton} href="/profile">Open profile</Link>
         </div>

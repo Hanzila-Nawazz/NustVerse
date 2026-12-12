@@ -1,0 +1,373 @@
+/* Notifications and settings pages. Card shell lives in ui/Card.module.css. */
+
+/* ---------- Settings ---------- */
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--card-border);
+}
+
+.settingText {
+  min-width: 0;
+}
+
+.settingLabel {
+  display: block;
+  color: var(--navy);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settingHint {
+  max-width: 56ch;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.switchWrap {
+  display: inline-flex;
+  flex: none;
+}
+
+/* Toggle switch drawn on a native checkbox, so keyboard and forms just work. */
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: #8a99ab;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(13, 34, 58, 0.25);
+  transition: transform 0.3s var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--accent-blue);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+}
+
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.status,
+.statusError {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.5em;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.status {
+  color: var(--muted);
+}
+
+.status svg {
+  color: #1f8a5b;
+}
+
+.statusError {
+  color: var(--danger);
+}
+
+/* ---------- Settings page layout ---------- */
+
+.settingsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.settingsCards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.anchor {
+  min-width: 0;
+  scroll-margin-top: calc(var(--sticky-header-height) + 20px);
+}
+
+.anchor > section {
+  height: 100%;
+}
+
+.sectionNav {
+  min-width: 0;
+  padding: 16px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.sectionNavTitle {
+  padding: 0 10px 10px;
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sectionNav ul {
+  display: grid;
+  gap: 2px;
+}
+
+.sectionNav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.3s ease, color var(--duration-fast) ease;
+}
+
+.sectionNav a:hover {
+  background: #f4f7fb;
+  color: var(--navy);
+}
+
+.sectionNav a[aria-current] {
+  background: #f1f5fa;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.sectionNav a[aria-current] svg {
+  color: var(--accent-blue);
+}
+
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--accent-blue);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  color: var(--primary);
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--card-border);
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+  margin: 0;
+  color: var(--navy);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.ellipsis {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #1f8a5b;
+  font-size: 13px;
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+.buttonRow .danger {
+  color: var(--danger);
+}
+
+.changeSchool {
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+.changeSchool > summary {
+  color: var(--accent-blue);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.changeSchool[open] > summary {
+  margin-bottom: 12px;
+}
+
+.changeSchool form {
+  display: grid;
+  gap: 14px;
+}
+
+.changeSchool button[type="submit"] {
+  justify-self: flex-start;
+}
+
+.quota {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+.quotaNumbers {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.quotaNumbers b {
+  margin-right: 2px;
+  color: var(--navy);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8eef6;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-blue);
+  transform-origin: left;
+  transition: transform 0.8s var(--ease-out);
+}
+
+/* Wide: section list on the left, cards in two columns on the right. */
+@media (min-width: 1024px) {
+  .settingsLayout {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .sectionNav {
+    position: sticky;
+    top: calc(var(--sticky-header-height) + 20px);
+  }
+}
+
+@media (min-width: 1400px) {
+  .settingsCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .anchor:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones and tablets: the section list becomes one scrolling row. */
+@media (max-width: 1023px) {
+  .sectionNav {
+    padding: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sectionNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sectionNavTitle {
+    display: none;
+  }
+
+  .sectionNav ul {
+    display: flex;
+  }
+
+  .sectionNav a {
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar span {
+    transition: none;
+  }
+
+  .switch,
+  .switch::after {
+    transition: none;
+  }
+}

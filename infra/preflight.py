@@ -32,7 +32,8 @@ def validate(values):
     for key, value in values.items():
         if '<' in value or '>' in value or '\n' in value or '\r' in value:
             raise ValueError(key)
-    for key in ('STORAGE_QUARANTINE_BUCKET', 'STORAGE_CLEAN_BUCKET'):
+    values.setdefault('STORAGE_AVATAR_BUCKET', 'avatars')
+    for key in ('STORAGE_QUARANTINE_BUCKET', 'STORAGE_CLEAN_BUCKET', 'STORAGE_AVATAR_BUCKET'):
         if not re.fullmatch('[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', values[key]):
             raise ValueError(key)
     for key in ('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'NEXT_DB_PASSWORD', 'FILE_CHECK_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'CONTENT_CHECK_DB_PASSWORD', 'REDIS_PASSWORD', 'NATS_PASSWORD'):
@@ -40,7 +41,8 @@ def validate(values):
             raise ValueError(key)
     if not values.get('MINIO_CONTENT_ACCESS_KEY') or not re.fullmatch('[a-zA-Z0-9_-]{32,128}', values.get('MINIO_CONTENT_SECRET_KEY', '')):
         raise ValueError('MINIO content check credentials')
-    if values['STORAGE_QUARANTINE_BUCKET'] == values['STORAGE_CLEAN_BUCKET']:
+    buckets = [values[key] for key in ('STORAGE_QUARANTINE_BUCKET', 'STORAGE_CLEAN_BUCKET', 'STORAGE_AVATAR_BUCKET')]
+    if len(set(buckets)) != len(buckets):
         raise ValueError('bucket collision')
 
 

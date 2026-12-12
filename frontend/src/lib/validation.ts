@@ -26,8 +26,9 @@ export const myProfileSchema = z.object({
   campus_id: uuid.optional(), campus_code: optText, campus_name: optText, school_id: uuid.optional(), school_abbreviation: optText, school_name: optText, programme_id: uuid.optional(), programme_name: optText, admission_year: year.optional(), year_tag: optText,
   section: optText, residence: residence.optional(), show_section: z.boolean(), show_residence: z.boolean(), batch_self_changes: z.number().int().min(0).max(1), is_suspended: z.boolean(), suspended_at: timestamp.optional(), suspension_reason: optText,
   roles: z.array(role), moderator_scopes: z.array(scopeSchema).optional(), created_at: timestamp.optional(), updated_at: timestamp.optional(),
+  avatar_url: z.url().nullable(),
 }) satisfies z.ZodType<DTO.MyProfile>;
-export const publicProfileSchema = z.object({ id: uuid, display_name: z.string(), campus_id: uuid.optional(), campus_code: optText, school_id: uuid.optional(), school_abbreviation: optText, programme_id: uuid.optional(), programme_name: optText, admission_year: year.optional(), year_tag: optText, section: optText, residence: residence.optional(), published_resource_count: z.number().int().nonnegative(), helpful_vote_total: z.number().int().nonnegative() }) satisfies z.ZodType<DTO.PublicProfile>;
+export const publicProfileSchema = z.object({ id: uuid, display_name: z.string(), campus_id: uuid.optional(), campus_code: optText, school_id: uuid.optional(), school_abbreviation: optText, programme_id: uuid.optional(), programme_name: optText, admission_year: year.optional(), year_tag: optText, section: optText, residence: residence.optional(), published_resource_count: z.number().int().nonnegative(), helpful_vote_total: z.number().int().nonnegative(), avatar_url: z.url().nullable() }) satisfies z.ZodType<DTO.PublicProfile>;
 const base = { id: uuid, created_at: timestamp };
 export const campusSchema = z.object({ ...base, code: z.string(), name: z.string(), city: z.string(), location: optText, is_active: z.boolean() }) satisfies z.ZodType<DTO.Campus>;
 export const schoolSchema = z.object({ ...base, campus_id: uuid, campus_code: optText, name: z.string(), abbreviation: z.string(), is_active: z.boolean() }) satisfies z.ZodType<DTO.School>;
@@ -81,6 +82,12 @@ export const getMyProfileSchema = op(myProfileSchema);
 export const upsertMyProfileSchema = op(myProfileSchema, 200, empty, z.strictObject({ display_name: text(120), programme_id: uuid.optional(), admission_year: year.optional(), section: text(30).nullable().optional(), residence: residence.nullable().optional(), show_section: z.boolean(), show_residence: z.boolean() }));
 export const changeOwnBatchSchema = op(myProfileSchema, 200, empty, z.strictObject({ admission_year: year }));
 export const getPublicProfileSchema = op(publicProfileSchema, 200, empty, noBody, z.strictObject({ id: uuid }));
+// Avatar bytes go straight to private storage; the API only signs, verifies and records keys.
+const avatarKey = z.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/);
+const presignedPutSchema = z.object({ url: z.url(), method: z.literal('PUT'), headers: z.record(z.string(), z.string()), expires_at: timestamp });
+export const createAvatarUploadURLSchema = op(z.object({ upload_key: avatarKey, upload: presignedPutSchema, expires_at: timestamp }) satisfies z.ZodType<DTO.AvatarUploadTarget>, 201, empty, z.strictObject({ content_type: z.enum(['image/jpeg', 'image/png', 'image/webp']), byte_size: z.number().int().min(1).max(2097152) }) satisfies z.ZodType<DTO.AvatarUploadInput>);
+export const setAvatarSchema = op(myProfileSchema, 200, empty, z.strictObject({ upload_key: avatarKey }) satisfies z.ZodType<DTO.SetAvatarInput>);
+export const removeAvatarSchema = op(myProfileSchema);
 export const listUserResourcesSchema = op(listSchema(contributionSummarySchema), 200, z.strictObject(page), noBody, z.strictObject({ id: uuid }));
 export const createSupportSchema = op(supportRequestSchema, 201, empty, z.strictObject({ category: supportRequestSchema.shape.category, requested_year: year.optional(), requested_school_id: uuid.optional(), reason: text(2000) }).refine(v => (v.category === 'batch_correction') === (v.requested_year !== undefined), { path: ['requested_year'], message: 'Category and year must agree' }).refine(v => (v.category === 'school_change') === (v.requested_school_id !== undefined), { path: ['requested_school_id'], message: 'School change requires requested_school_id; other categories forbid it' }));
 export const listMySupportSchema = op(listSchema(supportRequestSchema), 200, z.strictObject(page));
@@ -120,6 +127,9 @@ const resourceFields = { id:uuid,title:z.string(),description:optText,status:res
 export const resourceDetailSchema = z.object({...resourceFields,files:z.array(fileViewSchema),tags:z.array(tagRef),has_reported:z.boolean(),is_owner:z.boolean(),updated_at:timestamp}) satisfies z.ZodType<DTO.ResourceDetail>;
 const draftFields = { offering_id:uuid.optional(),resource_type_id:uuid.optional(),title:z.string().trim().max(120).optional(),description:z.string().trim().max(10000).optional(),tag_ids:tags.optional() };
 export const getQuotaSchema = op(z.object({used_today:z.number().int(),daily_limit:z.number().int(),remaining_today:z.number().int(),timezone:z.string(),upload_date:z.iso.date()}));
+const count = z.number().int().nonnegative();
+const dashboardTotals = { new_files: count, downloads: count, bookmarks: count, actions: count };
+export const getDashboardStatsSchema = op(z.object({timezone:z.string(),week_start:z.iso.date(),today:z.iso.date(),days:z.array(z.object({date:z.iso.date(),...dashboardTotals})).length(7),previous_week:z.object(dashboardTotals),new_files_by_hour:z.array(z.array(count).length(24)).length(7),new_files:z.array(z.object({resource_id:uuid,title:z.string(),course_code:z.string(),resource_type_name:optText,published_at:timestamp})).max(8),uploads:z.object({published:count,in_review:count,changes_requested:count,total:count}),followed_courses:count,streak_days:count}) satisfies z.ZodType<DTO.DashboardStats>);
 export const listMyResourcesSchema = op(listSchema(contributionSummarySchema),200,z.strictObject({...page,status:resourceStatus.optional()}));
 export const createDraftSchema = op(contributionDetailSchema,201,empty,z.strictObject(draftFields));
 export const manageContributionSchema = op(contributionDetailSchema,200,empty,noBody,idParams);
@@ -249,6 +259,7 @@ export const schemas = {
   updateTerm: updateTermSchema,
   updateOffering: updateOfferingSchema,
   getQuota: getQuotaSchema,
+  getDashboardStats: getDashboardStatsSchema,
   listMyResources: listMyResourcesSchema,
   createDraft: createDraftSchema,
   manageContribution: manageContributionSchema,
@@ -327,7 +338,7 @@ export const schemas = {
   stats: statsSchema,
 
   allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, startAzureOAuth: startAzureOAuthSchema, finishAzureOAuth: finishAzureOAuthSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
-  getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
+  getMyProfile: getMyProfileSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, createAvatarUploadURL: createAvatarUploadURLSchema, setAvatar: setAvatarSchema, removeAvatar: removeAvatarSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
   listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,
   createCatalogueRequest: createCatalogueRequestSchema, listMyCatalogueRequests: listMyCatalogueRequestsSchema, catalogueQueue: catalogueQueueSchema, reviewCatalogueRequest: reviewCatalogueRequestSchema,
   healthz: healthzSchema, readyz: readyzSchema, openapi: openapiSchema, swagger: swaggerSchema,

@@ -1,0 +1,52 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #4e5f71;
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  user-select: none;
+}
+
+.sm {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.75rem;
+}
+
+.md {
+  width: 2.375rem;
+  height: 2.375rem;
+  font-size: 0.875rem;
+}
+
+.lg {
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.35rem;
+}
+
+.xl {
+  width: 6rem;
+  height: 6rem;
+  font-size: 2rem;
+  box-shadow: 0 0 0 4px var(--surface);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icon {
+  width: 60%;
+  height: 60%;
+  opacity: 0.9;
+}

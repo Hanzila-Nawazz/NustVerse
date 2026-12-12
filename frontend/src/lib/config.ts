@@ -19,7 +19,7 @@ const envSchema = z.object({
   AUTH_CONFIRM_REDIRECT_URL: z.url(), AUTH_REQUEST_TIMEOUT: duration('10s', 15000), JWKS_CACHE_TTL: duration('15m', 3600000), STATUS_CACHE_TTL: duration('15s', 15000),
   REDIS_URL: z.url(), REDIS_KEY_PREFIX: z.string().regex(/^[a-zA-Z0-9_-]+$/).default('nustverse'),
   NATS_URL: z.url(), NATS_STREAM_NAME: z.literal('NUSTVERSE_EVENTS').default('NUSTVERSE_EVENTS'), NATS_SUBJECT_PREFIX: z.string().regex(/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/).default('nustverse'), NATS_CONNECT_TIMEOUT: duration('5s', 10000), NATS_PUBLISH_TIMEOUT: duration('2s', 2000),
-  STORAGE_PROVIDER: z.literal('minio').default('minio'), STORAGE_ENDPOINT: z.string().min(1), STORAGE_PUBLIC_ENDPOINT: z.url(), STORAGE_REGION: z.string().default('us-east-1'), STORAGE_USE_SSL: bool, STORAGE_ACCESS_KEY: z.string().min(1), STORAGE_SECRET_KEY: z.string().min(1), STORAGE_QUARANTINE_BUCKET: z.string().default('quarantine'), STORAGE_CLEAN_BUCKET: z.string().default('resources'),
+  STORAGE_PROVIDER: z.literal('minio').default('minio'), STORAGE_ENDPOINT: z.string().min(1), STORAGE_PUBLIC_ENDPOINT: z.url(), STORAGE_REGION: z.string().default('us-east-1'), STORAGE_USE_SSL: bool, STORAGE_ACCESS_KEY: z.string().min(1), STORAGE_SECRET_KEY: z.string().min(1), STORAGE_QUARANTINE_BUCKET: z.string().default('quarantine'), STORAGE_CLEAN_BUCKET: z.string().default('resources'), STORAGE_AVATAR_BUCKET: z.string().default('avatars'),
   CORS_ALLOWED_ORIGINS: z.string().default('').transform(v => v.split(',').map(x => x.trim()).filter(Boolean)), API_REQUEST_TIMEOUT: duration('15s', 60000), API_JSON_MAX_BYTES: z.coerce.number().int().min(1).max(65536).default(65536),
   // Enable only on a listener isolated from public ingress. Headers cannot grant private reachability.
   API_PRIVATE_ROUTES_ENABLED: bool, TRUSTED_PROXY_SECRET: z.string().min(32).optional(),
@@ -42,6 +42,7 @@ const envSchema = z.object({
   if (!['postgres:', 'postgresql:'].includes(new URL(v.DATABASE_URL).protocol)) bad('DATABASE_URL');
   if (['postgres', 'supabase_admin'].includes(decodeURIComponent(new URL(v.DATABASE_URL).username))) bad('DATABASE_URL');
   if (v.STORAGE_CLEAN_BUCKET === v.STORAGE_QUARANTINE_BUCKET) bad('STORAGE_CLEAN_BUCKET');
+  if ([v.STORAGE_QUARANTINE_BUCKET, v.STORAGE_CLEAN_BUCKET].includes(v.STORAGE_AVATAR_BUCKET)) bad('STORAGE_AVATAR_BUCKET');
   if (v.CORS_ALLOWED_ORIGINS.some(x => { try { return new URL(x).origin !== x; } catch { return true; } })) bad('CORS_ALLOWED_ORIGINS');
 });
 export type Config = z.infer<typeof envSchema>;

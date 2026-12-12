@@ -12,25 +12,30 @@
 .popup {
   position: absolute;
   z-index: 4;
-  inset: 100% 0 auto;
+  inset: calc(100% + 6px) 0 auto;
   margin: 0;
   max-height: 15rem;
   overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 0.35rem;
+  overflow-wrap: break-word;
+  padding: 6px;
   list-style: none;
-  border: 1px solid var(--control-border);
-  background: var(--surface);
-  color: var(--text);
+  border: 1px solid #e5eaf1;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 13.5px;
+  box-shadow: 0 12px 32px rgba(13, 34, 58, 0.1);
+  animation: nv-pop var(--duration) var(--ease-out);
 }
 
 .popup li {
-  padding: 0.55rem 0.7rem;
+  padding: 8px 10px;
+  border-radius: 10px;
   cursor: pointer;
 }
 
 .popup li:hover,
 .popup li[aria-selected="true"] {
-  background: var(--blue);
-  color: #fff;
+  background: #eef3fa;
+  color: var(--navy);
 }

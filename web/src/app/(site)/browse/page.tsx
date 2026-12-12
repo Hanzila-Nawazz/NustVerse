@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/PageHeader";
 import { BrowseResults } from "@/components/browse/BrowseResults";
 import { Protected } from "@/lib/session";
-import styles from "./browse.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -22,21 +20,8 @@ export default async function BrowsePage({ searchParams }: { searchParams: Searc
   }
   const suffix = params.size ? `?${params}` : "";
   return (
-    <>
-      <PageHeader
-        eyebrow="Archive"
-        title="Browse the NUST course archive."
-        lead="Filter by campus, school, course, and term. Every file stays tied to the offering it was used in."
-      />
-      <div className={styles.sponsor}>
-        <div className={`container ${styles.sponsorInner}`}>
-          <span className={styles.sponsorLabel}>Archive support</span>
-          <p>Course archive supported by SEECS Department.</p>
-        </div>
-      </div>
-      <Protected next={`/browse${suffix}`}>
-        <BrowseResults query={params.toString()} />
-      </Protected>
-    </>
+    <Protected next={`/browse${suffix}`}>
+      <BrowseResults query={params.toString()} />
+    </Protected>
   );
 }

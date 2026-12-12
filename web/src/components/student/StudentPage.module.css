@@ -1,23 +1,124 @@
 .body {
   display: grid;
-  gap: 1.5rem;
-  padding-block: 2rem 4rem;
+  gap: var(--space-5);
+  padding-block: var(--space-6) var(--space-8);
   overflow-wrap: anywhere;
+}
+
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.note {
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.aliases {
+  color: var(--muted);
+}
+
+.termNav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.termNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.termNav a:hover {
+  border-color: var(--blue);
+  background: var(--tint);
+  color: var(--blue);
 }
 
 .term,
 .group {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .term {
-  padding-block: 1rem;
-  border-top: 1px solid var(--control-border);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  scroll-margin-top: calc(var(--sticky-header-height) + 1rem);
 }
 
-.term h2,
-.group h3 {
+.termHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.termHead h2 {
   margin: 0;
+  color: var(--navy);
+  font-size: var(--text-2xl);
+}
+
+.termHead p {
+  color: var(--muted);
+}
+
+.group h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--text-lg);
+}
+
+.groupCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding-inline: 0.4rem;
+  border-radius: var(--radius-full);
+  background: var(--tint);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .term {
+    padding: var(--space-6);
+  }
 }

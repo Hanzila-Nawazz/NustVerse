@@ -191,7 +191,7 @@ class InfrastructureTests(unittest.TestCase):
                 self.assertIn('request-termination', plugins, path)
             else:
                 self.assertNotIn('jwt', plugins, path)
-        self.assertEqual(count, 120)
+        self.assertEqual(count, 124)
     def test_signed_storage_gateway_is_method_and_host_scoped(self):
         ca = self.path / 'ca.crt'
         ca.write_text('-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----\n')
@@ -209,6 +209,10 @@ class InfrastructureTests(unittest.TestCase):
         self.assertRegex(f'/quarantine/{key}/{key}', put['paths'][0][1:])
         self.assertNotRegex(f'/quarantine/{key}/{key}/{key}', put['paths'][0][1:])
         self.assertRegex(f'/resources/{key}/{key}/{key}', get['paths'][0][1:])
+        self.assertRegex(f'/avatars/{key}/{key}', get['paths'][1][1:])
+        self.assertNotRegex(f'/avatars/{key}/{key}/{key}', get['paths'][1][1:])
+        self.assertNotRegex(f'/avatars/{key}', get['paths'][1][1:])
+        self.assertTrue(all(path.startswith('~/') for route in storage['routes'] for path in route['paths']))
         self.assertNotRegex('/minio/health/live', get['paths'][0][1:])
         self.assertEqual(put['methods'], ['PUT', 'OPTIONS'])
         self.assertEqual(get['methods'], ['GET', 'OPTIONS'])

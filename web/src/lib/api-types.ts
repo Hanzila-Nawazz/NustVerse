@@ -57,6 +57,8 @@ export type Profile = ProfileInput & {
   approved_school_ids?: string[];
   campus_id?: string;
   school_id?: string;
+  /** Signed GET valid for at most 300 seconds, or null. Refetch the profile for a fresh URL. */
+  avatar_url?: string | null;
 };
 
 export type Format = "pdf" | "docx" | "pptx" | "xlsx" | "jpg" | "png" | "zip";
@@ -154,7 +156,12 @@ export type Upload = {
 export type Notification = {
   id: string;
   kind: string;
+  topic?: string;
+  /** Present only while the resource is published or owned by the reader. */
+  resource_id?: string;
   resource_title?: string;
+  course_id?: string;
+  course_code?: string;
   course_title?: string;
   payload: Record<string, unknown>;
   is_read: boolean;
@@ -187,6 +194,15 @@ export type PublicProfile = {
   id: string; display_name: string; campus_code?: string; school_abbreviation?: string;
   programme_name?: string; admission_year?: number; year_tag?: string;
   section?: string; residence?: Residence; published_resource_count: number; helpful_vote_total: number;
+  /** Signed GET valid for at most 300 seconds, or null. */
+  avatar_url?: string | null;
+};
+
+export type AvatarContentType = "image/jpeg" | "image/png" | "image/webp";
+export type AvatarUploadTarget = {
+  upload_key: string;
+  expires_at: string;
+  upload: UploadTarget["upload"];
 };
 
 export type CatalogueRequestInput = {
@@ -209,3 +225,21 @@ export type CourseFollow = {
 };
 
 export type NotificationPreferences = { email_enabled: boolean };
+
+/** GET /me/dashboard-stats: this week (Monday to Sunday) in the platform timezone. */
+export type DashboardDay = { date: string; new_files: number; downloads: number; bookmarks: number; actions: number };
+export type DashboardWeekTotals = { new_files: number; downloads: number; bookmarks: number; actions: number };
+export type DashboardNewFile = {
+  resource_id: string; title: string; course_code: string; resource_type_name?: string; published_at: string;
+};
+export type DashboardStats = {
+  timezone: string; week_start: string; today: string;
+  days: DashboardDay[];
+  previous_week: DashboardWeekTotals;
+  /** 7 rows (Monday first) of 24 hourly counts. */
+  new_files_by_hour: number[][];
+  new_files: DashboardNewFile[];
+  uploads: { published: number; in_review: number; changes_requested: number; total: number };
+  followed_courses: number;
+  streak_days: number;
+};

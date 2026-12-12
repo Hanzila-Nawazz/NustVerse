@@ -1,0 +1,43 @@
+.badge {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  border: 1px solid var(--school-border);
+  border-radius: 8px 14px 8px 8px;
+  background: var(--school-bg);
+  color: var(--school-fg);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.md {
+  width: 2.75rem;
+  height: 3.25rem;
+  padding-bottom: 0.45rem;
+  font-size: 0.66rem;
+}
+
+.sm {
+  width: 2.1rem;
+  height: 2.5rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.56rem;
+}
+
+.fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 38%;
+  height: 30%;
+  border-bottom-left-radius: 6px;
+  background: var(--school-border);
+}
+
+.label {
+  position: relative;
+  letter-spacing: 0.02em;
+}

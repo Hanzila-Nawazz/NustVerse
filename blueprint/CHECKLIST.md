@@ -105,6 +105,8 @@ Runtime identity access follows [the private Auth lookup migration](../supabase/
 - [x] frontend/src/app/api/v1/me/notifications/route.ts
 - [x] frontend/src/app/api/v1/me/notifications/unread-count/route.ts
 - [x] frontend/src/app/api/v1/me/profile/route.ts
+- [x] frontend/src/app/api/v1/me/avatar/route.ts
+- [x] frontend/src/app/api/v1/me/avatar/upload-url/route.ts
 - [x] frontend/src/app/api/v1/me/resources/route.ts
 - [x] frontend/src/app/api/v1/me/support-requests/route.ts
 - [x] frontend/src/app/api/v1/me/upload-quota/route.ts

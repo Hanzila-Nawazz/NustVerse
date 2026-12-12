@@ -1,0 +1,37 @@
+.toggle {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--navy);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease, transform 120ms var(--ease-out);
+}
+
+.toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toggle:active {
+  transform: scale(0.92);
+}
+
+.icon {
+  grid-area: 1 / 1;
+  width: 1.15rem;
+  height: 1.15rem;
+  transition: transform 420ms var(--ease-spring), opacity 240ms ease;
+}
+
+/* Show the icon of the mode you would switch to. */
+:global([data-theme="dark"]) .moon,
+:global([data-theme="light"]) .sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}

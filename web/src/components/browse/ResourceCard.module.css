@@ -1,160 +1,163 @@
-.card {
-  overflow-wrap: anywhere;
-  padding: 1.1rem 1.15rem;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-left: 3px solid var(--blue);
+/* One archive file as a plain row inside a white list card. */
+
+.row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 8px;
+  margin: 0 -8px;
+  border-radius: 12px;
+  transition: background var(--duration-fast) ease;
 }
 
-.card:hover {
-  border-color: #b9c6d3;
-  border-left-color: var(--blue);
+.row:hover {
+  background: #f7f9fc;
 }
 
-.meta {
+.mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 46px;
+  border: 1px solid #e5eaf1;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  position: relative;
+  overflow: hidden;
+}
+
+/* A thin coloured base line tells file types apart without a tinted card. */
+.mark::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: #9aa5b4;
+}
+
+.mark[data-format="pdf"]::after { background: #e5484d; }
+.mark[data-format="docx"]::after { background: #1557d6; }
+.mark[data-format="pptx"]::after { background: #e8772e; }
+.mark[data-format="xlsx"]::after { background: #22a06b; }
+.mark[data-format="zip"]::after { background: #6e56cf; }
+.mark[data-format="link"]::after { background: #2f7bf5; }
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  text-transform: uppercase;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 
 .code {
-  color: var(--blue);
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
 }
 
-.separator {
-  color: #9aabbc;
+.code:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .title {
-  margin-top: 0.55rem;
-  font-size: 1.16rem;
-  line-height: 1.25;
-}
-
-.titleButton {
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text);
+  color: var(--navy);
   font: inherit;
-  font-weight: 600;
-  letter-spacing: -0.02em;
   text-align: left;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
-.titleButton:hover {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 0.16em;
+.title:hover {
+  color: var(--primary);
 }
 
-.byline {
-  margin-top: 0.45rem;
-  color: var(--muted);
-  font-size: 0.9rem;
+.title:focus-visible,
+.code:focus-visible,
+.people a:focus-visible {
+  outline: 2px solid #2f7bf5;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.details,
+.people {
+  margin: 0;
+  font-size: 12.5px;
   line-height: 1.5;
-}
-
-.bylineSeparator {
-  margin-inline: 0.45rem;
-  color: #9aabbc;
-}
-
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.7rem 1rem;
-  margin-top: 1rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--hairline);
-}
-
-.campus {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+}
+
+.details {
+  color: #3d4f64;
+}
+
+.people a {
+  color: var(--navy);
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.people a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 2px;
 }
 
-.action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.2rem;
-  padding: 0.4rem 0.65rem;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  text-decoration: none;
-  text-transform: uppercase;
+.actions > :last-child {
+  margin-left: 8px;
 }
 
-.action:hover {
-  background: var(--tint);
-  border-color: var(--blue);
-  color: var(--blue);
-}
+@media (max-width: 699px) {
+  .row {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 10px 12px;
+    align-items: start;
+  }
 
-.download {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #ffffff;
-}
+  .mark {
+    width: 38px;
+    height: 42px;
+  }
 
-.download:hover {
-  background: var(--blue-hover);
-  border-color: var(--blue-hover);
-  color: #ffffff;
-}
-
-@media (max-width: 420px) {
   .actions {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: 100%;
-    gap: 0.35rem;
+    grid-column: 2;
+    margin-left: -8px;
   }
 
-  .action {
-    padding: 0.4rem 0.2rem;
-    white-space: nowrap;
+  .actions > :last-child {
+    margin-left: auto;
   }
-}
-
-button.action {
-  cursor: pointer;
-}
-
-.action[aria-pressed="true"] {
-  color: var(--blue);
-  background: var(--tint);
-}
-
-.action:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }

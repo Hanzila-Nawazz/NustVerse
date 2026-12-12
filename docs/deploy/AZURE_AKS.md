@@ -236,6 +236,18 @@ done
 
 The three StatefulSets each run one persistent replica. Separate CPU HPAs keep Kong and Next between two and three replicas in AKS. KEDA manages the autoscaler for each of the three workers, with one warm replica for recovery and scheduled work. A new release receives a new MinIO Job name so it can update bucket policies and credentials without changing an existing Job's immutable pod template.
 
+### Profile avatar storage (December 2026)
+
+The first release with profile pictures adds a private `avatars` MinIO bucket. No new Secret is needed. The normal release steps above do everything, provided the release includes these images and the new MinIO Job:
+
+1. Apply migration `20261212000200_add_profile_avatars` to Supabase through the usual reviewed migration process before the new API image starts serving.
+2. Rebuild and push the `minio-init` image (it bakes `infra/minio/init.sh` as `/usr/local/bin/minio-bootstrap`), `next-api`, and `kong-config` (it bakes `infra/kong/render.py`) with `infra/k8s/scripts/build-images.sh`, as above.
+3. Apply the rendered overlay. `STORAGE_AVATAR_BUCKET: avatars` comes from the `app-config` and `storage-config` ConfigMaps; keep that value, because the Kong storage route names the `avatars` bucket.
+4. Wait for `job/minio-init-$RELEASE_SHA` to complete. It creates the private bucket and updates the `next-api` policy (read, write and delete on `avatars/*` only). If you ever reuse an existing Job name, delete that Job and apply again, because a completed Job does not rerun.
+5. Wait for the `kong` and `next-api` rollouts. Then check that `https://$NV_STORAGE_HOST/avatars/<uuid>/<uuid>` without a signature returns 403, and that a profile `avatar_url` opens as an image.
+
+The nightly backup CronJob also copies the `avatars` bucket after the overlay is applied.
+
 ### Set up GitHub Actions releases
 
 Create a Microsoft Entra app and service principal for releases, then create a federated credential on the **app registration**. Set issuer to `https://token.actions.githubusercontent.com`, audience to `api://AzureADTokenExchange`, and subject to `repo:<owner>/<repo>:environment:production`. No client secret is needed.

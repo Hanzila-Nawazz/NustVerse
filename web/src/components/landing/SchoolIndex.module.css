@@ -1,0 +1,178 @@
+/* School index on the landing page: a plain, ruled list grouped by campus. */
+
+.index {
+  padding: 120px var(--gutter) 110px;
+  background: #fff;
+}
+
+.inner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.head {
+  max-width: 640px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--navy);
+}
+
+.sub {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.campus {
+  margin-top: 64px;
+}
+
+.campusHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--navy);
+}
+
+.campusName {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.campusMeta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.schools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wide .schools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 40px;
+}
+
+.school {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 14px 10px;
+  border-bottom: 1px solid #e3e9f0;
+  color: var(--navy);
+  text-decoration: none;
+  transition: background var(--duration-fast) ease;
+}
+
+.school:hover,
+.school:focus-visible {
+  background: #f1f6fd;
+  color: var(--navy);
+}
+
+.abbr {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.name {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.codes {
+  grid-column: 2 / -1;
+  max-height: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--primary);
+  opacity: 0;
+  transition: max-height var(--duration) var(--ease-out), opacity var(--duration) ease;
+}
+
+.school:hover .codes,
+.school:focus-visible .codes {
+  max-height: 20px;
+  opacity: 1;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 40px;
+}
+
+/* Scroll-linked entrance; reverses when the group leaves below the fold. */
+:global(html.js) .campus li,
+:global(html.js) .head > * {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 35ms);
+}
+
+:global(html.js) .campus[data-in="true"] li,
+:global(html.js) .head[data-in="true"] > * {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 1099px) {
+  .wide .schools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 699px) {
+  .index {
+    padding: 80px var(--gutter);
+  }
+
+  .wide .schools,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .school {
+    grid-template-columns: 70px minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html.js) .campus li,
+  :global(html.js) .head > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

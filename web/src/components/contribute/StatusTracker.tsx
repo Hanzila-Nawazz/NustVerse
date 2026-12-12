@@ -2,30 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import type { Contribution } from "@/lib/api-types";
+import type { Contribution, ResourceStatus } from "@/lib/api-types";
 import { statusLabels } from "@/lib/archive";
-import formStyles from "@/components/ui/form.module.css";
-import { Badge } from "@/components/ui/Badge";
+import { Card, StatusDot, surface, type Tone } from "@/components/surface/Surface";
+import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./StatusTracker.module.css";
 
 const stages = [
-  {
-    title: "Quarantined",
-    detail: "The file is held in an isolated bucket and never served directly.",
-  },
-  {
-    title: "Malware and hash scan",
-    detail: "ClamAV checks the file and its SHA-256 is compared with existing uploads.",
-  },
-  {
-    title: "Moderator review",
-    detail: "A moderator checks the course, term, instructor, and sharing rights.",
-  },
-  {
-    title: "Published",
-    detail: "The resource appears in the archive with a signed download link.",
-  },
+  { title: "Quarantined", detail: "Held in an isolated bucket and never served directly." },
+  { title: "Malware and hash scan", detail: "ClamAV checks the file and its SHA-256 is compared with existing uploads." },
+  { title: "Moderator review", detail: "A moderator checks the course, term, instructor and sharing rights." },
+  { title: "Published", detail: "The file appears in the archive with a signed download link." },
 ] as const;
+
+/** Dot colour for a resource status. */
+export function resourceTone(status: ResourceStatus): Tone {
+  return status === "published" ? "success"
+    : status === "rejected" || status === "check_failed" || status === "hidden" ? "danger"
+    : status === "changes_requested" ? "warning"
+    : status === "pending_review" || status === "processing" ? "blue" : "neutral";
+}
 
 type StatusTrackerProps = { resourceId?: string; initial?: Contribution; headingLevel?: 2 | 4 };
 
@@ -67,55 +63,49 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
     : status?.status === "check_failed" ? 1 : undefined;
   const failed = status?.status === "check_failed" || status?.status === "rejected" ||
     status?.status === "changes_requested";
-  const Title = headingLevel === 4 ? "h4" : "h2";
   const StageTitle = headingLevel === 4 ? "h5" : "h3";
 
-  return (
-    <section className={styles.tracker} aria-labelledby="tracker-title">
-      <div className={styles.head}>
-        <div>
-          <p className={styles.eyebrow}>Review pipeline</p>
-          <Title id="tracker-title" className={styles.title}>What happens after you submit</Title>
-        </div>
-        <p className={styles.lead}>
-          Every file moves through four stages before students can download it.
-        </p>
-      </div>
-
-      {resourceKey && !status && !failure ? <p role="status">Loading submission status…</p> : null}
-      {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
-      {status ? <p className={formStyles.feedback} role="status">
-        {statusLabels[status.status]}{status.last_review_reason ? ` · ${status.last_review_reason}` : ""}
+  const body = (
+    <>
+      {resourceKey && !status && !failure ? <Skeleton label="Loading submission status…" variant="lines" count={3} /> : null}
+      {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+      {status ? <p className={styles.current} role="status">
+        <StatusDot tone={resourceTone(status.status)}>{statusLabels[status.status]}</StatusDot>
+        {status.last_review_reason ? <span className={surface.muted}>{status.last_review_reason}</span> : null}
       </p> : null}
-      <ol className={styles.list}>
+      <ol className={`${surface.rows} ${styles.list}`}>
         {stages.map((stage, index) => {
-          const state =
-            activeStage === undefined
-              ? "pending"
-              : index < activeStage
-                ? "done"
-                : index === activeStage
-                  ? "active"
-                  : "pending";
-          const label =
-            state === "done" ? "Done" : state === "active" ? failed ? "Needs attention" : "Active" : "Pending";
-          const tone =
-            state === "done" ? "success" : state === "active" ? failed ? "warning" : "blue" : "neutral";
-
+          const state = activeStage === undefined ? "pending"
+            : index < activeStage ? "done" : index === activeStage ? "active" : "pending";
+          const label = state === "done" ? "Done" : state === "active" ? failed ? "Needs attention" : "In progress" : "Waiting";
+          const tone: Tone = state === "done" ? "success" : state === "active" ? failed ? "warning" : "blue" : "neutral";
           return (
-            <li className={`${styles.stage} ${styles[state]}`} key={stage.title}>
-              <span className={styles.number}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
+            <li className={styles.stage} data-state={state} key={stage.title}>
               <div className={styles.stageBody}>
                 <StageTitle className={styles.stageTitle}>{stage.title}</StageTitle>
                 <p>{stage.detail}</p>
               </div>
-              <Badge tone={tone}>{label}</Badge>
+              {resourceKey ? <StatusDot tone={tone}>{label}</StatusDot> : null}
             </li>
           );
         })}
       </ol>
-    </section>
+    </>
+  );
+
+  // Inside profile rows the tracker sits in an existing card: no card of its own.
+  if (headingLevel === 4) {
+    return (
+      <section className={styles.inline} aria-label="Review progress">
+        <h4 className={styles.inlineTitle}>Review progress</h4>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <Card icon="layers" title="What happens after you submit" sub="Every file passes these checks before it is listed"
+      index={3} id="tracker">
+      {body}
+    </Card>
   );
 }

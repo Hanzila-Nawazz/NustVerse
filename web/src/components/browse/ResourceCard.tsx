@@ -5,24 +5,36 @@ import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { SearchResult } from "@/lib/api-types";
 import { termLabel } from "@/lib/archive";
-import formStyles from "@/components/ui/form.module.css";
-import styles from "./ResourceCard.module.css";
 import { formatBytes } from "@/lib/validation";
+import { Icon } from "@/components/ui/Icon";
+import { surface } from "@/components/surface/Surface";
+import styles from "./ResourceCard.module.css";
 
 type ResourceCardProps = {
   resource: SearchResult;
   headingLevel?: 2 | 4;
   campus?: string;
+  /** Hide the course code and school, for lists on the course page. */
+  inCourse?: boolean;
   onOpen: (download?: boolean) => void;
 };
 
-export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: ResourceCardProps) {
+/** Short file-type mark shown at the start of each row. */
+export function FileMark({ format }: { format: string }) {
+  const label = format === "link" ? "URL" : format.toUpperCase();
+  return <span className={styles.mark} data-format={format} aria-hidden="true">{label}</span>;
+}
+
+/** One archive file as a plain row: mark, code, title, details and actions. */
+export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCourse }: ResourceCardProps) {
   const Heading = headingLevel === 4 ? "h4" : "h2";
   const [bookmarked, setBookmarked] = useState(resource.is_bookmarked);
   const [voted, setVoted] = useState(resource.has_voted_helpful);
   const [helpful, setHelpful] = useState(resource.helpful_count);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const link = resource.content_kind === "link";
+  const format = link ? "link" : resource.file_formats[0] ?? "pdf";
 
   async function toggle(kind: "vote" | "bookmark") {
     setPending(true);
@@ -43,68 +55,51 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2 }: Res
     }
   }
 
+  const details = [
+    resource.resource_type_name,
+    termLabel(resource.term_season, resource.term_year),
+    link ? "Link" : resource.file_formats.map((item) => item.toUpperCase()).join(", "),
+    !link && resource.total_bytes > 0 ? formatBytes(resource.total_bytes) : "",
+  ].filter(Boolean);
+
   return (
-    <article className={styles.card}>
-      <p className={styles.meta}>
-        <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{termLabel(resource.term_season, resource.term_year)}</span>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{resource.resource_type_name}</span>
-        <span className={styles.separator} aria-hidden="true">
-          •
-        </span>
-        <span>{resource.content_kind === "link" ? "Link" : resource.file_formats.map((format) => format.toUpperCase()).join(", ")}</span>
-        {resource.total_bytes > 0 ? <><span className={styles.separator} aria-hidden="true">•</span>
-          <span>{formatBytes(resource.total_bytes)}</span></> : null}
-      </p>
-
-      <Heading className={styles.title}>
-        <button
-          type="button"
-          className={styles.titleButton}
-          onClick={() => onOpen()}
-          aria-haspopup="dialog"
-        >
-          {resource.title}
-        </button>
-      </Heading>
-
-      <p className={styles.byline}>
-        {resource.instructor_name ?? "Unknown instructor"}
-        <span className={styles.bylineSeparator} aria-hidden="true">
-          /
-        </span>
-        Uploaded by <Link href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
-        {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}
-        <span className={styles.bylineSeparator} aria-hidden="true">
-          /
-        </span>
-        {resource.school_abbreviation}
-      </p>
-
-      <div className={styles.footer}>
-        <span className={styles.campus}>{campus}</span>
-        <div className={styles.actions}>
-          <button className={styles.action} type="button" aria-pressed={voted}
-            disabled={pending} onClick={() => void toggle("vote")}>
-            Helpful ({helpful})
+    <article className={styles.row}>
+      <FileMark format={format} />
+      <div className={styles.main}>
+        <Heading className={styles.heading}>
+          {inCourse ? null : (
+            <Link className={styles.code} href={`/courses/${resource.course_id}`}>{resource.course_code}</Link>
+          )}
+          <button type="button" className={styles.title} onClick={() => onOpen()} aria-haspopup="dialog">
+            {resource.title}
           </button>
-          <button className={styles.action} type="button" aria-pressed={bookmarked}
-            disabled={pending} onClick={() => void toggle("bookmark")}>
-            {bookmarked ? "Bookmarked" : "Bookmark"}
-          </button>
-          <button className={`${styles.action} ${styles.download}`} type="button"
-            aria-haspopup="dialog" onClick={() => onOpen(true)}>
-            {resource.content_kind === "link" ? "Open link" : "Download"}
-          </button>
-        </div>
+        </Heading>
+        <p className={styles.details}>{details.join(" · ")}</p>
+        <p className={styles.people}>
+          {inCourse ? null : <>{[resource.school_abbreviation, campus].filter(Boolean).join(", ")}<span aria-hidden="true"> · </span></>}
+          {resource.instructor_name ?? "Unknown instructor"}
+          <span aria-hidden="true"> · </span>
+          Uploaded by <Link href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
+          {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}
+        </p>
+        {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
       </div>
-      {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+      <div className={styles.actions}>
+        <button className={surface.iconButton} type="button" aria-pressed={voted} disabled={pending}
+          aria-label={`${voted ? "Remove helpful vote" : "Mark as helpful"}, ${helpful} helpful`}
+          title="Helpful" onClick={() => void toggle("vote")}>
+          <Icon name="heart" size={18} /> <span aria-hidden="true">{helpful}</span>
+        </button>
+        <button className={surface.iconButton} type="button" aria-pressed={bookmarked} disabled={pending}
+          aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} title={bookmarked ? "Bookmarked" : "Bookmark"}
+          onClick={() => void toggle("bookmark")}>
+          <Icon name="bookmark" size={18} />
+        </button>
+        <button className={`${surface.primary} ${surface.small}`} type="button" aria-haspopup="dialog"
+          onClick={() => onOpen(true)}>
+          {link ? "Open link" : "Download"}
+        </button>
+      </div>
     </article>
   );
 }

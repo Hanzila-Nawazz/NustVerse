@@ -14,6 +14,7 @@ data:
   STORAGE_REGION: us-east-1
   STORAGE_QUARANTINE_BUCKET: quarantine
   STORAGE_CLEAN_BUCKET: resources
+  STORAGE_AVATAR_BUCKET: avatars
   SSL_CERT_DIR: /etc/ssl/certs:/trust
   NODE_EXTRA_CA_CERTS: /trust/ca.crt
 ---
@@ -71,3 +72,4 @@ data:
   MINIO_API_CORS_ALLOW_ORIGIN: https://app.example.invalid,https://www.app.example.invalid,https://web.example.invalid
   STORAGE_QUARANTINE_BUCKET: quarantine
   STORAGE_CLEAN_BUCKET: resources
+  STORAGE_AVATAR_BUCKET: avatars

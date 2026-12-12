@@ -80,6 +80,8 @@ export interface MyProfile {
   moderator_scopes?: ModeratorScope[];
   created_at?: string;
   updated_at?: string;
+  /** Short-lived signed GET for the profile picture, or null when none is set. */
+  avatar_url: string | null;
 }
 
 export interface PublicProfile {
@@ -97,6 +99,23 @@ export interface PublicProfile {
   residence?: ResidenceType | string;
   published_resource_count: number;
   helpful_vote_total: number;
+  /** Short-lived signed GET for the profile picture, or null when none is set. */
+  avatar_url: string | null;
+}
+
+export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+export interface AvatarUploadInput {
+  content_type: AvatarContentType;
+  byte_size: number;
+}
+export interface AvatarUploadTarget {
+  /** Pass to PUT /me/avatar after the signed PUT succeeds. */
+  upload_key: string;
+  upload: PresignedPut;
+  expires_at: string;
+}
+export interface SetAvatarInput {
+  upload_key: string;
 }
 
 export interface UpsertProfileInput {
@@ -455,6 +474,49 @@ export interface UploadQuotaStatus {
   remaining_today: number;
   timezone: string;
   upload_date: string;
+}
+
+export interface DashboardDay {
+  date: string;
+  new_files: number;
+  downloads: number;
+  bookmarks: number;
+  actions: number;
+}
+
+export interface DashboardWeekTotals {
+  new_files: number;
+  downloads: number;
+  bookmarks: number;
+  actions: number;
+}
+
+export interface DashboardNewFile {
+  resource_id: string;
+  title: string;
+  course_code: string;
+  resource_type_name?: string;
+  published_at: string;
+}
+
+export interface DashboardUploadCounts {
+  published: number;
+  in_review: number;
+  changes_requested: number;
+  total: number;
+}
+
+export interface DashboardStats {
+  timezone: string;
+  week_start: string;
+  today: string;
+  days: DashboardDay[];
+  previous_week: DashboardWeekTotals;
+  new_files_by_hour: number[][];
+  new_files: DashboardNewFile[];
+  uploads: DashboardUploadCounts;
+  followed_courses: number;
+  streak_days: number;
 }
 
 export interface CreateDraftInput {

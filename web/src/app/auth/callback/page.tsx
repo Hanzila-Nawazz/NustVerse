@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/PageHeader";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { MicrosoftCallback } from "@/components/auth/MicrosoftCallback";
-import styles from "../../(site)/profile/profile.module.css";
 
 export const metadata: Metadata = {
   title: "Microsoft sign-in",
@@ -11,11 +10,8 @@ export const metadata: Metadata = {
 
 export default function MicrosoftCallbackPage() {
   return (
-    <>
-      <PageHeader width="narrow" eyebrow="Verified student access" title="Microsoft sign-in" />
-      <div className={`container ${styles.body}`}>
-        <div className={styles.inner}><MicrosoftCallback /></div>
-      </div>
-    </>
+    <AuthShell title="Microsoft sign-in" lead="Finishing sign-in with your NUST Microsoft account.">
+      <MicrosoftCallback />
+    </AuthShell>
   );
 }

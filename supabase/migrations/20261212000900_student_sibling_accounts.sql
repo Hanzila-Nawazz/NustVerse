@@ -31,6 +31,8 @@ RETURNS uuid LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = '' AS
     ORDER BY u.email = lower(address) DESC, p.created_at, p.id
     LIMIT 1;
 $$;
-REVOKE ALL ON FUNCTION app_private.student_addresses(text), app_private.student_account(text) FROM PUBLIC;
+ALTER FUNCTION app_private.student_account(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION app_private.student_addresses(text), app_private.student_account(text)
+    FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION app_private.student_addresses(text), app_private.student_account(text) TO nustverse_api;
 COMMIT;

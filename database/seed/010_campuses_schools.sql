@@ -5,11 +5,24 @@ insert into public.campuses (code, name, city, location) values
     ('H12', 'NUST H-12', 'Islamabad', 'Sector H-12'),
     ('RWP-MCS', 'NUST Rawalpindi Cantonment Campus', 'Rawalpindi', 'Rawalpindi Cantonment'),
     ('RWP-CEME', 'NUST College of Electrical and Mechanical Engineering Campus', 'Rawalpindi', 'Peshawar Road'),
+    -- https://nipcons.nust.edu.pk/about-us/
+    ('RWP-NIPCONS', 'NUST NIPCONS Rawalpindi Campus', 'Rawalpindi', 'Tamizuddin Road'),
     ('RI-CAE', 'NUST College of Aeronautical Engineering Campus', 'Risalpur', 'PAF Academy Asghar Khan'),
     ('RI-MCE', 'NUST Military College of Engineering Campus', 'Risalpur', 'Risalpur Cantonment'),
     ('KHI-PNEC', 'NUST Pakistan Navy Engineering College Campus', 'Karachi', 'Habib Ibrahim Rahimtoola Road'),
     ('QTA-NBC', 'NUST Balochistan Campus', 'Quetta', 'Chaghai Road, Quetta Cantonment')
 on conflict (code) do nothing;
+
+-- Earlier catalogue replays placed NIPCONS at the MCS site. Keep its school ID.
+update public.schools s
+set campus_id = destination.id
+from public.campuses previous, public.campuses destination
+where previous.code = 'RWP-MCS' and destination.code = 'RWP-NIPCONS'
+    and s.campus_id = previous.id and s.abbreviation = 'NIPCONS'
+    and not exists (
+        select from public.schools current
+        where current.campus_id = destination.id and current.abbreviation = s.abbreviation
+    );
 
 insert into public.schools (campus_id, abbreviation, name)
 select c.id, s.abbreviation, s.name
@@ -34,7 +47,7 @@ from (values
     ('H12', 'SINES', 'School of Interdisciplinary Engineering and Sciences'),
     ('H12', 'RIMMS', 'Research Institute for Microwave and Millimeter-Wave Studies'),
     ('RWP-MCS', 'MCS', 'Military College of Signals'),
-    ('RWP-MCS', 'NIPCONS', 'NUST Institute of Peace and Conflict Studies'),
+    ('RWP-NIPCONS', 'NIPCONS', 'NUST Institute of Peace and Conflict Studies'),
     ('RWP-CEME', 'CEME', 'College of Electrical and Mechanical Engineering'),
     ('RI-CAE', 'CAE', 'College of Aeronautical Engineering'),
     ('RI-MCE', 'MCE', 'Military College of Engineering'),

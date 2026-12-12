@@ -14,20 +14,40 @@ import { IfAllowed } from "@/lib/staffSession";
 import styles from "./Dashboard.module.css";
 
 const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Oldest week a student can look back to, matching the API limit on weeks_ago. */
+const maxWeeksAgo = 8;
 
 function greeting() {
   const hour = new Date().getHours();
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-function change(now: number, before: number) {
-  if (!before) return now ? "New this week" : "Same as last week";
+function change(now: number, before: number, older: boolean) {
+  const against = older ? "the week before" : "last week";
+  if (!before) return now ? (older ? "None the week before" : "New this week") : `Same as ${against}`;
   const percent = Math.round(((now - before) / before) * 100);
-  return `${percent >= 0 ? "+" : ""}${percent}% vs last week`;
+  return `${percent >= 0 ? "+" : ""}${percent}% vs ${against}`;
 }
 
-function Card({ icon, title, sub, className, children, index }: {
+/** The Monday `weeks` weeks before a YYYY-MM-DD week start, or "" when the start is unknown. */
+function weeksBefore(weekStart: string, weeks: number) {
+  const date = new Date(`${weekStart}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  date.setUTCDate(date.getUTCDate() - 7 * weeks);
+  return date.toISOString().slice(0, 10);
+}
+
+/** "This week" for the current week, "Week of 30 Nov" for an older one. */
+function weekLabel(weekStart: string, weeksAgo: number) {
+  if (!weeksAgo) return "This week";
+  const date = new Date(`${weekStart}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return `${weeksAgo} ${weeksAgo === 1 ? "week" : "weeks"} ago`;
+  return `Week of ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+}
+
+function Card({ icon, title, sub, className, children, index, range = "This week" }: {
   icon: Parameters<typeof Icon>[0]["name"]; title: string; sub: string; className?: string; children: ReactNode; index: number;
+  range?: string;
 }) {
   return (
     <section className={`${styles.card} ${className ?? ""}`} style={{ ["--i" as string]: index }} aria-label={title}>
@@ -37,7 +57,7 @@ function Card({ icon, title, sub, className, children, index }: {
           <span className={styles.cardTitle}>{title}</span>
           <span className={styles.cardSub}>{sub}</span>
         </span>
-        <span className={styles.range}>This week</span>
+        <span className={styles.range}>{range}</span>
       </header>
       {children}
     </section>
@@ -176,8 +196,11 @@ function clock(iso: string, timeZone: string) {
   }
 }
 
-/** Seven day buttons; picking one lists that day's new files in your courses. */
-function WeekPicker({ data, loading, onOpen }: { data: DashboardStats; loading: boolean; onOpen?: (id: string) => void }) {
+/** Seven day buttons; picking one lists that day's new files in your courses. Arrows step back up to 8 weeks. */
+function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onOpen }: {
+  data: DashboardStats; loading: boolean; refreshing: boolean; weeksAgo: number; weekName: string;
+  onWeek: (weeksAgo: number) => void; onOpen?: (id: string) => void;
+}) {
   const todayIndex = data.days.findIndex((day) => day.date === data.today);
   // Start on today, or the latest earlier day that had files.
   const initial = (() => {
@@ -185,8 +208,9 @@ function WeekPicker({ data, loading, onOpen }: { data: DashboardStats; loading: 
     for (let i = last; i >= 0; i -= 1) if (data.days[i].new_files > 0) return i;
     return Math.max(0, last);
   })();
-  const [picked, setPicked] = useState<number>();
-  const index = picked ?? initial;
+  // The picked day belongs to one week; a different week starts again from its own default day.
+  const [picked, setPicked] = useState<{ week: string; index: number }>();
+  const index = picked?.week === data.week_start ? picked.index : initial;
   const day = data.days[index];
   const files = day ? data.new_files.filter((file) => dayKey(file.published_at, data.timezone) === day.date) : [];
   const unlisted = Math.max(0, (day?.new_files ?? 0) - files.length);
@@ -195,17 +219,27 @@ function WeekPicker({ data, loading, onOpen }: { data: DashboardStats; loading: 
     : "";
 
   return (
-    <section className={styles.timeline} style={{ ["--i" as string]: 1 }} aria-labelledby="week-title">
+    <section className={styles.timeline} style={{ ["--i" as string]: 1 }} aria-labelledby="week-title" aria-busy={refreshing}>
       <header className={styles.timelineHead}>
-        <h2 id="week-title">New this week</h2>
+        <h2 id="week-title">{weeksAgo ? weekName : "New this week"}</h2>
+        <span className={styles.weekNav}>
+          <button type="button" className={styles.weekArrow} data-dir="older" aria-label="Show the week before"
+            disabled={loading || weeksAgo >= maxWeeksAgo} onClick={() => onWeek(weeksAgo + 1)}>
+            <Icon name="arrow" size={14} />
+          </button>
+          <button type="button" className={styles.weekArrow} aria-label="Show the week after"
+            disabled={loading || weeksAgo <= 0} onClick={() => onWeek(weeksAgo - 1)}>
+            <Icon name="arrow" size={14} />
+          </button>
+        </span>
       </header>
-      <div className={styles.days} role="tablist" aria-label="Day of this week">
+      <div className={styles.days} role="tablist" aria-label={weeksAgo ? `Day of the ${weekName.charAt(0).toLowerCase()}${weekName.slice(1)}` : "Day of this week"}>
         {data.days.map((d, i) => {
           const future = todayIndex >= 0 && i > todayIndex;
           return (
             <button key={d.date} type="button" role="tab" className={styles.day}
               aria-selected={i === index} data-today={i === todayIndex} disabled={future || loading}
-              onClick={() => setPicked(i)}>
+              onClick={() => setPicked({ week: data.week_start, index: i })}>
               <span className={styles.dayName}>{dayNames[i]}</span>
               <span className={styles.dayCount}>{future ? "" : d.new_files}</span>
             </button>
@@ -254,37 +288,57 @@ const empty: DashboardStats = {
   uploads: { published: 0, in_review: 0, changes_requested: 0, total: 0 },
   followed_courses: 0,
   streak_days: 0,
+  weeks_ago: 0,
 };
 
 export function Dashboard() {
   const [profile, setProfile] = useState<Profile>();
+  // stats is the week on screen; current is the latest week, which the banner and streak strip always show.
   const [stats, setStats] = useState<DashboardStats>();
+  const [current, setCurrent] = useState<DashboardStats>();
+  const [weeksAgo, setWeeksAgo] = useState(0);
+  const [shownWeeksAgo, setShownWeeksAgo] = useState(0);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string>();
 
   useEffect(() => {
     const controller = new AbortController();
     api.profile(controller.signal).then(setProfile).catch(() => undefined);
-    api.dashboardStats(controller.signal).then(setStats).catch(() => {
-      if (controller.signal.aborted) return;
-      // Local dev API may run older code without this endpoint: show the sample week there.
-      if (process.env.NODE_ENV === "development") { setStats(sampleStats()); return; }
-      setStats(empty);
-      setFailed(true);
-    });
     return () => controller.abort();
   }, []);
 
+  // Changing week refetches only the stats; the previous week stays on screen, dimmed, until it arrives.
+  useEffect(() => {
+    const controller = new AbortController();
+    const show = (next: DashboardStats, ok: boolean) => {
+      setStats(next);
+      setShownWeeksAgo(weeksAgo);
+      setFailed(!ok);
+      if (ok && weeksAgo === 0) setCurrent(next);
+    };
+    api.dashboardStats(controller.signal, weeksAgo).then((next) => show(next, true)).catch(() => {
+      if (controller.signal.aborted) return;
+      // Local dev API may run older code without this endpoint: show the sample week there (any week).
+      if (process.env.NODE_ENV === "development") { show(sampleStats(), true); return; }
+      show(empty, false);
+    });
+    return () => controller.abort();
+  }, [weeksAgo]);
+
   const data = stats ?? empty;
   const loading = !stats;
+  const refreshing = !loading && shownWeeksAgo !== weeksAgo;
+  const thisWeek = current ?? empty;
+  const baseWeek = current?.week_start || (shownWeeksAgo === 0 ? data.week_start : "");
+  const range = weekLabel(baseWeek ? weeksBefore(baseWeek, weeksAgo) : "", weeksAgo);
   const firstName = profile?.display_name?.split(/\s+/)[0];
   const downloads = data.days.reduce((sum, day) => sum + day.downloads, 0);
-  const newThisWeek = data.days.reduce((sum, day) => sum + day.new_files, 0);
-  const todayIndex = Math.max(0, data.days.findIndex((day) => day.date === data.today));
-  const activeDays = data.days.map((day) => day.actions > 0);
+  const newThisWeek = thisWeek.days.reduce((sum, day) => sum + day.new_files, 0);
+  const todayIndex = data.days.findIndex((day) => day.date === data.today);
+  const activeDays = thisWeek.days.map((day) => day.actions > 0);
 
   return (
-    <div className={styles.page} data-loading={loading}>
+    <div className={styles.page} data-loading={loading} data-refreshing={refreshing}>
       <div className={styles.top}>
         <section className={styles.banner} style={{ ["--i" as string]: 0 }} aria-labelledby="dash-title">
           <Image src={campusPhoto} alt="" fill priority placeholder="blur" sizes="(min-width: 1100px) 66vw, 100vw"
@@ -309,28 +363,29 @@ export function Dashboard() {
           </div>
         </section>
 
-        <WeekPicker data={data} loading={loading} onOpen={setSelected} />
+        <WeekPicker data={data} loading={loading} refreshing={refreshing} weeksAgo={weeksAgo} weekName={range}
+          onWeek={setWeeksAgo} onOpen={setSelected} />
       </div>
 
       {failed ? <p className={styles.notice} role="status">Weekly stats are not available right now. Showing an empty week.</p> : null}
 
       <div className={styles.rowA}>
-        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={2}>
+        <Card icon="file" title="Downloads" sub="Files you opened or saved" index={2} range={range}>
           <div className={styles.big}>
             <span className={styles.bigNumber}><CountUp value={downloads} /></span>
             <span className={styles.delta} data-up={downloads >= data.previous_week.downloads}>
-              {change(downloads, data.previous_week.downloads)}
+              {change(downloads, data.previous_week.downloads, shownWeeksAgo > 0)}
             </span>
           </div>
           <AreaChart values={data.days.map((day) => day.downloads + day.bookmarks)} />
         </Card>
-        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={3}>
+        <Card icon="layers" title="Activity" sub="New files and your actions per day" index={3} range={range}>
           <ActivityChart days={data.days} todayIndex={todayIndex} />
         </Card>
       </div>
 
       <div className={styles.rowB}>
-        <Card icon="clock" title="New files map" sub="When files appear in your courses" index={4}>
+        <Card icon="clock" title="New files map" sub="When files appear in your courses" index={4} range={range}>
           <DotMap grid={data.new_files_by_hour} />
         </Card>
         <Card icon="check" title="Your uploads" sub={`${data.uploads.total} submitted`} index={5}>

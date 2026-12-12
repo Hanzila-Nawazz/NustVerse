@@ -242,6 +242,8 @@ export type DashboardStats = {
   uploads: { published: number; in_review: number; changes_requested: number; total: number };
   followed_courses: number;
   streak_days: number;
+  /** Weeks back from the current week (0 to 8). Older local APIs may omit it. */
+  weeks_ago?: number;
 };
 
 /** Areas a custom role can open. Built-in roles keep their fixed behaviour. */

@@ -6862,6 +6862,14 @@ paths:
         student role."
       security:
         - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^(0|[1-9]\d*)$
+            default: 0
+          required: false
+          name: weeks_ago
+          in: query
       responses:
         "200":
           description: Success
@@ -6980,6 +6988,10 @@ paths:
                   streak_days:
                     type: integer
                     minimum: 0
+                  weeks_ago:
+                    type: integer
+                    minimum: 0
+                    maximum: 8
                 required:
                   - timezone
                   - week_start
@@ -6991,6 +7003,7 @@ paths:
                   - uploads
                   - followed_courses
                   - streak_days
+                  - weeks_ago
         "400":
           description: API error envelope; Kong may instead return {message} before the handler
           content:

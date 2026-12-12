@@ -189,6 +189,8 @@ Lists return `{"items":[],"pagination":{"page":1,"per_page":20,"total":0,"has_mo
 
 `GET /search?q=calculus&page=1&sort=relevance` uses `search.page_size` (default 20, returned in `pagination.per_page`) and accepts only `page` for pagination. Filters are `school_id`, `programme_id`, `course_id`, `instructor_id`, `type_id`, `term_id`, `format`; sort is `relevance`, `newest` or `helpful`. Search is published-only, handles normalized course codes and aliases, and uses SQL full-text/trigram ranking. Administrators can tune ranking and fallback at query time. `/search/suggestions?q=ca` returns at most ten suggestions after two characters by default, subject to the live suggestion settings. Catalogue `include_inactive=true` is administrator-only. Followed-course and inbox lists use the same ordinary pagination shape.
 
+`GET /me/dashboard-stats?weeks_ago=3` returns the student dashboard for a week in the past. `weeks_ago` is an optional whole number from 0 (the current week, the default) to 8; anything else returns 400. `days`, `previous_week` (the week before the selected one), `new_files_by_hour` and `new_files` follow the selected week, and `week_start` is its Monday. `today`, `uploads`, `followed_courses` and `streak_days` always describe the present. The response echoes `weeks_ago`.
+
 ## Errors and retries
 
 Next errors use this JSON envelope and `X-Request-ID`:

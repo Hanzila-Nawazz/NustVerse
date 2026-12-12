@@ -504,6 +504,8 @@ export interface DashboardStats {
   uploads: DashboardUploadCounts;
   followed_courses: number;
   streak_days: number;
+  /** Echo of the weeks_ago query: 0 is the current week. */
+  weeks_ago: number;
 }
 
 export interface CreateDraftInput {

@@ -1459,7 +1459,7 @@
             },
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/me/dashboard-stats",
+              "raw": "{{base_url}}/api/v1/me/dashboard-stats?",
               "host": [
                 "{{base_url}}"
               ],
@@ -1469,7 +1469,13 @@
                 "me",
                 "dashboard-stats"
               ],
-              "query": []
+              "query": [
+                {
+                  "key": "weeks_ago",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
             },
             "description": "UPL5-7 RES3-6 NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },

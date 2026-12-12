@@ -196,9 +196,48 @@
 
 .timelineHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 14px;
+}
+
+.weekNav {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+.weekArrow {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+
+.weekArrow:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.weekArrow:focus-visible {
+  outline: 2px solid #8fb6ff;
+  outline-offset: 2px;
+}
+
+.weekArrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.weekArrow[data-dir="older"] svg {
+  transform: scaleX(-1);
 }
 
 .timelineHead h2 {
@@ -791,6 +830,17 @@
 .page[data-loading="true"] .activity,
 .page[data-loading="true"] .map {
   opacity: 0.35;
+}
+
+/* Switching week keeps the previous week on screen, dimmed, until the new one arrives. */
+.page[data-refreshing="true"] .days,
+.page[data-refreshing="true"] .dayPanel,
+.page[data-refreshing="true"] .big,
+.page[data-refreshing="true"] .area,
+.page[data-refreshing="true"] .activity,
+.page[data-refreshing="true"] .map {
+  opacity: 0.45;
+  transition: opacity 160ms ease;
 }
 
 @keyframes nv-dash-in {

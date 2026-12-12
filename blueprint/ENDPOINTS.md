@@ -91,7 +91,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | catalogueQueue | GET | /api/v1/catalogue/requests/queue | Reviewer | CatalogueRequestQueueQuery | 200 ListResponse<CatalogueRequest> | CAT5 MOD1 ADM2 | none |
 | reviewCatalogueRequest | POST | /api/v1/catalogue/requests/{id}/review | Reviewer | ReviewCatalogueRequestInput | 200 CatalogueRequest | CAT5 ADM2 ADM4 | none |
 | getQuota | GET | /api/v1/me/upload-quota | Student | none | 200 UploadQuotaStatus | UPL8 | none |
-| getDashboardStats | GET | /api/v1/me/dashboard-stats | Student | none | 200 DashboardStats | UPL5-7 RES3-6 NOTF4 | none |
+| getDashboardStats | GET | /api/v1/me/dashboard-stats | Student | weeks_ago?:0..8 (default 0) | 200 DashboardStats | UPL5-7 RES3-6 NOTF4 | none |
 | listMyResources | GET | /api/v1/me/resources | Student | Page; status?:ResourceStatus | 200 ListResponse<ContributionSummary> | UPL5-7 PER4 | none |
 | createDraft | POST | /api/v1/resources/drafts | Student | CreateDraftInput | 201 ContributionDetail | UPL1 UPL5-6 | none |
 | manageContribution | GET | /api/v1/resources/{id}/manage | Owner | path id:uuid | 200 ContributionDetail | UPL5-7 CHK3-6 | none |

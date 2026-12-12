@@ -6614,7 +6614,7 @@
                 }
               }
             },
-            "description": "ADM2 ADM4 SEC3. Approve to suspend the account with the given reason, or reject to leave it active. Either decision starts the count again. 409 invalid_state when already decided, 409 last_active_administrator for the only administrator. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "ADM2 ADM4 SEC3. Approve to suspend the account with the given reason, or reject to leave it active. Either decision starts the count again. 403 on a request about your own account, 409 invalid_state when already decided, 409 last_active_administrator for the only administrator. Guard: Admin. Student requirements plus administrator role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

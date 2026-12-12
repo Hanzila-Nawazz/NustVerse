@@ -40,6 +40,7 @@ export const operations = {
     const result=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
       const request=(await tx.query('SELECT user_id,status FROM public.suspension_requests WHERE id=$1 FOR UPDATE',[input.params.id])).rows[0];
       if(!request)throw new AppError(404,'not_found');
+      if(request.user_id===actor.id)throw new AppError(403,'forbidden');
       if(request.status!=='pending')throw new AppError(409,'invalid_state');
       if(input.body.approve)await suspendAccount(tx,actor.id,request.user_id,input.body.reason);
       else{

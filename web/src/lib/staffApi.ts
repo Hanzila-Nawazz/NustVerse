@@ -125,7 +125,7 @@ export type FlaggedAccount = {
   resources: { id: string; title: string; status: ResourceStatus; held: boolean; report_count: number }[];
 };
 export type SuspensionRequest = {
-  id: string; user_name: string; requester_name: string; reason: string; held_uploads: number; report_count: number;
+  id: string; user_id: string; user_name: string; requester_name: string; reason: string; held_uploads: number; report_count: number;
   status: SupportStatus; created_at: string; reviewer_name?: string; reviewed_at?: string; review_reason?: string;
 };
 export type NoResultQuery = { query: string; hit_count: number; last_seen: string };

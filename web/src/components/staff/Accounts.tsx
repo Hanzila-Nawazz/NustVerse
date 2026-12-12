@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { hasStaffAccess, staffApi, type FlaggedAccount, type SupportStatus, type SuspensionRequest } from "@/lib/staffApi";
 import { can } from "@/lib/permissions";
+import { useSession } from "@/lib/session";
 import { useAllowed, usePermissions, useStaffSession } from "@/lib/staffSession";
 import { StatusDot, surface } from "@/components/surface/Surface";
 import { ClearFilters } from "./ClearFilters";
@@ -61,7 +62,7 @@ function AccountReview({ account, onClose, onSuccess }: { account: FlaggedAccoun
   const canSuspend = can(usePermissions(), "users", "edit") && admin;
   const canAsk = useAllowed("review", "edit");
   return <Drawer title={account.display_name} onClose={onClose}>
-    <p>Over the last {count(account.flag_days, "day", "days")}. The limits are {count(account.held_upload_limit, "held upload", "held uploads")} and
+    <p className={surface.muted}>Over the last {count(account.flag_days, "day", "days")}. The limits are {count(account.held_upload_limit, "held upload", "held uploads")} and
       reports from {count(account.report_limit, "student", "students")}. An upload that a reviewer published and a report that a reviewer dismissed do not count.</p>
     <dl className={css.meta}>
       <div><dt>Held uploads</dt><dd>{account.held_uploads}</dd></div>
@@ -74,14 +75,14 @@ function AccountReview({ account, onClose, onSuccess }: { account: FlaggedAccoun
         {item.held && <StatusDot tone="danger">Held by the content check</StatusDot>}
         {item.report_count > 0 && <StatusDot tone="danger">Reported by {count(item.report_count, "student", "students")}</StatusDot>}</div>
     </li>)}</ul>
-    {account.has_pending_request ? <p>An administrator has been asked to suspend this account.
+    {account.has_pending_request ? <p className={surface.muted}>An administrator has been asked to suspend this account.
       {admin && <> <Link className={surface.link} href="/admin/suspensions">Open suspension requests</Link></>}</p>
       : canSuspend ? <>
-        <p>Suspending signs the student out and closes the account until an administrator lifts it.</p>
+        <p className={surface.muted}>Suspending signs the student out and closes the account until an administrator lifts it.</p>
         <MutationForm action="Suspend account" confirm submit={(_, reason) => staffApi.suspension(account.id, true, reason)}
           onSuccess={() => onSuccess(`${account.display_name} was suspended.`)} />
       </> : !admin && canAsk ? <>
-        <p>Open the uploads first. If this is deliberate misuse, ask an administrator to suspend the account. Nothing changes for the student until then.</p>
+        <p className={surface.muted}>Open the uploads first. If this is deliberate misuse, ask an administrator to suspend the account. Nothing changes for the student until then.</p>
         <MutationForm action="Ask for suspension" submit={(_, reason) => staffApi.requestSuspension(account.id, reason)}
           onSuccess={() => onSuccess("Request sent to the administrators.")} />
       </> : null}
@@ -125,7 +126,8 @@ export function SuspensionRequests() {
 
 function SuspensionReview({ row, onClose, onSuccess }: { row: SuspensionRequest; onClose: () => void; onSuccess: (notice: string) => void }) {
   const [decision, setDecision] = useState("approve");
-  const canDecide = can(usePermissions(), "users", "edit");
+  const own = useSession() === row.user_id;
+  const canDecide = can(usePermissions(), "users", "edit") && !own;
   const approve = decision === "approve";
   return <Drawer title={`Suspend ${row.user_name}`} onClose={onClose}>
     <dl className={css.meta}>
@@ -137,6 +139,7 @@ function SuspensionReview({ row, onClose, onSuccess }: { row: SuspensionRequest;
       {row.review_reason && <div><dt>Review reason</dt><dd>{row.review_reason}</dd></div>}
     </dl>
     {row.status === "pending" && <p><Link className={surface.link} href="/review/accounts">See the uploads behind this request</Link></p>}
+    {row.status === "pending" && own && <p className={surface.muted}>This is about your own account, so another administrator has to decide.</p>}
     {row.status === "pending" && canDecide && <MutationForm action={approve ? "Suspend account" : "Reject request"} confirm
       submit={(_, reason) => staffApi.reviewSuspension(row.id, approve, reason)}
       onSuccess={() => onSuccess(approve ? `${row.user_name} was suspended.` : "Request rejected. The account stays active.")}>

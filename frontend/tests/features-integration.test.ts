@@ -130,6 +130,10 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
     expect(await call('stats',{},adminId)).toMatchObject({pending_suspension_requests:1});
     const decide=(request:string,approve:boolean,subject=adminId)=>call('reviewSuspension',{params:{id:request},body:{approve,reason}},subject);
     const [first]=await waiting();
+    // An administrator who is flagged cannot decide about themselves.
+    await call('grantRole',{params:{id:otherId},body:{role_code:'administrator',reason}},adminId);
+    await expect(decide(first.id,false,otherId)).rejects.toMatchObject({status:403});
+    await call('revokeRole',{params:{id:otherId,role:'administrator'},body:{reason}},adminId);
     await expect(decide(first.id,true,fourth)).rejects.toMatchObject({status:403});
     expect(await decide(first.id,false)).toMatchObject({status:'rejected',reviewed_by:adminId});
     await expect(decide(first.id,true)).rejects.toMatchObject({status:409,code:'invalid_state'});

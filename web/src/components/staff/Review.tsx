@@ -18,6 +18,7 @@ import {
   StaffLayout, StaffList, Status, formText, label, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
+import { FlaggedAccounts } from "./Accounts";
 import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
@@ -25,13 +26,14 @@ const reviewNav: NavItem[] = [
   { href: "/review", label: "Resource queue", icon: "queue", explain: "review.nav.queue" },
   { href: "/review/catalogue", label: "Catalogue requests", icon: "inbox", explain: "review.nav.catalogue" },
   { href: "/review/reports", label: "Reports", icon: "report", explain: "review.nav.reports" },
+  { href: "/review/accounts", label: "Flagged accounts", icon: "users", explain: "review.nav.accounts" },
 ];
 
-export function ReviewHome({ section }: { section: "queue" | "catalogue" | "reports" }) {
-  const active = reviewNav[section === "queue" ? 0 : section === "catalogue" ? 1 : 2];
+export function ReviewHome({ section }: { section: "queue" | "catalogue" | "reports" | "accounts" }) {
+  const active = reviewNav[["queue", "catalogue", "reports", "accounts"].indexOf(section)];
   return <StaffGate area="review">
     <StaffLayout area="Review" title={active.label} active={active.href} nav={reviewNav}>
-      {section === "queue" ? <ResourceQueue /> : section === "catalogue" ? <CatalogueQueue /> : <ReportsQueue />}
+      {section === "queue" ? <ResourceQueue /> : section === "catalogue" ? <CatalogueQueue /> : section === "reports" ? <ReportsQueue /> : <FlaggedAccounts />}
     </StaffLayout>
   </StaffGate>;
 }

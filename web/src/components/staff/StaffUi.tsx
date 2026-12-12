@@ -40,7 +40,7 @@ export function statusTone(value: string): Tone {
 
 /** Status as a dot and plain text. */
 export function Status({ value, name, explain }: { value: string; name?: string; explain?: string }) {
-  return <Mark explain={explain}><StatusDot tone={statusTone(value)}>{name ?? label(value)}</StatusDot></Mark>;
+  return <StatusDot tone={statusTone(value)} explain={explain}>{name ?? label(value)}</StatusDot>;
 }
 
 /** Gives a small part the focus mode text of `explain` without changing the layout around it. */

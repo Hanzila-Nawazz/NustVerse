@@ -40,6 +40,14 @@ function explained(node: EventTarget | null) {
   return (control?.closest("[data-explain]") ?? node.closest("[data-explain]")) as HTMLElement | null;
 }
 
+/** The element's box. A wrapper without a box of its own (display: contents) takes the box of what it holds. */
+function boxOf(element: HTMLElement) {
+  if (element.getClientRects().length) return element.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getClientRects().length ? range.getBoundingClientRect() : undefined;
+}
+
 type Point = { x: number; y: number };
 type Target = { element: HTMLElement; point?: Point };
 
@@ -127,8 +135,8 @@ function Bubble({ target, text, onGone }: { target: Target; text: Explanation; o
   const place = useCallback(() => {
     const { element, point } = target;
     if (!ring.current || !bubble.current) return;
-    if (!element.isConnected || !element.getClientRects().length) { gone.current(); return; }
-    const box = element.getBoundingClientRect();
+    const box = element.isConnected ? boxOf(element) : undefined;
+    if (!box) { gone.current(); return; }
     Object.assign(ring.current.style, {
       left: `${box.left - 4}px`, top: `${box.top - 4}px`, width: `${box.width + 8}px`, height: `${box.height + 8}px`,
     });

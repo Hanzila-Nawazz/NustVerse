@@ -1047,6 +1047,7 @@ export interface AdminStats {
   hidden_resources: number;
   check_failed_resources: number;
   pending_support_requests: number;
+  pending_suspension_requests: number;
   pending_catalogue_moderator: number;
   pending_catalogue_admin: number;
   top_no_result_searches: NoResultSearchStat[];
@@ -1230,3 +1231,36 @@ export const MAX_UPLOAD_FILES = 5;
 export const MAX_FILE_SIZE_BYTES = 26_214_400; // 25 MiB
 export interface SessionTokens { access_token:string; refresh_token:string; expires_in:number; token_type:"bearer"; user:{id:string;email_verified:boolean}; }
 export interface HookError { error:{http_code:number;message:string}; }
+
+/** An account at or over a limit for held uploads or reports. Only resources the reviewer may open are listed. */
+export interface FlaggedAccount {
+  id: string;
+  display_name: string;
+  programme_name?: string;
+  admission_year?: number;
+  held_uploads: number;
+  held_upload_limit: number;
+  report_count: number;
+  report_limit: number;
+  flag_days: number;
+  last_flagged_at: string;
+  has_pending_request: boolean;
+  resources: { id: string; title: string; status: ResourceStatus; held: boolean; report_count: number }[];
+}
+
+export interface SuspensionRequest {
+  id: string;
+  user_id: string;
+  user_name: string;
+  requested_by: string;
+  requester_name: string;
+  reason: string;
+  held_uploads: number;
+  report_count: number;
+  status: SupportRequestStatus;
+  reviewed_by?: string;
+  reviewer_name?: string;
+  review_reason?: string;
+  reviewed_at?: string;
+  created_at: string;
+}

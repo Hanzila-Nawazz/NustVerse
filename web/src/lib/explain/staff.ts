@@ -1499,4 +1499,126 @@ export const staff: Record<string, Explanation> = {
     title: "Save scopes",
     body: "Replaces the person's scopes with this list after you confirm, with your reason. A save is refused if someone else changed the scopes while this form was open.",
   },
+
+  // Flagged accounts and suspension requests.
+  "review.nav.accounts": {
+    title: "Flagged accounts",
+    body: "Students whose uploads were held or reported too often. Open it to see which uploads count and to ask an administrator for a suspension.",
+  },
+  "accounts.list": {
+    title: "Flagged accounts",
+    body: "Students who reached the limit for held uploads or reports. Moderators see a student when at least one counted upload belongs to their programmes. Being on this list changes nothing for the student.",
+  },
+  "accounts.student": {
+    title: "Student",
+    body: "The student who owns the uploads, with their programme and admission year. Your own account never appears here.",
+  },
+  "accounts.reason": {
+    title: "Reason",
+    body: "What put the account on the list. A red dot marks a limit that was reached, and a grey dot a count that is still below its limit.",
+  },
+  "accounts.held": {
+    title: "Held uploads",
+    body: "Different uploads of this student that the automatic check held for abusive language or nudity. An upload stops counting as soon as a reviewer publishes it.",
+  },
+  "accounts.reports": {
+    title: "Students who reported",
+    body: "How many different students reported this student's uploads. Several reports from one person count once, and a report stops counting when a reviewer dismisses it.",
+  },
+  "accounts.latest": {
+    title: "Latest",
+    body: "When the newest counted upload was checked or reported, in Pakistan time. The most recent case is at the top.",
+  },
+  "accounts.request": {
+    title: "Suspension request",
+    body: "Shows whether a reviewer has already asked for this account to be suspended. One request can wait at a time, so you cannot send a second one.",
+  },
+  "accounts.open": {
+    title: "Open",
+    body: "Shows the uploads that count against this student and what you can do next. Opening it changes nothing.",
+  },
+  "accounts.limits": {
+    title: "Period and limits",
+    body: "How far back the count goes and how many cases put an account on the list. Administrators set these numbers in Runtime settings under Account flags.",
+  },
+  "accounts.uploads": {
+    title: "Uploads that count",
+    body: "Each upload behind the flag, with its present status and why it counts. Click a title to open its review page and judge the file yourself before you act.",
+  },
+  "accounts.ask": {
+    title: "Ask for suspension",
+    body: "Sends your reason and the present counts to the administrators. The student can keep using NustVerse until one of them decides.",
+  },
+  "accounts.suspend": {
+    title: "Suspend account",
+    body: "Closes the account at once and signs the student out. It asks you to confirm. An administrator can lift the suspension later from the Users page.",
+  },
+  "admin.section.suspensions": {
+    title: "Suspension requests",
+    body: "Requests from moderators to suspend a student whose uploads were held or reported too often. Only an administrator can approve or reject them.",
+  },
+  "admin.attention.suspensions": {
+    title: "Suspension requests",
+    body: "How many requests to suspend an account are waiting for a decision. The link opens the list.",
+  },
+  "suspensions.list": {
+    title: "Suspension requests",
+    body: "Moderators send these when a flagged student seems to misuse the archive. Waiting requests come first, oldest on top, then the decided ones.",
+  },
+  "suspensions.filter": {
+    title: "Status filter",
+    body: "Shows only requests that are pending, approved or rejected. Choose All statuses to see every request.",
+  },
+  "suspensions.student": {
+    title: "Student",
+    body: "The student the request is about. Their account stays open while the request is waiting.",
+  },
+  "suspensions.asked-by": {
+    title: "Asked by",
+    body: "The moderator or administrator who sent the request. Talk to them if the reason is not clear enough to decide.",
+  },
+  "suspensions.status": {
+    title: "Status",
+    body: "Pending means nobody has decided yet. Approved means the account was suspended, and rejected means it stayed active.",
+  },
+  "suspensions.sent": {
+    title: "Sent",
+    body: "When the request was sent, in Pakistan time. The request that has waited longest is on top.",
+  },
+  "suspensions.decided": {
+    title: "Decided",
+    body: "Which administrator decided and when, in Pakistan time. It reads Waiting while the request is open.",
+  },
+  "suspensions.open": {
+    title: "Action",
+    body: "Opens the request with its reason and counts. You can decide on it there while it is pending, unless it is about your own account.",
+  },
+  "suspensions.reason": {
+    title: "Reason",
+    body: "What the person who sent the request wrote. Check it against the uploads before you decide.",
+  },
+  "suspensions.counts": {
+    title: "Counts when sent",
+    body: "How many uploads were held and how many students had reported at the moment of the request. The present numbers may differ.",
+  },
+  "suspensions.decision": {
+    title: "Decision",
+    body: "Choose whether to suspend the account or keep it active. Either choice starts the count of held uploads and reports again from zero.",
+  },
+  "suspensions.save": {
+    title: "Save the decision",
+    body: "Saves your decision and reason after you confirm. If you suspend the account, the student is signed out at once. A request can be decided only once.",
+  },
+  "admin.setting.accounts.held-upload-limit": {
+    title: "Held upload limit",
+    body: "How many held uploads put a student on the Flagged accounts list. A lower number flags students sooner. It never suspends anyone by itself.",
+  },
+  "admin.setting.accounts.report-limit": {
+    title: "Report limit",
+    body: "How many different students have to report someone's uploads before that account is flagged. It never suspends anyone by itself.",
+  },
+  "admin.setting.accounts.flag-days": {
+    title: "Flag period",
+    body: "How many days back held uploads and reports are counted. After that they no longer count towards a flag.",
+  },
 };

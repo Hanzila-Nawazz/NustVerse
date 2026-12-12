@@ -15,6 +15,7 @@ import {
 import { AdminCatalogue } from "./AdminCatalogue";
 import { AdminRoles } from "./AdminRoles";
 import { AdminUsers } from "./AdminUsers";
+import { SuspensionRequests } from "./Accounts";
 import { adminGroups, adminSections, groupExtras, type AdminSection } from "./adminSections";
 import { ResourceQueue } from "./Review";
 import {
@@ -61,6 +62,7 @@ function AdminScreen({ section, title, icon }: { section: AdminSection; title: s
     case "users": return <AdminUsers />;
     case "roles": return <AdminRoles />;
     case "support": return <SupportRequests />;
+    case "suspensions": return <SuspensionRequests />;
     case "escalated": return <ResourceQueue escalatedOnly />;
     case "hidden": return <HiddenResources />;
     case "audit": return <AuditLog />;
@@ -99,6 +101,7 @@ function Overview() {
   const attention: { href: string; label: string; count?: number; icon: AdminIconName; explain: string }[] = [
     { href: "/review", label: "Resources waiting for review", count: data?.pending_review_resources, icon: "queue", explain: "admin.attention.queue" },
     { href: "/admin/support", label: "Support requests", count: data?.pending_support_requests, icon: "support", explain: "admin.attention.support" },
+    { href: "/admin/suspensions", label: "Suspension requests", count: data?.pending_suspension_requests, icon: "lock", explain: "admin.attention.suspensions" },
     { href: "/review/catalogue", label: "Catalogue requests", count: catalogueRequests, icon: "inbox", explain: "admin.attention.catalogue" },
     { href: "/admin/hidden", label: "Hidden and archived", count: data?.hidden_resources, icon: "hidden", explain: "admin.attention.hidden" },
   ];
@@ -299,7 +302,7 @@ function SettingKey({ value }: { value: string }) {
 }
 
 const settingGroupNames: Record<string, string> = {
-  auth: "Sign-in and verification", checks: "File checks", content: "Content checks", content_checks: "Content checks",
+  accounts: "Account flags", auth: "Sign-in and verification", checks: "File checks", content: "Content checks", content_checks: "Content checks",
   uploads: "Uploads", upload: "Uploads", search: "Search", notifications: "Notifications", email: "Email",
   moderation: "Moderation", downloads: "Downloads", platform: "Platform",
 };

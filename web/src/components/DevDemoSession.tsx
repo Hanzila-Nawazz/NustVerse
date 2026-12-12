@@ -28,9 +28,13 @@ export function DevDemoSession() {
     const switching = choice !== previous;
     if (sessionUser() && !switching) return;
     const start = switching && sessionUser() ? api.logout().catch(() => undefined) : Promise.resolve();
+    // The local login is rate limited; retry a few times instead of leaving the page stuck.
+    const login = (attempt: number): Promise<void> => api.login(email ?? "", password ?? "").then(setSession, (error: unknown) => {
+      if (attempt >= 4) throw error;
+      return new Promise((resolve) => setTimeout(resolve, 15000 * (attempt + 1))).then(() => login(attempt + 1));
+    });
     start
-      .then(() => api.login(email ?? "", password ?? ""))
-      .then(setSession)
+      .then(() => login(0))
       .then(() => { if (switching) window.location.reload(); })
       .catch((error: unknown) => console.error("Demo sign-in failed", error));
   }, []);

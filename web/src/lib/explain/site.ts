@@ -26,6 +26,10 @@ export const site: Record<string, Explanation> = {
     title: "Schools",
     body: "Lists every NUST school in the archive with its courses. Use it when you know the school or department but not the course code.",
   },
+  "nav./docs": {
+    title: "Docs",
+    body: "Opens the documentation. It shows every screen with a numbered picture and says what each part does. You can read it without signing in.",
+  },
   "nav./review": {
     title: "Review",
     body: "The work area for moderators. It holds the uploads waiting for a decision, requests for new courses or instructors, and files that students reported. Only staff accounts see this link.",
@@ -222,6 +226,10 @@ export const site: Record<string, Explanation> = {
     title: "Upload",
     body: "Opens the form for sharing your own course material. A moderator checks every upload before other students can see it.",
   },
+  "footer.docs": {
+    title: "Docs",
+    body: "Opens the documentation. It shows every screen with a numbered picture and says what each part does. You can read it without signing in.",
+  },
   "footer.github": {
     title: "Source code",
     body: "Opens the project on GitHub, where the code of this site is kept. You only need it if you are curious how the site is built.",
@@ -317,5 +325,31 @@ export const site: Record<string, Explanation> = {
   "landing.schoolCodes": {
     title: "Sample course codes",
     body: "A few course codes from this school, to give you an idea of the subjects it teaches.",
+  },
+
+  // Documentation.
+  "docs.home": {
+    title: "Documentation overview",
+    body: "Goes back to the list of every documentation page, sorted by what you want to do: find files, share files, review uploads or run the archive.",
+  },
+  "docs.page": {
+    title: "Documentation page",
+    body: "Opens the guide for one screen. It explains what the screen is for, how to do the common tasks, and what each part of it does.",
+  },
+  "docs.menu": {
+    title: "All docs",
+    body: "Opens the list of documentation pages. It closes again when you pick one.",
+  },
+  "docs.picture": {
+    title: "Numbered picture",
+    body: "A picture of the real screen with sample data. Each number matches one description in the list. Point at a number to see which part it means, or select it to jump to its text.",
+  },
+  "docs.previous": {
+    title: "Previous page",
+    body: "Opens the guide that comes before this one in the list, so you can read the documentation in order.",
+  },
+  "docs.next": {
+    title: "Next page",
+    body: "Opens the guide that comes after this one in the list, so you can read the documentation in order.",
   },
 };

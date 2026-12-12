@@ -12,6 +12,7 @@ export const site = {
   ],
   /** School list page; the only browse entry that works before sign-in. */
   schools: { href: "/schools", label: "Schools" },
+  docs: { href: "/docs", label: "Docs" },
   signIn: { href: "/auth", label: "Sign in" },
   repo: "https://github.com/Hanzila-Nawazz/NustVerse",
   apiDocs: "https://api.nustverse.tech/api/docs",

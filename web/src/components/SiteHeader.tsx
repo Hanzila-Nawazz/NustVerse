@@ -43,6 +43,8 @@ export function SiteHeader() {
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
     ...(user ? site.nav.filter((item) => canUpload || item.href !== "/contribute") : []),
     site.schools,
+    // Signed-in people find the docs in the footer; the top bar is for their work.
+    ...(user ? [] : [site.docs]),
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];

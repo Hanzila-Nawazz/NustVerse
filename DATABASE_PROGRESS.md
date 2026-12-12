@@ -490,3 +490,8 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - A held upload stops counting once a reviewer publishes it, a report once a reviewer dismisses it. A decision on a request, or lifting a suspension, starts the count again.
 - Four endpoints (137 in total): flagged accounts and the request under `/moderation`, the list and the decision under `/admin/suspension-requests`.
 - Apply the migration before deploying this API.
+
+## Public documentation - 13 December 2026
+- `/docs` has an overview and 29 pages with 61 pictures. All pages are built ahead of time, so the full text is in the first HTML response. No migration and no API change.
+- The descriptions are the focus mode texts in `web/src/lib/explain`. `web/tests/docs.test.ts` fails when an explained part of the site is on no docs page or a picture is missing.
+- Pictures come from `scripts/docs-shots.py`, which refuses any address that is not local. Run it again when a screen changes.

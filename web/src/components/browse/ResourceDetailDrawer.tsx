@@ -9,6 +9,7 @@ import { formatDate, termLabel } from "@/lib/archive";
 import { validateMaterialUrl } from "@/lib/validation";
 import { Badge } from "@/components/ui/Badge";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./ResourceDetailDrawer.module.css";
 import { formatBytes } from "@/lib/validation";
 
@@ -153,9 +154,8 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
               {` / ${[resource.school_abbreviation, campus].filter(Boolean).join(" / ")}`}
             </p> : null}
           </div>
-          {!resource ? <p className={loadError ? formStyles.error : formStyles.feedback} role={loadError ? "alert" : "status"}>
-            {loadError || "Loading resource…"}
-          </p> : (
+          {!resource ? (loadError ? <p className={formStyles.error} role="alert">{loadError}</p>
+            : <Skeleton label="Loading resource…" variant="lines" count={6} />) : (
             <>
               <dl className={styles.meta}>
                 <div><dt>Instructor</dt><dd>{resource.instructor_name ?? "Unknown instructor"}</dd></div>
@@ -209,7 +209,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
               {!hidden ? <ResourcePreview resourceId={id} files={resource.files} /> : null}
               <section className={styles.section} aria-labelledby="drawer-related">
                 <h3 id="drawer-related">Related resources</h3>
-                {!related ? <p role="status">Loading related resources…</p> : null}
+                {!related ? <Skeleton label="Loading related resources…" variant="lines" count={3} /> : null}
                 {related?.error ? <p className={formStyles.error} role="alert">{related.error}</p> : null}
                 {related?.items?.length ? <ul className={styles.related}>
                   {related.items.map((item) => <li key={item.id}>

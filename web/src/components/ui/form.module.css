@@ -144,6 +144,12 @@
   display: contents;
 }
 
+/* Placeholder while the session is read on first paint. */
+.gate {
+  width: min(100% - 2 * var(--gutter), var(--max-width) - 2 * var(--gutter));
+  margin: var(--space-6) auto;
+}
+
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.55;

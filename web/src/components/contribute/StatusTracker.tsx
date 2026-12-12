@@ -7,6 +7,7 @@ import { statusLabels } from "@/lib/archive";
 import formStyles from "@/components/ui/form.module.css";
 import { Badge } from "@/components/ui/Badge";
 import styles from "./StatusTracker.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const stages = [
   {
@@ -82,7 +83,7 @@ export function StatusTracker({ resourceId, initial, headingLevel = 2 }: StatusT
         </p>
       </div>
 
-      {resourceKey && !status && !failure ? <p role="status">Loading submission status…</p> : null}
+      {resourceKey && !status && !failure ? <Skeleton label="Loading submission status…" variant="lines" count={3} /> : null}
       {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
       {status ? <p className={formStyles.feedback} role="status">
         {statusLabels[status.status]}{status.last_review_reason ? ` · ${status.last_review_reason}` : ""}

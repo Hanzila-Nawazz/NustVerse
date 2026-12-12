@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Field } from "@/components/ui/Field";
@@ -128,7 +129,7 @@ export function useLoad<T>(key: string | number, load: (signal: AbortSignal) => 
 }
 
 export function LoadFeedback({ busy, error, reload }: { busy: boolean; error?: string; reload: () => void }) {
-  if (busy) return <p className={form.feedback} role="status">Loading…</p>;
+  if (busy) return <Skeleton label="Loading…" variant="lines" count={4} />;
   if (error) return <div><p className={form.error} role="alert">{error}</p><button className={secondary} onClick={reload}>Try again</button></div>;
   return null;
 }

@@ -3,7 +3,8 @@
   padding: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-top: 3px solid var(--blue);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .head {
@@ -50,6 +51,7 @@
   gap: 0.55rem 0.8rem;
   padding-block: 0.9rem;
   border-bottom: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
 }
 
 .stage:last-child {
@@ -98,7 +100,8 @@
     padding: 0.9rem;
     background: var(--canvas);
     border: 1px solid var(--hairline);
-  }
+  border-radius: var(--radius-sm);
+}
 
   .stage:last-child {
     padding-bottom: 0.9rem;

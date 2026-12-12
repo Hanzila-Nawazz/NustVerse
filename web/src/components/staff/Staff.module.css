@@ -21,6 +21,7 @@
   border-left: 3px solid transparent;
   text-decoration: none;
   color: var(--text);
+  border-radius: var(--radius);
 }
 
 .side a:hover,
@@ -61,11 +62,13 @@
   padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
 
 .confirm {
   border-left: 3px solid var(--blue);
   background: var(--tint);
+  border-radius: var(--radius);
 }
 
 .table {
@@ -135,6 +138,7 @@
   height: 32rem;
   display: block;
   border: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
 
 .previewImage {
@@ -183,5 +187,6 @@
     padding: 1rem;
     border: 1px solid var(--hairline);
     background: var(--surface);
-  }
+  border-radius: var(--radius);
+}
 }

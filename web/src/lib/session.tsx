@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { profileRequiredEvent, sessionUser, subscribeSession } from "./api";
 import { authGateHref, type GateReason } from "./auth";
 import styles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export function useSession() {
   return useSyncExternalStore(subscribeSession, sessionUser, () => undefined);
@@ -33,5 +34,6 @@ export function Protected({ children, next, reason }: {
 
   return user
     ? <div key={user} className={styles.protected}>{children}</div>
-    : <p className={styles.feedback} role="status">{user === null ? "Opening sign in…" : "Checking your session…"}</p>;
+    : <Skeleton className={styles.gate} variant="cards" count={3}
+      label={user === null ? "Opening sign in…" : "Checking your session…"} />;
 }

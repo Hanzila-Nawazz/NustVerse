@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Field, fieldDescribedBy } from "@/components/ui/Field";
 import formStyles from "@/components/ui/form.module.css";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { CatalogueRequestForm } from "./CatalogueRequestForm";
 import { StatusTracker } from "./StatusTracker";
 import styles from "./ContributeForm.module.css";
@@ -289,9 +290,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
           <div><p className={styles.eyebrow}>Submission</p><h2>{editId ? "Edit material details" : "Material details"}</h2></div>
           <p className={styles.cardNote}>Fields marked * are required. Files are reviewed before publication.</p>
         </div>
-        {!ready ? <p className={loadError ? formStyles.error : formStyles.feedback} role={loadError ? "alert" : "status"}>
-          {loadError || "Loading catalogue and upload quota…"}
-        </p> : null}
+        {!ready ? (loadError ? <p className={formStyles.error} role="alert">{loadError}</p>
+          : <Skeleton label="Loading catalogue and upload quota…" variant="lines" count={4} />) : null}
         {editing?.last_review_reason ? <p>Reviewer feedback: {editing.last_review_reason}</p> : null}
         {quota ? <p role="status">{quota.remaining_today} of {quota.daily_limit} uploads remaining today.</p> : null}
         <fieldset className={formStyles.busyFields} disabled={uploading || !ready}>

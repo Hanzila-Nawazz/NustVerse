@@ -2,7 +2,9 @@
   padding: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-top: 3px solid var(--blue);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 
 .cardHead {
@@ -51,6 +53,7 @@
   padding: 1rem 0 0;
   border: 0;
   border-top: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
 
 .legend {
@@ -79,6 +82,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
+  border-radius: var(--radius);
 }
 
 .switchButton + .switchButton {
@@ -113,6 +117,7 @@
   border: 2px dashed var(--control-border);
   background: var(--canvas);
   transition: background-color 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius);
 }
 
 .dropzone:hover,
@@ -172,6 +177,7 @@
   margin-top: 1.25rem;
   padding-top: 1rem;
   border-top: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
 
 .check {
@@ -218,6 +224,7 @@
   border: 1px solid var(--hairline);
   border-top: 3px solid var(--blue);
   scroll-margin-top: 6rem;
+  border-radius: var(--radius);
 }
 
 .receipt h2 {
@@ -273,7 +280,8 @@
   .card,
   .receipt {
     padding: 1.5rem;
-  }
+  border-radius: var(--radius);
+}
 
   .grid {
     grid-template-columns: 1fr 1fr;

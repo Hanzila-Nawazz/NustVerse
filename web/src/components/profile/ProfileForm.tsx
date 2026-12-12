@@ -23,7 +23,7 @@ import styles from "./ProfileForm.module.css";
 type Values = { fullName: string; batch: string; campus: string; school: string; programme: string };
 type Choices = { campuses: Campus[]; schools: School[]; programmes: Programme[] };
 
-export function ProfileForm({ next, tab }: { next: string; tab?: string }) {
+export function ProfileForm({ next, tab, upload }: { next: string; tab?: string; upload?: string }) {
   const [loaded, setLoaded] = useState<{ profile: Profile; choices: Choices }>();
   const [failure, setFailure] = useState("");
 
@@ -41,7 +41,7 @@ export function ProfileForm({ next, tab }: { next: string; tab?: string }) {
     return () => controller.abort();
   }, []);
 
-  return loaded ? <AcademicProfile {...loaded} next={next} tab={tab} /> : failure ? (
+  return loaded ? <AcademicProfile {...loaded} next={next} tab={tab} upload={upload} /> : failure ? (
     <p className={formStyles.error} role="alert">{failure}</p>
   ) : (
     <div className={styles.layout}>
@@ -51,7 +51,7 @@ export function ProfileForm({ next, tab }: { next: string; tab?: string }) {
   );
 }
 
-function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; choices: Choices; next: string; tab?: string }) {
+function AcademicProfile({ profile, choices, next, tab, upload }: { profile: Profile; choices: Choices; next: string; tab?: string; upload?: string }) {
   const user = useSession();
   const { refresh: refreshAccount } = useStaffSession();
   const [locked, setLocked] = useState(false);
@@ -245,7 +245,7 @@ function AcademicProfile({ profile, choices, next, tab }: { profile: Profile; ch
         {locked ? <SchoolChangeForm open={locked}
           schools={choices.schools.filter((school) => !schools.some((allowedSchool) => allowedSchool.id === school.id))} /> : null}
       </div>
-      {current.is_profile_complete ? <div className={styles.library}><ProfileTabs initialTab={tab} /></div> : null}
+      {current.is_profile_complete ? <div className={styles.library}><ProfileTabs initialTab={tab} initialUpload={upload} /></div> : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 .section {
   min-width: 0;
-  scroll-margin-top: calc(var(--sticky-header-height) + 1rem);
+  scroll-margin-top: 0.5rem;
 }
 
 .tabs {

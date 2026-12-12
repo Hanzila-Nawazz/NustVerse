@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/surface/Surface";
 import { useSession } from "@/lib/session";
+import { devDemoPending } from "@/components/DevDemoSession";
 import { useStaffSession } from "@/lib/staffSession";
 import { staffError, type StaffArea } from "@/lib/staffApi";
 import { canOpen } from "@/lib/permissions";
@@ -73,7 +74,8 @@ export function StaffGate({ area, children }: { area: StaffArea; children: React
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => {
-    if (user === null) router.replace(`/auth?next=${encodeURIComponent(pathname + window.location.search)}`);
+    // Local demo mode signs in by itself; do not bounce to sign in while it switches accounts.
+    if (user === null && !devDemoPending()) router.replace(`/auth?next=${encodeURIComponent(pathname + window.location.search)}`);
   }, [pathname, router, user]);
 
   if (user && canOpen(profile, permissions, area)) return <div key={user}>{children}</div>;

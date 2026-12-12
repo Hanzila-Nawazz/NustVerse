@@ -33,19 +33,23 @@ export function DevDemoSession() {
     const choice = asked === "admin" || asked === "student" ? asked : previous;
     localStorage.setItem(choiceKey, choice);
 
-    // A real sign-out turns demo mode off, so it stays signed out.
+    // A real sign-out turns demo mode off, so it stays signed out. Our own
+    // sign-out while switching accounts must not count, or the switch loops.
     let signedIn = Boolean(sessionUser());
+    let switchingNow = false;
     const unsubscribe = subscribeSession(() => {
       const now = Boolean(sessionUser());
-      if (signedIn && !now) localStorage.setItem(choiceKey, "off");
+      if (signedIn && !now && !switchingNow) localStorage.setItem(choiceKey, "off");
       signedIn = now;
     });
 
     const admin = choice === "admin" && process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL;
     const email = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_EMAIL : process.env.NEXT_PUBLIC_DEV_DEMO_EMAIL;
     const password = admin ? process.env.NEXT_PUBLIC_DEV_DEMO_ADMIN_PASSWORD : process.env.NEXT_PUBLIC_DEV_DEMO_PASSWORD;
-    const switching = (stored === "admin" ? "admin" : "student") !== choice;
+    // Only an explicit ?demo= that names another account switches; the param is removed afterwards.
+    const switching = (asked === "admin" || asked === "student") && stored !== choice;
     if (sessionUser() && !switching) return unsubscribe;
+    switchingNow = switching;
     const start = switching && sessionUser() ? api.logout().catch(() => undefined) : Promise.resolve();
     // The local login is rate limited; retry a few times instead of leaving the page stuck.
     const login = (attempt: number): Promise<void> => api.login(email ?? "", password ?? "").then(setSession, (error: unknown) => {
@@ -54,7 +58,16 @@ export function DevDemoSession() {
     });
     start
       .then(() => login(0))
-      .then(() => { if (switching) window.location.reload(); })
+      .then(() => {
+        switchingNow = false;
+        // Drop ?demo= so a reload never starts another switch.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("demo")) {
+          url.searchParams.delete("demo");
+          window.history.replaceState(null, "", url.toString());
+        }
+        if (switching) window.location.reload();
+      })
       .catch((error: unknown) => {
         console.error("Demo sign-in failed", error);
         localStorage.setItem(choiceKey, "off");

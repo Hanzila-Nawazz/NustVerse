@@ -173,7 +173,9 @@ export const reportResourceSchema = op(z.object({resource_id:uuid,reported:z.boo
 const searchCard = z.object({...resourceFields,file_formats:z.array(format),file_count:z.number().int(),total_bytes:z.number().int(),tags:z.array(z.string()),score:z.number(),published_at:timestamp}).omit({status:true,offering_id:true,link_url:true}) satisfies z.ZodType<DTO.SearchResultItem>;
 export const searchSchema = op(listSchema(searchCard),200,z.strictObject({q:z.string().trim().max(200).optional(),school_id:uuid.optional(),programme_id:uuid.optional(),course_id:uuid.optional(),instructor_id:uuid.optional(),type_id:uuid.optional(),term_id:uuid.optional(),format:format.optional(),sort:z.enum(['relevance','newest','helpful']).default('relevance'),page:page.page}));
 export const suggestionsSchema = op(z.object({items:z.array(z.object({kind:z.enum(['course','instructor']),id:uuid,label:z.string()})).max(50)}),200,z.strictObject({q:z.string().trim().max(200)}));
-const auditSchema = z.object({...base,actor_id:uuid.optional(),actor_name:optText,entity_type:z.string(),entity_id:uuid,entity_name:optText,action:z.string(),reason:optText,details:z.record(z.string(),z.unknown())}) satisfies z.ZodType<DTO.AuditLogEntry>;
+// A role has no uuid, so its audit id is a hash of the code (roleAuditId). It has the shape of a uuid but not the version digits.
+const auditId = z.guid();
+const auditSchema = z.object({...base,actor_id:uuid.optional(),actor_name:optText,entity_type:z.string(),entity_id:auditId,entity_name:optText,action:z.string(),reason:optText,details:z.record(z.string(),z.unknown())}) satisfies z.ZodType<DTO.AuditLogEntry>;
 const contentScore = z.number().min(0).max(1);
 const contentCheck = z.object({
   provider: z.enum(['local','azure']),
@@ -289,7 +291,7 @@ export const reviewSupportSchema = op(supportRequestSchema,200,empty,z.strictObj
 export const hiddenResourcesSchema = op(listSchema(contributionSummarySchema),200,pageQuery);
 export const removeResourceSchema = op(noBody,204,empty,reasonBody,idParams);
 export const noResultQueriesSchema = op(listSchema(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp})),200,pageQuery);
-export const auditLogsSchema = op(listSchema(auditSchema),200,z.strictObject({...page,actor_id:uuid.optional(),entity_type:text(100).optional(),entity_id:uuid.optional(),action:text(100).optional()}));
+export const auditLogsSchema = op(listSchema(auditSchema),200,z.strictObject({...page,actor_id:uuid.optional(),entity_type:text(100).optional(),entity_id:auditId.optional(),action:text(100).optional()}));
 export const statsSchema = op(z.object({total_users:z.number().int(),verified_active_users:z.number().int(),suspended_users:z.number().int(),published_resources:z.number().int(),pending_review_resources:z.number().int(),hidden_resources:z.number().int(),check_failed_resources:z.number().int(),pending_support_requests:z.number().int(),pending_catalogue_moderator:z.number().int(),pending_catalogue_admin:z.number().int(),top_no_result_searches:z.array(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp}))}));
 
 export const schemas = {

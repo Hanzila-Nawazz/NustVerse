@@ -77,7 +77,9 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
       <ClearFilters show={!!programme || status !== "pending_review" || !!escalation}
         onClear={() => { setProgramme(""); setStatus("pending_review"); setEscalation(""); setPage(1); }} />
     </div>
-    <p className={`${surface.muted} ${css.queueNote}`}>Your own uploads are not listed here. Another moderator reviews them.</p>
+    {result.data?.items.some((item) => item.is_own_upload) ? (
+      <p className={`${surface.muted} ${css.queueNote}`}>Someone else has to approve your own uploads.</p>
+    ) : null}
     <LoadFeedback {...result} also={[programmes]} />
     {result.data && <>
       <StaffList name="Pending resources" items={result.data.items} rowKey={(item) => item.resource_id} empty="No resources match these filters."
@@ -86,6 +88,7 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
           { label: "Course", cell: (item) => <><span className={surface.mono}>{item.course_code}</span> · {item.course_title}</>, width: "12rem" },
           { label: "Submitted by", cell: (item) => item.uploader_name },
           { label: "Status", cell: (item) => <div className={css.dots}><Status value={item.status} />
+            {item.is_own_upload && <StatusDot tone="blue">Your upload</StatusDot>}
             {item.is_escalated && <Status value="escalated" />}
             {item.content_check?.flagged && <Status value="flagged" />}</div> },
           { label: "Waiting since", cell: (item) => <DateTime value={item.pending_since} />, nowrap: true },
@@ -390,6 +393,9 @@ function DecisionForm({ item, admin, onSuccess, onRemoved }: {
     : item.status === "hidden" ? (admin ? ["published", "archived"] : ["archived"]) : [];
   const [decision, setDecision] = useState<ReviewDecision>(options[0]);
   const [remove, setRemove] = useState(false);
+  if (item.is_own_upload && item.status === "pending_review") {
+    return <Empty><p>This is your upload. Another moderator or administrator has to review it.</p></Empty>;
+  }
   if (!options.length) return <Empty><p>No review actions are available in this state.</p></Empty>;
   const required = decision === "changes_requested" || decision === "rejected";
   return <StaffCard icon="moderation" title="Review decision" sub="Approve, request changes or reject">

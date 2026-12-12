@@ -172,7 +172,10 @@ export type Notification = {
 };
 
 export type MetadataInput = { title: string; description: string; tag_ids: string[] };
-export type DraftInput = MetadataInput & { offering_id: string; resource_type_id: string };
+export type DraftInput = MetadataInput & {
+  offering: { course_id: string; term_id?: string; instructor_id?: string };
+  resource_type_id: string;
+};
 export type RevisionInput = {
   content_kind: "files" | "link";
   link_url?: string;

@@ -51,7 +51,8 @@ function artifacts() {
     if (endpoint.operationId === 'updateAdminAllowedDomain') body = {is_active:true,reason:values.reason};
     if (endpoint.operationId === 'createSupport') body = {category:'school_change',requested_school_id:'{{schoolId}}',reason:'Transferred to the requested school'};
     if (endpoint.operationId === 'createRevision') body = {content_kind:'link',link_url:values.link_url,confirm_sharing_rights:true};
-    if (endpoint.operationId === 'createDraft') body = {title:values.title,offering_id:uuid,resource_type_id:uuid,tag_ids:[]};
+    if (endpoint.operationId === 'createDraft') body = {title:values.title,offering:{course_id:uuid,term_id:uuid,instructor_id:uuid},resource_type_id:uuid,tag_ids:[]};
+    if (endpoint.operationId === 'updateDraft') delete body!.offering_id;
     if (endpoint.operationId === 'beforeUserCreated') body = {user:{id:uuid,email:values.email}};
     if (endpoint.operationId === 'requestEmailChange') body = {email:'{{new_email}}'};
     if (endpoint.operationId === 'finishAzureOAuth') body = {code:'{{oauth_code}}',code_verifier:'{{code_verifier}}'};

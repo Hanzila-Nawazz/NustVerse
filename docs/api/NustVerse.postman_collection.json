@@ -2749,14 +2749,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Synthetic calculus notes\",\n  \"offering_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"resource_type_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"tag_ids\": []\n}",
+              "raw": "{\n  \"title\": \"Synthetic calculus notes\",\n  \"offering\": {\n    \"course_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n    \"term_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n    \"instructor_id\": \"eeeeeeee-1111-4111-8111-111111111111\"\n  },\n  \"resource_type_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"tag_ids\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "UPL1 UPL5-6. A student whose verified email domain maps to a school may only choose offerings of that school or of an approved school change (403 school_locked). Built-in administrators and moderators are not locked. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 UPL5-6. Send offering_id, or offering with course_id and optional term_id and instructor_id. The matching offering is found or created; leave out the term or instructor when not known. Sending both is 422. A student whose verified email domain maps to a school may only choose offerings of that school or of an approved school change (403 school_locked). Built-in administrators and moderators are not locked. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2831,14 +2831,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"offering_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"resource_type_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"title\": \"Synthetic calculus notes\",\n  \"description\": \"Synthetic example\",\n  \"tag_ids\": []\n}",
+              "raw": "{\n  \"offering\": {\n    \"course_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n    \"term_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n    \"instructor_id\": \"eeeeeeee-1111-4111-8111-111111111111\"\n  },\n  \"resource_type_id\": \"eeeeeeee-1111-4111-8111-111111111111\",\n  \"title\": \"Synthetic calculus notes\",\n  \"description\": \"Synthetic example\",\n  \"tag_ids\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "UPL5-6. Changing offering_id applies the same school lock as createDraft (403 school_locked). Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-6. Accepts offering_id or offering, as in createDraft. Changing the offering applies the same school lock as createDraft (403 school_locked). Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

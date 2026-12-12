@@ -425,7 +425,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
           </p>
         ) : null}
         <ul className={`${surface.rows} ${styles.rules}`}>
-          <li><b>Pick the offering.</b> The course, term and instructor the material was used in.</li>
+          <li><b>Pick the course.</b> Add the term and instructor if you know them.</li>
           <li><b>Share only what you may share.</b> No live exam papers or paid material.</li>
           <li><b>Common formats.</b> PDF, DOCX, PPTX, XLSX, JPG, PNG or ZIP, up to {MAX_UPLOAD_FILES} files of {formatBytes(MAX_UPLOAD_BYTES)} each, or a public link.</li>
           <li><b>Review takes a little while.</b> Files are scanned, checked for duplicates and read by a moderator.</li>

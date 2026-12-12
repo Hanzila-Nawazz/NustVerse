@@ -6,6 +6,7 @@ import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import type { ResourceFileView, ResourceRevisionView, ContributionDetail, FileFormat } from '../contracts';
 import { AppError } from '../errors';
+import type { Actor } from '../auth';
 import * as storage from '../minio';
 import { actorTx, listRows, omitNulls } from './context';
 
@@ -68,6 +69,19 @@ export async function activeChoices(tx: PoolClient, offeringId?: string | null, 
     WHERE o.id=$1 AND c.is_active AND s.is_active AND a.is_active AND (o.instructor_id IS NULL OR EXISTS(SELECT 1 FROM public.instructors i JOIN public.instructor_schools x ON x.instructor_id=i.id WHERE i.id=o.instructor_id AND i.is_active AND x.school_id=c.school_id)) FOR SHARE OF o,c,s,a`,[offeringId])).rows.length) throw new AppError(422,'invalid_catalogue_choice');
   if (typeId && !(await tx.query('SELECT id FROM public.resource_types WHERE id=$1 AND is_active FOR SHARE',[typeId])).rows.length) throw new AppError(422,'invalid_catalogue_choice');
 }
+/**
+ * Upload school lock: a student whose verified email domain maps to a school uploads only
+ * for that school or a school approved through a school_change request. Central domains
+ * (no mapping) and built-in administrators and moderators are not locked.
+ */
+export async function assertUploadSchool(tx: PoolClient, actor: Pick<Actor,'id'|'roles'>, offeringId?: string | null) {
+  if (!offeringId || actor.roles.some(role => role === 'administrator' || role === 'moderator')) return;
+  const row = (await tx.query<{school_id:string;locked_school_id:string|null;approved:boolean}>(`SELECT c.school_id,e.school_id AS locked_school_id,
+    EXISTS(SELECT 1 FROM public.school_change_overrides x WHERE x.user_id=u.id AND x.email_domain=lower(split_part(u.email,'@',2)) AND x.school_id=c.school_id) AS approved
+    FROM app_private.auth_user($1) u JOIN public.course_offerings o ON o.id=$2 JOIN public.courses c ON c.id=o.course_id
+    LEFT JOIN public.allowed_email_domains e ON e.domain=lower(split_part(u.email,'@',2)) AND u.email_confirmed_at IS NOT NULL`,[actor.id,offeringId])).rows[0];
+  if (row?.locked_school_id && row.locked_school_id !== row.school_id && !row.approved) throw new AppError(403,'school_locked');
+}
 async function replaceTags(tx: PoolClient, id: string, ids: string[]) {
   if ((await tx.query('SELECT id FROM public.tags WHERE id=ANY($1::uuid[]) AND is_active FOR SHARE',[ids])).rows.length!==ids.length) throw new AppError(422,'validation_error');
   await tx.query('DELETE FROM public.resource_tags WHERE resource_id=$1',[id]);
@@ -101,7 +115,7 @@ export const operations = {
   },
   async createDraft(ctx: RequestContext,input: OperationInput<'createDraft'>) {
     return actorTx(ctx,'Student',false,async(tx,actor)=>{
-      const b=input.body; await activeChoices(tx,b.offering_id,b.resource_type_id);
+      const b=input.body; await activeChoices(tx,b.offering_id,b.resource_type_id); await assertUploadSchool(tx,actor,b.offering_id);
       const r=(await tx.query('INSERT INTO public.resources(uploader_id,offering_id,resource_type_id,title,description) VALUES($1,$2,$3,$4,$5) RETURNING id',[actor.id,b.offering_id??null,b.resource_type_id??null,b.title??null,b.description??null])).rows[0];
       await replaceTags(tx,r.id,b.tag_ids??[]); return contributionFor(tx,r.id);
     });
@@ -112,7 +126,7 @@ export const operations = {
   async updateDraft(ctx: RequestContext,input: OperationInput<'updateDraft'>) {
     return actorTx(ctx,'Owner',false,async(tx,actor)=>{
       const r=await ownedResource(tx,actor.id,input.params.id);if(!['draft','changes_requested'].includes(r.status))throw new AppError(409,'invalid_state');
-      const b=input.body;await activeChoices(tx,b.offering_id??r.offering_id,b.resource_type_id??r.resource_type_id);
+      const b=input.body;await activeChoices(tx,b.offering_id??r.offering_id,b.resource_type_id??r.resource_type_id);await assertUploadSchool(tx,actor,b.offering_id);
       await tx.query('UPDATE public.resources SET offering_id=$2,resource_type_id=$3,title=$4,description=$5 WHERE id=$1',[r.id,b.offering_id??r.offering_id,b.resource_type_id??r.resource_type_id,b.title??r.title,b.description??r.description]);
       if(b.tag_ids)await replaceTags(tx,r.id,b.tag_ids);return contributionFor(tx,r.id);
     });
@@ -185,7 +199,7 @@ export const operations = {
       const r=await ownedResource(tx,actor.id,input.params.id),b=input.body;
       const previous=(await tx.query('SELECT id,resource_id,revision_id,submitted_by FROM public.resource_submissions WHERE idempotency_key=$1',[b.idempotency_key])).rows[0];
       if(previous){if(previous.resource_id!==r.id||previous.submitted_by!==actor.id||(b.revision_id&&b.revision_id!==previous.revision_id))throw new AppError(409,'idempotency_conflict');return {submission_id:previous.id,resource:await contributionFor(tx,r.id)};}
-      await activeChoices(tx,r.offering_id,r.resource_type_id);
+      await activeChoices(tx,r.offering_id,r.resource_type_id);await assertUploadSchool(tx,actor,r.offering_id);
       // Every requested choice must be approved and explicitly selected on the draft before submit.
       const unresolved=(await tx.query(`SELECT q.id FROM public.catalogue_requests q LEFT JOIN public.course_offerings o ON o.id=$2 WHERE q.resource_id=$1 AND (q.status<>'approved' OR CASE q.kind WHEN 'course' THEN q.resolved_course_id IS DISTINCT FROM o.course_id WHEN 'instructor' THEN q.resolved_instructor_id IS DISTINCT FROM o.instructor_id WHEN 'term' THEN q.resolved_term_id IS DISTINCT FROM o.term_id WHEN 'resource_type' THEN q.resolved_resource_type_id IS DISTINCT FROM $3::uuid END)`,[r.id,r.offering_id,r.resource_type_id])).rows;
       if(unresolved.length)throw new AppError(409,'unresolved_catalogue_choice');

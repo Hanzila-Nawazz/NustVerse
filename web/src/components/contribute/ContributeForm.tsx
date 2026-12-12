@@ -217,8 +217,11 @@ export function ContributeForm({ editId }: { editId?: string }) {
     : "";
   const title = titleEdited ? values.title : suggestedTitle;
 
-  // Schools this student may upload to: null means any school.
-  const allowed = profile?.locked_school_id
+  // Schools this student may upload to: null means any school. A verified school email
+  // domain locks the school (plus any approved school change); built-in administrators
+  // and moderators are not locked. The API enforces the same rule (403 school_locked).
+  const staff = profile?.roles?.some((role) => role === "administrator" || role === "moderator") ?? false;
+  const allowed = profile?.locked_school_id && !staff
     ? Array.from(new Set([profile.locked_school_id, ...(profile.approved_school_ids ?? [])]))
     : null;
   const canChange = allowed === null || allowed.length > 1;
@@ -505,7 +508,8 @@ export function ContributeForm({ editId }: { editId?: string }) {
                       <Icon name="home" size={16} />
                       <span>Uploading to <b>{[school.abbreviation, campus?.name ? shortCampusName(campus.name) : ""].filter(Boolean).join(" · ")}</b></span>
                       {canChange ? <button type="button" className={surface.link} onClick={() => setPicking(true)}
-                        aria-label={`Change school, currently ${school.abbreviation}`}>Change</button> : null}
+                        aria-label={`Change school, currently ${school.abbreviation}`}>Change</button>
+                        : <span className={surface.muted}>Locked to your school email domain</span>}
                     </p>
                   ) : ready ? (
                     <div className={styles.pair}>

@@ -209,6 +209,7 @@ Next errors use this JSON envelope and `X-Request-ID`:
 | 403 `email_not_verified`, `profile_incomplete`, `account_suspended`, `forbidden` | Show the relevant onboarding, support or permission state |
 | 404 `not_found` | Missing, unpublished, inaccessible or private endpoint; do not infer record existence |
 | 409 `conflict`, `invalid_state`, `school_change_domain_changed` | For school requests, re-read the request; avoid duplicate intake/review and resolve a stale domain as described above |
+| 403 `school_locked` | Draft create/update/submit chose an offering outside the student's locked school (verified school email domain, no approved change). Offer only the student's school; built-in administrators and moderators are exempt |
 | 422 `school_locked_to_email_domain` | Retain the current profile; select an allowed programme or request an exact-school override |
 | 409 `upload_not_finalized` | Wait for signed expiry plus one second, then retry completion |
 | 409 `invalid_state`, `idempotency_conflict`, `unresolved_catalogue_choice` | Re-read state and correct the action; preserve submission retry keys |

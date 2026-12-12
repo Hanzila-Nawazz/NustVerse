@@ -55,6 +55,8 @@ export type Profile = ProfileInput & {
   is_profile_complete: boolean;
   locked_school_id?: string;
   approved_school_ids?: string[];
+  /** Built-in role codes, for example student, moderator, administrator. */
+  roles?: string[];
   campus_id?: string;
   school_id?: string;
   /** Signed GET valid for at most 300 seconds, or null. Refetch the profile for a fresh URL. */

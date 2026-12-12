@@ -19,7 +19,7 @@ function Campus({ campus, wide }: { campus: LandingCampus; wide?: boolean }) {
       <ul className={styles.schools}>
         {campus.schools.map((school, index) => (
           <li key={school.id} style={{ ["--i" as string]: Math.min(index, 12) }}>
-            <Link className={styles.school} href={`/browse?school=${school.id}`}>
+            <Link className={styles.school} href={`/browse?school=${encodeURIComponent(school.abbr)}`}>
               <span className={styles.abbr}>{school.abbr}</span>
               <span className={styles.name}>{school.name}</span>
               <span className={styles.count}>{school.courses.toLocaleString("en-US")}</span>

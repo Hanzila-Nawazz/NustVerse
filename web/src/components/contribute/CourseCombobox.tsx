@@ -52,7 +52,8 @@ export function CourseCombobox({ id, courses, value, followed = none, programme 
     .filter((course) => !needle || plain(course.code).includes(needle) || plain(course.title).includes(needle))
     .sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code, undefined, { numeric: true }));
   const shown = matches.slice(0, limit);
-  const expanded = open && !disabled;
+  // Nothing to list and nothing typed: keep the panel shut instead of opening it empty.
+  const expanded = open && !disabled && (courses.length > 0 || Boolean(typing.trim()));
 
   // Keep the panel inside the viewport: open upward when the space below is short.
   useLayoutEffect(() => {
@@ -137,7 +138,11 @@ export function CourseCombobox({ id, courses, value, followed = none, programme 
             </li>
           );
         })}
-        {!shown.length ? <li className={styles.comboEmpty} role="presentation">No course matches “{typing.trim()}”.</li> : null}
+        {!shown.length ? (
+          <li className={styles.comboEmpty} role="presentation">
+            {typing.trim() ? `No course matches “${typing.trim()}”.` : "No courses to show."}
+          </li>
+        ) : null}
         {matches.length > limit ? (
           <li className={styles.comboEmpty} role="presentation">{matches.length - limit} more. Keep typing to narrow the list.</li>
         ) : null}

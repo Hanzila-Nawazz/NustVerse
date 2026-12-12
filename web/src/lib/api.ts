@@ -88,6 +88,7 @@ const messages: Record<string, string> = {
   oauth_redirect_not_allowed: "Microsoft sign-in is unavailable from this address.",
   email_domain_not_allowed: "Use an email address from one of the allowed domains.",
   profile_incomplete: "Complete your academic profile to continue.",
+  school_locked: "You can only upload for your own school.",
   inactive_programme: "Choose an active programme from the catalogue.",
   batch_change_requires_dedicated_endpoint: "This profile already has an admission year.",
   school_locked_to_email_domain: "Choose a programme in the school linked to your verified email.",

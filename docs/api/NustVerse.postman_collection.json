@@ -2751,7 +2751,7 @@
                 }
               }
             },
-            "description": "UPL1 UPL5-6.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL1 UPL5-6. A student whose verified email domain maps to a school may only choose offerings of that school or of an approved school change (403 school_locked). Built-in administrators and moderators are not locked. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 201. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -2833,7 +2833,7 @@
                 }
               }
             },
-            "description": "UPL5-6.  Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "UPL5-6. Changing offering_id applies the same school lock as createDraft (403 school_locked). Guard: Owner. Student requirements plus ownership and resource/revision/file lineage.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []
@@ -3550,7 +3550,7 @@
                 }
               ]
             },
-            "description": "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. Use pagination.has_more to continue. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+            "description": "SRCH1-9 PER1 PER4. Search is published-only. Result page size uses search.page_size and is returned in pagination.per_page. pagination.total is the full match count (absent past the last page); use pagination.has_more to continue. Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

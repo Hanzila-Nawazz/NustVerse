@@ -7,7 +7,7 @@ RequestContext contains requestId, verified Actor (unless public), abort signal 
 raw request/cookies are never stored globally. Import shared DTOs/validation, db transaction helpers,
 Auth, storage, Redis and NATS only as needed. Route handlers perform HTTP serialization.
 
-- `search` (GET /api/v1/search): app_private.search_resources for nonempty q, hydrate ordered cards; empty q uses parameterized published-only query with same combined filters and relevance boosts. 20/page fixed, q<=200, page<=500. Optional no-result logging never stores actor/IP. Do not claim has_more from len==20: run next-page existence query in same read snapshot. Return 200 ListResponse<SearchResultItem>. Jobs: none.
+- `search` (GET /api/v1/search): app_private.search_resources for nonempty q, hydrate ordered cards; empty q uses parameterized published-only query with same combined filters and relevance boosts. 20/page fixed, q<=200, page<=500. Optional no-result logging never stores actor/IP. Every ranked row carries `match_total` (window count before LIMIT, migration 20261212000500), which fills pagination.total; has_more = page*20 < total. A page past the end returns no rows, no total and has_more false. Return 200 ListResponse<SearchResultItem>. Jobs: none.
 - `suggestions` (GET /api/v1/search/suggestions): app_private.search_suggestions(query_text,actor); <2 chars empty items, at most 10, active catalogue only. Return 200 ItemsResponse<SearchSuggestion>. Jobs: none.
 
 ## Authorization and persistence

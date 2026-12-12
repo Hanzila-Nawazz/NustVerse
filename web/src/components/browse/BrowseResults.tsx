@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
 import { shortCampusName } from "@/lib/campus";
 import type { Page, SearchResult } from "@/lib/api-types";
-import { isSortKey } from "@/lib/archive";
+import { isSortKey, pageList } from "@/lib/archive";
+import { looksLikeId, resolveSchool } from "@/lib/schoolParam";
 import { CatalogueRequestForm } from "@/components/contribute/CatalogueRequestForm";
 import { Card, PageFrame, surface } from "@/components/surface/Surface";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -43,6 +45,7 @@ export function BrowseResults({ query }: { query: string }) {
   const [searchRevision, setSearchRevision] = useState(0);
   // The signed-in student's school and campus, used when the URL names no filter.
   const [home, setHome] = useState<{ school?: string; campus?: string }>();
+  const router = useRouter();
   const params = new URLSearchParams(query);
   const q = (params.get("q") ?? "").trim().slice(0, 200);
   const sortValue = params.get("sort") ?? "";
@@ -56,11 +59,20 @@ export function BrowseResults({ query }: { query: string }) {
     if (value) shown[key] = value;
   }
   const useHome = !q && !Object.keys(shown).length;
+  // A school from a link may be an id or an abbreviation (SEECS). It is resolved against
+  // the school list before searching; a value that matches nothing is not searched for.
+  const linkedSchool = shown.school && shown.school !== ALL_SCHOOLS ? shown.school : "";
+  const resolvedSchool = linkedSchool && catalogue ? resolveSchool(linkedSchool, catalogue.schools, shown.campus) : undefined;
+  const unknownSchool = Boolean(linkedSchool && catalogue && !resolvedSchool);
+  if (linkedSchool) {
+    if (resolvedSchool) shown.school = resolvedSchool;
+    else if (unknownSchool || (filtersError && !looksLikeId(linkedSchool))) shown.school = ALL_SCHOOLS;
+  }
   if (useHome && home?.school) {
     shown.school = home.school;
     if (home.campus) shown.campus = home.campus;
   }
-  const waiting = useHome && !home;
+  const waiting = (useHome && !home) || Boolean(linkedSchool && !catalogue && !filtersError);
 
   const searchParams = new URLSearchParams({ q, sort, page: String(page) });
   for (const [key, apiKey] of Object.entries(searchKeys)) {
@@ -79,6 +91,15 @@ export function BrowseResults({ query }: { query: string }) {
     });
     return () => controller.abort();
   }, []);
+
+  // Drop a school the archive does not know, so later filter changes do not carry it.
+  useEffect(() => {
+    if (!unknownSchool) return;
+    const next = new URLSearchParams(query);
+    next.set("school", ALL_SCHOOLS);
+    next.delete("page");
+    router.replace(`/browse?${next}`);
+  }, [unknownSchool, query, router]);
 
   useEffect(() => {
     if (!useHome || home) return;
@@ -128,8 +149,7 @@ export function BrowseResults({ query }: { query: string }) {
   return (
     <PageFrame>
       <Card icon="search" level={1} title="Browse the archive" index={0}
-        sub="Past papers, lab manuals, notes and slides, filed by course and term."
-        actions={<span className={styles.sponsor}>Supported by SEECS</span>}>
+        sub="Past papers, lab manuals, notes and slides, filed by course and term." className={styles.searchCard}>
         <BrowseToolbar key={query} q={q} sort={sort} filters={shown} pending={pending} />
         {catalogue ? (
           <BrowseFilters key={`${query}|${shown.school ?? ""}`} catalogue={catalogue} selected={shown} query={query} pending={pending} />
@@ -160,8 +180,18 @@ export function BrowseResults({ query }: { query: string }) {
             <div className={styles.pager}>
               {page > 1 ? <Link className={`${surface.secondary} ${surface.small}`} href={pageHref(page - 1)}>Previous</Link>
                 : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} aria-disabled="true">Previous</span>}
-              <span className={styles.pageNumber} aria-current="page">{page}{last ? ` / ${last}` : ""}</span>
-              {pagination.has_more && page < 500 ? <Link className={`${surface.secondary} ${surface.small}`} href={pageHref(page + 1)}>Next</Link>
+              {pagination.total !== undefined && last ? (
+                <>
+                  <span className={styles.pageCount}>Page {page} of {last}</span>
+                  {pageList(page, last).map((item, index) => item === "gap"
+                    ? <span key={`gap-${index}`} className={styles.pageGap} aria-hidden="true">…</span>
+                    : item === page
+                      ? <span key={item} className={`${styles.pageNumber} ${styles.current}`} aria-current="page">{item}</span>
+                      : <Link key={item} className={styles.pageNumber} href={pageHref(item)} aria-label={`Page ${item}`}>{item}</Link>)}
+                </>
+              ) : <span className={styles.pageNumber} aria-current="page">{page}{last ? ` / ${last}` : ""}</span>}
+              {pagination.has_more && page < 500
+                ? <Link className={`${surface.secondary} ${surface.small}`} href={pageHref(page + 1)}>Next</Link>
                 : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} aria-disabled="true">Next</span>}
             </div>
           </nav>

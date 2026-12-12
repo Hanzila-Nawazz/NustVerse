@@ -11,7 +11,7 @@ import { operations as moderation } from '@/lib/domain/moderation';
 import { operations as search } from '@/lib/domain/search';
 import { operations as notifications } from '@/lib/domain/notifications';
 import { operations as catalogue } from '../src/lib/domain/catalogue';
-import { operations as admin } from '@/lib/domain/admin';
+import { operations as admin,roleAuditId } from '@/lib/domain/admin';
 import { operations as accounts } from '@/lib/domain/accounts';
 import type { RequestContext } from '@/lib/http';
 import { env,id,otherId,context,makeDeps } from './helpers';
@@ -314,6 +314,9 @@ describe.skipIf(!enabled)('remaining API against all migrations in disposable Po
 
     const grant=(module:string,can_edit=false)=>({module,can_view:true,can_edit,can_remove:false});
     const role=await call('createRole',{body:{name:'Stale role',permissions:[grant('review'),grant('browse')],reason}},adminId);
+    // A role's audit id is a hash, not a versioned uuid. The audit log has to show it.
+    const entity=roleAuditId('stale-role');expect(schemas.getResource.params.safeParse({id:entity}).success).toBe(false);
+    expect((await call('auditLogs',{query:{entity_type:'role',entity_id:entity}},adminId)).items).toMatchObject([{action:'created',entity_id:entity}]);
     const opened={name:'Stale role',description:null,permissions:[grant('browse'),grant('review')]};
     await call('updateRole',{params:{code:role.code as string},body:{permissions:[grant('review',true)],expected:opened,reason}},adminId);
     await expect(call('updateRole',{params:{code:role.code as string},body:{name:'Other name',expected:opened,reason}},adminId)).rejects.toMatchObject({status:409,code:'stale_edit'});

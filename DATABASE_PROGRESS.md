@@ -482,3 +482,11 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Content check: the text model only knows English. Roman Urdu abuse scored 0.149 and Urdu script 0.001 against a limit of 0.85. `abuse.py` adds a word list for Roman Urdu, Punjabi and Urdu script; a match scores 1.0 and holds the file for a moderator. Words with an ordinary meaning are left out.
 - The upload progress screen now lists the content check. When it holds a file the uploader sees what was found (`content_flags` on the contribution: `text`, `image`), that nobody else can see it, and what happens next. The reviewer sees each finding with its score and limit.
 - Not covered: pictures inside DOCX, PPTX, XLSX and ZIP files, and text inside photos.
+
+## Flagged accounts and suspension requests - 13 December 2026
+
+- Owner and lead decision: too many held uploads or reports flag the account, a moderator asks for a suspension, and an administrator decides. No account is suspended automatically.
+- Migration `20261213000500_suspension_requests.sql` adds the table, `app_private.account_flag_evidence`, `app_private.flagged_accounts` and three settings: `accounts.held_upload_limit` (3), `accounts.report_limit` (5 different students) and `accounts.flag_days` (90). Administrators can change them in Runtime settings.
+- A held upload stops counting once a reviewer publishes it, a report once a reviewer dismisses it. A decision on a request, or lifting a suspension, starts the count again.
+- Four endpoints (137 in total): flagged accounts and the request under `/moderation`, the list and the decision under `/admin/suspension-requests`.
+- Apply the migration before deploying this API.

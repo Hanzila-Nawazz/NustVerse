@@ -138,7 +138,7 @@ const adminPathModules: Record<string, RoleModule> = {
   campuses: 'catalogue', schools: 'catalogue', programmes: 'catalogue', courses: 'catalogue', instructors: 'catalogue',
   'resource-types': 'catalogue', tags: 'catalogue', domains: 'catalogue', terms: 'catalogue', offerings: 'catalogue',
   'no-result-queries': 'catalogue',
-  users: 'users', roles: 'users', 'support-requests': 'users',
+  users: 'users', roles: 'users', 'support-requests': 'users', 'suspension-requests': 'users',
   settings: 'settings', 'audit-logs': 'settings', stats: 'settings',
   moderation: 'review', resources: 'review',
 };

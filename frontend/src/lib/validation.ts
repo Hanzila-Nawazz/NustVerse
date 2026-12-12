@@ -288,11 +288,17 @@ export const suspendUserSchema = op(adminUserSchema,200,empty,reasonBody,idParam
 export const unsuspendUserSchema = suspendUserSchema;
 export const adminSupportSchema = op(listSchema(supportRequestSchema.extend({requester_name:z.string(),requester_email:z.email(),reviewer_name:optText})),200,z.strictObject({...page,status:supportRequestSchema.shape.status.optional(),category:supportRequestSchema.shape.category.optional()}));
 export const reviewSupportSchema = op(supportRequestSchema,200,empty,z.strictObject({approve:z.boolean(),...reason}),idParams);
+const suspensionRequest = z.object({ ...base,user_id:uuid,user_name:z.string(),requested_by:uuid,requester_name:z.string(),reason:z.string(),held_uploads:z.number().int().nonnegative(),report_count:z.number().int().nonnegative(),status:supportRequestSchema.shape.status,reviewed_by:uuid.optional(),reviewer_name:optText,review_reason:optText,reviewed_at:timestamp.optional() }) satisfies z.ZodType<DTO.SuspensionRequest>;
+const flaggedAccount = z.object({ id:uuid,display_name:z.string(),programme_name:optText,admission_year:year.optional(),held_uploads:z.number().int().nonnegative(),held_upload_limit:z.number().int().positive(),report_count:z.number().int().nonnegative(),report_limit:z.number().int().positive(),flag_days:z.number().int().positive(),last_flagged_at:timestamp,has_pending_request:z.boolean(),resources:z.array(z.object({id:uuid,title:z.string(),status:resourceStatus,held:z.boolean(),report_count:z.number().int().nonnegative()})) }) satisfies z.ZodType<DTO.FlaggedAccount>;
+export const flaggedAccountsSchema = op(listSchema(flaggedAccount),200,pageQuery);
+export const requestSuspensionSchema = op(suspensionRequest,201,empty,z.strictObject(reason),idParams);
+export const listSuspensionRequestsSchema = op(listSchema(suspensionRequest),200,z.strictObject({...page,status:supportRequestSchema.shape.status.optional()}));
+export const reviewSuspensionSchema = op(suspensionRequest,200,empty,z.strictObject({approve:z.boolean(),...reason}),idParams);
 export const hiddenResourcesSchema = op(listSchema(contributionSummarySchema),200,pageQuery);
 export const removeResourceSchema = op(noBody,204,empty,reasonBody,idParams);
 export const noResultQueriesSchema = op(listSchema(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp})),200,pageQuery);
 export const auditLogsSchema = op(listSchema(auditSchema),200,z.strictObject({...page,actor_id:uuid.optional(),entity_type:text(100).optional(),entity_id:auditId.optional(),action:text(100).optional()}));
-export const statsSchema = op(z.object({total_users:z.number().int(),verified_active_users:z.number().int(),suspended_users:z.number().int(),published_resources:z.number().int(),pending_review_resources:z.number().int(),hidden_resources:z.number().int(),check_failed_resources:z.number().int(),pending_support_requests:z.number().int(),pending_catalogue_moderator:z.number().int(),pending_catalogue_admin:z.number().int(),top_no_result_searches:z.array(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp}))}));
+export const statsSchema = op(z.object({total_users:z.number().int(),verified_active_users:z.number().int(),suspended_users:z.number().int(),published_resources:z.number().int(),pending_review_resources:z.number().int(),hidden_resources:z.number().int(),check_failed_resources:z.number().int(),pending_support_requests:z.number().int(),pending_suspension_requests:z.number().int(),pending_catalogue_moderator:z.number().int(),pending_catalogue_admin:z.number().int(),top_no_result_searches:z.array(z.object({query:z.string(),hit_count:z.number().int(),last_seen:timestamp}))}));
 
 export const schemas = {
   listSettings: listSettingsSchema,
@@ -379,6 +385,10 @@ export const schemas = {
   unsuspendUser: unsuspendUserSchema,
   adminSupport: adminSupportSchema,
   reviewSupport: reviewSupportSchema,
+  flaggedAccounts: flaggedAccountsSchema,
+  requestSuspension: requestSuspensionSchema,
+  listSuspensionRequests: listSuspensionRequestsSchema,
+  reviewSuspension: reviewSuspensionSchema,
   hiddenResources: hiddenResourcesSchema,
   removeResource: removeResourceSchema,
   noResultQueries: noResultQueriesSchema,

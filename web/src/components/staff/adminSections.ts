@@ -21,6 +21,7 @@ export const adminSections = [
   section("users", "Users", "people", "users"),
   section("roles", "Roles", "people", "role"),
   section("support", "Support requests", "people", "support"),
+  section("suspensions", "Suspension requests", "people", "lock"),
   section("escalated", "Escalated moderation", "moderation", "moderation"),
   section("hidden", "Hidden and archived", "moderation", "hidden"),
   section("settings", "Runtime settings", "settings", "settings"),
@@ -40,5 +41,8 @@ export const adminGroups: { key: AdminGroup; label: string; icon: AdminIconName 
 
 /** Links shown in a group's tab row that live outside /admin. */
 export const groupExtras: Partial<Record<AdminGroup, { href: string; label: string; icon: AdminIconName }[]>> = {
-  moderation: [{ href: "/review/catalogue", label: "Catalogue requests", icon: "inbox" }],
+  moderation: [
+    { href: "/review/catalogue", label: "Catalogue requests", icon: "inbox" },
+    { href: "/review/accounts", label: "Flagged accounts", icon: "users" },
+  ],
 };

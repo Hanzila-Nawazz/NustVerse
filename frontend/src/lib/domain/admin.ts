@@ -48,6 +48,13 @@ async function protectAdmin(tx: PoolClient,id: string){
   const row=(await tx.query(`SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=$1 AND role_code='administrator') AND app_private.is_active_student($1) AS active`,[id])).rows[0];
   if(row.active&&!(await tx.query(`SELECT p.id FROM public.profiles p JOIN public.user_roles r ON r.user_id=p.id AND r.role_code='administrator' WHERE p.id<>$1 AND app_private.is_active_student(p.id) LIMIT 1`,[id])).rows.length)throw new AppError(409,'last_active_administrator');
 }
+/** Suspends an account and closes a waiting suspension request, so no one decides on it twice. */
+export async function suspendAccount(tx: PoolClient,actorId: string,id: string,reason: string){
+  await protectAdmin(tx,id);
+  await tx.query('UPDATE public.profiles SET suspended_at=coalesce(suspended_at,now()),suspension_reason=$2 WHERE id=$1',[id,reason]);
+  await tx.query("UPDATE public.suspension_requests SET status='approved',reviewed_by=$2,review_reason=$3,reviewed_at=now() WHERE user_id=$1 AND status='pending'",[id,actorId,reason]);
+  await audit(tx,actorId,'user',id,'suspended',reason);
+}
 async function accountWrite<T>(ctx: RequestContext,id: string,fn:(tx:PoolClient,actorId:string)=>Promise<T>){
   const output=await actorTx(ctx,'Admin',false,async(tx,actor)=>{
     if(!(await tx.query('SELECT id FROM public.profiles WHERE id=$1 FOR UPDATE',[id])).rows.length)throw new AppError(404,'not_found');return fn(tx,actor.id);
@@ -210,7 +217,7 @@ export const operations = {
     for(const s of scopes)await tx.query('INSERT INTO public.moderator_scopes(user_id,role_code,programme_id,admission_year,assigned_by) VALUES($1,$2,$3,$4,$5)',[input.params.id,holder.role_code,s.programme_id,s.admission_year,actorId]);
     await audit(tx,actorId,'user',input.params.id,'scopes_replaced',input.body.reason);return user(tx,input.params.id);
   });},
-  async suspendUser(ctx: RequestContext,input: OperationInput<'suspendUser'>){return accountWrite(ctx,input.params.id,async(tx,actorId)=>{await protectAdmin(tx,input.params.id);await tx.query('UPDATE public.profiles SET suspended_at=coalesce(suspended_at,now()),suspension_reason=$2 WHERE id=$1',[input.params.id,input.body.reason]);await audit(tx,actorId,'user',input.params.id,'suspended',input.body.reason);return user(tx,input.params.id);});},
+  async suspendUser(ctx: RequestContext,input: OperationInput<'suspendUser'>){return accountWrite(ctx,input.params.id,async(tx,actorId)=>{await suspendAccount(tx,actorId,input.params.id,input.body.reason);return user(tx,input.params.id);});},
   async unsuspendUser(ctx: RequestContext,input: OperationInput<'unsuspendUser'>){return accountWrite(ctx,input.params.id,async(tx,actorId)=>{await tx.query('UPDATE public.profiles SET suspended_at=NULL,suspension_reason=NULL WHERE id=$1',[input.params.id]);await audit(tx,actorId,'user',input.params.id,'unsuspended',input.body.reason);return user(tx,input.params.id);});},
   async adminSupport(ctx: RequestContext,input: OperationInput<'adminSupport'>){return actorTx(ctx,'Admin',true,tx=>listRows(tx,`SELECT ${supportFields},p.display_name AS requester_name,u.email AS requester_email,v.display_name AS reviewer_name FROM public.support_requests q JOIN public.profiles p ON p.id=q.user_id LEFT JOIN public.profiles v ON v.id=q.reviewed_by CROSS JOIN LATERAL app_private.auth_user(q.user_id) u WHERE ($1::text IS NULL OR q.status=$1) AND ($2::text IS NULL OR q.category=$2) ORDER BY q.status<>'pending',CASE WHEN q.status='pending' THEN q.created_at END,q.reviewed_at DESC,q.id`,[input.query.status??null,input.query.category??null],input.query));},
   async reviewSupport(ctx: RequestContext,input: OperationInput<'reviewSupport'>){
@@ -236,7 +243,7 @@ export const operations = {
   async stats(ctx: RequestContext){return actorTx(ctx,'Admin',true,async tx=>{
     const users=(await tx.query(`SELECT count(*)::int AS total_users,count(*) FILTER(WHERE app_private.is_active_student(id))::int AS verified_active_users,count(*) FILTER(WHERE suspended_at IS NOT NULL)::int AS suspended_users FROM public.profiles`)).rows[0];
     const resources=(await tx.query(`SELECT count(*) FILTER(WHERE status='published')::int AS published_resources,count(*) FILTER(WHERE status='pending_review')::int AS pending_review_resources,count(*) FILTER(WHERE status IN ('hidden','archived'))::int AS hidden_resources,count(*) FILTER(WHERE status='check_failed')::int AS check_failed_resources FROM public.resources`)).rows[0];
-    const requests=(await tx.query(`SELECT (SELECT count(*)::int FROM public.support_requests WHERE status='pending') AS pending_support_requests,count(*) FILTER(WHERE status='pending_moderator')::int AS pending_catalogue_moderator,count(*) FILTER(WHERE status='pending_admin')::int AS pending_catalogue_admin FROM public.catalogue_requests`)).rows[0];
+    const requests=(await tx.query(`SELECT (SELECT count(*)::int FROM public.support_requests WHERE status='pending') AS pending_support_requests,(SELECT count(*)::int FROM public.suspension_requests WHERE status='pending') AS pending_suspension_requests,count(*) FILTER(WHERE status='pending_moderator')::int AS pending_catalogue_moderator,count(*) FILTER(WHERE status='pending_admin')::int AS pending_catalogue_admin FROM public.catalogue_requests`)).rows[0];
     return {...users,...resources,...requests,top_no_result_searches:(await tx.query(noResultSql+' LIMIT 10')).rows};
   });},
   async listRoles(ctx: RequestContext){return actorTx(ctx,'Admin',true,async tx=>({items:omitNulls((await tx.query(`SELECT ${roleFields} FROM public.roles r ORDER BY r.is_system DESC,array_position(ARRAY['student','moderator','administrator'],r.code),lower(r.name),r.code`)).rows)}));},

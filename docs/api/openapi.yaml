@@ -14854,6 +14854,399 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicError"
+  /api/v1/moderation/flagged-accounts:
+    get:
+      operationId: flaggedAccounts
+      tags:
+        - moderation
+      summary: flaggedAccounts
+      description: "MOD5 MOD6. Accounts at or over the accounts.held_upload_limit or accounts.report_limit setting within
+        accounts.flag_days. Suspended accounts and your own are left out. Moderators see an account when at least one of
+        its resources is in their scope, and only those resources are listed. A held upload stops counting when a
+        reviewer publishes it, a report when a reviewer dismisses it, and both after an administrator decides on a
+        request or lifts a suspension. Guard: Reviewer. Student requirements plus administrator role or a current scoped
+        moderator appointment. Resource scope is checked per operation; self-approval is forbidden."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 20
+          required: false
+          name: per_page
+          in: query
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        display_name:
+                          type: string
+                        programme_name:
+                          type: string
+                        admission_year:
+                          type: integer
+                          minimum: 1900
+                          maximum: 9999
+                        held_uploads:
+                          type: integer
+                          minimum: 0
+                        held_upload_limit:
+                          type: integer
+                          exclusiveMinimum: 0
+                        report_count:
+                          type: integer
+                          minimum: 0
+                        report_limit:
+                          type: integer
+                          exclusiveMinimum: 0
+                        flag_days:
+                          type: integer
+                          exclusiveMinimum: 0
+                        last_flagged_at:
+                          type: string
+                          format: date-time
+                        has_pending_request:
+                          type: boolean
+                        resources:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              title:
+                                type: string
+                              status:
+                                type: string
+                                enum:
+                                  - draft
+                                  - processing
+                                  - pending_review
+                                  - published
+                                  - changes_requested
+                                  - rejected
+                                  - hidden
+                                  - archived
+                                  - check_failed
+                              held:
+                                type: boolean
+                              report_count:
+                                type: integer
+                                minimum: 0
+                            required:
+                              - id
+                              - title
+                              - status
+                              - held
+                              - report_count
+                      required:
+                        - id
+                        - display_name
+                        - held_uploads
+                        - held_upload_limit
+                        - report_count
+                        - report_limit
+                        - flag_days
+                        - last_flagged_at
+                        - has_pending_request
+                        - resources
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
+                      has_more:
+                        type: boolean
+                    required:
+                      - page
+                      - per_page
+                      - has_more
+                required:
+                  - items
+                  - pagination
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/moderation/flagged-accounts/{id}/suspension-requests:
+    post:
+      operationId: requestSuspension
+      tags:
+        - moderation
+      summary: requestSuspension
+      description: "MOD5 ADM2. Ask an administrator to suspend a flagged account. Suspends nothing by itself. 404 when the
+        account is not flagged or not in your scope, 409 conflict when a request is already waiting. Guard: Reviewer.
+        Student requirements plus administrator role or a current scoped moderator appointment. Resource scope is
+        checked per operation; self-approval is forbidden."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+                - reason
+              additionalProperties: false
+            example:
+              reason: Synthetic example for local development
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  created_at:
+                    type: string
+                    format: date-time
+                  user_id:
+                    type: string
+                    format: uuid
+                  user_name:
+                    type: string
+                  requested_by:
+                    type: string
+                    format: uuid
+                  requester_name:
+                    type: string
+                  reason:
+                    type: string
+                  held_uploads:
+                    type: integer
+                    minimum: 0
+                  report_count:
+                    type: integer
+                    minimum: 0
+                  status:
+                    type: string
+                    enum:
+                      - pending
+                      - approved
+                      - rejected
+                  reviewed_by:
+                    type: string
+                    format: uuid
+                  reviewer_name:
+                    type: string
+                  review_reason:
+                    type: string
+                  reviewed_at:
+                    type: string
+                    format: date-time
+                required:
+                  - id
+                  - created_at
+                  - user_id
+                  - user_name
+                  - requested_by
+                  - requester_name
+                  - reason
+                  - held_uploads
+                  - report_count
+                  - status
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
   /api/v1/moderation/resources/{id}:
     get:
       operationId: moderationDetail
@@ -23653,6 +24046,384 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicError"
+  /api/v1/admin/suspension-requests:
+    get:
+      operationId: listSuspensionRequests
+      tags:
+        - admin
+      summary: listSuspensionRequests
+      description: "ADM2. Waiting requests first, oldest first, then decided ones, newest first. Guard: Admin. Student
+        requirements plus administrator role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9]\d*$
+            default: 20
+          required: false
+          name: per_page
+          in: query
+        - schema:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        created_at:
+                          type: string
+                          format: date-time
+                        user_id:
+                          type: string
+                          format: uuid
+                        user_name:
+                          type: string
+                        requested_by:
+                          type: string
+                          format: uuid
+                        requester_name:
+                          type: string
+                        reason:
+                          type: string
+                        held_uploads:
+                          type: integer
+                          minimum: 0
+                        report_count:
+                          type: integer
+                          minimum: 0
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                            - approved
+                            - rejected
+                        reviewed_by:
+                          type: string
+                          format: uuid
+                        reviewer_name:
+                          type: string
+                        review_reason:
+                          type: string
+                        reviewed_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - id
+                        - created_at
+                        - user_id
+                        - user_name
+                        - requested_by
+                        - requester_name
+                        - reason
+                        - held_uploads
+                        - report_count
+                        - status
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
+                      has_more:
+                        type: boolean
+                    required:
+                      - page
+                      - per_page
+                      - has_more
+                required:
+                  - items
+                  - pagination
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+  /api/v1/admin/suspension-requests/{id}/review:
+    post:
+      operationId: reviewSuspension
+      tags:
+        - admin
+      summary: reviewSuspension
+      description: "ADM2 ADM4 SEC3. Approve to suspend the account with the given reason, or reject to leave it active. Either
+        decision starts the count again. 403 on a request about your own account, 409 invalid_state when already
+        decided, 409 last_active_administrator for the only administrator. Guard: Admin. Student requirements plus
+        administrator role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve:
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+                - approve
+                - reason
+              additionalProperties: false
+            example:
+              approve: true
+              reason: Synthetic example for local development
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  created_at:
+                    type: string
+                    format: date-time
+                  user_id:
+                    type: string
+                    format: uuid
+                  user_name:
+                    type: string
+                  requested_by:
+                    type: string
+                    format: uuid
+                  requester_name:
+                    type: string
+                  reason:
+                    type: string
+                  held_uploads:
+                    type: integer
+                    minimum: 0
+                  report_count:
+                    type: integer
+                    minimum: 0
+                  status:
+                    type: string
+                    enum:
+                      - pending
+                      - approved
+                      - rejected
+                  reviewed_by:
+                    type: string
+                    format: uuid
+                  reviewer_name:
+                    type: string
+                  review_reason:
+                    type: string
+                  reviewed_at:
+                    type: string
+                    format: date-time
+                required:
+                  - id
+                  - created_at
+                  - user_id
+                  - user_name
+                  - requested_by
+                  - requester_name
+                  - reason
+                  - held_uploads
+                  - report_count
+                  - status
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
   /api/v1/admin/audit-logs:
     get:
       operationId: auditLogs
@@ -23881,6 +24652,8 @@ paths:
                     type: integer
                   pending_support_requests:
                     type: integer
+                  pending_suspension_requests:
+                    type: integer
                   pending_catalogue_moderator:
                     type: integer
                   pending_catalogue_admin:
@@ -23910,6 +24683,7 @@ paths:
                   - hidden_resources
                   - check_failed_resources
                   - pending_support_requests
+                  - pending_suspension_requests
                   - pending_catalogue_moderator
                   - pending_catalogue_admin
                   - top_no_result_searches

@@ -41,7 +41,7 @@ export const sectionModules: Record<string, RoleModule> = {
   campuses: "catalogue", schools: "catalogue", programmes: "catalogue", courses: "catalogue", offerings: "catalogue",
   instructors: "catalogue", terms: "catalogue", tags: "catalogue", "resource-types": "catalogue", domains: "catalogue",
   "no-result-queries": "catalogue",
-  users: "users", roles: "users", support: "users",
+  users: "users", roles: "users", support: "users", suspensions: "users",
   escalated: "review", hidden: "review",
   settings: "settings", audit: "settings",
 };

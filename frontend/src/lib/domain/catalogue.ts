@@ -14,6 +14,9 @@ function active(ctx: RequestContext, include?: boolean) {
   if (include && !ctx.actor?.roles.includes('administrator')) throw new AppError(403, 'forbidden');
   return !include;
 }
+const TAG_CREATE_LIMIT = 20;
+const TAG_CREATE_WINDOW = 3600;
+export function normaliseTagName(value: string): string { return value.trim().toLowerCase().replace(/\s+/g, ' '); }
 function pattern(value: string): string { return `%${value.replace(/[\\%_]/g, '\\$&')}%`; }
 async function requestById(tx: PoolClient, id: string): Promise<CatalogueRequest> {
   const { rows } = await tx.query(`SELECT ${requestFields} ${requestFrom} WHERE q.id=$1`, [id]);
@@ -65,6 +68,19 @@ export const operations = {
   },
   async listTags(ctx: RequestContext, input: OperationInput<'listTags'>) {
     return actorTx(ctx, 'Student', true, (tx, actor) => listRows<Tag>(tx, 'SELECT id,name,is_active,created_at FROM public.tags WHERE (NOT $1 OR is_active) AND ($2::text IS NULL OR name ILIKE $2) ORDER BY name,id', [active({ ...ctx, actor },input.query.include_inactive),input.query.q ? pattern(input.query.q) : null],input.query));
+  },
+  async createTag(ctx: RequestContext, input: OperationInput<'createTag'>) {
+    if (!ctx.actor) throw new AppError(401, 'unauthorized');
+    // Per-student cap on tag creation, on top of the role bucket applied by apiRoute.
+    await ctx.deps.rateLimit(`tags:${ctx.actor.id}`, TAG_CREATE_LIMIT, TAG_CREATE_WINDOW);
+    const name = normaliseTagName(input.body.name);
+    return actorTx(ctx, 'Student', false, async (tx, actor) => {
+      const inserted = await tx.query('INSERT INTO public.tags(name,created_by) VALUES($1,$2) ON CONFLICT ((lower(name))) DO NOTHING RETURNING id,name,is_active,created_at', [name, actor.id]);
+      const row = inserted.rows[0] ?? (await tx.query('SELECT id,name,is_active,created_at FROM public.tags WHERE lower(name)=lower($1)', [name])).rows[0];
+      if (!row) throw new AppError(409, 'conflict');
+      if (!row.is_active) throw new AppError(409, 'tag_inactive');
+      return omitNulls(row) as Tag;
+    });
   },
   async getCourse(ctx: RequestContext, input: OperationInput<'getCourse'>): Promise<CourseDetail> {
     return actorTx(ctx, 'Student', true, async (tx, actor) => {

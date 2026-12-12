@@ -348,8 +348,20 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Not verified: the standalone smoke build, the flow through local Kong and next-api (the running image predates these endpoints) and the hosted database. Known limit: a custom admin-module role passes database helpers that check for administrator, so the API check is the only fence there.
 - Deploy dependency: apply `20261212000300` before releasing the API, because actor loading reads `roles.is_system` and `role_permissions`.
 
+## Student tags and filter clean-up - 12 December 2026
+
+- Branch feat/filters-tags. Migration `20261212000400_student_tags` (additive, idempotent) adds nullable `tags.created_by uuid` referencing `profiles(id)` with ON DELETE SET NULL and a partial index. Existing table grants cover the column; no RLS change. Applied twice to the local Compose database (second run skipped cleanly). Not applied to the hosted database.
+- New `POST /api/v1/tags` (createTag, Student): create-or-return by normalised name through the existing unique `lower(name)` index; deactivated tags return 409 `tag_inactive`; 20 creations per student per hour through the Redis limiter. Endpoint inventory is now 130 (ENDPOINTS, OpenAPI, Postman, API guide, smoke, contracts and Kong policy tests updated).
+- Web: upload form "Add a tag" input (max five tags in total, created on submit); shared `CourseCombobox` with search, clear and viewport-aware panel now also drives the browse course filter; `courseLabel` hides placeholder codes (`NO-CODE-*` and code tails that repeat the title) behind "No code"; repeated programme names in filter menus get " · school, campus"; staff filter toolbars show a "Clear" button when a filter is not at its default.
+- Deploy dependency: apply `20261212000400_student_tags` before the API release that writes `tags.created_by`.
+
 ## Dashboard week history - 12 December 2026
 
 - GET /me/dashboard-stats takes an optional `weeks_ago` query (0 to 8, default 0; anything else is 400) and echoes it. `days`, `previous_week` (the week before the selected one), `new_files_by_hour` and `new_files` shift back by that many weeks; `today`, `uploads`, `followed_courses` and `streak_days` stay current. The value is bound as a query parameter, never interpolated. No schema change, no endpoint count change (130).
 - Web: the dark "New this week" card has older and newer arrows (newer off at 0, older off at 8). Older weeks show "Week of 30 Nov" there and on the Downloads, Activity and map cards. Changing week refetches only the stats and dims the previous week until the new one arrives; the banner count and streak strip keep showing the current week. The dev sample fallback ignores weeks_ago.
 - Verified: API typecheck, lint, dashboard-stats (weeks_ago 0, 3 and a rejected 9), contracts and api-handoff tests, routes and custom-roles tests; OpenAPI and Postman regenerated. Web typecheck, lint and tests passed. Not verified: the page in a browser against a live API.
+
+## Merge of feat/filters-tags into feat/roles - 12 December 2026
+
+- Both branches grew the inventory from 129 by one operation each (getMyPermissions and createTag), so the merged inventory is 131 operations and 137 Postman requests. The "130" figures in the two sections above are per-branch and superseded. ENDPOINTS, OpenAPI, Postman, API guide, smoke, contracts and Kong policy tests now assert 131.
+- Migrations `20261212000300_custom_roles` and `20261212000400_student_tags` are independent; apply both before the merged API release.

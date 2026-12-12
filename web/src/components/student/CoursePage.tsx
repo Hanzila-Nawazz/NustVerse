@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { api, errorMessage } from "@/lib/api";
 import { listCatalogue } from "@/lib/catalogue";
 import { shortCampusName } from "@/lib/campus";
+import { courseLabel, NO_CODE } from "@/lib/courseLabel";
 import type { CourseDetail, Offering, Page, SearchResult } from "@/lib/api-types";
 import { groupCourseMaterials } from "@/lib/student";
 import { IfAllowed } from "@/lib/staffSession";
@@ -105,7 +106,9 @@ export function CoursePage({ id }: { id: string }) {
   return (
     <PageFrame>
       <Card icon="book" level={1} index={0} actions={follow}
-        title={course ? <><span className={styles.code}>{course.code}</span>{course.title}</> : failure ? "Course" : "Loading course"}
+        title={course ? (courseLabel(course).code
+          ? <><span className={styles.code}>{course.code}</span>{course.title}</>
+          : <>{course.title}<span className={styles.noCode}>{NO_CODE}</span></>) : failure ? "Course" : "Loading course"}
         sub={course ? [course.school_abbreviation, campus].filter(Boolean).join(" · ") : "Course offerings and files"}>
         {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
         {followError ? <p className={surface.error} role="alert">{followError}</p> : null}

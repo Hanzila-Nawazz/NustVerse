@@ -1136,6 +1136,11 @@ export interface CreateTagInput {
   reason: string;
 }
 
+/** Student tag from the upload form: 2-24 chars of letters, digits, hyphen and single spaces; stored lowercase. */
+export interface CreateStudentTagInput {
+  name: string;
+}
+
 export interface UpdateTagInput {
   name?: string;
   is_active?: boolean;

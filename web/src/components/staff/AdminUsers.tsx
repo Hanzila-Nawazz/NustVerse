@@ -11,6 +11,7 @@ import {
   label, secondary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices } from "./catalogueChoices";
+import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
 const fallbackRoles: { value: string; label: string }[] = ["student", "moderator", "administrator"].map((value) => ({ value, label: label(value) }));
@@ -50,6 +51,8 @@ export function AdminUsers() {
       ]} onChange={(event) => { setSuspension(event.target.value); setPage(1); }} />
       <Select label="Programme" value={programme} options={[{ value: "", label: "All programmes" }, ...programmes.data ?? []]}
         onChange={(event) => { setProgramme(event.target.value); setPage(1); }} />
+      <ClearFilters show={!!role || !!suspension || !!programme}
+        onClear={() => { setRole(""); setSuspension(""); setProgramme(""); setPage(1); }} />
     </div>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     {programmes.error && <LoadFeedback {...programmes} />}

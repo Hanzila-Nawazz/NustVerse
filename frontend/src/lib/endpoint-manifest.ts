@@ -267,6 +267,14 @@ export const endpoints = [
     "srs": "UPL1 ADM1"
   },
   {
+    "operationId": "createTag",
+    "method": "POST",
+    "path": "/api/v1/tags",
+    "guard": "Student",
+    "status": 201,
+    "srs": "UPL1"
+  },
+  {
     "operationId": "getCourse",
     "method": "GET",
     "path": "/api/v1/catalogue/courses/{id}",

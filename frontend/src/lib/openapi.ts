@@ -47,6 +47,7 @@ const operationNotes: Record<string,string> = {
   removeAvatar:'Clears the avatar and deletes its private object. Idempotent; returns the profile with avatar_url null.',
   getPublicProfile:'avatar_url is a signed inline GET valid for at most 300 seconds, or null. Request the profile again for a fresh URL.',
   getMyPermissions:'Effective view, edit and remove flags per module for navigation. Built-in administrators get every flag. Plain students and built-in moderators keep full browse and upload; a student holding any custom role gets browse and upload only from the custom roles. The API enforces the same rules and returns 403 otherwise.',
+  createTag:'Creates or returns a tag by name. The name is trimmed, lowercased and its spaces collapsed; an existing tag with the same name in any case is returned. A deactivated tag returns 409 tag_inactive. Each student may create 20 tags per hour (429 rate_limited with Retry-After).',
   listRoles:'System roles (is_system true, read-only) come first, then custom roles. Each role lists its stored permission rows and user_count. Permissions are enforced only for custom roles.',
   createRole:'code is derived from name as a lowercase hyphen slug of at most 40 characters; a taken code returns 409 conflict. Each module appears at most once; rows with no true flag are not stored. Only system administrators may create, change or delete roles.',
   updateRole:'Changes name, description or the full permission set. The code never changes. System roles return 409 role_locked.',

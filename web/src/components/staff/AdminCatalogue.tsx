@@ -12,6 +12,7 @@ import {
   Status, Textarea, formText, primary, small, useLoad,
 } from "./StaffUi";
 import { catalogueChoices, catalogueLabel } from "./catalogueChoices";
+import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
 type FieldSpec = {
@@ -82,6 +83,7 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
       {[{ value: "", label: `All ${filter.section}` }, ...parents.data ?? []].map((option) =>
         <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>}
+    {filter && <ClearFilters show={!!parent} onClear={() => { setParent(""); setPage(1); }} />}
     {searchable.has(section) && <SearchBox label={`Search ${title.toLowerCase()}`} onSearch={(value) => { setQ(value); setPage(1); }} />}
     {canEdit && <button className={`${primary} ${surface.small}`} onClick={() => setEditor({ mode: "create" })}>
       <AdminIcon name="plus" size={15} />Add

@@ -8,6 +8,7 @@ import { ResourceDetailDrawer } from "@/components/browse/ResourceDetailDrawer";
 import { CountUp } from "@/components/motion/CountUp";
 import { Icon } from "@/components/ui/Icon";
 import { api } from "@/lib/api";
+import { courseShort } from "@/lib/courseLabel";
 import type { DashboardStats, Profile } from "@/lib/api-types";
 import { sampleStats } from "./sample";
 import { IfAllowed } from "@/lib/staffSession";
@@ -254,7 +255,7 @@ function WeekPicker({ data, loading, refreshing, weeksAgo, weekName, onWeek, onO
               <li key={file.resource_id} style={{ ["--i" as string]: i }}>
                 <button type="button" className={styles.line} disabled={!onOpen} onClick={() => onOpen?.(file.resource_id)}>
                   <span className={styles.lineTime}>{clock(file.published_at, data.timezone)}</span>
-                  <span className={styles.lineCode}>{file.course_code}</span>
+                  <span className={styles.lineCode}>{courseShort({ code: file.course_code })}</span>
                   <span className={styles.lineTitle}>
                     {file.title}
                     {file.resource_type_name ? <em>{file.resource_type_name}</em> : null}

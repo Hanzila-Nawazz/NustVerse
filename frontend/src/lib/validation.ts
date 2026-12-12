@@ -102,6 +102,9 @@ export const listTermsSchema = op(listSchema(termSchema), 200, z.strictObject(pa
 export const listResourceTypesSchema = op(listSchema(resourceTypeSchema), 200, z.strictObject(activePage));
 export const listOfferingsSchema = op(listSchema(offeringSchema), 200, z.strictObject({ ...activePage, course_id: uuid.optional(), term_id: uuid.optional(), instructor_id: uuid.optional() }));
 export const listTagsSchema = op(listSchema(tagSchema), 200, z.strictObject({ ...activePage, q: text(200).optional() }));
+// Student tags: letters, digits, hyphen and single spaces; the domain lowercases before create-or-return.
+export const tagName = z.string().trim().min(2).max(24).regex(/^[A-Za-z0-9-]+( [A-Za-z0-9-]+)*$/);
+export const createTagSchema = op(tagSchema, 201, empty, z.strictObject({ name: tagName }) satisfies z.ZodType<DTO.CreateStudentTagInput>);
 export const getCourseSchema = op(courseDetailSchema, 200, empty, noBody, z.strictObject({ id: uuid }));
 export const createCatalogueRequestSchema = op(catalogueRequestSchema, 201, empty, z.strictObject({ resource_id: uuid.optional(), kind, proposed_name: text(200), proposed_code: text(80).regex(/^[A-Za-z0-9][A-Za-z0-9\s-]*$/).optional(), details: text(10000).optional() }));
 export const listMyCatalogueRequestsSchema = op(listSchema(catalogueRequestSchema), 200, z.strictObject({ ...page, resource_id: uuid.optional() }));
@@ -363,7 +366,7 @@ export const schemas = {
 
   allowedDomains: allowedDomainsSchema, register: registerSchema, login: loginSchema, startAzureOAuth: startAzureOAuthSchema, finishAzureOAuth: finishAzureOAuthSchema, refreshSession: refreshSessionSchema, logout: logoutSchema, verifyEmail: verifyEmailSchema, resendVerification: resendVerificationSchema, requestPasswordReset: requestPasswordResetSchema, requestEmailChange: requestEmailChangeSchema, requestReauthentication: requestReauthenticationSchema, changePassword: changePasswordSchema, beforeUserCreated: beforeUserCreatedSchema,
   getMyProfile: getMyProfileSchema, getMyPermissions: getMyPermissionsSchema, upsertMyProfile: upsertMyProfileSchema, changeOwnBatch: changeOwnBatchSchema, getPublicProfile: getPublicProfileSchema, createAvatarUploadURL: createAvatarUploadURLSchema, setAvatar: setAvatarSchema, removeAvatar: removeAvatarSchema, listUserResources: listUserResourcesSchema, createSupport: createSupportSchema, listMySupport: listMySupportSchema,
-  listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, getCourse: getCourseSchema,
+  listCampuses: listCampusesSchema, listSchools: listSchoolsSchema, listProgrammes: listProgrammesSchema, listCourses: listCoursesSchema, listInstructors: listInstructorsSchema, listTerms: listTermsSchema, listResourceTypes: listResourceTypesSchema, listOfferings: listOfferingsSchema, listTags: listTagsSchema, createTag: createTagSchema, getCourse: getCourseSchema,
   createCatalogueRequest: createCatalogueRequestSchema, listMyCatalogueRequests: listMyCatalogueRequestsSchema, catalogueQueue: catalogueQueueSchema, reviewCatalogueRequest: reviewCatalogueRequestSchema,
   healthz: healthzSchema, readyz: readyzSchema, openapi: openapiSchema, swagger: swaggerSchema,
 } as const satisfies Record<string, OperationSchema>;

@@ -17,6 +17,7 @@ import {
   StaffLayout, StaffList, Status, formText, label, primary, small, useLoad, type NavItem,
 } from "./StaffUi";
 import { catalogueChoices, uuidPattern } from "./catalogueChoices";
+import { ClearFilters } from "./ClearFilters";
 import css from "./Staff.module.css";
 
 const reviewNav: NavItem[] = [
@@ -74,6 +75,8 @@ export function ResourceQueue({ escalatedOnly = false }: { escalatedOnly?: boole
       {admin && !escalatedOnly && <Select label="Escalation" value={escalation} options={[
         { value: "", label: "All" }, { value: "regular", label: "Not escalated" }, { value: "escalated", label: "Escalated only" },
       ]} onChange={(event) => { setEscalation(event.target.value); setPage(1); }} />}
+      <ClearFilters show={!!programme || status !== "pending_review" || !!escalation}
+        onClear={() => { setProgramme(""); setStatus("pending_review"); setEscalation(""); setPage(1); }} />
     </div>
     {programmes.error && <LoadFeedback {...programmes} />}
     <LoadFeedback {...result} />
@@ -121,6 +124,8 @@ function CatalogueQueue() {
         onChange={(event) => { setKind(event.target.value as CatalogueKind | ""); setPage(1); }} />
       <Select label="Stage" value={status} options={[{ value: "", label: "All accessible stages" }, ...stages.map((stage) => ({ value: stage, label: label(stage) }))]}
         onChange={(event) => { setStatus(event.target.value as CatalogueRequestStatus | ""); setPage(1); }} />
+      <ClearFilters show={!!programme || !!kind || !!status}
+        onClear={() => { setProgramme(""); setKind(""); setStatus(""); setPage(1); }} />
     </div>
     {programmes.error && <LoadFeedback {...programmes} />}
     {notice && <p role="status">{notice}</p>}

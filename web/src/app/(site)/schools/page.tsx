@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { SchoolIndex } from "@/components/landing/SchoolIndex";
 
 export const metadata: Metadata = {
-  title: "Schools",
-  description: "Every NUST school and campus. Pick a school to see its courses.",
+  title: "NUST schools and campuses",
+  description: "Every NUST school and campus, from SEECS to the constituent colleges. Pick a school to find past papers, notes and lab manuals for its courses.",
   alternates: { canonical: "/schools" },
 };
 

@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   description:
     "Submit past papers, lab manuals, notes, and lecture slides for NUST courses. Every upload is scanned and reviewed before publication.",
   alternates: { canonical: "/contribute" },
+  robots: { index: false },
 };
 
 export default async function ContributePage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {

@@ -1,6 +1,9 @@
 export const site = {
   name: "NustVerse",
   tagline: "NUST course archive",
+  url: "https://nustverse.tech",
+  /** Home page title in search results and link previews. */
+  title: "NustVerse: NUST past papers, notes and lab manuals",
   description:
     "Past papers, notes, and lab manuals organized by NUST course code. Search verified material from previous batches.",
   nav: [

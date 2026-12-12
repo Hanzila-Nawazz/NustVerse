@@ -1,7 +1,9 @@
 .page {
   display: grid;
   min-height: calc(100dvh - var(--sticky-header-height));
-  background: var(--surface);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(22, 91, 168, 0.1), transparent 40%),
+    var(--canvas);
 }
 
 .formSide {
@@ -12,8 +14,17 @@
 
 .formInner {
   width: 100%;
-  max-width: 30rem;
+  max-width: 32rem;
   padding-block: 0.5rem 3rem;
+}
+
+.card {
+  margin-top: var(--space-5);
+  padding: var(--space-2) var(--space-5) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .back {
@@ -38,7 +49,7 @@
 }
 
 .intro {
-  margin-top: 2.25rem;
+  margin-top: 2rem;
 }
 
 .eyebrow {
@@ -52,6 +63,7 @@
 }
 
 .title {
+  color: var(--navy);
   font-size: clamp(1.9rem, 4vw, 2.5rem);
 }
 
@@ -68,12 +80,16 @@
 
 @media (min-width: 768px) {
   .page {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
   }
 
   .formSide {
     align-items: flex-start;
     padding: 2rem 2.5rem;
+  }
+
+  .card {
+    padding: var(--space-3) var(--space-6) var(--space-6);
   }
 
   .formInner {
@@ -82,11 +98,15 @@
 
   .imageSide {
     display: block;
+    order: -1;
     position: sticky;
-    top: var(--sticky-header-height);
-    height: calc(100dvh - var(--sticky-header-height));
+    top: calc(var(--sticky-header-height) + 1rem);
+    height: calc(100dvh - var(--sticky-header-height) - 2rem);
+    margin: 1rem 0 1rem 1rem;
     overflow: hidden;
+    border-radius: var(--radius-lg);
     background: var(--navy);
+    box-shadow: var(--shadow-lg);
   }
 
   .image {
@@ -159,8 +179,9 @@
   .imageList li::before {
     content: "";
     flex: none;
-    width: 6px;
-    height: 6px;
-    background: #ffffff;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.2l2 2 4-4.4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") center / 70% no-repeat;
   }
 }

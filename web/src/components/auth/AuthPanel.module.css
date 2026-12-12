@@ -10,7 +10,9 @@
   padding: 0.8rem 0.9rem;
   background: var(--tint);
   border: 1px solid #b9d1ea;
+  border-radius: var(--radius-sm);
   border-left: 3px solid var(--blue);
+  border-radius: var(--radius-sm);
 }
 
 .noticeLabel {
@@ -31,14 +33,21 @@
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-bottom: 1px solid var(--hairline);
+  gap: 0.25rem;
+  margin-top: var(--space-4);
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
 }
 
 .tab {
-  padding: 0.8rem 0.5rem;
+  padding: 0.7rem 0.5rem;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
+  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
@@ -54,8 +63,9 @@
 }
 
 .tab[aria-selected="true"] {
-  border-bottom-color: var(--blue);
+  background: var(--surface);
   color: var(--blue);
+  box-shadow: var(--shadow-sm);
 }
 
 .provider {
@@ -168,6 +178,7 @@
   padding: 1rem;
   background: var(--tint);
   border: 1px solid #b9d1ea;
+  border-radius: var(--radius-sm);
   border-left: 3px solid var(--blue);
 }
 
@@ -187,6 +198,7 @@
   padding: 1.35rem;
   background: var(--canvas);
   border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
   border-top: 3px solid var(--blue);
 }
 

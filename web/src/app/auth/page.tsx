@@ -46,7 +46,7 @@ export default async function AuthPage({
             </span>
           </Link>
 
-          <div className={styles.intro}>
+          <div className={`${styles.intro} reveal`}>
             <p className={styles.eyebrow}>Verified student access</p>
             <h1 className={styles.title}>Sign in to the archive.</h1>
             <p className={styles.lead}>
@@ -55,7 +55,9 @@ export default async function AuthPage({
             </p>
           </div>
 
-          <AuthPanel reason={reason} next={next} />
+          <div className={`${styles.card} reveal`} style={{ ["--i" as string]: 1 }}>
+            <AuthPanel reason={reason} next={next} />
+          </div>
         </div>
       </div>
 
@@ -65,11 +67,14 @@ export default async function AuthPage({
           alt="The NUST H-12 campus at sunset, with Jinnah Auditorium and the main office across the lawn."
           fill
           priority
-          sizes="(min-width: 768px) 50vw, 100vw"
+          placeholder="blur"
+          // The panel is hidden below 768px, so phones fetch only the
+          // smallest variant instead of a full-width photo.
+          sizes="(min-width: 768px) 45vw, 1px"
           className={styles.image}
         />
         <div className={styles.overlay} aria-hidden="true" />
-        <div className={styles.imageContent}>
+        <div className={`${styles.imageContent} stagger`}>
           <p className={styles.imageEyebrow}>NUST course archive</p>
           <h2 className={styles.imageTitle}>
             Course files from your own campus, tied to your batch.

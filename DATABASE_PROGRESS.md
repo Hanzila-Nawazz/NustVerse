@@ -286,3 +286,13 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Verified the follow-up against local Kong using the student account. It passed 101 axe scans, 1,251 browser checks, 20 targeted follow-up checks and 56 photo contrast measurements across four widths, including 360 px for USE1. Lint, typecheck, production build and all 15 web tests passed again.
 - The standalone Docker image built using the local npm cache after the registry stalled. Chromium loaded the homepage photo and the sign-up domain list through local Kong. The web servers were stopped after testing.
 - Next action is teammate review on the web client branch.
+
+## Microsoft sign-in - 12 December 2026
+
+- On `build/auth`, added public Azure OAuth start and PKCE callback routes and the web sign-in button on both tabs. The callback uses existing session storage conventions and routes students through the existing profile form.
+- The HTTP signup hook is blocked at Kong. The hosted runbook specifies the native PostgreSQL hook, whose dashboard enablement remains unverified. Registration and either hook leave academic profile creation to `PUT /me/profile`.
+- Forward migration `20261212000100` reads provider-owned identity data through a restricted helper. The callback and protected requests check the NUST tenant, verified matching email and exact active allowed domain. The school lock uses the same verification projection when Azure verification supplies the only proof.
+- The official GoTrue schema passed migration replay and checksum checks for all 22 migrations. The new SQL test passed tenant, email binding, active domain, fallback verification and school-lock cases. All 12 infrastructure tests passed.
+- API lint, typecheck, production build, standalone smoke and OpenAPI/Postman generation passed. The restricted-role run passed 457 tests at 93.50% statement coverage, and the remaining live MinIO test passed separately. The web passed lint, typecheck, production build and all 15 tests.
+- Chromium passed both auth tabs, visible keyboard focus and cancellation at 1440 and 390 px. The demo student signed in through local Kong. Mocked Microsoft callbacks covered PKCE, profile completion and the saved destination. The locked web listener stopped after testing.
+- Next action is the hosted acceptance in the AKS runbook after applying the migration and deploying API, Kong and web changes. The local stack lacks Azure. The hosted flow, full Compose SRS scenario and Go suites were outside this phase's verification.

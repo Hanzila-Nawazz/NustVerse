@@ -193,7 +193,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
   }
 
   return (
-    <section className={`${styles.section} reveal`} aria-labelledby="library-title" style={{ ["--i" as string]: 3 }}>
+    <section id="library" className={`${styles.section} reveal`} aria-labelledby="library-title" style={{ ["--i" as string]: 3 }}>
       <div className={styles.head}>
         <div><p className={styles.eyebrow}>Your library</p><h2 id="library-title">Saved and submitted</h2></div>
         <p className={styles.headNote}>Bookmarks and uploads are attached to your verified NUST account.</p>

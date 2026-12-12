@@ -17,13 +17,13 @@ export function termLabel(season?: string, year?: number) {
 }
 
 export const statusLabels: Record<ResourceStatus, string> = {
-  draft: "DRAFT",
-  processing: "PROCESSING",
-  pending_review: "IN REVIEW",
-  published: "PUBLISHED",
-  changes_requested: "CHANGES REQUESTED",
-  rejected: "REJECTED",
-  hidden: "HIDDEN",
-  archived: "ARCHIVED",
-  check_failed: "CHECK FAILED",
+  draft: "Draft",
+  processing: "Processing",
+  pending_review: "In review",
+  published: "Published",
+  changes_requested: "Changes requested",
+  rejected: "Rejected",
+  hidden: "Hidden",
+  archived: "Archived",
+  check_failed: "Check failed",
 };

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import campusPhoto from "@/assets/nust-h12-campus.webp";
 import { HeroScene } from "@/components/landing/HeroScene";
+import { SignedInRedirect } from "@/components/landing/SignedInRedirect";
 import { FileBadge } from "@/components/ui/FileBadge";
 import { Icon } from "@/components/ui/Icon";
 import { hueStyle } from "@/lib/school";
@@ -44,6 +45,7 @@ const exampleCourses = [
 export default function HomePage() {
   return (
     <>
+      <SignedInRedirect />
       <section className={styles.hero} aria-labelledby="hero-title">
         <div className={styles.heroInner}>
           <div className={styles.heroText}>

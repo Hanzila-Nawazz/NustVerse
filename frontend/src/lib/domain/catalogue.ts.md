@@ -44,3 +44,6 @@ Implemented all 14 operations. Terms have no is_active filter. Offerings have no
 ## Runtime settings
 
 Administrators can include inactive offering choices with include_inactive=true to inspect or correct historical offerings.
+
+## Custom review roles - 12 December 2026
+The catalogue queue and stage-one review use `reviewsByScope(actor)` instead of the built-in moderator role alone, so custom review holders with scopes act like moderators. Stage two stays with built-in administrators.

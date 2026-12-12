@@ -78,3 +78,5 @@ Settings list and patch use the Admin guard and a fresh actor check. The databas
 
 ## Custom roles - 12 December 2026
 `listRoles`, `createRole`, `updateRole`, `deleteRole` and `roleUsers`. Writes use the admin-writes lock, require a reason and audit as entity_type `role` with a stable name-based uuid (`roleAuditId`) and `details.role_code`. System roles return 409 role_locked; deleting a held role returns 409 role_in_use. Permission changes invalidate holders' cached actors after commit. grantRole/revokeRole accept custom codes; an unknown code fails the foreign key and returns 422.
+
+`replaceScopes` stores scopes under the holding role: the built-in moderator role if held, otherwise a held custom role with review view or edit; with neither it returns 409 invalid_state.

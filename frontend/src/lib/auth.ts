@@ -97,6 +97,35 @@ function customAccess(actor: Actor, modules: RoleModule[]): boolean {
   return (actor.permissions ?? []).some(p => modules.includes(p.module) && (p.can_view || p.can_edit || p.can_remove));
 }
 export type RoleAction = 'view' | 'edit' | 'remove';
+export type ModuleFlags = { view: boolean; edit: boolean; remove: boolean };
+export interface EffectivePermissions { is_admin: boolean; is_moderator: boolean; has_custom_role: boolean; modules: Record<RoleModule, ModuleFlags> }
+const roleModules: RoleModule[] = ['browse', 'upload', 'review', 'catalogue', 'users', 'settings'];
+const systemRoles = ['student', 'moderator', 'administrator'];
+export function hasCustomRole(actor: Actor): boolean { return actor.roles.some(r => !systemRoles.includes(r)); }
+/** True when the actor moderates through scopes: built-in moderator, or a custom role with review access. */
+export function reviewsByScope(actor: Actor): boolean {
+  return actor.roles.includes('moderator') || (actor.permissions ?? []).some(p => p.module === 'review' && (p.can_view || p.can_edit));
+}
+/**
+ * Effective flags per module. Built-in administrators get everything. Browse and upload stay fully open for
+ * plain students and built-in moderators; once a student holds any custom role, those two modules come only
+ * from the OR of the custom roles. Staff modules always come from custom roles, plus review for scoped moderators.
+ */
+export function effectivePermissions(actor: Actor): EffectivePermissions {
+  const isAdmin = actor.roles.includes('administrator'), isModerator = actor.roles.includes('moderator'), custom = hasCustomRole(actor);
+  const all: ModuleFlags = { view: true, edit: true, remove: true };
+  const merged = Object.fromEntries(roleModules.map(m => [m, { view: false, edit: false, remove: false }])) as Record<RoleModule, ModuleFlags>;
+  for (const p of actor.permissions ?? []) {
+    const f = merged[p.module]; if (!f) continue;
+    f.view ||= p.can_view; f.edit ||= p.can_edit; f.remove ||= p.can_remove;
+  }
+  const modules = Object.fromEntries(roleModules.map(m => [m, isAdmin ? { ...all } : { ...merged[m] }])) as Record<RoleModule, ModuleFlags>;
+  if (!isAdmin) {
+    if (isModerator || !custom) { modules.browse = { ...all }; modules.upload = { ...all }; }
+    if (isModerator && actor.scopes.length) modules.review = { ...modules.review, view: true, edit: true };
+  }
+  return { is_admin: isAdmin, is_moderator: isModerator, has_custom_role: custom, modules };
+}
 const adminPathModules: Record<string, RoleModule> = {
   campuses: 'catalogue', schools: 'catalogue', programmes: 'catalogue', courses: 'catalogue', instructors: 'catalogue',
   'resource-types': 'catalogue', tags: 'catalogue', domains: 'catalogue', terms: 'catalogue', offerings: 'catalogue',
@@ -105,29 +134,46 @@ const adminPathModules: Record<string, RoleModule> = {
   settings: 'settings', 'audit-logs': 'settings', stats: 'settings',
   moderation: 'review', resources: 'review',
 };
-/** Maps a guarded request to a permission module and action. null: not a staff route, or an unmapped admin path. */
-export function requestPermission(guard: Guard, method: string, pathname: string): { module: RoleModule; action: RoleAction } | null {
-  const action: RoleAction = method === 'GET' || method === 'HEAD' ? 'view' : method === 'DELETE' ? 'remove' : 'edit';
+// Student-facing operations narrowed for custom-role holders. Unlisted ones (profile, notifications, settings,
+// auth, catalogue reference lists, dashboard stats, permissions) stay open to every student.
+const studentOperationModules: Record<string, RoleModule> = {
+  search: 'browse', suggestions: 'browse', getResource: 'browse', relatedResources: 'browse', downloadURL: 'browse',
+  listBookmarks: 'browse', addBookmark: 'browse', removeBookmark: 'browse', addHelpful: 'browse', removeHelpful: 'browse',
+  reportResource: 'browse', listFollows: 'browse', follow: 'browse', unfollow: 'browse', getCourse: 'browse',
+  getPublicProfile: 'browse', listUserResources: 'browse',
+  createDraft: 'upload', manageContribution: 'upload', updateDraft: 'upload', deleteDraft: 'upload', editMetadata: 'upload',
+  createRevision: 'upload', uploadURL: 'upload', completeUpload: 'upload', removeDraftFile: 'upload', submitResource: 'upload',
+  listMyResources: 'upload', getQuota: 'upload', createCatalogueRequest: 'upload', listMyCatalogueRequests: 'upload',
+};
+// Reading a signed download URL is a view even though the call is a POST.
+const viewOperations = new Set(['downloadURL']);
+/** Maps a guarded request to a permission module and action. null: always allowed, or an unmapped admin path. */
+export function requestPermission(guard: Guard, method: string, pathname: string, operationId?: string): { module: RoleModule; action: RoleAction } | null {
+  const action: RoleAction = method === 'GET' || method === 'HEAD' || (operationId && viewOperations.has(operationId)) ? 'view' : method === 'DELETE' ? 'remove' : 'edit';
   if (guard === 'Reviewer') return { module: 'review', action };
-  if (guard !== 'Admin') return null;
-  const segment = /^\/api\/v1\/admin\/([^/]+)/.exec(pathname)?.[1];
-  const mapped = segment ? adminPathModules[segment] : undefined;
+  if (guard === 'Admin') {
+    const segment = /^\/api\/v1\/admin\/([^/]+)/.exec(pathname)?.[1];
+    const mapped = segment ? adminPathModules[segment] : undefined;
+    return mapped ? { module: mapped, action } : null;
+  }
+  const mapped = operationId ? studentOperationModules[operationId] : undefined;
   return mapped ? { module: mapped, action } : null;
 }
 /**
- * Central module check for actors whose staff access comes from a custom role. Runs in apiRoute after
- * authorize(). System administrators, and system moderators on review routes, keep their unchanged behaviour.
- * Role definitions and role grants stay with system administrators, so a custom role cannot raise itself.
+ * Central module check. Runs in apiRoute after authorize(). Built-in administrators, plain students and
+ * built-in moderators (on review routes, with scopes) keep their unchanged behaviour. Custom-role holders are
+ * held to their effective permissions on staff routes and on browse and upload routes. Role definitions and
+ * role grants stay with built-in administrators, so a custom role cannot raise itself.
  */
-export function customRoleCheck(actor: Actor | undefined, guard: Guard, method: string, pathname: string): void {
-  if (!actor || (guard !== 'Admin' && guard !== 'Reviewer') || actor.roles.includes('administrator')) return;
-  const target = requestPermission(guard, method, pathname);
-  if (target?.module === 'review' && actor.roles.includes('moderator') && actor.scopes.length) return;
-  if (!target) throw new AppError(403, 'forbidden');
-  const roleWrite = target.action !== 'view' && /^\/api\/v1\/admin\/(roles(\/|$)|users\/[^/]+\/roles(\/|$))/.test(pathname);
-  if (roleWrite) throw new AppError(403, 'forbidden');
-  const key = target.action === 'view' ? 'can_view' : target.action === 'edit' ? 'can_edit' : 'can_remove';
-  if (!(actor.permissions ?? []).some(p => p.module === target.module && p[key])) throw new AppError(403, 'forbidden');
+export function customRoleCheck(actor: Actor | undefined, guard: Guard, method: string, pathname: string, operationId?: string): void {
+  if (!actor || actor.roles.includes('administrator')) return;
+  const staff = guard === 'Admin' || guard === 'Reviewer';
+  if (!staff && !hasCustomRole(actor)) return;
+  const target = requestPermission(guard, method, pathname, operationId);
+  if (!target) { if (staff) throw new AppError(403, 'forbidden'); return; }
+  if (target.module === 'review' && actor.roles.includes('moderator') && actor.scopes.length) return;
+  if (staff && target.action !== 'view' && /^\/api\/v1\/admin\/(roles(\/|$)|users\/[^/]+\/roles(\/|$))/.test(pathname)) throw new AppError(403, 'forbidden');
+  if (!effectivePermissions(actor).modules[target.module][target.action]) throw new AppError(403, 'forbidden');
 }
 export async function requireOwner(tx: Querier, actor: Actor, resourceId: string, revisionId?: string, fileId?: string): Promise<void> {
   await authorize(await loadActor(tx, actor.id), 'Owner');

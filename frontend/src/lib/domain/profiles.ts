@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
-import type { Actor } from '../auth';
+import { effectivePermissions, type Actor } from '../auth';
 import type { MyProfile, PublicProfile, AvatarUploadTarget } from '../contracts';
 import { AppError } from '../errors';
 import { settingDefaults } from '../settings';
@@ -56,6 +56,8 @@ async function ownProfile(tx: PoolClient, actor: Actor): Promise<Omit<MyProfile,
 }
 const profileFor = (ctx: RequestContext) => async (tx: PoolClient, actor: Actor): Promise<MyProfile> => withAvatarURL(ctx, await ownProfile(tx, actor));
 export const operations = {
+  // Effective module flags for client navigation; the API enforces the same rules in customRoleCheck.
+  async getMyPermissions(ctx: RequestContext) { return actorTx(ctx, 'Verified', true, async (_tx, actor) => effectivePermissions(actor)); },
   async getMyProfile(ctx: RequestContext) { return actorTx(ctx, 'Token', true, profileFor(ctx)); },
   async upsertMyProfile(ctx: RequestContext, input: OperationInput<'upsertMyProfile'>) {
     const result = await actorTx(ctx, 'Verified', false, async (tx, actor) => {

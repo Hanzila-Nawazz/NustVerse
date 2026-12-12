@@ -44,10 +44,11 @@ CREATE TABLE IF NOT EXISTS public.role_permissions (
 );
 
 -- System rows describe today's fixed behaviour. The API does not read them for system roles.
+-- Browse edit and remove cover bookmarks, helpful votes, reports and course follows.
 INSERT INTO public.role_permissions(role_code, module, can_view, can_edit, can_remove) VALUES
-    ('student', 'browse', true, false, false),
+    ('student', 'browse', true, true, true),
     ('student', 'upload', true, true, true),
-    ('moderator', 'browse', true, false, false),
+    ('moderator', 'browse', true, true, true),
     ('moderator', 'upload', true, true, true),
     ('moderator', 'review', true, true, false),
     ('administrator', 'browse', true, true, true),
@@ -56,7 +57,28 @@ INSERT INTO public.role_permissions(role_code, module, can_view, can_edit, can_r
     ('administrator', 'catalogue', true, true, true),
     ('administrator', 'users', true, true, true),
     ('administrator', 'settings', true, true, true)
-ON CONFLICT (role_code, module) DO NOTHING;
+ON CONFLICT (role_code, module) DO UPDATE
+SET can_view = EXCLUDED.can_view, can_edit = EXCLUDED.can_edit, can_remove = EXCLUDED.can_remove;
+
+-- Moderator scopes may belong to the built-in moderator role or to a custom role with review
+-- view or edit. role_code names the holding role; the existing (user_id, role_code) foreign key
+-- to user_roles still removes scopes when that role is revoked.
+ALTER TABLE public.moderator_scopes DROP CONSTRAINT IF EXISTS moderator_scopes_role_code_check;
+CREATE OR REPLACE FUNCTION app_private.check_scope_role() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF NEW.role_code <> 'moderator' AND NOT EXISTS (
+        SELECT 1 FROM public.roles c JOIN public.role_permissions p ON p.role_code = c.code
+        WHERE c.code = NEW.role_code AND NOT c.is_system AND p.module = 'review' AND (p.can_view OR p.can_edit)) THEN
+        RAISE EXCEPTION 'Scope role must be moderator or a custom role with review access'
+            USING ERRCODE = '23514', CONSTRAINT = 'moderator_scopes_review_role';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS moderator_scopes_review_role ON public.moderator_scopes;
+CREATE TRIGGER moderator_scopes_review_role BEFORE INSERT OR UPDATE ON public.moderator_scopes
+FOR EACH ROW EXECUTE FUNCTION app_private.check_scope_role();
 
 -- Same signature and parameter names as the original helper; every caller keeps working.
 -- A custom role with review access counts as moderator. A custom role with any catalogue,
@@ -94,6 +116,8 @@ DO $$ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.has_role(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION app_private.has_role(uuid, text) TO nustverse_api;
+REVOKE ALL ON FUNCTION app_private.check_scope_role() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION app_private.check_scope_role() TO nustverse_api;
 
 COMMENT ON TABLE public.role_permissions IS 'Per-module view, edit and remove flags. Enforced by the API only for custom (non-system) roles.';
 COMMIT;

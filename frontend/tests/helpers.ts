@@ -15,7 +15,7 @@ export function config(): Config {
   return { ...env, DB_REQUIRE_TLS:false, DB_MAX_CONNS:20, DB_STATEMENT_TIMEOUT:5000, SUPABASE_JWT_AUDIENCE:'authenticated', SUPABASE_JWT_ALGORITHMS:['ES256'], AUTH_REQUEST_TIMEOUT:10000, JWKS_CACHE_TTL:900000, STATUS_CACHE_TTL:15000, REDIS_KEY_PREFIX:'nustverse', NATS_STREAM_NAME:'NUSTVERSE_EVENTS', NATS_SUBJECT_PREFIX:'nustverse', NATS_CONNECT_TIMEOUT:5000, NATS_PUBLISH_TIMEOUT:2000, STORAGE_PROVIDER:'minio', STORAGE_REGION:'us-east-1', STORAGE_USE_SSL:false, STORAGE_QUARANTINE_BUCKET:'quarantine', STORAGE_CLEAN_BUCKET:'resources', STORAGE_AVATAR_BUCKET:'avatars', CORS_ALLOWED_ORIGINS:['http://127.0.0.1:3001'], API_REQUEST_TIMEOUT:15000, API_JSON_MAX_BYTES:65536, API_PRIVATE_ROUTES_ENABLED:false } as Config;
 }
 export function result(rows: QueryResultRow[] = []): QueryResult { return { rows, rowCount:rows.length,command:'SELECT',oid:0,fields:[] }; }
-export function actorRow(value: Actor = actor) { return {id:value.id,verified:value.emailVerified,has_profile:value.hasProfile,complete:value.complete,suspended:value.suspended,roles:value.roles,scopes:value.scopes}; }
+export function actorRow(value: Actor = actor) { return {id:value.id,verified:value.emailVerified,has_profile:value.hasProfile,complete:value.complete,suspended:value.suspended,roles:value.roles,scopes:value.scopes,permissions:value.permissions??[]}; }
 export type QueryHandler = (sql: string, values: unknown[]) => QueryResultRow[] | Promise<QueryResultRow[]>;
 export function makeDeps(handler: QueryHandler = () => [], who: Actor = actor): Dependencies {
   const query = vi.fn(async (sql:string, values:unknown[] = []) => result(sql.includes('AS has_profile') ? [actorRow(who)] : await handler(sql,values)));

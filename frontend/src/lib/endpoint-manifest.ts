@@ -323,6 +323,14 @@ export const endpoints = [
     "srs": "UPL5-7 RES3-6 NOTF4"
   },
   {
+    "operationId": "getMyPermissions",
+    "method": "GET",
+    "path": "/api/v1/me/permissions",
+    "guard": "Verified",
+    "status": 200,
+    "srs": "AUTH5 ADM2"
+  },
+  {
     "operationId": "listMyResources",
     "method": "GET",
     "path": "/api/v1/me/resources",

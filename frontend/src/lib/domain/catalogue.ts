@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { RequestContext } from '../http';
 import type { OperationInput } from '../validation';
 import type { Campus, School, Programme, Course, CourseDetail, Instructor, Term, ResourceType, CourseOffering, Tag, CatalogueRequest } from '../contracts';
+import { reviewsByScope } from '../auth';
 import { AppError } from '../errors';
 import { actorTx, listRows, omitNulls } from './context';
 const courseFields = 'c.id,c.school_id,s.abbreviation AS school_abbreviation,c.code,c.normalized_code,c.title,c.is_active,c.created_at';
@@ -99,7 +100,7 @@ export const operations = {
     return actorTx(ctx, 'Reviewer', true, (tx, actor) => listRows<CatalogueRequest>(tx, `SELECT ${requestFields} ${requestFrom}
       WHERE ((q.status='pending_admin' AND $2) OR (q.status='pending_moderator' AND $3 AND EXISTS(SELECT 1 FROM public.moderator_scopes sc WHERE sc.user_id=$1 AND sc.programme_id=q.programme_id)))
       AND ($4::text IS NULL OR q.status=$4) AND ($5::uuid IS NULL OR q.programme_id=$5) AND ($6::text IS NULL OR q.kind=$6)
-      ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),actor.roles.includes('moderator'),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
+      ORDER BY q.created_at,q.id`, [actor.id,actor.roles.includes('administrator'),reviewsByScope(actor),q.status ?? null,q.programme_id ?? null,q.kind ?? null],q));
   },
   async reviewCatalogueRequest(ctx: RequestContext, input: OperationInput<'reviewCatalogueRequest'>) {
     return actorTx(ctx, 'Reviewer', false, async (tx, actor) => {
@@ -108,7 +109,7 @@ export const operations = {
       const b = input.body;
       // Match helper stages before touching the resolution row; administrator alone cannot do stage one.
       if (q.status === 'pending_moderator') {
-        if (!actor.roles.includes('moderator') || !actor.scopes.some(s => s.programme_id === q.programme_id) || !['pending_admin','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
+        if (!reviewsByScope(actor) || !actor.scopes.some(s => s.programme_id === q.programme_id) || !['pending_admin','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
       } else if (q.status !== 'pending_admin' || !actor.roles.includes('administrator') || !['approved','rejected'].includes(b.decision)) throw new AppError(403,'forbidden');
       if (b.decision === 'approved') {
         const checks: Record<string,string> = {

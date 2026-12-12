@@ -46,6 +46,9 @@ export interface RoleSummary {
   created_at?: string;
   updated_at?: string;
 }
+export interface ModuleFlags { view: boolean; edit: boolean; remove: boolean }
+/** GET /me/permissions: effective flags per module plus built-in role markers. */
+export interface MyPermissions { is_admin: boolean; is_moderator: boolean; has_custom_role: boolean; modules: Record<RoleModule, ModuleFlags> }
 export interface CreateRoleInput { name: string; description?: string; permissions: RolePermission[]; reason: string }
 export interface UpdateRoleInput { name?: string; description?: string | null; permissions?: RolePermission[]; reason: string }
 

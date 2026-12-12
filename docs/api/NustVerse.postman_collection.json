@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NustVerse API",
-    "description": "Local development examples for all 129 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
+    "description": "Local development examples for all 130 canonical operations, /api/docs and direct signed PUT. Includes saved synthetic settings and reviewer queue responses. Run individual requests as described in API_GUIDE.md. Private operations are blocked at Kong. Set password locally and keep tokens out of exports.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1472,6 +1472,39 @@
               "query": []
             },
             "description": "UPL5-7 RES3-6 NOTF4.  Guard: Student. Verified email, active account, complete academic profile and student role.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
+          },
+          "event": [],
+          "response": []
+        },
+        {
+          "name": "getMyPermissions",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "AUTH5 ADM2. Effective view, edit and remove flags per module for navigation. Built-in administrators get every flag. Plain students and built-in moderators keep full browse and upload; a student holding any custom role gets browse and upload only from the custom roles. The API enforces the same rules and returns 403 otherwise. Guard: Verified. Verified email and active account. Complete profile is not required.\nSuccess: 200. Replace UUID variables with records from your local database. See API_GUIDE.md."
           },
           "event": [],
           "response": []

@@ -7073,6 +7073,207 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicError"
+  /api/v1/me/permissions:
+    get:
+      operationId: getMyPermissions
+      tags:
+        - me
+      summary: getMyPermissions
+      description: "AUTH5 ADM2. Effective view, edit and remove flags per module for navigation. Built-in administrators get
+        every flag. Plain students and built-in moderators keep full browse and upload; a student holding any custom
+        role gets browse and upload only from the custom roles. The API enforces the same rules and returns 403
+        otherwise. Guard: Verified. Verified email and active account. Complete profile is not required."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_admin:
+                    type: boolean
+                  is_moderator:
+                    type: boolean
+                  has_custom_role:
+                    type: boolean
+                  modules:
+                    type: object
+                    properties:
+                      browse:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                      upload:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                      review:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                      catalogue:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                      users:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                      settings:
+                        type: object
+                        properties:
+                          view:
+                            type: boolean
+                          edit:
+                            type: boolean
+                          remove:
+                            type: boolean
+                        required:
+                          - view
+                          - edit
+                          - remove
+                    required:
+                      - browse
+                      - upload
+                      - review
+                      - catalogue
+                      - users
+                      - settings
+                required:
+                  - is_admin
+                  - is_moderator
+                  - has_custom_role
+                  - modules
+        "400":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "401":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "403":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "404":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "405":
+          description: API error envelope; Kong may instead return {message} before the handler
+          headers:
+            Allow:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "409":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "413":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "415":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "422":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "429":
+          description: Rate limited; Retry-After gives seconds
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "500":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
+        "503":
+          description: API error envelope; Kong may instead return {message} before the handler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicError"
   /api/v1/me/resources:
     get:
       operationId: listMyResources

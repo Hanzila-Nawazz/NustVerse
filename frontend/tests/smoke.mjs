@@ -22,7 +22,7 @@ try {
   assert.equal(spec.status,200);assert.equal(spec.headers.get('content-encoding'),'gzip');
   const plainSpec=await fetch(`${origin}/api/v1/openapi.json`,{headers:{'Accept-Encoding':'gzip;q=0,identity;q=1'}});assert.equal(plainSpec.headers.get('content-encoding'),null);assert.equal(plainSpec.status,200);
   const doc=await spec.json();assert.equal(doc.openapi,'3.1.0');
-  assert.equal(Object.values(doc.paths).flatMap(p=>Object.values(p)).length,129);
+  assert.equal(Object.values(doc.paths).flatMap(p=>Object.values(p)).length,130);
   const profile=doc.paths['/api/v1/me/profile'].get.responses['200'].content['application/json'].schema;
   assert('locked_school_id' in profile.properties);assert('approved_school_ids' in profile.properties);
   const publicProfile=doc.paths['/api/v1/users/{id}'].get.responses['200'].content['application/json'].schema;
@@ -46,7 +46,7 @@ try {
   for(const [path,method,status] of [['/api/v1/unknown','GET',404],['/api/v1/healthz','HEAD',405],['/api/v1/healthz','DELETE',405],['/api/v1/readyz','GET',404]]){
     const response=await fetch(origin+path,{method});assert.equal(response.status,status,`${method} ${path}`);
   }
-  process.stdout.write('Standalone health, all 129 OpenAPI operations, school lock, settings and review examples, local Swagger assets, gzip, 404/405 and private-route denial passed.\n');
+  process.stdout.write('Standalone health, all 130 OpenAPI operations, school lock, settings and review examples, local Swagger assets, gzip, 404/405 and private-route denial passed.\n');
 } finally {
   child.kill('SIGTERM');
   await Promise.race([once(child,'exit'),new Promise(resolve=>{const timer=setTimeout(()=>{child.kill('SIGKILL');resolve();},3000);timer.unref();})]);

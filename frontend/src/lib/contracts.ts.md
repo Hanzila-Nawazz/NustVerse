@@ -1139,3 +1139,5 @@ MyProfile and PublicProfile add `avatar_url: string | null`, a signed inline GET
 
 ## Custom roles - 12 December 2026
 `RoleCode` is a system code or a custom slug. New `SystemRoleCode`, `RoleModule`, `RolePermission`, `RoleSummary`, `CreateRoleInput` and `UpdateRoleInput`. `GrantRoleRequest.role_code` accepts any existing code except student.
+
+`ModuleFlags` {view, edit, remove} and `MyPermissions` {is_admin, is_moderator, has_custom_role, modules} for GET /me/permissions.

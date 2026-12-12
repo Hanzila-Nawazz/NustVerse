@@ -138,6 +138,12 @@ Administrators can define extra roles beside the three built-in ones (student, m
 
 A holder of a custom role reaches admin and review routes only for the granted module and action: GET is view, POST, PUT and PATCH are edit, DELETE is remove. Anything else returns `403 forbidden`. Role definitions and role grants stay with built-in administrators.
 
+Browse and upload are narrowed too. Once a student holds any custom role, browse (search, resource pages, signed downloads, bookmarks, helpful votes, reports, course pages and follows, public profiles) and upload (drafts, revisions, uploads, submit, metadata edits, own uploads, quota, catalogue requests) come only from that student's custom roles. A signed download counts as view. Profile, notifications, settings, sign-in and dashboard stats stay open. Built-in moderators and administrators keep full access.
+
+`GET /me/permissions` returns `{is_admin, is_moderator, has_custom_role, modules:{browse,upload,review,catalogue,users,settings:{view,edit,remove}}}`. Use it to choose navigation and hide controls; the API still enforces every rule.
+
+Moderator scopes (`PUT /admin/users/{id}/moderator-scopes`) also work for users holding a custom role with review view or edit. They then see the same scoped queues as moderators.
+
 ## Contribution and upload flow
 
 Paths below are relative to `/api/v1`. Catalogue UUIDs must be active and related correctly. An offering identifies course + term + instructor; unknown term/instructor are represented by absent values on read and nullable IDs when administrators create an offering. Resource type describes purpose, not file format.
@@ -278,6 +284,7 @@ All paths below are relative to the gateway origin. Guard names are defined in t
 | POST | `/api/v1/catalogue/requests/{id}/review` | reviewCatalogueRequest | Reviewer | CAT5 ADM2 ADM4 |
 | GET | `/api/v1/me/upload-quota` | getQuota | Student | UPL8 |
 | GET | `/api/v1/me/dashboard-stats` | getDashboardStats | Student | UPL5-7 RES3-6 NOTF4 |
+| GET | `/api/v1/me/permissions` | getMyPermissions | Verified | AUTH5 ADM2 |
 | GET | `/api/v1/me/resources` | listMyResources | Student | UPL5-7 PER4 |
 | POST | `/api/v1/resources/drafts` | createDraft | Student | UPL1 UPL5-6 |
 | GET | `/api/v1/resources/{id}/manage` | manageContribution | Owner | UPL5-7 CHK3-6 |

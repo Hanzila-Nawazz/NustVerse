@@ -1,6 +1,8 @@
 import { describe,it,expect,vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { authorize,customRoleCheck,requestPermission,type Actor } from '@/lib/auth';
+import { authorize,customRoleCheck,effectivePermissions,requestPermission,type Actor } from '@/lib/auth';
+import { operations as profiles } from '@/lib/domain/profiles';
+import { operations as catalogue } from '@/lib/domain/catalogue';
 import { operations as admin,roleSlug,roleAuditId } from '@/lib/domain/admin';
 import { apiRoute } from '@/lib/http';
 import { schemas } from '@/lib/validation';
@@ -81,6 +83,60 @@ describe('central custom role check',()=>{
     const handler=apiRoute('adminUsers','Admin',schemas.adminUsers,operation,deps);
     const response=await handler(new NextRequest('http://localhost/api/v1/admin/users',{headers:{authorization:'Bearer synthetic'}}),{params:Promise.resolve({})});
     expect(response.status).toBe(403);expect(operation).not.toHaveBeenCalled();
+  });
+});
+
+describe('browse and upload for custom roles',()=>{
+  const alumni=custom(perm('browse',true,false,false));
+  const check=(who: Actor,guard: 'Student'|'Owner'|'Verified',method: string,op: string)=>()=>customRoleCheck(who,guard,method,'/api/v1/x',op);
+  it('maps student operations by module and action',()=>{
+    expect(requestPermission('Student','POST','/api/v1/resources/x/files/y/download-url','downloadURL')).toEqual({module:'browse',action:'view'});
+    expect(requestPermission('Student','PUT','/api/v1/resources/x/bookmark','addBookmark')).toEqual({module:'browse',action:'edit'});
+    expect(requestPermission('Owner','DELETE','/api/v1/resources/x/draft','deleteDraft')).toEqual({module:'upload',action:'remove'});
+    expect(requestPermission('Student','POST','/api/v1/catalogue/requests','createCatalogueRequest')).toEqual({module:'upload',action:'edit'});
+    for(const op of ['getMyProfile','notifications','putPreferences','getDashboardStats','getMyPermissions','listCourses','upsertMyProfile'])expect(requestPermission('Student','GET','/api/v1/x',op)).toBeNull();
+  });
+  it('holds an Alumni role with browse view only to reading',()=>{
+    expect(check(alumni,'Student','GET','search')).not.toThrow();
+    expect(check(alumni,'Student','POST','downloadURL')).not.toThrow();
+    expect(check(alumni,'Student','GET','getResource')).not.toThrow();
+    expect(check(alumni,'Student','POST','createDraft')).toThrow(expect.objectContaining({status:403}));
+    expect(check(alumni,'Owner','POST','submitResource')).toThrow(expect.objectContaining({status:403}));
+    expect(check(alumni,'Student','GET','listMyResources')).toThrow(expect.objectContaining({status:403}));
+    expect(check(alumni,'Student','PUT','addBookmark')).toThrow(expect.objectContaining({status:403}));
+    expect(check(alumni,'Student','GET','notifications')).not.toThrow();
+    expect(check(alumni,'Verified','PUT','upsertMyProfile')).not.toThrow();
+    expect(check(custom(perm('browse',true,true,false)),'Student','PUT','addBookmark')).not.toThrow();
+    expect(check(custom(perm('browse',true,true,false)),'Student','DELETE','removeBookmark')).toThrow(expect.objectContaining({status:403}));
+  });
+  it('merges custom roles with OR and keeps plain students and built-in staff open',()=>{
+    const two={...custom(perm('browse')),roles:['student','alumni','uploader'],permissions:[perm('browse'),perm('upload',true,true,false)]};
+    expect(check(two,'Student','POST','createDraft')).not.toThrow();
+    expect(check(two,'Owner','DELETE','deleteDraft')).toThrow(expect.objectContaining({status:403}));
+    expect(check(actor,'Student','PUT','addBookmark')).not.toThrow();
+    const moderatorWithCustom={...custom(perm('catalogue')),roles:['student','moderator','study-lead']};
+    expect(check(moderatorWithCustom,'Student','POST','createDraft')).not.toThrow();
+  });
+  it('reports effective permissions',async()=>{
+    expect(effectivePermissions(actor).modules.upload).toEqual({view:true,edit:true,remove:true});
+    expect(effectivePermissions(actor).modules.catalogue.view).toBe(false);
+    const a=effectivePermissions(custom(perm('browse'),perm('catalogue',true,true,false)));
+    expect(a).toMatchObject({is_admin:false,is_moderator:false,has_custom_role:true});
+    expect(a.modules.browse).toEqual({view:true,edit:false,remove:false});
+    expect(a.modules.upload.view).toBe(false);
+    expect(a.modules.catalogue).toEqual({view:true,edit:true,remove:false});
+    expect(effectivePermissions({...actor,roles:['student','administrator']}).modules.settings.remove).toBe(true);
+    expect(effectivePermissions({...actor,roles:['student','moderator'],scopes:[scope]}).modules.review).toEqual({view:true,edit:true,remove:false});
+    const who=custom(perm('settings'));
+    const out=await profiles.getMyPermissions(context(makeDeps(()=>[],who),who));
+    expect(out.modules.settings.view).toBe(true);
+  });
+  it('gives custom review roles the scoped catalogue queue',async()=>{
+    const reviewer={...custom(perm('review',true,true,false)),scopes:[scope]};
+    let values: unknown[]=[];
+    const deps=makeDeps((q,v)=>{if(q.includes('pending_moderator'))values=v;return [];},reviewer);
+    await catalogue.catalogueQueue(context(deps,reviewer),{params:{},query:{page:1,per_page:20},body:undefined});
+    expect(values[2]).toBe(true);
   });
 });
 

@@ -6,11 +6,11 @@ import { endpoints } from '@/lib/endpoint-manifest';
 import { getOpenApiDocument,getSwaggerHtml } from '@/lib/openapi';
 import { id,ownProfile } from './helpers';
 describe('phase contract parity', () => {
-  it('implements the complete inventory of 129 approved operations with sibling contracts', () => {
+  it('implements the complete inventory of 130 approved operations with sibling contracts', () => {
     const source=readFileSync('../blueprint/ENDPOINTS.md','utf8');
     const rows=source.split('\n').filter(l => /^\| \w+ \| (GET|POST|PUT|PATCH|DELETE) \| \/api/.test(l));
-    expect(rows).toHaveLength(129);
-    expect(endpoints).toHaveLength(129);
+    expect(rows).toHaveLength(130);
+    expect(endpoints).toHaveLength(130);
     expect(Object.keys(schemas).sort()).toEqual(endpoints.map(e=>e.operationId).sort());
     for(const e of endpoints) {
       expect(source).toContain(`| ${e.operationId} | ${e.method} | ${e.path} | ${e.guard} |`);

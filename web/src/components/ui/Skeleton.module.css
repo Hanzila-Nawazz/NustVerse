@@ -1,0 +1,75 @@
+.root {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+}
+
+.list {
+  gap: var(--space-3);
+}
+
+.card,
+.formCard {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+}
+
+.line {
+  height: 0.8rem;
+  width: 100%;
+}
+
+.lines .line:last-child {
+  width: 60%;
+}
+
+.meta {
+  height: 0.7rem;
+  width: 40%;
+}
+
+.title {
+  height: 1.2rem;
+  width: 75%;
+}
+
+.short {
+  height: 0.8rem;
+  width: 50%;
+}
+
+.formGrid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  height: 0.7rem;
+  width: 30%;
+}
+
+.input {
+  height: 2.75rem;
+  width: 100%;
+}
+
+@media (min-width: 720px) {
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

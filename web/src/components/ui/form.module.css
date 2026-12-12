@@ -5,10 +5,13 @@
   min-height: 2.9rem;
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-size: 0.98rem;
   line-height: 1.45;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
 .input::placeholder,
@@ -29,6 +32,7 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
   border-color: var(--blue);
+  box-shadow: var(--ring);
 }
 
 .input[aria-invalid="true"],
@@ -59,22 +63,31 @@
   min-height: 2.9rem;
   padding: 0.7rem 1.15rem;
   border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font-size: 0.94rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease, box-shadow var(--duration-fast) ease, transform var(--duration-fast) ease;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .primary {
   background: var(--blue);
   border-color: var(--blue);
   color: #ffffff;
+  box-shadow: 0 1px 2px rgba(13, 34, 58, 0.2);
 }
 
 .primary:hover {
   background: var(--blue-hover);
   border-color: var(--blue-hover);
   color: #ffffff;
+  box-shadow: 0 4px 12px rgba(22, 91, 168, 0.28);
 }
 
 .secondary {
@@ -85,6 +98,7 @@
 
 .secondary:hover {
   border-color: var(--blue);
+  background: var(--tint);
   color: var(--blue);
 }
 

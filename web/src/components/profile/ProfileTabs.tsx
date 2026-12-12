@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { IfAllowed } from "@/lib/staffSession";
 import { courseShort } from "@/lib/courseLabel";
@@ -78,6 +78,16 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
     return () => controller.abort();
   }, [tab, page, reload]);
 
+  // A link such as /profile?tab=uploads opens at the list, not at the profile form above it.
+  // It scrolls again after the first load, because the short loading list can stop the page too early.
+  const section = useRef<HTMLDivElement>(null);
+  const scrollToList = useRef(tabs.some(({ id }) => id === initialTab));
+  useEffect(() => {
+    if (!scrollToList.current) return;
+    section.current?.scrollIntoView({ block: "start" });
+    if (!loading) scrollToList.current = false;
+  }, [loading]);
+
   function show(nextTab: Tab, nextPage: number) {
     if (tab === nextTab && page === nextPage) return;
     setTab(nextTab);
@@ -136,7 +146,7 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
   }
 
   return (
-    <div id="library" className={styles.section}>
+    <div id="library" ref={section} className={styles.section}>
     <Card icon="bookmark" title="Saved and submitted" titleId="library-title" index={3}
       sub="Bookmarks, uploads, requests and followed courses on your account">
       <div className={styles.tabs} role="tablist" aria-label="Profile library">

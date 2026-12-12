@@ -195,14 +195,15 @@ def build(env, directory=None):
         # A SigV4 URL binds the incoming Host, object path and method.
         storage_routes = []
         object_key = r"[a-f0-9-]{36}/[a-f0-9-]{36}"
-        for name, bucket, key, methods in (
-            ("storage-put", "quarantine", object_key, ["PUT", "OPTIONS"]),
-            ("storage-get", "resources", object_key + r"(?:/[a-f0-9-]{36})?", ["GET", "OPTIONS"]),
+        # Signed GETs cover clean resources and private profile pictures; both stay uuid-keyed.
+        for name, paths, methods in (
+            ("storage-put", [f"~/quarantine/{object_key}$"], ["PUT", "OPTIONS"]),
+            ("storage-get", [f"~/resources/{object_key}(?:/[a-f0-9-]{{36}})?$", f"~/avatars/{object_key}$"], ["GET", "OPTIONS"]),
         ):
             storage_routes.append({
                 "name": name,
                 "hosts": [storage_host],
-                "paths": [f"~/{bucket}/{key}$"],
+                "paths": paths,
                 "methods": methods,
                 "strip_path": False,
                 "preserve_host": True,

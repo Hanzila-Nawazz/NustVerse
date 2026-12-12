@@ -115,7 +115,7 @@ export function CourseCombobox({ id, courses, value, followed = none, programme 
           }
         }} />
       {clearable && value && !disabled ? (
-        <button type="button" className={styles.clear} aria-label="Clear course"
+        <button type="button" className={styles.clear} data-explain="combo.clear" aria-label="Clear course"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => { setText(undefined); setActive(-1); onChange(""); }}>
           <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
@@ -123,7 +123,7 @@ export function CourseCombobox({ id, courses, value, followed = none, programme 
           </svg>
         </button>
       ) : null}
-      <ul id={listId} role="listbox" aria-label="Courses" className={`${styles.comboList} ${upward ? styles.up : ""}`}
+      <ul id={listId} role="listbox" data-explain="combo.courses" aria-label="Courses" className={`${styles.comboList} ${upward ? styles.up : ""}`}
         style={{ maxHeight: room }} hidden={!expanded}>
         {shown.map((course, index) => {
           const label = courseLabel(course);

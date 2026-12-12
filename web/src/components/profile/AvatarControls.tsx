@@ -75,17 +75,17 @@ export function useAvatarControls(avatarUrl: string | null | undefined, onChange
           if (file) void upload(file);
         }} />
       <div className={styles.photoButtons}>
-        <button type="button" className={styles.photoButton} disabled={!!busy} onClick={() => input.current?.click()}>
+        <button type="button" className={styles.photoButton} data-explain="profile.photoChange" disabled={!!busy} onClick={() => input.current?.click()}>
           <Icon name="camera" size={16} /> {avatarUrl ? "Change photo" : "Add photo"}
         </button>
         {avatarUrl ? (
-          <button type="button" className={`${styles.photoButton} ${styles.photoRemove}`} disabled={!!busy}
+          <button type="button" className={`${styles.photoButton} ${styles.photoRemove}`} data-explain="profile.photoRemove" disabled={!!busy}
             onClick={() => void remove()}>
             <Icon name="trash" size={16} /> Remove
           </button>
         ) : null}
       </div>
-      <p id={statusId} className={message?.tone === "error" ? styles.photoError : styles.photoHint}
+      <p id={statusId} data-explain="profile.photoStatus" className={message?.tone === "error" ? styles.photoError : styles.photoHint}
         role={message?.tone === "error" ? "alert" : "status"}>
         {busy === "upload" ? "Uploading photo…" : busy === "remove" ? "Removing photo…"
           : message?.text ?? "JPEG, PNG or WebP, up to 2 MB."}

@@ -151,52 +151,54 @@ export function BrowseResults({ query }: { query: string }) {
   return (
     <PageFrame>
       <Card icon="search" level={1} title="Browse the archive" index={0}
-        sub="Past papers, lab manuals, notes and slides, filed by course and term." className={styles.searchCard}>
+        sub="Past papers, lab manuals, notes and slides, filed by course and term." className={styles.searchCard}
+        explain="browse.search">
         <BrowseToolbar key={query} q={q} sort={sort} filters={shown} pending={pending} />
         {catalogue ? (
           <BrowseFilters key={`${query}|${shown.school ?? ""}`} catalogue={catalogue} courses={courseList.courses}
             coursesLoading={courseList.loading} selected={shown} query={query} pending={pending} />
-        ) : filtersError ? <p className={`${surface.error} ${styles.filterNote}`} role="alert">{filtersError}</p>
+        ) : filtersError ? <p className={`${surface.error} ${styles.filterNote}`} data-explain="browse.filtersError" role="alert">{filtersError}</p>
           : <Skeleton label="Loading filters…" variant="lines" count={1} className={styles.filterSkeleton} />}
-        {courseList.error ? <p className={`${surface.error} ${styles.filterNote}`} role="alert">{courseList.error}</p> : null}
+        {courseList.error ? <p className={`${surface.error} ${styles.filterNote}`} data-explain="browse.filtersError" role="alert">{courseList.error}</p> : null}
       </Card>
 
-      <Card icon="file" title={<span aria-live="polite">{heading}</span>} sub={scope} index={1} className={styles.results}>
+      <Card icon="file" title={<span aria-live="polite" data-explain="browse.count">{heading}</span>}
+        sub={<span data-explain="browse.scope">{scope}</span>} index={1} className={styles.results} explain="browse.results">
         {pending ? <Skeleton label="Loading resources…" variant="lines" count={6} /> : null}
-        {searchError ? <p className={surface.error} role="alert">{searchError}</p> : null}
+        {searchError ? <p className={surface.error} data-explain="browse.error" role="alert">{searchError}</p> : null}
         {result ? (
           <ResourceList resources={result.items} schools={catalogue?.schools ?? []} campuses={catalogue?.campuses ?? []}
             onResourceHidden={() => setSearchRevision((previous) => previous + 1)} />
         ) : null}
         {result?.items.length === 0 ? (
-          <div className={surface.empty}>
+          <div className={surface.empty} data-explain="browse.empty">
             <h2>Nothing matches these filters</h2>
             <p>Try another course code, check the term, or clear the filters and search again.</p>
-            <Link className={surface.secondary} href={`/browse?school=${ALL_SCHOOLS}`}>Clear filters</Link>
+            <Link className={surface.secondary} data-explain="browse.emptyClear" href={`/browse?school=${ALL_SCHOOLS}`}>Clear filters</Link>
           </div>
         ) : null}
         {pagination && (result.items.length > 0 || page > 1) ? (
-          <nav className={styles.pagination} aria-label="Browse results pages">
-            <p className={styles.showing}>
+          <nav className={styles.pagination} data-explain="browse.pages" aria-label="Browse results pages">
+            <p className={styles.showing} data-explain="browse.showing">
               {result.items.length ? `Showing ${start + 1} to ${start + result.items.length}` : "No results on this page"}
               {count !== undefined ? ` of ${count}` : ""}
             </p>
             <div className={styles.pager}>
-              {page > 1 ? <Link className={`${surface.secondary} ${surface.small}`} href={pageHref(page - 1)}>Previous</Link>
-                : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} aria-disabled="true">Previous</span>}
+              {page > 1 ? <Link className={`${surface.secondary} ${surface.small}`} data-explain="browse.previous" href={pageHref(page - 1)}>Previous</Link>
+                : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} data-explain="browse.previous" aria-disabled="true">Previous</span>}
               {pagination.total !== undefined && last ? (
                 <>
-                  <span className={styles.pageCount}>Page {page} of {last}</span>
+                  <span className={styles.pageCount} data-explain="browse.pageCount">Page {page} of {last}</span>
                   {pageList(page, last).map((item, index) => item === "gap"
                     ? <span key={`gap-${index}`} className={styles.pageGap} aria-hidden="true">…</span>
                     : item === page
-                      ? <span key={item} className={`${styles.pageNumber} ${styles.current}`} aria-current="page">{item}</span>
-                      : <Link key={item} className={styles.pageNumber} href={pageHref(item)} aria-label={`Page ${item}`}>{item}</Link>)}
+                      ? <span key={item} className={`${styles.pageNumber} ${styles.current}`} data-explain="browse.pageCurrent" aria-current="page">{item}</span>
+                      : <Link key={item} className={styles.pageNumber} data-explain="browse.pageNumber" href={pageHref(item)} aria-label={`Page ${item}`}>{item}</Link>)}
                 </>
-              ) : <span className={styles.pageNumber} aria-current="page">{page}{last ? ` / ${last}` : ""}</span>}
+              ) : <span className={styles.pageNumber} data-explain="browse.pageCurrent" aria-current="page">{page}{last ? ` / ${last}` : ""}</span>}
               {pagination.has_more && page < 500
-                ? <Link className={`${surface.secondary} ${surface.small}`} href={pageHref(page + 1)}>Next</Link>
-                : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} aria-disabled="true">Next</span>}
+                ? <Link className={`${surface.secondary} ${surface.small}`} data-explain="browse.next" href={pageHref(page + 1)}>Next</Link>
+                : <span className={`${surface.secondary} ${surface.small} ${styles.off}`} data-explain="browse.next" aria-disabled="true">Next</span>}
             </div>
           </nav>
         ) : null}

@@ -50,6 +50,6 @@ export function Card({ icon, title, sub, actions, level = 2, id, index = 0, clas
 export type Tone = "success" | "warning" | "danger" | "blue" | "neutral";
 
 /** Status as a small coloured dot followed by plain text. */
-export function StatusDot({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={styles.status} data-tone={tone}>{children}</span>;
+export function StatusDot({ tone = "neutral", children, explain }: { tone?: Tone; children: ReactNode; explain?: string }) {
+  return <span className={styles.status} data-tone={tone} data-explain={explain}>{children}</span>;
 }

@@ -97,7 +97,7 @@ export function CoursePage({ id }: { id: string }) {
   const more = active?.result?.pagination.has_more ?? false;
 
   const follow = course ? (
-    <button type="button" className={following ? surface.secondary : surface.primary} aria-pressed={following}
+    <button type="button" className={following ? surface.secondary : surface.primary} data-explain="course.follow" aria-pressed={following}
       disabled={following === undefined || pending} onClick={() => void toggleFollow()}>
       {following === undefined ? "Checking…" : following ? "Following" : "Follow course"}
     </button>
@@ -105,16 +105,16 @@ export function CoursePage({ id }: { id: string }) {
 
   return (
     <PageFrame>
-      <Card icon="book" level={1} index={0} actions={follow}
+      <Card icon="book" level={1} index={0} actions={follow} explain="course.header"
         title={course ? (courseLabel(course).code
           ? <><span className={styles.code}>{course.code}</span>{course.title}</>
           : <>{course.title}<span className={styles.noCode}>{NO_CODE}</span></>) : failure ? "Course" : "Loading course"}
         sub={course ? [course.school_abbreviation, campus].filter(Boolean).join(" · ") : "Course offerings and files"}>
-        {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
-        {followError ? <p className={surface.error} role="alert">{followError}</p> : null}
-        {course?.aliases.length ? <p className={surface.muted}>Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
+        {failure ? <p className={surface.error} data-explain="course.error" role="alert">{failure}</p> : null}
+        {followError ? <p className={surface.error} data-explain="course.followError" role="alert">{followError}</p> : null}
+        {course?.aliases.length ? <p className={surface.muted} data-explain="course.aliases">Also listed as {course.aliases.map((item) => item.alias).join(", ")}</p> : null}
         {withFiles.length > 1 ? (
-          <nav className={styles.termNav} aria-label="Terms on this page">
+          <nav className={styles.termNav} data-explain="course.jump" aria-label="Terms on this page">
             <span className={styles.termNavLabel}>Jump to</span>
             {withFiles.map(({ label }, index) => (
               <a key={label} href={`#course-term-${index}`}>{label}</a>
@@ -126,61 +126,61 @@ export function CoursePage({ id }: { id: string }) {
       {course ? (
         <div className={styles.columns}>
           <Card icon="file" index={1} title={`${items.length} ${items.length === 1 ? "file" : "files"}${more || page > 1 ? ` on page ${page}` : ""}`}
-            sub="Grouped by term and material type, newest first">
+            sub="Grouped by term and material type, newest first" explain="course.files">
             {!active ? <Skeleton label="Loading course resources…" variant="lines" count={5} /> : null}
-            {active?.error ? <p className={surface.error} role="alert">{active.error}</p> : null}
+            {active?.error ? <p className={surface.error} data-explain="course.error" role="alert">{active.error}</p> : null}
             {active?.result && !items.length ? (
-              <div className={surface.empty}>
+              <div className={surface.empty} data-explain="course.empty">
                 <h2>No files yet</h2>
                 <p>Nothing has been published for this course on this page. Be the first to share a paper or notes.</p>
-                <IfAllowed area="upload" action="edit"><Link className={surface.secondary} href="/contribute">Upload material</Link></IfAllowed>
+                <IfAllowed area="upload" action="edit"><Link className={surface.secondary} data-explain="course.upload" href="/contribute">Upload material</Link></IfAllowed>
               </div>
             ) : null}
             {withFiles.map(({ label, instructors, types }, index) => (
-              <section className={styles.term} key={label} aria-labelledby={`course-term-${index}`}>
+              <section className={styles.term} data-explain="course.term" key={label} aria-labelledby={`course-term-${index}`}>
                 <div className={styles.termHead}>
                   <h2 id={`course-term-${index}`}>{label}</h2>
-                  {instructors.size ? <p>{[...instructors].join(", ")}</p> : null}
+                  {instructors.size ? <p data-explain="course.termInstructors">{[...instructors].join(", ")}</p> : null}
                 </div>
                 {[...types].map(([type, resources]) => (
-                  <div className={styles.group} key={type}>
-                    <h3>{type} <span className={styles.count}>{resources.length}</span></h3>
+                  <div className={styles.group} data-explain="course.group" key={type}>
+                    <h3>{type} <span className={styles.count} data-explain="course.groupCount">{resources.length}</span></h3>
                     <ResourceList resources={resources} headingLevel={4} inCourse />
                   </div>
                 ))}
               </section>
             ))}
             {active?.result && (page > 1 || more) ? (
-              <nav className={styles.pager} aria-label="Course resource pages">
-                <button type="button" className={`${surface.secondary} ${surface.small}`} disabled={page === 1}
+              <nav className={styles.pager} data-explain="course.pages" aria-label="Course resource pages">
+                <button type="button" className={`${surface.secondary} ${surface.small}`} data-explain="pager.previous" disabled={page === 1}
                   onClick={() => setPage(page - 1)}>Previous</button>
-                <span aria-current="page">Page {page}</span>
-                <button type="button" className={`${surface.secondary} ${surface.small}`} disabled={!more || page >= 500}
+                <span aria-current="page" data-explain="pager.page">Page {page}</span>
+                <button type="button" className={`${surface.secondary} ${surface.small}`} data-explain="pager.next" disabled={!more || page >= 500}
                   onClick={() => setPage(page + 1)}>Next</button>
               </nav>
             ) : null}
           </Card>
 
-          <Card icon="clock" index={2} title="Offerings" sub="Terms and instructors on record" as="aside" id="course-offerings">
+          <Card icon="clock" index={2} title="Offerings" sub="Terms and instructors on record" as="aside" id="course-offerings" explain="course.offerings">
             {!offerings && !offeringError ? <Skeleton label="Loading offerings…" variant="lines" count={3} /> : null}
-            {offeringError ? <p className={surface.error} role="alert">{offeringError}</p> : null}
-            {offerings?.length === 0 ? <p className={surface.muted}>No offerings are listed for this course.</p> : null}
+            {offeringError ? <p className={surface.error} data-explain="course.error" role="alert">{offeringError}</p> : null}
+            {offerings?.length === 0 ? <p className={surface.muted} data-explain="course.noOfferings">No offerings are listed for this course.</p> : null}
             {terms.length && offerings?.length ? (
               <ul className={`${surface.rows} ${styles.offerings}`}>
                 {terms.map(({ label, instructors, types }) => (
-                  <li key={label}>
+                  <li key={label} data-explain="course.offering">
                     <span className={styles.offeringTerm}>{label}</span>
                     <span className={styles.offeringPeople}>{[...instructors].join(", ") || "Unknown instructor"}</span>
-                    <span className={styles.offeringCount}>
+                    <span className={styles.offeringCount} data-explain="course.offeringCount">
                       {[...types.values()].reduce((sum, list) => sum + list.length, 0) || ""}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : null}
-            <div className={styles.sideFoot}>
+            <div className={styles.sideFoot} data-explain="course.sideUpload">
               <p className={surface.muted}>Have a paper or notes from this course?</p>
-              <IfAllowed area="upload" action="edit"><Link className={`${surface.primary} ${surface.small}`} href="/contribute">Upload material</Link></IfAllowed>
+              <IfAllowed area="upload" action="edit"><Link className={`${surface.primary} ${surface.small}`} data-explain="course.upload" href="/contribute">Upload material</Link></IfAllowed>
             </div>
           </Card>
         </div>

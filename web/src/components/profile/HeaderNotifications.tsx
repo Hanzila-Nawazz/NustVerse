@@ -142,15 +142,15 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
         <span className="srOnly">Notifications{count ? `, ${count} unread` : ""}</span>
         {count ? <span className={styles.count} aria-hidden="true">{count > 99 ? "99+" : count}</span> : null}
       </button>
-      <div id={panelId} className={styles.panel} hidden={!open} role="region" aria-label="Latest notifications">
+      <div id={panelId} className={styles.panel} data-explain="header.notifPanel" hidden={!open} role="region" aria-label="Latest notifications">
         <div className={styles.head}>
           <p className={styles.title}>Notifications</p>
-          <button type="button" className={styles.textButton} onClick={() => void markAllRead()}
+          <button type="button" className={styles.textButton} data-explain="inbox.markAll" onClick={() => void markAllRead()}
             disabled={pending || !count}>Mark all as read</button>
         </div>
-        {failure ? <p role="alert" className={styles.error}>{failure}</p> : null}
+        {failure ? <p role="alert" className={styles.error} data-explain="header.notifError">{failure}</p> : null}
         {!items && !failure ? <p className={styles.empty}>Loading notifications…</p> : null}
-        {items && !items.length ? <p className={styles.empty}>You are all caught up. New activity on your uploads and followed courses shows here.</p> : null}
+        {items && !items.length ? <p className={styles.empty} data-explain="header.notifEmpty">You are all caught up. New activity on your uploads and followed courses shows here.</p> : null}
         {items?.length ? (
           <ul className={styles.list}>
             {items.map((item) => {
@@ -158,24 +158,24 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
               const meta = notificationMeta(item);
               return (
               <li key={item.id}>
-                <button type="button" className={styles.row} data-unread={!item.is_read || undefined}
+                <button type="button" className={styles.row} data-explain="inbox.row" data-unread={!item.is_read || undefined}
                   onClick={() => void openItem(item)}>
-                  <span className={styles.dot} aria-hidden="true" />
+                  <span className={styles.dot} data-explain="inbox.unreadDot" aria-hidden="true" />
                   <span className={styles.rowText}>
                     <span className={styles.rowTitle}>
                       {!item.is_read ? <span className="srOnly">Unread: </span> : null}
                       {sentence.before}<b>{sentence.title}</b>{sentence.after}
                     </span>
-                    {meta ? <span className={styles.rowSub}>{meta}</span> : null}
+                    {meta ? <span className={styles.rowSub} data-explain="inbox.meta">{meta}</span> : null}
                   </span>
-                  <time className={styles.rowDate} dateTime={item.created_at}>{notificationWhen(item.created_at)}</time>
+                  <time className={styles.rowDate} data-explain="inbox.when" dateTime={item.created_at}>{notificationWhen(item.created_at)}</time>
                 </button>
               </li>
               );
             })}
           </ul>
         ) : null}
-        <Link className={styles.seeAll} href="/notifications" onClick={() => { close(false); closeMenu(); }}>
+        <Link className={styles.seeAll} data-explain="header.seeAll" href="/notifications" onClick={() => { close(false); closeMenu(); }}>
           See all notifications
         </Link>
         <span className="srOnly" role="status">{announcement}</span>

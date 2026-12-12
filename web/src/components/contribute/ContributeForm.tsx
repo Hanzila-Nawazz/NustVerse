@@ -418,9 +418,9 @@ export function ContributeForm({ editId }: { editId?: string }) {
 
   const side = (
     <div className={styles.side}>
-      <Card icon="shield" title="Before you upload" sub="Every file is scanned and reviewed" index={1} as="aside" id="upload-rules">
+      <Card icon="shield" title="Before you upload" sub="Every file is scanned and reviewed" index={1} as="aside" id="upload-rules" explain="contribute.rules">
         {quota ? (
-          <p className={styles.quota} role="status">
+          <p className={styles.quota} data-explain="contribute.quota" role="status">
             <span className={styles.quotaNumber}>{quota.remaining_today}</span>
             <span>of {quota.daily_limit} uploads left today</span>
           </p>
@@ -432,18 +432,18 @@ export function ContributeForm({ editId }: { editId?: string }) {
           <li><b>Review takes a little while.</b> Files are scanned, checked for duplicates and read by a moderator.</li>
         </ul>
       </Card>
-      <Card icon="clock" title="Your recent submissions" sub="Latest five" index={2} as="aside" id="upload-recent"
-        actions={<Link className={surface.link} href="/profile?tab=uploads">All uploads</Link>}>
+      <Card icon="clock" title="Your recent submissions" sub="Latest five" index={2} as="aside" id="upload-recent" explain="contribute.recent"
+        actions={<Link className={surface.link} data-explain="contribute.recentAll" href="/profile?tab=uploads">All uploads</Link>}>
         {!recent ? <Skeleton label="Loading your uploads…" variant="lines" count={3} /> : null}
-        {recent?.error ? <p className={surface.error} role="alert">{recent.error}</p> : null}
-        {recent?.items?.length === 0 ? <p className={surface.muted}>Nothing yet. Your first upload will show here.</p> : null}
+        {recent?.error ? <p className={surface.error} data-explain="contribute.loadError" role="alert">{recent.error}</p> : null}
+        {recent?.items?.length === 0 ? <p className={surface.muted} data-explain="contribute.recentEmpty">Nothing yet. Your first upload will show here.</p> : null}
         {recent?.items?.length ? (
           <ul className={`${surface.rows} ${styles.recent}`}>
             {recent.items.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} data-explain="contribute.recentRow">
                 <span className={styles.recentCode}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                 <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
-                <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
+                <StatusDot explain="contribute.recentStatus" tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
               </li>
             ))}
           </ul>
@@ -458,13 +458,13 @@ export function ContributeForm({ editId }: { editId?: string }) {
       <PageFrame>
         <div className={styles.columns}>
           <div className={styles.mainColumn}>
-            <Card icon="check" level={1} index={0} id="submission-status"
+            <Card icon="check" level={1} index={0} id="submission-status" explain="contribute.receipt"
               title={receipt ? "Your file is queued for review" : "Finalizing your submission"}
               sub={receipt ? "Submission received" : "Draft saved"}>
-              {receipt ? <p className={surface.note}>Reference <span className={surface.mono}>{receipt.reference}</span>. Check your profile for updates after the scan and moderator review.</p> : null}
-              {progress ? <p className={surface.muted} role="status">{progress}</p> : null}
-              {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
-              <dl className={styles.receiptGrid}>
+              {receipt ? <p className={surface.note}>Reference <span className={surface.mono} data-explain="contribute.reference">{receipt.reference}</span>. Check your profile for updates after the scan and moderator review.</p> : null}
+              {progress ? <p className={surface.muted} data-explain="contribute.progress" role="status">{progress}</p> : null}
+              {failure ? <p className={surface.error} data-explain="contribute.failure" role="alert">{failure}</p> : null}
+              <dl className={styles.receiptGrid} data-explain="contribute.summary">
                 <div><dt>Resource</dt><dd>{job.metadata.title}</dd></div>
                 <div><dt>Course</dt><dd>{job.course}</dd></div>
                 <div><dt>Source</dt><dd>{job.source}</dd></div>
@@ -472,30 +472,30 @@ export function ContributeForm({ editId }: { editId?: string }) {
               </dl>
               <div className={styles.buttons}>
                 {failure ? <>
-                  <button type="button" className={surface.primary}
+                  <button type="button" className={surface.primary} data-explain="contribute.retry"
                     onClick={() => { setFailure(""); setRetry((count) => count + 1); }}>Retry submission</button>
-                  <button type="button" className={surface.secondary} onClick={resetForm}>Back to form</button>
+                  <button type="button" className={surface.secondary} data-explain="contribute.backToForm" onClick={resetForm}>Back to form</button>
                 </> : null}
-                {receipt && editId ? <Link className={surface.secondary} href="/profile?tab=uploads">Back to my uploads</Link> : null}
-                {receipt && !editId ? <button type="button" className={surface.secondary} onClick={resetForm}>Submit another file</button> : null}
+                {receipt && editId ? <Link className={surface.secondary} data-explain="contribute.backToUploads" href="/profile?tab=uploads">Back to my uploads</Link> : null}
+                {receipt && !editId ? <button type="button" className={surface.secondary} data-explain="contribute.another" onClick={resetForm}>Submit another file</button> : null}
               </div>
             </Card>
             <StatusTracker key={receipt?.reference ?? job.id} resourceId={job.id} initial={receipt?.resource} />
           </div>
           <div className={styles.side}>
-            <Card icon="clock" title="Your recent submissions" sub="Latest five" index={1} as="aside" id="upload-recent"
-              actions={<Link className={surface.link} href="/profile?tab=uploads">All uploads</Link>}>
+            <Card icon="clock" title="Your recent submissions" sub="Latest five" index={1} as="aside" id="upload-recent" explain="contribute.recent"
+              actions={<Link className={surface.link} data-explain="contribute.recentAll" href="/profile?tab=uploads">All uploads</Link>}>
               {recent?.items?.length ? (
                 <ul className={`${surface.rows} ${styles.recent}`}>
                   {recent.items.map((item) => (
-                    <li key={item.id}>
+                    <li key={item.id} data-explain="contribute.recentRow">
                       <span className={styles.recentCode}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                       <span className={styles.recentTitle}>{item.title ?? "Untitled draft"}</span>
-                      <StatusDot tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
+                      <StatusDot explain="contribute.recentStatus" tone={resourceTone(item.status)}>{statusLabels[item.status]}</StatusDot>
                     </li>
                   ))}
                 </ul>
-              ) : <p className={surface.muted}>Your uploads appear here once they are saved.</p>}
+              ) : <p className={surface.muted} data-explain="contribute.recentEmpty">Your uploads appear here once they are saved.</p>}
             </Card>
           </div>
         </div>
@@ -503,9 +503,13 @@ export function ContributeForm({ editId }: { editId?: string }) {
     );
   }
 
-  function select(id: keyof Values, label: string, items: Option[], placeholder: string) {
+  function select({ id, label, items, placeholder, explain }: {
+    id: keyof Values; label: string; items: Option[]; placeholder: string;
+    /** Key of the focus mode text in lib/explain. */
+    explain: string;
+  }) {
     return (
-      <FormField id={id} label={label} required error={errors[id]}>
+      <FormField id={id} label={label} required error={errors[id]} explain={explain}>
         <select id={id} className={surface.select} value={values[id]} onChange={(event) => update(id, event.target.value)} required
           aria-invalid={Boolean(errors[id])} aria-describedby={describedBy(id, undefined, errors[id])}>
           <option value="">{placeholder}</option>
@@ -520,38 +524,39 @@ export function ContributeForm({ editId }: { editId?: string }) {
       <div className={styles.columns}>
         <div className={styles.mainColumn}>
           <form className={styles.form} onSubmit={handleSubmit} noValidate aria-labelledby="upload-form-title">
-            <Card icon="upload" level={1} index={0} id="upload-form" as="div"
+            <Card icon="upload" level={1} index={0} id="upload-form" as="div" explain="contribute.form"
               title={editId ? "Edit material" : "Upload material"}
               sub={editId ? "Update the details and resubmit for review." : "Share a past paper, lab manual, notes or slides with your batch."}>
-              {!ready ? (loadError ? <p className={surface.error} role="alert">{loadError}</p>
+              {!ready ? (loadError ? <p className={surface.error} data-explain="contribute.loadError" role="alert">{loadError}</p>
                 : <Skeleton label="Loading catalogue and upload quota…" variant="lines" count={4} />) : null}
               {editing?.last_review_reason ? (
-                <p className={styles.feedback}><b>Reviewer feedback.</b> {editing.last_review_reason}</p>
+                <p className={styles.feedback} data-explain="contribute.feedback"><b>Reviewer feedback.</b> {editing.last_review_reason}</p>
               ) : null}
               <fieldset className={styles.fields} disabled={uploading || !ready}>
                 <div className={styles.where}>
                   {!showPicker && school ? (
-                    <p className={styles.whereLine}>
+                    <p className={styles.whereLine} data-explain="contribute.where">
                       <Icon name="home" size={16} />
                       <span>Uploading to <b>{[school.abbreviation, campus?.name ? shortCampusName(campus.name) : ""].filter(Boolean).join(" · ")}</b></span>
-                      {canChange ? <button type="button" className={surface.link} onClick={() => setPicking(true)}
+                      {canChange ? <button type="button" className={surface.link} data-explain="contribute.change" onClick={() => setPicking(true)}
                         aria-label={`Change school, currently ${school.abbreviation}`}>Change</button>
-                        : <span className={surface.muted}>Locked to your school email domain</span>}
+                        : <span className={surface.muted} data-explain="contribute.locked">Locked to your school email domain</span>}
                     </p>
                   ) : ready ? (
                     <div className={styles.pair}>
-                      {select("campus", "Campus", campusChoices.map((item) => ({ id: item.id, name: shortCampusName(item.name) })), "Choose a campus")}
-                      {select("school", "School", schoolChoices.filter((item) => item.campus_id === values.campus)
-                        .map((item) => ({ id: item.id, name: item.abbreviation })), "Choose a school")}
+                      {select({ id: "campus", label: "Campus", items: campusChoices.map((item) => ({ id: item.id, name: shortCampusName(item.name) })),
+                        placeholder: "Choose a campus", explain: "contribute.campus" })}
+                      {select({ id: "school", label: "School", items: schoolChoices.filter((item) => item.campus_id === values.campus)
+                        .map((item) => ({ id: item.id, name: item.abbreviation })), placeholder: "Choose a school", explain: "contribute.school" })}
                       {picking && values.school ? (
-                        <button type="button" className={`${surface.link} ${styles.pairDone}`} onClick={() => setPicking(false)}>Done</button>
+                        <button type="button" className={`${surface.link} ${styles.pairDone}`} data-explain="contribute.pickDone" onClick={() => setPicking(false)}>Done</button>
                       ) : null}
                     </div>
                   ) : null}
                 </div>
 
                 <div className={styles.grid}>
-                  <FormField id="courseCode" label="Course" required className={styles.full} error={errors.courseCode}
+                  <FormField id="courseCode" label="Course" required className={styles.full} error={errors.courseCode} explain="contribute.course"
                     hint={followed.size || programme.size ? "Courses you follow and your programme's courses are listed first." : undefined}>
                     <CourseCombobox id="courseCode" courses={schoolCourses} value={values.courseCode} followed={followed}
                       programme={programme} invalid={Boolean(errors.courseCode)} disabled={!values.school || courseList.loading}
@@ -559,34 +564,35 @@ export function ContributeForm({ editId }: { editId?: string }) {
                       describedBy={describedBy("courseCode", followed.size || programme.size, errors.courseCode)}
                       onChange={(id) => update("courseCode", id)} />
                   </FormField>
-                  {courseList.error ? <p className={`${surface.error} ${styles.full}`} role="alert">{courseList.error}</p> : null}
-                  {select("type", "Material type", catalogue?.types ?? [], "Choose a material type")}
-                  {select("term", "Term", termOptions, "Choose a term")}
-                  {select("instructor", "Instructor", values.school ? instructorOptions : [],
-                    !values.school ? "Pick a school first" : schoolInstructors ? "Choose an instructor" : "Loading instructors…")}
-                  {schoolInstructors?.error ? <p className={`${surface.error} ${styles.full}`} role="alert">{schoolInstructors.error}</p> : null}
+                  {courseList.error ? <p className={`${surface.error} ${styles.full}`} data-explain="contribute.loadError" role="alert">{courseList.error}</p> : null}
+                  {select({ id: "type", label: "Material type", items: catalogue?.types ?? [], placeholder: "Choose a material type", explain: "contribute.type" })}
+                  {select({ id: "term", label: "Term", items: termOptions, placeholder: "Choose a term", explain: "contribute.term" })}
+                  {select({ id: "instructor", label: "Instructor", items: values.school ? instructorOptions : [],
+                    placeholder: !values.school ? "Pick a school first" : schoolInstructors ? "Choose an instructor" : "Loading instructors…",
+                    explain: "contribute.instructor" })}
+                  {schoolInstructors?.error ? <p className={`${surface.error} ${styles.full}`} data-explain="contribute.loadError" role="alert">{schoolInstructors.error}</p> : null}
                   {values.instructor === unknown
-                    ? <p className={`${surface.muted} ${styles.full}`}>You can still upload. To get the instructor added to the list, send a request at the bottom of this page.</p> : null}
-                  <FormField id="title" label="Title" required className={styles.full} error={errors.title}
+                    ? <p className={`${surface.muted} ${styles.full}`} data-explain="contribute.instructorNote">You can still upload. To get the instructor added to the list, send a request at the bottom of this page.</p> : null}
+                  <FormField id="title" label="Title" required className={styles.full} error={errors.title} explain="contribute.title"
                     hint={!titleEdited && suggestedTitle ? "Suggested from the course, type and term. Edit it if you like." : undefined}>
                     <input id="title" className={surface.input} placeholder="CS-212 Final exam, Fall 2026" value={title}
                       onChange={(event) => update("title", event.target.value)} required maxLength={120}
                       aria-invalid={Boolean(errors.title)}
                       aria-describedby={describedBy("title", !titleEdited && suggestedTitle, errors.title)} />
                   </FormField>
-                  <FormField id="notes" label="Notes" className={styles.full} error={errors.notes}>
+                  <FormField id="notes" label="Notes" className={styles.full} error={errors.notes} explain="contribute.notes">
                     <textarea id="notes" className={surface.textarea} placeholder="What does this cover? Any chapters or topics worth calling out?"
                       value={values.notes} maxLength={10000} onChange={(event) => update("notes", event.target.value)}
                       aria-describedby={describedBy("notes", undefined, errors.notes)} />
                   </FormField>
                   {catalogue ? (
-                    <fieldset className={`${styles.full} ${styles.tags}`} aria-describedby={describedBy("tags", true, errors.tags)}>
+                    <fieldset className={`${styles.full} ${styles.tags}`} data-explain="contribute.tags" aria-describedby={describedBy("tags", true, errors.tags)}>
                       <legend className={surface.label}>Tags</legend>
                       <div className={styles.tagList}>
                         {catalogue.tags.map((tag, index) => {
                           const checked = tags.includes(tag.id);
                           return (
-                            <label key={tag.id} className={styles.check}>
+                            <label key={tag.id} className={styles.check} data-explain="contribute.tag">
                               <input id={`tags-${index}`} type="checkbox" checked={checked}
                                 disabled={!checked && tags.length + customTags.length >= MAX_TAGS}
                                 onChange={(event) => {
@@ -599,11 +605,11 @@ export function ContributeForm({ editId }: { editId?: string }) {
                         })}
                       </div>
                       {customTags.length ? (
-                        <ul className={styles.customTags} aria-label="Your new tags">
+                        <ul className={styles.customTags} data-explain="contribute.newTags" aria-label="Your new tags">
                           {customTags.map((name) => (
                             <li key={name}>
                               {name}
-                              <button type="button" className={styles.tagRemove} aria-label={`Remove tag ${name}`}
+                              <button type="button" className={styles.tagRemove} data-explain="contribute.tagRemove" aria-label={`Remove tag ${name}`}
                                 onClick={() => { upload.current = null; setCustomTags((current) => current.filter((item) => item !== name)); }}>
                                 <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true">
                                   <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
@@ -613,7 +619,7 @@ export function ContributeForm({ editId }: { editId?: string }) {
                           ))}
                         </ul>
                       ) : null}
-                      <input id="tags-new" className={`${surface.input} ${styles.tagInput}`} type="text" autoComplete="off"
+                      <input id="tags-new" className={`${surface.input} ${styles.tagInput}`} data-explain="contribute.tagInput" type="text" autoComplete="off"
                         aria-label="Add a tag" placeholder="Add a tag" maxLength={60} value={tagText}
                         disabled={tags.length + customTags.length >= MAX_TAGS}
                         aria-describedby={tagError ? "tags-new-error" : "tags-hint"} aria-invalid={tagError ? true : undefined}
@@ -636,18 +642,18 @@ export function ContributeForm({ editId }: { editId?: string }) {
                           }
                         }}
                         onBlur={() => { if (tagText.trim()) { addTags(tagText); setTagText(""); } }} />
-                      {tagError ? <p className={styles.error} id="tags-new-error">{tagError}</p> : null}
+                      {tagError ? <p className={styles.error} data-explain="contribute.fieldError" id="tags-new-error">{tagError}</p> : null}
                       <p className={styles.hint} id="tags-hint">Choose up to five, or add your own (Enter or comma adds it).</p>
-                      {errors.tags ? <p className={styles.error} id="tags-error">{errors.tags}</p> : null}
+                      {errors.tags ? <p className={styles.error} data-explain="contribute.fieldError" id="tags-error">{errors.tags}</p> : null}
                     </fieldset>
                   ) : null}
                 </div>
 
-                <div className={styles.sourceHead}>
+                <div className={styles.sourceHead} data-explain="contribute.source">
                   <span className={surface.label} id="source-label">Material</span>
                   <div className={styles.switcher} role="group" aria-labelledby="source-label">
                     {(["file", "url"] as const).map((item) => (
-                      <button key={item} type="button" className={styles.switchButton} aria-pressed={source === item}
+                      <button key={item} type="button" className={styles.switchButton} data-explain={item === "file" ? "contribute.sourceFile" : "contribute.sourceLink"} aria-pressed={source === item}
                         onClick={() => { if (source !== item) upload.current = null; setSource(item); }}>
                         {item === "file" ? "Upload files" : "Share a link"}
                       </button>
@@ -657,12 +663,12 @@ export function ContributeForm({ editId }: { editId?: string }) {
                 {source === "file" ? (
                   <div className={styles.fileField}>
                     <span className={surface.srOnly} id="file-label">{existingFiles.length ? "Replacement files" : "Files"}</span>
-                    {existingFiles.length ? <p className={surface.muted}>
+                    {existingFiles.length ? <p className={surface.muted} data-explain="contribute.currentFiles">
                       {unfinished ? "These files did not finish uploading: " : "Current files: "}
                       {existingFiles.map((file) => file.original_name).join(", ")}.
                       {unfinished ? " Choose them again, then submit." : editing?.status === "draft" ? " You can keep these files or choose replacements." : " Choose files for the new revision."}
                     </p> : null}
-                    <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
+                    <div className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`} data-explain="contribute.dropzone"
                       onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
                       onDragLeave={() => setDragging(false)}
                       onDrop={(event) => { event.preventDefault(); setDragging(false); if (ready) chooseFiles(Array.from(event.dataTransfer.files)); }}>
@@ -678,32 +684,32 @@ export function ContributeForm({ editId }: { editId?: string }) {
                         <span className={styles.hint} id="file-hint">{FILE_HINT} Up to five files. Duplicates are rejected by SHA-256 hash.</span>
                       </label>
                     </div>
-                    {errors.file ? <p className={styles.error} id="file-error">{errors.file}</p> : null}
+                    {errors.file ? <p className={styles.error} data-explain="contribute.fieldError" id="file-error">{errors.file}</p> : null}
                   </div>
                 ) : (
-                  <FormField id="url" label="Material link" required hint="Use a public link. Drive folders and private links are not accepted." error={errors.url}>
+                  <FormField id="url" label="Material link" required explain="contribute.link" hint="Use a public link. Drive folders and private links are not accepted." error={errors.url}>
                     <input id="url" className={surface.input} type="url" inputMode="url" placeholder="https://drive.google.com/file/..." required
                       value={url} maxLength={4096} onChange={(event) => { upload.current = null; setUrl(event.target.value); }}
                       aria-invalid={Boolean(errors.url)} aria-describedby={describedBy("url", true, errors.url)} />
                   </FormField>
                 )}
-                <div className={styles.rights}>
+                <div className={styles.rights} data-explain="contribute.rights">
                   <label className={styles.check}>
                     <input id="rights" type="checkbox" checked={rights} required aria-invalid={Boolean(errors.rights)}
                       aria-describedby={errors.rights ? "rights-error" : undefined}
                       onChange={(event) => { upload.current = null; setRights(event.target.checked); }} />
                     <span>I have permission to share this material and it is not a live exam paper.</span>
                   </label>
-                  {errors.rights ? <p className={styles.error} id="rights-error">{errors.rights}</p> : null}
+                  {errors.rights ? <p className={styles.error} data-explain="contribute.fieldError" id="rights-error">{errors.rights}</p> : null}
                 </div>
               </fieldset>
-              {progress ? <p className={surface.muted} role="status">{progress}</p> : null}
-              {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+              {progress ? <p className={surface.muted} data-explain="contribute.progress" role="status">{progress}</p> : null}
+              {failure ? <p className={surface.error} data-explain="contribute.failure" role="alert">{failure}</p> : null}
               <div className={styles.footer}>
-                <p className={surface.muted}>
+                <p className={surface.muted} data-explain="contribute.footer">
                   {quota ? `${quota.remaining_today} of ${quota.daily_limit} uploads left today. ` : ""}Reviewed before publication.
                 </p>
-                <button className={surface.primary} type="submit"
+                <button className={surface.primary} type="submit" data-explain={editing?.first_submitted_at ? "contribute.resubmit" : "contribute.submit"}
                   disabled={!ready || uploading || (!editing?.first_submitted_at && quota?.remaining_today === 0)}>
                   {editing?.first_submitted_at ? "Resubmit for review" : "Submit for review"}
                 </button>

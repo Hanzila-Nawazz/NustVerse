@@ -94,11 +94,14 @@ export function BrowseFilters({ catalogue, courses, coursesLoading, selected, qu
   clear.set("school", ALL_SCHOOLS);
   const active = filterKeys.some((key) => key === "school" ? Boolean(school) : Boolean(selected[key]));
 
-  function select(key: FilterKey, label: string, items: Option[], all: string, onChange?: (value: string) => void,
-    disabled = false) {
+  function select({ key, label, items, all, onChange, disabled = false, explain }: {
+    key: FilterKey; label: string; items: Option[]; all: string; onChange?: (value: string) => void; disabled?: boolean;
+    /** Key of the focus mode text in lib/explain. */
+    explain: string;
+  }) {
     const value = key === "school" ? school : selected[key] ?? "";
     return (
-      <div className={styles.field}>
+      <div className={styles.field} data-explain={explain}>
         <label className={styles.label} htmlFor={`${id}-${key}`}>{label}</label>
         <select id={`${id}-${key}`} className={`${surface.select} ${styles.select}`} value={value}
           disabled={pending || disabled}
@@ -111,38 +114,42 @@ export function BrowseFilters({ catalogue, courses, coursesLoading, selected, qu
   }
 
   return (
-    <div className={styles.filters} role="group" aria-label="Filter the archive">
+    <div className={styles.filters} data-explain="browse.filters" role="group" aria-label="Filter the archive">
       <div className={styles.row}>
-        {select("campus", "Campus", catalogue.campuses, "All campuses", chooseCampus)}
-        {select("school", "School", schools.map((item) => ({ id: item.id, name: item.abbreviation })), "All schools", chooseSchool)}
-        <div className={styles.field}>
+        {select({ key: "campus", label: "Campus", items: catalogue.campuses, all: "All campuses", onChange: chooseCampus, explain: "browse.campus" })}
+        {select({ key: "school", label: "School", items: schools.map((item) => ({ id: item.id, name: item.abbreviation })), all: "All schools",
+          onChange: chooseSchool, explain: "browse.school" })}
+        <div className={styles.field} data-explain="browse.course">
           <label className={styles.label} htmlFor={`${id}-course`}>Course</label>
           <CourseCombobox id={`${id}-course`} className={styles.course} courses={courses} value={selected.course ?? ""} clearable
             placeholder={coursesLoading ? "Loading courses…" : school ? "All courses" : "Pick a school first"}
             disabled={pending || coursesLoading || (!school && !selected.course)} onChange={(next) => go({ course: next })} />
         </div>
-        {select("term", "Term", terms.map((item) => ({ id: item.id, name: termLabel(item.season, item.year) })), "Any term")}
-        {select("type", "Material type", catalogue.types, "Any type")}
+        {select({ key: "term", label: "Term", items: terms.map((item) => ({ id: item.id, name: termLabel(item.season, item.year) })), all: "Any term",
+          explain: "browse.term" })}
+        {select({ key: "type", label: "Material type", items: catalogue.types, all: "Any type", explain: "browse.type" })}
         <div className={styles.tools}>
-          <button type="button" className={surface.link} aria-expanded={more} aria-controls={`${id}-more`}
+          <button type="button" className={surface.link} data-explain="browse.moreFilters" aria-expanded={more} aria-controls={`${id}-more`}
             onClick={() => setMore((value) => !value)}>
             {more ? "Fewer filters" : "More filters"}
           </button>
-          {active ? <Link className={surface.link} href={`/browse?${clear}`} aria-label="Clear all filters">Clear</Link> : null}
+          {active ? <Link className={surface.link} data-explain="browse.clearFilters" href={`/browse?${clear}`} aria-label="Clear all filters">Clear</Link> : null}
         </div>
       </div>
       <div id={`${id}-more`} className={styles.row} hidden={!more}>
-        <div className={styles.field}>
+        <div className={styles.field} data-explain="browse.programme">
           <label className={styles.label} htmlFor={`${id}-programme`}>Programme</label>
           <OptionCombobox id={`${id}-programme`} className={styles.course} listLabel="Programmes" clearable
             options={programmes.map((item) => ({ value: item.id, label: item.name }))} value={selected.programme ?? ""}
             emptyLabel={school ? "Any programme" : "Pick a school first"} placeholder="Type to search programmes"
             disabled={pending || (!school && !selected.programme)} onChange={(next) => go({ programme: next })} />
         </div>
-        {select("instructor", "Instructor", [...catalogue.instructors].sort((a, b) => a.name.localeCompare(b.name)), "Any instructor")}
-        {select("format", "File format", formats.map((item) => ({ id: item, name: item.toUpperCase() })), "Any format")}
+        {select({ key: "instructor", label: "Instructor", items: [...catalogue.instructors].sort((a, b) => a.name.localeCompare(b.name)),
+          all: "Any instructor", explain: "browse.instructor" })}
+        {select({ key: "format", label: "File format", items: formats.map((item) => ({ id: item, name: item.toUpperCase() })), all: "Any format",
+          explain: "browse.format" })}
       </div>
-      {campus && !school ? <p className={surface.muted}>Pick a school to narrow results to this campus.</p> : null}
+      {campus && !school ? <p className={surface.muted} data-explain="browse.campusNote">Pick a school to narrow results to this campus.</p> : null}
     </div>
   );
 }

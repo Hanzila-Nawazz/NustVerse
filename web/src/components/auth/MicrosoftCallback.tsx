@@ -47,7 +47,7 @@ export function MicrosoftCallback() {
   }, [router]);
 
   return (
-    <div className={styles.terminal}>
+    <div className={styles.terminal} data-explain="auth.callback">
       {failure ? (
         <>
           <p className={formStyles.error} role="alert">{failure}</p>

@@ -20,11 +20,11 @@ import styles from "./Notifications.module.css";
 type Loaded = { items: Notification[]; page: number; more: boolean };
 type Filter = "all" | "unread" | "uploads" | "courses";
 
-const filters: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "unread", label: "Unread" },
-  { id: "uploads", label: "My uploads" },
-  { id: "courses", label: "New in my courses" },
+const filters: { id: Filter; label: string; explain: string }[] = [
+  { id: "all", label: "All", explain: "inbox.filterAll" },
+  { id: "unread", label: "Unread", explain: "inbox.filterUnread" },
+  { id: "uploads", label: "My uploads", explain: "inbox.filterUploads" },
+  { id: "courses", label: "New in my courses", explain: "inbox.filterCourses" },
 ];
 
 const emptyText: Record<Filter, string> = {
@@ -179,28 +179,28 @@ export function NotificationsPage() {
   return (
     <div className={cardStyles.page}>
       <div className={styles.layout}>
-        <Card icon="bell" title="Notifications" sub={sub} titleId="notifications-title" className={styles.main}
-          actions={<button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
+        <Card icon="bell" title="Notifications" sub={sub} titleId="notifications-title" className={styles.main} explain="inbox.list"
+          actions={<button type="button" className={`${formStyles.button} ${formStyles.secondary}`} data-explain="inbox.markAll"
             disabled={pending || !unread} onClick={() => void markAllRead()}>
             <Icon name="check" size={16} /> Mark all as read
           </button>}>
-          <div className={styles.segments} role="group" aria-label="Filter notifications">
+          <div className={styles.segments} data-explain="inbox.filters" role="group" aria-label="Filter notifications">
             {filters.map((item) => (
-              <button key={item.id} type="button" className={styles.segment} aria-pressed={filter === item.id}
+              <button key={item.id} type="button" className={styles.segment} data-explain={item.explain} aria-pressed={filter === item.id}
                 onClick={() => setFilter(item.id)}>
                 {item.label}
               </button>
             ))}
           </div>
 
-          {failure ? <p className={formStyles.error} role="alert">{failure}</p> : null}
+          {failure ? <p className={formStyles.error} data-explain="inbox.error" role="alert">{failure}</p> : null}
           {!loaded && !failure ? <Skeleton label="Loading notifications…" variant="list" count={5} /> : null}
-          {loaded && !visible.length ? <p className={cardStyles.empty}>{emptyText[filter]}</p> : null}
+          {loaded && !visible.length ? <p className={cardStyles.empty} data-explain="inbox.empty">{emptyText[filter]}</p> : null}
 
           <div key={filter} className={styles.groups}>
             {groups.map(({ group, rows }) => (
               <section key={group} className={styles.group} aria-label={group}>
-                <h3 className={styles.groupTitle}>{group}</h3>
+                <h3 className={styles.groupTitle} data-explain="inbox.group">{group}</h3>
                 <ul className={styles.rows}>
                   {rows.map((item, index) => {
                     const sentence = notificationSentence(item);
@@ -208,21 +208,21 @@ export function NotificationsPage() {
                     const tone = notificationTone(item);
                     return (
                       <li key={item.id} className={styles.rise} style={{ ["--i" as string]: Math.min(index, 8) }}>
-                        <button type="button" className={styles.row} data-unread={!item.is_read || undefined}
+                        <button type="button" className={styles.row} data-explain="inbox.row" data-unread={!item.is_read || undefined}
                           onClick={() => void open(item)}
                           aria-label={`${item.is_read ? "" : "Unread. "}${notificationText(item)}.${meta ? ` ${meta}.` : ""}`}>
-                          <span className={styles.tile} data-tone={tone} aria-hidden="true">
+                          <span className={styles.tile} data-explain="inbox.icon" data-tone={tone} aria-hidden="true">
                             <Icon name={toneIcon[tone]} size={17} />
                           </span>
                           <span className={styles.text}>
                             <span className={styles.sentence}>
                               {sentence.before}<b>{sentence.title}</b>{sentence.after}
                             </span>
-                            {meta ? <span className={styles.meta}>{meta}</span> : null}
+                            {meta ? <span className={styles.meta} data-explain="inbox.meta">{meta}</span> : null}
                           </span>
                           <span className={styles.when}>
-                            <time dateTime={item.created_at}>{notificationWhen(item.created_at, now)}</time>
-                            {!item.is_read ? <span className={styles.dot} aria-hidden="true" /> : null}
+                            <time dateTime={item.created_at} data-explain="inbox.when">{notificationWhen(item.created_at, now)}</time>
+                            {!item.is_read ? <span className={styles.dot} data-explain="inbox.unreadDot" aria-hidden="true" /> : null}
                           </span>
                         </button>
                       </li>
@@ -235,7 +235,7 @@ export function NotificationsPage() {
 
           {loaded?.more ? (
             <div className={styles.more}>
-              <button type="button" className={`${formStyles.button} ${formStyles.secondary}`}
+              <button type="button" className={`${formStyles.button} ${formStyles.secondary}`} data-explain="inbox.more"
                 disabled={loadingMore} onClick={() => void loadMore()}>
                 {loadingMore ? "Loading…" : "Load older notifications"}
               </button>
@@ -244,13 +244,13 @@ export function NotificationsPage() {
         </Card>
 
         <aside className={styles.side} aria-label="Summary">
-          <section className={styles.week} aria-labelledby="week-title">
+          <section className={styles.week} data-explain="inbox.week" aria-labelledby="week-title">
             <h2 id="week-title" className={styles.weekTitle}>This week</h2>
             <p className={styles.weekSub}>From your latest notifications, since Monday</p>
             <dl className={styles.weekStats}>
-              <div><dt>Uploads published</dt><dd>{loaded ? week.published : "–"}</dd></div>
-              <div><dt>Changes requested</dt><dd>{loaded ? week.changes : "–"}</dd></div>
-              <div><dt>New files in courses you follow</dt><dd>{loaded ? week.files : "–"}</dd></div>
+              <div data-explain="inbox.weekPublished"><dt>Uploads published</dt><dd>{loaded ? week.published : "–"}</dd></div>
+              <div data-explain="inbox.weekChanges"><dt>Changes requested</dt><dd>{loaded ? week.changes : "–"}</dd></div>
+              <div data-explain="inbox.weekFiles"><dt>New files in courses you follow</dt><dd>{loaded ? week.files : "–"}</dd></div>
             </dl>
           </section>
           <EmailCard />
@@ -277,14 +277,14 @@ function EmailCard() {
   }, []);
 
   return (
-    <Card icon="mail" title="Email notifications" index={1}
+    <Card icon="mail" title="Email notifications" index={1} explain="inbox.email"
       sub={enabled === undefined ? (failed ? "Could not load your preference" : "Checking…")
         : enabled ? "On for review decisions on your uploads" : "Off. You only see updates here"}>
-      <p className={styles.emailState} data-on={enabled || undefined}>
+      <p className={styles.emailState} data-explain="inbox.emailState" data-on={enabled || undefined}>
         <span className={styles.emailDot} aria-hidden="true" />
         {enabled === undefined ? "Unknown" : enabled ? "Emails are on" : "Emails are off"}
       </p>
-      <Link className={styles.emailLink} href="/settings">
+      <Link className={styles.emailLink} data-explain="inbox.emailLink" href="/settings">
         Change in settings <Icon name="arrow" size={15} />
       </Link>
     </Card>

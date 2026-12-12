@@ -27,14 +27,16 @@ type AvatarProps = {
   /** Accessible name. Leave empty when nearby text already names the person. */
   label?: string;
   className?: string;
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
 };
 
-export function Avatar({ name, email, src, size = "md", label, className }: AvatarProps) {
+export function Avatar({ name, email, src, size = "md", label, className, explain }: AvatarProps) {
   const initials = initialsFor(name, email);
   const seed = (email || name || "").toLowerCase();
   const a11y = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
   return (
-    <span className={`${styles.avatar} ${styles[size]} ${className ?? ""}`}
+    <span data-explain={explain} className={`${styles.avatar} ${styles[size]} ${className ?? ""}`}
       style={{ backgroundColor: seed ? avatarColor(seed) : undefined }} {...a11y}>
       {src ? <img className={styles.image} src={src} alt="" /> : initials ? (
         <span className={styles.initials}>{initials}</span>

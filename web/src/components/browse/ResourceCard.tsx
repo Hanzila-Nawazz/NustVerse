@@ -25,7 +25,7 @@ type ResourceCardProps = {
 /** Short file-type mark shown at the start of each row. */
 export function FileMark({ format }: { format: string }) {
   const label = format === "link" ? "URL" : format.toUpperCase();
-  return <span className={styles.mark} data-format={format} aria-hidden="true">{label}</span>;
+  return <span className={styles.mark} data-explain="browse.fileMark" data-format={format} aria-hidden="true">{label}</span>;
 }
 
 /** One archive file as a plain row: mark, code, title, details and actions. */
@@ -71,44 +71,44 @@ export function ResourceCard({ resource, campus, onOpen, headingLevel = 2, inCou
   const course = courseLabel({ code: resource.course_code, title: resource.course_title });
 
   return (
-    <article className={styles.row} onClick={(event) => openFromRow(event, () => onOpen())}>
+    <article className={styles.row} data-explain="browse.row" onClick={(event) => openFromRow(event, () => onOpen())}>
       <FileMark format={format} />
       <div className={styles.main}>
         <Heading className={styles.heading}>
           {inCourse ? null : (
             <>
-              <Link className={course.code ? styles.code : styles.codeTitle} href={`/courses/${resource.course_id}`}>
+              <Link className={course.code ? styles.code : styles.codeTitle} data-explain="browse.courseLink" href={`/courses/${resource.course_id}`}>
                 {course.code ?? course.title}
               </Link>
-              {course.code ? null : <span className={styles.noCode}>{NO_CODE}</span>}
+              {course.code ? null : <span className={styles.noCode} data-explain="browse.noCode">{NO_CODE}</span>}
             </>
           )}
-          <button type="button" className={styles.title} onClick={() => onOpen()} aria-haspopup="dialog">
+          <button type="button" className={styles.title} data-explain="browse.openTitle" onClick={() => onOpen()} aria-haspopup="dialog">
             {resource.title}
           </button>
         </Heading>
-        <p className={styles.details}>{details.join(" · ")}</p>
-        <p className={styles.people}>
+        <p className={styles.details} data-explain="browse.details">{details.join(" · ")}</p>
+        <p className={styles.people} data-explain="browse.people">
           {inCourse ? null : <>{[resource.school_abbreviation, campus].filter(Boolean).join(", ")}<span aria-hidden="true"> · </span></>}
           {resource.instructor_name ?? "Unknown instructor"}
           <span aria-hidden="true"> · </span>
-          Uploaded by <Link href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
+          Uploaded by <Link data-explain="browse.uploader" href={`/users/${resource.uploader_id}`}>{resource.uploader_name}</Link>
           {resource.uploader_year_tag ? ` (${resource.uploader_year_tag})` : ""}
         </p>
-        {failure ? <p className={surface.error} role="alert">{failure}</p> : null}
+        {failure ? <p className={surface.error} data-explain="browse.actionError" role="alert">{failure}</p> : null}
       </div>
       <div className={styles.actions}>
-        <button className={surface.iconButton} type="button" aria-pressed={voted} disabled={pending || !(voted ? canTakeBack : canAdd)}
+        <button className={surface.iconButton} data-explain="browse.helpful" type="button" aria-pressed={voted} disabled={pending || !(voted ? canTakeBack : canAdd)}
           aria-label={`${voted ? "Remove helpful vote" : "Mark as helpful"}, ${helpful} helpful`}
           title="Helpful" onClick={() => void toggle("vote")}>
           <Icon name="heart" size={18} /> <span aria-hidden="true">{helpful}</span>
         </button>
-        <button className={surface.iconButton} type="button" aria-pressed={bookmarked} disabled={pending || !(bookmarked ? canTakeBack : canAdd)}
+        <button className={surface.iconButton} data-explain="browse.bookmark" type="button" aria-pressed={bookmarked} disabled={pending || !(bookmarked ? canTakeBack : canAdd)}
           aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} title={bookmarked ? "Bookmarked" : "Bookmark"}
           onClick={() => void toggle("bookmark")}>
           <Icon name="bookmark" size={18} />
         </button>
-        <button className={`${surface.primary} ${surface.small}`} type="button" aria-haspopup="dialog"
+        <button className={`${surface.primary} ${surface.small}`} data-explain={link ? "browse.openLink" : "browse.download"} type="button" aria-haspopup="dialog"
           onClick={() => onOpen(true)}>
           {link ? "Open link" : "Download"}
         </button>

@@ -40,35 +40,35 @@ export function CatalogueRequestForm({ initialName = "" }: { initialName?: strin
   }
 
   return (
-    <details className={styles.card}>
-      <summary>Missing a course or instructor? Request it</summary>
+    <details className={styles.card} data-explain="request.form">
+      <summary data-explain="request.summary">Missing a course or instructor? Request it</summary>
       <form onSubmit={submit}>
         <fieldset disabled={pending}>
           <div className={styles.grid}>
-            <Field id={`${id}-kind`} label="What is missing?">
+            <Field id={`${id}-kind`} label="What is missing?" explain="request.kind">
               <select id={`${id}-kind`} className={surface.select} value={kind}
                 onChange={(event) => { setKind(event.target.value as RequestKind); setSaved(false); }}>
                 <option value="course">Course</option>
                 <option value="instructor">Instructor</option>
               </select>
             </Field>
-            <Field id={`${id}-name`} label={kind === "course" ? "Course title" : "Instructor name"} required>
+            <Field id={`${id}-name`} label={kind === "course" ? "Course title" : "Instructor name"} required explain="request.name">
               <input key={kind} id={`${id}-name`} className={surface.input} name="name"
                 defaultValue={kind === "course" ? initialName : ""} required maxLength={200} />
             </Field>
-            {kind === "course" ? <Field id={`${id}-code`} label="Course code">
+            {kind === "course" ? <Field id={`${id}-code`} label="Course code" explain="request.code">
               <input id={`${id}-code`} className={surface.input} name="code"
                 maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9\s\-]*" />
             </Field> : null}
-            <Field id={`${id}-details`} label="Details" className={styles.full}>
+            <Field id={`${id}-details`} label="Details" className={styles.full} explain="request.details">
               <textarea id={`${id}-details`} className={surface.textarea} name="details"
                 maxLength={10000} />
             </Field>
           </div>
         </fieldset>
-        {error ? <p role="alert" className={surface.error}>{error}</p> : null}
-        {saved ? <p role="status" className={surface.muted}>Request submitted. Track its status in Profile.</p> : null}
-        <button type="submit" disabled={pending} className={surface.primary}>Send request</button>
+        {error ? <p role="alert" className={surface.error} data-explain="request.error">{error}</p> : null}
+        {saved ? <p role="status" className={surface.muted} data-explain="request.saved">Request submitted. Track its status in Profile.</p> : null}
+        <button type="submit" disabled={pending} className={surface.primary} data-explain="request.send">Send request</button>
       </form>
     </details>
   );

@@ -179,7 +179,7 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-      {failure ? <p className={`container ${formStyles.error}`} role="alert">{failure}</p> : null}
+      {failure ? <p className={`container ${formStyles.error}`} data-explain="header.error" role="alert">{failure}</p> : null}
     </header>
   );
 }

@@ -54,34 +54,34 @@ export function PublicProfilePage({ id }: { id: string }) {
 
   return (
     <div className={cardStyles.page}>
-      {!profile ? (failure ? <p role="alert" className={formStyles.error}>{failure}</p>
+      {!profile ? (failure ? <p role="alert" className={formStyles.error} data-explain="public.error">{failure}</p>
         : <Skeleton label="Loading profile…" variant="lines" count={3} />) : (
         <div className={styles.layout}>
           <div className={styles.side}>
-          <section className={styles.identity} aria-labelledby="public-name">
-            <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" className={styles.avatar} />
+          <section className={styles.identity} data-explain="public.identity" aria-labelledby="public-name">
+            <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" className={styles.avatar} explain="public.avatar" />
             <div className={styles.who}>
-              <h1 id="public-name" className={styles.name}>{profile.display_name}</h1>
-              {academic.length ? <p className={styles.line}>{academic.join(" · ")}</p> : null}
-              {personal.length ? <p className={styles.muted}>{personal.join(" · ")}</p> : null}
+              <h1 id="public-name" className={styles.name} data-explain="public.name">{profile.display_name}</h1>
+              {academic.length ? <p className={styles.line} data-explain="public.academic">{academic.join(" · ")}</p> : null}
+              {personal.length ? <p className={styles.muted} data-explain="public.personal">{personal.join(" · ")}</p> : null}
             </div>
             <dl className={styles.stats}>
-              <div><dt>Published</dt><dd>{profile.published_resource_count}</dd></div>
-              <div><dt>Helpful votes</dt><dd>{profile.helpful_vote_total}</dd></div>
+              <div data-explain="public.published"><dt>Published</dt><dd>{profile.published_resource_count}</dd></div>
+              <div data-explain="public.helpful"><dt>Helpful votes</dt><dd>{profile.helpful_vote_total}</dd></div>
             </dl>
           </section>
           </div>
 
-          <Card icon="file" title="Published resources" titleId="published-title" index={1}
+          <Card icon="file" title="Published resources" titleId="published-title" index={1} explain="public.resources"
             sub={plural(profile.published_resource_count, "file shared with the archive", "files shared with the archive")}>
             {!active ? <Skeleton label="Loading published resources…" variant="list" count={3} /> : null}
-            {active?.error ? <p className={formStyles.error} role="alert">{active.error}</p> : null}
-            {active?.result?.items.length === 0 ? <p className={cardStyles.empty}>No published resources on this page.</p> : null}
+            {active?.error ? <p className={formStyles.error} data-explain="public.error" role="alert">{active.error}</p> : null}
+            {active?.result?.items.length === 0 ? <p className={cardStyles.empty} data-explain="public.empty">No published resources on this page.</p> : null}
             {active?.result?.items.length ? (
               <ul className={cardStyles.rows}>
                 {active.result.items.map((item, index) => (
                   <li key={item.id} className={styles.rise} style={{ ["--i" as string]: index }}>
-                    <button type="button" className={styles.row} aria-haspopup="dialog" onClick={() => setSelected(item.id)}>
+                    <button type="button" className={styles.row} data-explain="public.row" aria-haspopup="dialog" onClick={() => setSelected(item.id)}>
                       <span className={styles.code}>{courseShort({ code: item.course_code, title: item.course_title })}</span>
                       <span className={styles.rowText}>
                         <span className={styles.rowTitle}>{item.title}</span>
@@ -89,7 +89,7 @@ export function PublicProfilePage({ id }: { id: string }) {
                           {[item.resource_type_name, item.course_title].filter(Boolean).join(" · ")}
                         </span>
                       </span>
-                      <time className={styles.date} dateTime={item.published_at ?? item.updated_at}>
+                      <time className={styles.date} data-explain="public.date" dateTime={item.published_at ?? item.updated_at}>
                         {formatDate(item.published_at ?? item.updated_at)}
                       </time>
                       <Icon name="arrow" size={16} className={styles.arrow} />

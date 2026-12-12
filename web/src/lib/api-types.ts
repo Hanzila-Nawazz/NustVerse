@@ -252,3 +252,9 @@ export type RoleSummary = {
   permissions: RolePermission[]; user_count: number; created_at?: string; updated_at?: string;
 };
 export type RoleInput = { name: string; description?: string | null; permissions: RolePermission[]; reason: string };
+export type ModuleAccess = { view: boolean; edit: boolean; remove: boolean };
+/** GET /me/permissions: effective access per module, plus the built-in staff roles. */
+export type MyPermissions = {
+  is_admin: boolean; is_moderator: boolean; has_custom_role: boolean;
+  modules: Record<RoleModule, ModuleAccess>;
+};

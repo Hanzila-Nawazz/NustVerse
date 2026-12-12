@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { IfAllowed } from "@/lib/staffSession";
 import type { Bookmark, CatalogueRequest, CourseFollow, Page, Upload } from "@/lib/api-types";
 import { formatDate, statusLabels } from "@/lib/archive";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -176,8 +177,8 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                       <p className={styles.byline}>{item.course_title}</p>
                       <div className={styles.itemFooter}>
                         <span className={styles.savedDate}>Saved {formatDate(item.bookmarked_at)}</span>
-                        <button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
-                          disabled={pending} onClick={() => void remove(item)}>Remove</button>
+                        <IfAllowed area="browse" action="remove"><button type="button" className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
+                          disabled={pending} onClick={() => void remove(item)}>Remove</button></IfAllowed>
                       </div>
                     </li>
                   )) : null}
@@ -196,8 +197,8 @@ export function ProfileTabs({ initialTab }: { initialTab?: string }) {
                         onClick={() => setTracking(tracking === upload.id ? undefined : upload.id)}>View status</button>
                       {(upload.status === "draft" || upload.status === "changes_requested") ? (
                         <div className={styles.itemFooter}>
-                          <Link href={`/contribute?edit=${upload.id}`}
-                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link>
+                          <IfAllowed area="upload" action="edit"><Link href={`/contribute?edit=${upload.id}`}
+                            className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}>Edit upload</Link></IfAllowed>
                           {upload.status === "draft" && confirmDelete !== upload.id ? <button type="button"
                             className={`${formStyles.button} ${formStyles.secondary} ${formStyles.small}`}
                             disabled={pending} onClick={() => setConfirmDelete(upload.id)}>Delete draft</button> : null}

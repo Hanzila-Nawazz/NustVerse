@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ALL_SCHOOLS, BrowseFilters, filterKeys, type BrowseCatalogue, type BrowseFilterValues } from "./BrowseFilters";
 import { BrowseToolbar } from "./BrowseToolbar";
 import { ResourceList } from "./ResourceList";
+import { IfAllowed } from "@/lib/staffSession";
 import styles from "@/app/(site)/browse/browse.module.css";
 
 const searchKeys = {
@@ -166,7 +167,7 @@ export function BrowseResults({ query }: { query: string }) {
           </nav>
         ) : null}
       </Card>
-      {result?.items.length === 0 ? <CatalogueRequestForm initialName={q} /> : null}
+      {result?.items.length === 0 ? <IfAllowed area="upload" action="edit"><CatalogueRequestForm initialName={q} /></IfAllowed> : null}
     </PageFrame>
   );
 }

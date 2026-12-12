@@ -10,6 +10,7 @@ import { Card, cardStyles } from "@/components/ui/Card";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import formStyles from "@/components/ui/form.module.css";
 import { SchoolChangeForm } from "@/components/profile/SchoolChangeForm";
+import { IfAllowed } from "@/lib/staffSession";
 import styles from "./Account.module.css";
 
 type Status = { tone: "saving" | "saved" | "error"; text: string };
@@ -304,7 +305,7 @@ function UploadsCard() {
           <span style={{ transform: `scaleX(${share})` }} />
         </div>
       </div>
-      <Link className={styles.cardLink} href="/contribute">Share material <Icon name="arrow" size={15} /></Link>
+      <IfAllowed area="upload" action="edit"><Link className={styles.cardLink} href="/contribute">Share material <Icon name="arrow" size={15} /></Link></IfAllowed>
     </Card>
   );
 }

@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { api } from "@/lib/api";
 import type { DashboardStats, Profile } from "@/lib/api-types";
 import { sampleStats } from "./sample";
+import { IfAllowed } from "@/lib/staffSession";
 import styles from "./Dashboard.module.css";
 
 const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -355,7 +356,7 @@ export function Dashboard() {
             </li>
           ))}
         </ol>
-        <Link className={styles.blackButton} href="/contribute">Upload material <Icon name="arrow" size={16} /></Link>
+        <IfAllowed area="upload" action="edit"><Link className={styles.blackButton} href="/contribute">Upload material <Icon name="arrow" size={16} /></Link></IfAllowed>
       </section>
       {selected ? <ResourceDetailDrawer id={selected} onClose={() => setSelected(undefined)} /> : null}
     </div>

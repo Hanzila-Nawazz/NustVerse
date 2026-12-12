@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ResourcePreview } from "./ResourcePreview";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { IfAllowed } from "@/lib/staffSession";
 import type { RelatedResource, ReportCategory, ResourceDetail } from "@/lib/api-types";
 import { formatDate, termLabel } from "@/lib/archive";
 import { validateMaterialUrl } from "@/lib/validation";
@@ -221,7 +222,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                 </ul> : null}
                 {related?.items?.length === 0 ? <p>No related resources yet.</p> : null}
               </section>
-              <details className={styles.report} open={reported || undefined}>
+              <IfAllowed area="browse" action="edit"><details className={styles.report} open={reported || undefined}>
                 <summary>Report an issue</summary>
                 {reported || resource.has_reported ? (
                   <p className={styles.reportDone} role="status">Report received. A moderator will review this resource.</p>
@@ -239,7 +240,7 @@ function ResourceDrawer({ id, campus, focusDownload, onClose, onHidden, onRelate
                     <button className={surface.secondary} type="submit" disabled={reporting}>Send report</button>
                   </form>
                 )}
-              </details>
+              </details></IfAllowed>
             </>
           )}
         </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { staffApi, type Role, type ScopeInput, type StaffUser } from "@/lib/staffApi";
 import { useStaffSession } from "@/lib/staffSession";
+import { can, reviewRoleCodes } from "@/lib/permissions";
 import { useSession } from "@/lib/session";
 import { surface } from "@/components/surface/Surface";
 import {
@@ -16,9 +17,12 @@ const fallbackRoles: { value: string; label: string }[] = ["student", "moderator
 
 /** Every role an administrator can pick, custom ones included. Falls back to the built-in roles if the list fails. */
 function useRoleOptions() {
-  const list = useLoad("role options", async (signal) => (await staffApi.roles(signal)).items
-    .map((role) => ({ value: role.code, label: role.name })));
-  return list.data ?? fallbackRoles;
+  const list = useLoad("role options", async (signal) => (await staffApi.roles(signal)).items);
+  return {
+    options: list.data?.map((role) => ({ value: role.code, label: role.name })) ?? fallbackRoles,
+    // Holders of these roles can have moderator scopes: the built-in moderator and any role with review access.
+    reviewCodes: reviewRoleCodes(list.data),
+  };
 }
 
 export function AdminUsers() {
@@ -34,7 +38,7 @@ export function AdminUsers() {
     is_suspended: suspension ? suspension === "suspended" : undefined,
   }, signal));
   const programmes = useLoad("programmes", (signal) => catalogueChoices("programmes", signal));
-  const roleOptions = useRoleOptions();
+  const { options: roleOptions, reviewCodes } = useRoleOptions();
   const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   return <StaffCard icon="users" title="Users" sub={q ? `Results for “${q}”` : "Everyone with a NustVerse account"}
     actions={<SearchBox label="Search users" placeholder="Name or email" onSearch={(value) => { setQ(value); setPage(1); }} />}>
@@ -62,14 +66,14 @@ export function AdminUsers() {
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
-    {selected && <UserEditor row={selected} roleOptions={roleOptions} onClose={() => setSelected(undefined)} onChange={(message) => {
+    {selected && <UserEditor row={selected} roleOptions={roleOptions} reviewCodes={reviewCodes} onClose={() => setSelected(undefined)} onChange={(message) => {
       setNotice(message); list.reload();
     }} />}
   </StaffCard>;
 }
 
-function UserEditor({ row, roleOptions, onClose, onChange }: {
-  row: StaffUser; roleOptions: { value: string; label: string }[]; onClose: () => void; onChange: (message: string) => void;
+function UserEditor({ row, roleOptions, reviewCodes, onClose, onChange }: {
+  row: StaffUser; roleOptions: { value: string; label: string }[]; reviewCodes: Set<string>; onClose: () => void; onChange: (message: string) => void;
 }) {
   const [user, setUser] = useState(row);
   const [notice, setNotice] = useState("");
@@ -77,7 +81,11 @@ function UserEditor({ row, roleOptions, onClose, onChange }: {
   const [role, setRole] = useState<Role>(assignable.find((option) => option.value === "moderator")?.value ?? assignable[0]?.value ?? "moderator");
   const roleName = (code: string) => roleOptions.find((option) => option.value === code)?.label ?? label(code);
   const session = useSession();
-  const { refresh } = useStaffSession();
+  const { refresh, permissions } = useStaffSession();
+  const canEdit = can(permissions, "users", "edit");
+  // Role grants stay with built-in administrators on the server too.
+  const canGrant = !!permissions?.is_admin;
+  const reviewer = user.roles.some((code) => reviewCodes.has(code));
   const ownAccount = session === user.id;
   const hasRole = user.roles.includes(role);
   const programmes = useLoad("active programmes", (signal) => catalogueChoices("programmes", signal));
@@ -95,29 +103,30 @@ function UserEditor({ row, roleOptions, onClose, onChange }: {
       <div><dt>Account</dt><dd><Status value={user.is_suspended ? "suspended" : "active"} /></dd></div>
       {user.suspension_reason && <div><dt>Suspension reason</dt><dd>{user.suspension_reason}</dd></div>}
     </dl>
-    {!ownAccount && <details className={css.panel} key={String(user.is_suspended)}>
+    {!ownAccount && canEdit && <details className={css.panel} key={String(user.is_suspended)}>
       <summary>{user.is_suspended ? "Unsuspend account" : "Suspend account"}</summary>
       <MutationForm action={user.is_suspended ? "Unsuspend" : "Suspend"} confirm
         submit={async (_, reason) => setUser(await staffApi.suspension(user.id, !user.is_suspended, reason))}
         onSuccess={() => finish(user.is_suspended ? "Account unsuspended." : "Account suspended.")} />
     </details>}
-    <details className={css.panel}><summary>Manage roles</summary>
+    {canGrant && <details className={css.panel}><summary>Manage roles</summary>
       <MutationForm key={`${role}:${hasRole}`} action={hasRole ? "Remove role" : "Add role"} confirm
         submit={async (_, reason) => {
           if (hasRole) {
             await staffApi.revokeRole(user.id, role, reason);
-            setUser({ ...user, roles: user.roles.filter((value) => value !== role),
-              moderator_scopes: role === "moderator" ? [] : user.moderator_scopes });
+            const roles = user.roles.filter((value) => value !== role);
+            setUser({ ...user, roles,
+              moderator_scopes: roles.some((code) => reviewCodes.has(code)) ? user.moderator_scopes : [] });
           } else setUser(await staffApi.grantRole(user.id, role, reason));
         }} onSuccess={() => finish("Roles updated.")}>
         <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={assignable} />
         <p className={surface.muted}>{hasRole ? "This role is currently assigned." : "This role is available to assign."}</p>
       </MutationForm>
-    </details>
-    {user.roles.includes("moderator") && <details className={css.panel}><summary>Moderator scopes</summary>
+    </details>}
+    {reviewer && canEdit && <details className={css.panel}><summary>Review scopes</summary>
       <LoadFeedback {...programmes} />
       {programmes.data && <ScopeEditor user={user} programmes={programmes.data}
-        onSave={(updated) => { setUser(updated); finish("Moderator scopes saved."); }} />}
+        onSave={(updated) => { setUser(updated); finish("Review scopes saved."); }} />}
     </details>}
   </Drawer>;
 }

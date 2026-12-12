@@ -1,6 +1,6 @@
 import { ApiError, errorMessage, query, request } from "./api";
 import { clearCatalogueCache } from "./catalogue";
-import type { Format, Page, RoleInput, RoleSummary } from "./api-types";
+import type { Format, MyPermissions, Page, RoleInput, RoleSummary } from "./api-types";
 
 export type SystemRole = "student" | "moderator" | "administrator";
 /** Built-in role codes plus any custom role code created by an administrator. */
@@ -159,6 +159,7 @@ function resourcePath(id: string) { return `/moderation/resources/${segment(id)}
 
 export const staffApi = {
   profile: (signal?: AbortSignal) => get<StaffProfile>("/me/profile", {}, signal),
+  permissions: (signal?: AbortSignal) => get<MyPermissions>("/me/permissions", {}, signal),
   queue: (filters: Paging & { course_id?: string; school_id?: string }, escalated: boolean, signal?: AbortSignal) =>
     get<Page<QueueItem>>(escalated ? "/admin/moderation/escalated" : "/moderation/queue", filters, signal),
   resource: (id: string, signal?: AbortSignal) => get<ReviewDetail>(resourcePath(id), {}, signal),

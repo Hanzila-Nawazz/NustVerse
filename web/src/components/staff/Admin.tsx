@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { can, canSeeSection } from "@/lib/permissions";
+import { usePermissions } from "@/lib/staffSession";
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { CountUp } from "@/components/motion/CountUp";
 import { listCatalogue } from "@/lib/catalogue";
@@ -23,14 +26,31 @@ import { surface } from "@/components/surface/Surface";
 import css from "./Staff.module.css";
 
 export function Admin({ section }: { section: AdminSection }) {
+  const permissions = usePermissions();
   const active = adminSections.find((item) => item.key === section)!;
-  const groups = adminGroups.map((group) => ({ ...group, href: adminSections.find((item) => item.group === group.key)!.href }));
-  const nav = [...adminSections.filter((item) => item.group === active.group), ...(groupExtras[active.group] ?? [])];
+  // Custom-role holders see only the sections their permissions allow; built-in admins see everything.
+  const visible = adminSections.filter((item) => canSeeSection(permissions, item.key));
+  const groups = adminGroups.filter((group) => visible.some((item) => item.group === group.key))
+    .map((group) => ({ ...group, href: visible.find((item) => item.group === group.key)!.href }));
+  const extras = can(permissions, "review") ? groupExtras[active.group] ?? [] : [];
+  const nav = [...visible.filter((item) => item.group === active.group), ...extras];
+  const allowed = canSeeSection(permissions, section);
   return <StaffGate area="admin">
     <StaffLayout title={active.label} area="Administration" active={active.href} nav={nav} groups={groups} activeGroup={active.group}>
-      <AdminScreen key={section} section={section} title={active.label} icon={active.icon} />
+      {allowed ? <AdminScreen key={section} section={section} title={active.label} icon={active.icon} />
+        : <NoSectionAccess first={section === "overview" ? visible[0]?.href : undefined} title={active.label} />}
     </StaffLayout>
   </StaffGate>;
+}
+
+/** Shown for a section outside the user's permissions. The overview forwards to the first allowed section. */
+function NoSectionAccess({ first, title }: { first?: string; title: string }) {
+  const router = useRouter();
+  useEffect(() => { if (first) router.replace(first); }, [first, router]);
+  return <StaffCard icon="lock" title={title} sub="Restricted">
+    <Empty>{first ? <p className={surface.muted} role="status">Opening your sections…</p>
+      : <><h2>You do not have access</h2><p>Your role does not include this section.</p></>}</Empty>
+  </StaffCard>;
 }
 
 function AdminScreen({ section, title, icon }: { section: AdminSection; title: string; icon: AdminIconName }) {
@@ -229,6 +249,7 @@ function SupportRequests() {
 
 function SupportReview({ row, onClose, onSuccess }: { row: SupportRequest; onClose: () => void; onSuccess: () => void }) {
   const [decision, setDecision] = useState("approve");
+  const canDecide = can(usePermissions(), "users", "edit");
   const schools = useLoad(row.id, (signal) => row.requested_school_id
     ? catalogueChoices("schools", signal, { include_inactive: true }) : Promise.resolve([]));
   return <Drawer title={label(row.category)} onClose={onClose}>
@@ -240,7 +261,7 @@ function SupportReview({ row, onClose, onSuccess }: { row: SupportRequest; onClo
       {row.requested_school_id && <div><dt>Requested school</dt><dd>{schools.data?.find((school) => school.value === row.requested_school_id)?.label ?? row.requested_school_id}</dd></div>}
       {row.review_reason && <div><dt>Review reason</dt><dd>{row.review_reason}</dd></div>}
     </dl>
-    {row.status === "pending" && <MutationForm action="Save support decision" confirm={decision === "reject"} onSuccess={onSuccess}
+    {row.status === "pending" && canDecide && <MutationForm action="Save support decision" confirm={decision === "reject"} onSuccess={onSuccess}
       submit={(_, reason) => staffApi.reviewSupport(row.id, decision === "approve", reason)}>
       <Select label="Decision" value={decision} onChange={(event) => setDecision(event.target.value)}
         options={[{ value: "approve", label: "Approve" }, { value: "reject", label: "Reject" }]} />
@@ -267,6 +288,7 @@ const settingGroupNames: Record<string, string> = {
 
 function Settings() {
   const [editing, setEditing] = useState<string>();
+  const canEdit = can(usePermissions(), "settings", "edit");
   const [notice, setNotice] = useState("");
   const list = useLoad("settings", staffApi.settings);
   const groups = new Map<string, Setting[]>();
@@ -287,10 +309,10 @@ function Settings() {
         </div>
         <span className={css.settingValue} data-template={row.value_type === "template"}
           title={row.value_type === "template" ? settingText(row.value) : undefined}>{settingText(row.value)}</span>
-        <button type="button" className={small} aria-expanded={editing === row.key}
+        {canEdit && <button type="button" className={small} aria-expanded={editing === row.key}
           aria-label={`${editing === row.key ? "Close editor for" : "Edit"} ${row.key}`}
-          onClick={() => setEditing(editing === row.key ? undefined : row.key)}>{editing === row.key ? "Close" : "Edit"}</button>
-        {editing === row.key && <div className={css.settingEditor}>
+          onClick={() => setEditing(editing === row.key ? undefined : row.key)}>{editing === row.key ? "Close" : "Edit"}</button>}
+        {canEdit && editing === row.key && <div className={css.settingEditor}>
           <SettingEditor setting={row} onSuccess={() => {
             setEditing(undefined); setNotice(`Saved ${row.key}.`); list.reload();
           }} />

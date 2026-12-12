@@ -7,7 +7,7 @@ import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionUser } from "@/lib/api";
-import { hasStaffAccess } from "@/lib/staffApi";
+import { can, canOpen } from "@/lib/permissions";
 import { useStaffSession } from "@/lib/staffSession";
 import { useSession } from "@/lib/session";
 import formStyles from "@/components/ui/form.module.css";
@@ -29,13 +29,15 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const user = useSession();
-  const { profile, account } = useStaffSession();
-  const canReview = hasStaffAccess(profile, "review");
-  const canAdmin = hasStaffAccess(profile, "admin");
+  const { profile, permissions, account } = useStaffSession();
+  const canReview = canOpen(profile, permissions, "review");
+  const canAdmin = canOpen(profile, permissions, "admin");
+  // Hide Share once permissions say this account cannot upload; signed-out visitors still see it.
+  const canUpload = !user || !permissions || can(permissions, "upload", "edit");
   // Profile moves into the account menu once signed in.
   const nav = [
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
-    ...site.nav.filter((item) => !user || item.href !== "/profile"),
+    ...site.nav.filter((item) => (!user || item.href !== "/profile") && (canUpload || item.href !== "/contribute")),
     ...(canReview ? [{ href: "/review", label: "Review" }] : []),
     ...(canAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];

@@ -8,6 +8,7 @@ import {
   countPermissions, grantedPermissions, permissionActions, permissionGrid, roleModules, setAllPermissions,
 } from "@/lib/roles";
 import { staffApi, staffError, type StaffUser } from "@/lib/staffApi";
+import { usePermissions } from "@/lib/staffSession";
 import {
   Drawer, Empty, Input, LoadFeedback, MutationForm, Pagination, StaffCard, StaffList, Status, Textarea,
   formText, primary, secondary, small, useLoad,
@@ -23,15 +24,17 @@ export function AdminRoles() {
   const [deleting, setDeleting] = useState<RoleSummary>();
   const [members, setMembers] = useState<RoleSummary>();
   const [notice, setNotice] = useState("");
+  // Role definitions and grants stay with built-in administrators; others see the list read-only.
+  const manage = !!usePermissions()?.is_admin;
   function done(message: string) {
     setNotice(message);
     list.reload();
   }
 
   return <StaffCard icon="role" title="Roles" sub="Built-in roles and custom roles with chosen permissions"
-    actions={<button type="button" className={primary} onClick={() => setEditing("new")}>
+    actions={manage ? <button type="button" className={primary} onClick={() => setEditing("new")}>
       <AdminIcon name="plus" size={16} />Add role
-    </button>}>
+    </button> : undefined}>
     {notice && <p className={surface.note} role="status">{notice}</p>}
     <LoadFeedback {...list} />
     {list.data && <StaffList name="Roles" items={list.data.items} rowKey={(row) => row.code} empty="No roles found."
@@ -48,16 +51,16 @@ export function AdminRoles() {
           aria-label={`Show users with ${row.name}`} onClick={() => setMembers(row)}>
           {row.user_count.toLocaleString("en-PK")} {row.user_count === 1 ? "user" : "users"}
         </button> },
-        { label: "Actions", nowrap: true, cell: (row) => <div className={css.actions}>
+        ...(manage ? [{ label: "Actions", nowrap: true, cell: (row: RoleSummary) => <div className={css.actions}>
           <button type="button" className={surface.iconButton} disabled={row.is_system}
             aria-label={`Edit ${row.name}`} title={row.is_system ? "Built-in roles cannot be edited" : "Edit"}
             onClick={() => setEditing(row)}><AdminIcon name="edit" size={16} /></button>
           <button type="button" className={surface.iconButton} disabled={row.is_system}
             aria-label={`Delete ${row.name}`} title={row.is_system ? "Built-in roles cannot be deleted" : "Delete"}
             onClick={() => setDeleting(row)}><AdminIcon name="trash" size={16} /></button>
-        </div> },
+        </div> }] : []),
       ]} />}
-    {editing && <RoleEditor role={editing === "new" ? undefined : editing} onClose={() => setEditing(undefined)}
+    {editing && <RoleEditor role={editing === "new" ? undefined : editing} readOnly={!manage} onClose={() => setEditing(undefined)}
       onSaved={(role, created) => { setEditing(undefined); done(`${created ? "Created" : "Saved"} ${role.name}.`); }} />}
     {deleting && <Drawer title={`Delete ${deleting.name}`} onClose={() => setDeleting(undefined)}>
       {deleting.user_count > 0 && <p className={surface.muted}>
@@ -70,10 +73,10 @@ export function AdminRoles() {
   </StaffCard>;
 }
 
-function RoleEditor({ role, onClose, onSaved }: {
-  role?: RoleSummary; onClose: () => void; onSaved: (role: RoleSummary, created: boolean) => void;
+function RoleEditor({ role, readOnly, onClose, onSaved }: {
+  role?: RoleSummary; readOnly?: boolean; onClose: () => void; onSaved: (role: RoleSummary, created: boolean) => void;
 }) {
-  const locked = !!role?.is_system;
+  const locked = !!role?.is_system || !!readOnly;
   const [grid, setGrid] = useState<RolePermission[]>(() => permissionGrid(role?.permissions));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
@@ -82,7 +85,8 @@ function RoleEditor({ role, onClose, onSaved }: {
   }
 
   return <Drawer title={role ? (locked ? role.name : `Edit ${role.name}`) : "Add role"} onClose={onClose}>
-    {locked && <p className={roles.builtIn}><AdminIcon name="lock" size={14} />Built-in role. It can be viewed but not changed.</p>}
+    {locked && <p className={roles.builtIn}><AdminIcon name="lock" size={14} />
+      {role?.is_system ? "Built-in role. It can be viewed but not changed." : "Only built-in administrators can change roles."}</p>}
     <form className={css.form} onSubmit={async (event) => {
       event.preventDefault();
       if (locked || pending) return;
@@ -147,7 +151,8 @@ function RoleUsers({ role, onClose, onChange }: { role: RoleSummary; onClose: ()
   const [removing, setRemoving] = useState<StaffUser>();
   const [notice, setNotice] = useState("");
   const list = useLoad(`${role.code}:${page}`, (signal) => staffApi.roleUsers(role.code, page, signal));
-  const removable = role.code !== "student";
+  const isAdmin = !!usePermissions()?.is_admin;
+  const removable = role.code !== "student" && isAdmin;
   return <Drawer title={`Users with ${role.name}`} onClose={onClose}>
     {!removable && <p className={surface.muted}>Every account keeps the student role, so it cannot be removed here.</p>}
     {notice && <p className={surface.note} role="status">{notice}</p>}

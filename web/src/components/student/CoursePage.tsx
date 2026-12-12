@@ -10,6 +10,7 @@ import { listCatalogue } from "@/lib/catalogue";
 import { shortCampusName } from "@/lib/campus";
 import type { CourseDetail, Offering, Page, SearchResult } from "@/lib/api-types";
 import { groupCourseMaterials } from "@/lib/student";
+import { IfAllowed } from "@/lib/staffSession";
 import styles from "./CoursePage.module.css";
 
 const seasonOrder: Record<string, number> = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
@@ -129,7 +130,7 @@ export function CoursePage({ id }: { id: string }) {
               <div className={surface.empty}>
                 <h2>No files yet</h2>
                 <p>Nothing has been published for this course on this page. Be the first to share a paper or notes.</p>
-                <Link className={surface.secondary} href="/contribute">Upload material</Link>
+                <IfAllowed area="upload" action="edit"><Link className={surface.secondary} href="/contribute">Upload material</Link></IfAllowed>
               </div>
             ) : null}
             {withFiles.map(({ label, instructors, types }, index) => (
@@ -176,7 +177,7 @@ export function CoursePage({ id }: { id: string }) {
             ) : null}
             <div className={styles.sideFoot}>
               <p className={surface.muted}>Have a paper or notes from this course?</p>
-              <Link className={`${surface.primary} ${surface.small}`} href="/contribute">Upload material</Link>
+              <IfAllowed area="upload" action="edit"><Link className={`${surface.primary} ${surface.small}`} href="/contribute">Upload material</Link></IfAllowed>
             </div>
           </Card>
         </div>

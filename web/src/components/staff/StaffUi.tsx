@@ -8,7 +8,8 @@ import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { Card, PageFrame, StatusDot, surface, type Tone } from "@/components/surface/Surface";
 import { useSession } from "@/lib/session";
 import { useStaffSession } from "@/lib/staffSession";
-import { hasStaffAccess, staffError, type StaffArea } from "@/lib/staffApi";
+import { staffError, type StaffArea } from "@/lib/staffApi";
+import { canOpen } from "@/lib/permissions";
 import type { Page } from "@/lib/api-types";
 import drawer from "@/components/browse/ResourceDetailDrawer.module.css";
 import css from "./Staff.module.css";
@@ -67,14 +68,14 @@ export function SearchBox({ label: name, placeholder, onSearch }: { label: strin
 
 export function StaffGate({ area, children }: { area: StaffArea; children: ReactNode }) {
   const user = useSession();
-  const { profile, error, refresh } = useStaffSession();
+  const { profile, permissions, error, refresh } = useStaffSession();
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => {
     if (user === null) router.replace(`/auth?next=${encodeURIComponent(pathname + window.location.search)}`);
   }, [pathname, router, user]);
 
-  if (user && hasStaffAccess(profile, area)) return <div key={user}>{children}</div>;
+  if (user && canOpen(profile, permissions, area)) return <div key={user}>{children}</div>;
   const denied = !!profile;
   return <PageFrame>
     <StaffCard icon={area === "admin" ? "settings" : "moderation"} title={area === "admin" ? "Administration" : "Review"}

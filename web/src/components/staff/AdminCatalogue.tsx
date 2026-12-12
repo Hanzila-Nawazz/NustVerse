@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { CataloguePayload, CatalogueRow, CatalogueSection } from "@/lib/staffApi";
 import { staffApi } from "@/lib/staffApi";
+import { can } from "@/lib/permissions";
+import { usePermissions } from "@/lib/staffSession";
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcon";
 import { surface } from "@/components/surface/Surface";
 import {
@@ -66,6 +68,9 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
   const schools = useLoad(section, (signal) => section === "domains"
     ? catalogueChoices("schools", signal, { include_inactive: true }) : Promise.resolve([]));
   const hasLinks = section === "courses" || section === "instructors";
+  const permissions = usePermissions();
+  const canEdit = can(permissions, "catalogue", "edit");
+  const canRemove = can(permissions, "catalogue", "remove");
   const onSaved = (text: string) => {
     setEditor(undefined);
     setNotice(text);
@@ -78,9 +83,9 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
         <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>}
     {searchable.has(section) && <SearchBox label={`Search ${title.toLowerCase()}`} onSearch={(value) => { setQ(value); setPage(1); }} />}
-    <button className={`${primary} ${surface.small}`} onClick={() => setEditor({ mode: "create" })}>
+    {canEdit && <button className={`${primary} ${surface.small}`} onClick={() => setEditor({ mode: "create" })}>
       <AdminIcon name="plus" size={15} />Add
-    </button>
+    </button>}
   </>;
   return <StaffCard icon={icon} title={title} actions={actions}
     sub={list.data ? `${list.data.items.length}${list.data.pagination.has_more ? "+" : ""} shown${q ? ` for “${q}”` : ""}` : "Loading"}>
@@ -96,12 +101,12 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
           ...(activeSections.has(section) ? [{
             label: "Status", nowrap: true, cell: (row: CatalogueRow) => <Status value={("is_active" in row && row.is_active) ? "active" : "inactive"} />,
           }] : []),
-          { label: "Actions", nowrap: true, cell: (row) => <div className={css.actions}>
-            <button className={small} aria-label={`Edit ${catalogueLabel(row)}`} onClick={() => setEditor({ mode: "edit", row })}>Edit</button>
+          ...(canEdit || (hasLinks && canRemove) ? [{ label: "Actions", nowrap: true, cell: (row: CatalogueRow) => <div className={css.actions}>
+            {canEdit && <button className={small} aria-label={`Edit ${catalogueLabel(row)}`} onClick={() => setEditor({ mode: "edit", row })}>Edit</button>}
             {hasLinks && <button className={small} onClick={() => setEditor({ mode: "links", row })}>Links</button>}
-            {section === "offerings" && <button className={small} onClick={() => setEditor({ mode: "merge", row })}>Merge</button>}
-            {"is_active" in row && <button className={small} onClick={() => setEditor({ mode: "active", row })}>{row.is_active ? "Deactivate" : "Activate"}</button>}
-          </div> },
+            {canEdit && section === "offerings" && <button className={small} onClick={() => setEditor({ mode: "merge", row })}>Merge</button>}
+            {canEdit && "is_active" in row && <button className={small} onClick={() => setEditor({ mode: "active", row })}>{row.is_active ? "Deactivate" : "Activate"}</button>}
+          </div> }] : []),
         ]} />
       <Pagination value={list.data.pagination} onPage={setPage} />
     </>}
@@ -112,7 +117,7 @@ export function AdminCatalogue({ section, title, icon }: { section: CatalogueSec
       {editor.mode === "active" && "is_active" in editor.row && <Activation section={section} row={editor.row}
         onSaved={() => onSaved("Catalogue status updated.")} />}
       {editor.mode === "links" && (section === "courses" || section === "instructors") && <CatalogueLinks section={section}
-        id={editor.row.id} onChanged={list.reload} schoolIds={"school_ids" in editor.row ? editor.row.school_ids ?? [] : []} />}
+        id={editor.row.id} onChanged={list.reload} canEdit={canEdit} canRemove={canRemove} schoolIds={"school_ids" in editor.row ? editor.row.school_ids ?? [] : []} />}
       {editor.mode === "merge" && "course_id" in editor.row && <MergeOffering row={editor.row}
         onSaved={() => onSaved("Offerings merged.")} />}
     </Drawer>}
@@ -212,8 +217,8 @@ function MergeOffering({ row, onSaved }: { row: CatalogueRow<"offerings">; onSav
   </>;
 }
 
-function CatalogueLinks({ section, id, schoolIds, onChanged }: {
-  section: "courses" | "instructors"; id: string; schoolIds: string[]; onChanged: () => void;
+function CatalogueLinks({ section, id, schoolIds, onChanged, canEdit, canRemove }: {
+  section: "courses" | "instructors"; id: string; schoolIds: string[]; onChanged: () => void; canEdit: boolean; canRemove: boolean;
 }) {
   const [linkedSchools, setLinkedSchools] = useState(schoolIds);
   const [notice, setNotice] = useState("");
@@ -233,23 +238,23 @@ function CatalogueLinks({ section, id, schoolIds, onChanged }: {
     <LoadFeedback {...options} />
     {detail.data && <section className={css.panel}><h3>Course aliases</h3>
       <LinkRemovals options={detail.data.aliases.map((alias) => ({ value: alias.id, label: alias.alias }))}
-        onRemove={(target, reason) => staffApi.unlink(id, "aliases", target, reason)} onSaved={() => update("Alias removed.")} />
-      <MutationForm action="Add alias" onSuccess={() => update("Alias added.")}
+        onRemove={(target, reason) => staffApi.unlink(id, "aliases", target, reason)} onSaved={() => update("Alias removed.")} canRemove={canRemove} />
+      {canEdit && <MutationForm action="Add alias" onSuccess={() => update("Alias added.")}
         submit={(data, reason) => {
           const alias = formText(data, "alias");
           if (!alias) throw new FormError("Enter an alias.");
           return staffApi.link(id, { relation: "aliases", alias, reason });
         }}>
         <Input label="Alias" name="alias" required maxLength={200} />
-      </MutationForm>
+      </MutationForm>}
     </section>}
     {options.data && (section === "instructors" || detail.data) && <section className={css.panel}>
       <h3>{relation === "schools" ? "Linked schools" : "Linked programmes"}</h3>
       <LinkRemovals options={links} onRemove={async (target, reason) => {
         await staffApi.unlink(id, relation, target, reason);
         if (relation === "schools") setLinkedSchools((items) => items.filter((item) => item !== target));
-      }} onSaved={() => update("Link removed.")} />
-      <MutationForm action="Add link" onSuccess={() => update("Link added.")}
+      }} onSaved={() => update("Link removed.")} canRemove={canRemove} />
+      {canEdit && <MutationForm action="Add link" onSuccess={() => update("Link added.")}
         submit={async (data, reason) => {
           const target = formText(data, "target");
           if (relation === "schools") {
@@ -259,15 +264,16 @@ function CatalogueLinks({ section, id, schoolIds, onChanged }: {
         }}>
         <Select label={relation === "schools" ? "School to link" : "Programme to link"} name="target" required defaultValue=""
           options={[{ value: "", label: "Select an option" }, ...options.data.filter((option) => !linked.includes(option.value))]} />
-      </MutationForm>
+      </MutationForm>}
     </section>}
   </>;
 }
 
-function LinkRemovals({ options, onRemove, onSaved }: {
-  options: { value: string; label: string }[]; onRemove: (target: string, reason: string) => Promise<unknown>; onSaved: () => void;
+function LinkRemovals({ options, onRemove, onSaved, canRemove }: {
+  options: { value: string; label: string }[]; onRemove: (target: string, reason: string) => Promise<unknown>; onSaved: () => void; canRemove: boolean;
 }) {
   if (!options.length) return <p className={surface.muted}>No entries linked.</p>;
+  if (!canRemove) return <ul className={css.stack}>{options.map((option) => <li key={option.value}>{option.label}</li>)}</ul>;
   return <ul className={css.stack}>{options.map((option) => <li key={option.value}>
     <details className={css.panel}><summary>{option.label}</summary>
       <MutationForm action="Remove link" confirm onSuccess={onSaved} submit={(_, reason) => onRemove(option.value, reason)} />

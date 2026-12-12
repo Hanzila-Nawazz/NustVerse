@@ -133,7 +133,7 @@ export function HeaderNotifications({ closeMenu, path }: { closeMenu: () => void
       event.stopPropagation();
       close(true);
     }}>
-      <button ref={trigger} type="button" className={styles.trigger} aria-expanded={open} aria-controls={panelId}
+      <button ref={trigger} type="button" className={styles.trigger} data-explain="header.notifications" aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}>
         <svg className={styles.bell} viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2H4.5z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />

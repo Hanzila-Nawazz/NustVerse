@@ -7,6 +7,8 @@ type FieldProps = {
   error?: string;
   required?: boolean;
   className?: string;
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
   children: React.ReactNode;
 };
 
@@ -27,10 +29,11 @@ export function Field({
   error,
   required = false,
   className,
+  explain,
   children,
 }: FieldProps) {
   return (
-    <div className={`${styles.field} ${className ?? ""}`}>
+    <div data-explain={explain} className={`${styles.field} ${className ?? ""}`}>
       <label className={styles.label} htmlFor={id}>
         {label}
         {required ? (

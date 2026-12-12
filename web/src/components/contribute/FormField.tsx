@@ -7,11 +7,13 @@ export function describedBy(id: string, hint?: unknown, error?: string) {
 }
 
 /** Label, control, hint and error, styled for the upload pages. */
-export function FormField({ id, label, hint, error, required, className, children }: {
+export function FormField({ id, label, hint, error, required, className, explain, children }: {
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
   id: string; label: string; hint?: ReactNode; error?: string; required?: boolean; className?: string; children: ReactNode;
 }) {
   return (
-    <div className={`${styles.field} ${className ?? ""}`}>
+    <div data-explain={explain} className={`${styles.field} ${className ?? ""}`}>
       <label className={surface.label} htmlFor={id}>
         {label}{required ? <span className={styles.required} aria-hidden="true"> *</span> : null}
       </label>

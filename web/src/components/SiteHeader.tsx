@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { HeaderNotifications } from "./profile/HeaderNotifications";
 import { AccountMenu } from "./AccountMenu";
+import { FocusMode } from "./focus/FocusMode";
 import { Logo } from "./Logo";
 import { api, errorMessage, sessionEndedEvent, sessionUser } from "@/lib/api";
 import { can, canOpen } from "@/lib/permissions";
@@ -100,7 +101,7 @@ export function SiteHeader() {
       closeMenu();
     }}>
       <div className={`container ${styles.inner}`}>
-        <Link className={styles.brand} href="/" onClick={closeMenu}>
+        <Link className={styles.brand} data-explain="header.brand" href="/" onClick={closeMenu}>
           <Logo />
           <span className={styles.brandText}>
             <span className={styles.brandName}>{site.name}</span>
@@ -114,6 +115,7 @@ export function SiteHeader() {
               <li key={item.href}>
                 <Link
                   className={styles.navLink}
+                  data-explain={`nav.${item.href}`}
                   href={item.href}
                   onClick={closeMenu}
                   aria-current={isActive(pathname, item.href) ? "page" : undefined}
@@ -124,14 +126,14 @@ export function SiteHeader() {
             ))}
             {user ? accountLinks.map((item) => (
               <li key={item.href} className={styles.drawerOnly}>
-                <Link className={styles.navLink} href={item.href} onClick={closeMenu}
+                <Link className={styles.navLink} data-explain={`nav.${item.href}`} href={item.href} onClick={closeMenu}
                   aria-current={isActive(pathname, item.href) ? "page" : undefined}>
                   {item.label}
                 </Link>
               </li>
             )) : onAuthPage ? null : (
               <li className={styles.drawerOnly}>
-                <Link className={styles.navLink} href={site.signIn.href} onClick={closeMenu}
+                <Link className={styles.navLink} data-explain="header.signIn" href={site.signIn.href} onClick={closeMenu}
                   aria-current={isActive(pathname, site.signIn.href) ? "page" : undefined}>
                   {site.signIn.label}
                 </Link>
@@ -143,7 +145,7 @@ export function SiteHeader() {
 
         <div className={styles.tools}>
           {showSearch ? (
-            <form className={styles.search} action="/browse" method="get" role="search" aria-label="Search the archive">
+            <form className={styles.search} data-explain="header.search" action="/browse" method="get" role="search" aria-label="Search the archive">
               <svg className={styles.searchIcon} viewBox="0 0 20 20" aria-hidden="true">
                 <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
                 <path d="M13.2 13.2 17 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -152,6 +154,7 @@ export function SiteHeader() {
                 placeholder="Search courses" aria-label="Search by course code, title, or instructor" />
             </form>
           ) : null}
+          <FocusMode />
           {user ? <HeaderNotifications key={user} path={pathname} closeMenu={closeMenu} /> : null}
           {user ? (
             <AccountMenu account={account} pending={pending} onSignOut={() => void signOut()}
@@ -164,11 +167,11 @@ export function SiteHeader() {
                 ...(canAdmin ? [{ href: "/admin", label: "Administration" }] : []),
               ]} />
           ) : onAuthPage ? null : (
-            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} href={site.signIn.href}>
+            <Link className={`${formStyles.button} ${formStyles.primary} ${styles.signIn}`} data-explain="header.signIn" href={site.signIn.href}>
               {site.signIn.label}
             </Link>
           )}
-          <button ref={menuButton} type="button" className={styles.menuButton} data-drawer-trigger
+          <button ref={menuButton} type="button" className={styles.menuButton} data-explain="header.menu" data-drawer-trigger
             aria-expanded={menuOpen} aria-controls="primary-navigation"
             onClick={() => setMenuOpen((open) => !open)}>
             <span className={styles.burger} aria-hidden="true"><span /><span /><span /></span>

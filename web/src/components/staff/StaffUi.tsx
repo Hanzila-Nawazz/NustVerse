@@ -48,18 +48,20 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** White card with an admin icon tile; the standard frame for every staff list. */
-export function StaffCard({ icon, title, sub, actions, children, index = 0, id }: {
+export function StaffCard({ icon, title, sub, actions, children, index = 0, id, explain }: {
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
   icon: AdminIconName; title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; index?: number; id?: string;
 }) {
-  return <Card icon={<AdminIcon name={icon} size={16} />} title={title} sub={sub} actions={actions} index={index} id={id}>
+  return <Card icon={<AdminIcon name={icon} size={16} />} title={title} sub={sub} actions={actions} index={index} id={id} explain={explain}>
     {children}
   </Card>;
 }
 
 /** Compact search field for a card header. */
-export function SearchBox({ label: name, placeholder, onSearch }: { label: string; placeholder?: string; onSearch: (q: string) => void }) {
+export function SearchBox({ label: name, placeholder, onSearch, explain }: { label: string; placeholder?: string; onSearch: (q: string) => void; explain?: string }) {
   const id = useId();
-  return <form className={css.search} role="search" onSubmit={(event) => {
+  return <form className={css.search} role="search" data-explain={explain} onSubmit={(event) => {
     event.preventDefault();
     onSearch(formText(new FormData(event.currentTarget), "q"));
   }}>
@@ -93,8 +95,8 @@ export function StaffGate({ area, children }: { area: StaffArea; children: React
   </PageFrame>;
 }
 
-export type NavItem = { href: string; label: string; icon?: AdminIconName };
-export type NavGroup = { key: string; label: string; icon: AdminIconName; href: string };
+export type NavItem = { href: string; label: string; icon?: AdminIconName; explain?: string };
+export type NavGroup = { key: string; label: string; icon: AdminIconName; href: string; explain?: string };
 
 /** Staff page frame: a small title, optional group tabs, then section tabs, then the content. */
 export function StaffLayout({ title, area, nav, active, groups, activeGroup, children }: {
@@ -114,14 +116,14 @@ export function StaffLayout({ title, area, nav, active, groups, activeGroup, chi
       <div className={css.barTop}>
         <p className={css.barTitle}><span className={css.barArea}>{area}</span><span aria-hidden="true"> · </span>{title}</p>
         {groups ? <nav aria-label={`${area} groups`} className={css.groups}>
-          {groups.map((group) => <Link key={group.key} href={group.href} className={css.group}
+          {groups.map((group) => <Link key={group.key} href={group.href} className={css.group} data-explain={group.explain}
             aria-current={group.key === activeGroup ? "true" : undefined}>
             <AdminIcon name={group.icon} size={16} />{group.label}
           </Link>)}
         </nav> : null}
       </div>
       {nav.length > 1 || !groups ? <nav ref={tabs} aria-label={`${area} sections`} className={css.tabs}>
-        {nav.map((item) => <Link key={item.href} href={item.href} className={css.tab}
+        {nav.map((item) => <Link key={item.href} href={item.href} className={css.tab} data-explain={item.explain}
           aria-current={item.href === active ? "page" : undefined}>
           {item.icon ? <AdminIcon name={item.icon} size={16} /> : null}{item.label}
         </Link>)}
@@ -131,19 +133,19 @@ export function StaffLayout({ title, area, nav, active, groups, activeGroup, chi
   </PageFrame>;
 }
 
-function StaffField({ id, label: name, required, children }: { id: string; label: string; required?: boolean; children: ReactNode }) {
-  return <div className={css.field}>
+function StaffField({ id, label: name, required, explain, children }: { id: string; label: string; required?: boolean; explain?: string; children: ReactNode }) {
+  return <div className={css.field} data-explain={explain}>
     <label className={surface.label} htmlFor={id}>{name}{required ? <span className={css.required} aria-hidden="true"> *</span> : null}</label>
     {children}
   </div>;
 }
 
 type Option = { value: string; label: string };
-export function Select({ label: name, options, ...props }: Omit<ComponentProps<"select">, "id" | "children"> & {
-  label: string; options: Option[];
+export function Select({ label: name, options, explain, ...props }: Omit<ComponentProps<"select">, "id" | "children"> & {
+  label: string; options: Option[]; explain?: string;
 }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <select {...props} id={id} className={surface.select}>
       {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
     </select>
@@ -151,28 +153,28 @@ export function Select({ label: name, options, ...props }: Omit<ComponentProps<"
 }
 
 /** Searchable stand-in for Select when the list is long (programmes). */
-export function ComboSelect({ label: name, options, value, onChange, required, emptyLabel, listLabel }: {
+export function ComboSelect({ label: name, options, value, onChange, required, emptyLabel, listLabel, explain }: {
   label: string; options: Option[]; value: string; onChange: (value: string) => void;
-  required?: boolean; emptyLabel?: string; listLabel?: string;
+  required?: boolean; emptyLabel?: string; listLabel?: string; explain?: string;
 }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={required}>
+  return <StaffField id={id} label={name} required={required} explain={explain}>
     <OptionCombobox id={id} options={options} value={value} onChange={onChange} required={required}
       emptyLabel={emptyLabel} clearable={!required} listLabel={listLabel ?? name}
       placeholder={`Type to search ${(listLabel ?? name).toLowerCase()}`} />
   </StaffField>;
 }
 
-export function Input({ label: name, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string }) {
+export function Input({ label: name, explain, ...props }: Omit<ComponentProps<"input">, "id"> & { label: string; explain?: string }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <input {...props} id={id} className={surface.input} />
   </StaffField>;
 }
 
-export function Textarea({ label: name, ...props }: Omit<ComponentProps<"textarea">, "id"> & { label: string }) {
+export function Textarea({ label: name, explain, ...props }: Omit<ComponentProps<"textarea">, "id"> & { label: string; explain?: string }) {
   const id = useId();
-  return <StaffField id={id} label={name} required={props.required}>
+  return <StaffField id={id} label={name} required={props.required} explain={explain}>
     <textarea {...props} id={id} className={surface.textarea} />
   </StaffField>;
 }
@@ -213,7 +215,7 @@ export function LoadFeedback({ busy, error, reload, also = [] }: LoadState & { a
   return null;
 }
 
-type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string };
+type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string; explain?: string };
 /** Table as divided rows; scrolls sideways inside its card on small screens. */
 /** `onOpen` makes the whole row clickable. Keep a link or button in the row for keyboard users. */
 export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
@@ -223,13 +225,13 @@ export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
   return <div className={css.scroller} tabIndex={0} role="region" aria-label={name}>
     <table className={css.table}>
       <caption className={surface.srOnly}>{name}</caption>
-      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" style={column.width ? { minWidth: column.width } : undefined}>
+      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" data-explain={column.explain} style={column.width ? { minWidth: column.width } : undefined}>
         {column.label}</th>)}</tr></thead>
       <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}
         className={onOpen ? css.openRow : undefined} onClick={onOpen ? (event) => openFromRow(event, () => onOpen(item)) : undefined}>
         {columns.map((column, index) => index === 0
-          ? <th key={column.label} scope="row">{column.cell(item)}</th>
-          : <td key={column.label} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
+          ? <th key={column.label} scope="row" data-explain={column.explain}>{column.cell(item)}</th>
+          : <td key={column.label} data-explain={column.explain} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
       </tr>)}</tbody>
     </table>
   </div>;

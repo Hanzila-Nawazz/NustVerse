@@ -73,7 +73,7 @@ export function AccountMenu({ account, links, staffLinks, pending, onSignOut }: 
 
   return (
     <div className={styles.root} ref={root}>
-      <button ref={trigger} type="button" className={styles.trigger} data-account-trigger
+      <button ref={trigger} type="button" className={styles.trigger} data-explain="header.account" data-account-trigger
         aria-haspopup="menu" aria-expanded={open} aria-controls={menuId}
         aria-label={name ? `Account menu for ${name}` : "Account menu"}
         onClick={() => setOpen((value) => !value)}

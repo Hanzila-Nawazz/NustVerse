@@ -7,8 +7,10 @@ import styles from "./Card.module.css";
  * header with a 32px navy icon tile, a title and a muted sub line.
  */
 export function Card({
-  icon, title, sub, titleId, actions, index = 0, className, children,
+  icon, title, sub, titleId, actions, index = 0, className, children, explain,
 }: {
+  /** Key of the focus mode text in lib/explain. */
+  explain?: string;
   icon: IconName;
   title: string;
   sub?: ReactNode;
@@ -21,7 +23,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={`${styles.card} ${className ?? ""}`} aria-labelledby={titleId}
+    <section data-explain={explain} className={`${styles.card} ${className ?? ""}`} aria-labelledby={titleId}
       style={{ "--i": index } as CSSProperties}>
       <CardHead icon={icon} title={title} sub={sub} titleId={titleId} actions={actions} />
       {children}

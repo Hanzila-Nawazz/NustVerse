@@ -77,7 +77,7 @@ def sql(statement, scalar=False):
 def confirmed_account(label, domain="example.test"):
     email = f'infra-{label}-{secrets.token_hex(4)}@{domain}'
     password = secrets.token_hex(20) + 'A1'
-    request('/api/v1/auth/register', 'POST', {'email': email, 'password': password}, expected=202)
+    request('/api/v1/auth/register', 'POST', {'email': email}, expected=202)
     if label == 'student':
         request('/api/v1/auth/login', 'POST', {'email': email, 'password': password}, expected=401)
     deadline = time.monotonic() + 30
@@ -92,7 +92,7 @@ def confirmed_account(label, domain="example.test"):
             query = parse_qs(urlsplit(match.group(0)).query)
             token_hash = (query.get('token_hash') or query.get('token'))[0]
             assert match.group(0).startswith(ENV['AUTH_CONFIRM_REDIRECT_URL'])
-            session, _ = request('/api/v1/auth/verify', 'POST', {'token_hash': token_hash, 'type': 'signup'})
+            session, _ = request('/api/v1/auth/verify', 'POST', {'token_hash': token_hash, 'type': 'signup', 'password': password})
             # Exercise password login too: verification returning tokens alone does not prove login.
             session, _ = request('/api/v1/auth/login', 'POST', {'email': email, 'password': password})
             return session
@@ -237,7 +237,7 @@ def main():
                 request(concrete, method.upper(), expected=401)
     _, cors = request('/api/v1/resources/drafts', 'OPTIONS', headers={'Origin': ENV['CORS_ALLOWED_ORIGINS'].split(',')[0], 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type'})
     assert cors.get('Access-Control-Allow-Origin') == ENV['CORS_ALLOWED_ORIGINS'].split(',')[0]
-    request('/api/v1/auth/register', 'POST', {'email': 'blocked@outside.test', 'password': 'LocalPassword123'}, expected=422)
+    request('/api/v1/auth/register', 'POST', {'email': 'blocked@outside.test'}, expected=422)
     domains, _ = request('/api/v1/auth/allowed-domains')
     assert 'example.test' in domains['domains']
     student = confirmed_account('student')

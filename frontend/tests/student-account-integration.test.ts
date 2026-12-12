@@ -7,7 +7,7 @@ import { resetConfigForTest } from '@/lib/config';
 import { closePool, getPool, withTx } from '@/lib/db';
 import { operations as profiles } from '@/lib/domain/profiles';
 import { assertUploadSchool } from '@/lib/domain/resources';
-import { canonicalEmail, studentSchool } from '@/lib/student-email';
+import { studentAccount, studentAddresses, studentSchool } from '@/lib/student-email';
 import { context, env, makeDeps } from './helpers';
 
 const enabled = process.env.LOCAL_INTEGRATION === 'true';
@@ -44,11 +44,14 @@ describe.skipIf(!enabled)('student accounts through restricted API access', () =
     await closePool(); await owner?.end(); vi.unstubAllEnvs(); resetConfigForTest();
   });
   it('maps only an exact school match and follows the active domain list', async () => {
-    const db = getPool(), map = (address: string) => canonicalEmail(db, address);
-    expect(await map(`student.bese24${suffix}@${domain}`)).toBe(email);
-    for (const address of [`ali.khan@${domain}`, `student.bese24${otherSuffix}@${domain}`, `student.bese24${twin}@${twin}.test`]) expect(await map(address)).toBe(address);
+    const db = getPool(), typed = `student.bese24${suffix}@${domain}`, map = (address: string) => studentAddresses(db, address);
+    expect(await map(typed)).toEqual([typed, email]);
+    expect(await map(typed.toUpperCase())).toEqual([typed, email]);
+    expect(await map(email)).toEqual([email, typed]);
+    for (const address of [`ali.khan@${domain}`, `student.bese24${otherSuffix}@${domain}`, `student.bese24${twin}@${twin}.test`, `student.bese24${unmappedSuffix}@${domain}`, `student.bese24${suffix}@gmail.com`]) expect(await map(address)).toEqual([address]);
     await owner.query('UPDATE public.allowed_email_domains SET is_active=false WHERE domain=$1', [domain]);
-    expect(await map(`student.bese24${suffix}@${domain}`)).toBe(`student.bese24${suffix}@${domain}`);
+    expect(await map(typed)).toEqual([typed]);
+    expect(await map(email)).toEqual([email]);
     await owner.query('UPDATE public.allowed_email_domains SET is_active=true WHERE domain=$1', [domain]);
     expect(await studentSchool(db, email)).toBe(school);
     for (const value of [unmappedSuffix, twin]) expect(await studentSchool(db, `student.bese24${value}@student.nust.edu.pk`)).toBeNull();
@@ -76,5 +79,31 @@ describe.skipIf(!enabled)('student accounts through restricted API access', () =
     await owner.query("INSERT INTO public.school_change_overrides(request_id,user_id,school_id,email_domain,approved_by,reason) VALUES($1,$2,$3,'student.nust.edu.pk',$2,'Synthetic approval')", [request, student, other]);
     expect(await put(otherProgramme)).toMatchObject({ school_id: other, locked_school_id: school, approved_school_ids: [other] });
     await expect(upload()).resolves.toBeUndefined();
+  });
+  it('opens one account from both verified addresses', async () => {
+    const db = getPool(), typed = `student.bese24${suffix}@${domain}`, sibling = randomUUID(), siblingSession = randomUUID();
+    await owner.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [sibling, typed]);
+    await owner.query('INSERT INTO auth.sessions(id,user_id) VALUES($1,$2)', [siblingSession, sibling]);
+    // An unverified address opens nothing but itself.
+    expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: sibling, emailVerified: false, hasProfile: false });
+    await owner.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1', [sibling]);
+    const opened = await loadActor(db, sibling, siblingSession);
+    expect(opened).toEqual({ ...await loadActor(db, student), linked: true });
+    expect(opened).toMatchObject({ id: student, hasProfile: true });
+    expect([await studentAccount(db, typed), await studentAccount(db, email)]).toEqual([student, student]);
+    await expect(loadActor(db, sibling, randomUUID())).rejects.toMatchObject({ status: 401 });
+    // Suspension follows the account, and an unverified account is never handed out.
+    await owner.query("UPDATE public.profiles SET suspended_at=now(),suspension_reason='Synthetic suspension' WHERE id=$1", [student]);
+    expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: student, suspended: true });
+    await owner.query('UPDATE public.profiles SET suspended_at=NULL,suspension_reason=NULL WHERE id=$1', [student]);
+    // Another student, and an address of another school, stay separate.
+    const stranger = randomUUID();
+    await owner.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [stranger, `other.bese24${suffix}@${domain}`]);
+    expect(await loadActor(db, stranger)).toMatchObject({ id: stranger, hasProfile: false });
+    expect(await loadActor(db, stranger)).not.toHaveProperty('linked');
+    // Two accounts that already have profiles are never merged.
+    await owner.query("INSERT INTO public.profiles(id,display_name,programme_id,admission_year) VALUES($1,'Second profile',$2,2026)", [sibling, programme]);
+    expect(await loadActor(db, sibling, siblingSession)).toMatchObject({ id: sibling });
+    expect(await loadActor(db, student)).toMatchObject({ id: student });
   });
 });

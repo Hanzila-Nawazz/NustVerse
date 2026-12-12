@@ -30,7 +30,7 @@ describe('configurable request policies', () => {
   it('checks token lifetime before forwarding verification', async () => {
     const deps = makeDeps(() => [{current:false}]);
     deps.settings = async () => settingDefaults;
-    const input = {params:{},query:{},body:{type:'signup' as const,token_hash:'synthetic-hash'}};
+    const input = {params:{},query:{},body:{type:'signup' as const,token_hash:'synthetic-hash',password:'synthetic1'}};
     await expect(auth.verifyEmail(context(deps),input)).rejects.toMatchObject({status:401});
     expect(deps.auth.verifyEmail).not.toHaveBeenCalled();
   });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomBytes } from 'node:crypto';
 import { createClient, type SupabaseClient, type Session, type AuthError } from '@supabase/supabase-js';
 import { Webhook } from 'standardwebhooks';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { getConfig } from './config';
 import { AppError } from './errors';
 import { loadTokenActor } from './auth';
 import { getPool } from './db';
+import { studentAccount } from './student-email';
 import type { SessionTokens } from './contracts';
 export const hookPayloadSchema = z.object({ user: z.object({ id: z.uuid(), email: z.email() }).passthrough(), metadata: z.record(z.string(), z.unknown()).optional() }).passthrough();
 export type HookPayload = z.infer<typeof hookPayloadSchema>;
@@ -19,9 +21,9 @@ function authError(error: Pick<AuthError, 'status' | 'code'> | null): void {
   if (!error.status || error.status >= 500) throw new AppError(503, 'dependency_unavailable');
   throw new AppError(401, 'unauthorized');
 }
-function tokens(session: Session | null): SessionTokens {
+async function tokens(session: Session | null): Promise<SessionTokens> {
   if (!session || !session.user.email_confirmed_at) throw new AppError(401, 'unauthorized');
-  return verifiedTokens(session, session.user.id);
+  return verifiedTokens(session, await studentAccount(getPool(), session.user.email) ?? session.user.id);
 }
 const exchangedTokens = z.object({
   access_token: z.string().min(1),
@@ -64,23 +66,26 @@ export async function exchangeAzureCode(input: { code: string; code_verifier: st
   return azureTokens(session.data, true);
 }
 /** `exists` is for the server only: it must never change the HTTP response. */
-export async function register(input: { email: string; password: string }): Promise<{ exists: boolean }> {
-  const { data, error } = await createAuthClient().auth.signUp({ ...input, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
+export async function register(input: { email: string }): Promise<{ exists: boolean }> {
+  // Auth requires a password at sign-up. This one is never shown or stored; verifyEmail replaces it.
+  const password = `${randomBytes(32).toString('base64url')}aA1!`;
+  const { data, error } = await createAuthClient().auth.signUp({ ...input, password, options: { emailRedirectTo: getConfig().AUTH_CONFIRM_REDIRECT_URL } });
   // Duplicate signup is intentionally indistinguishable from accepted signup.
   if (error?.code !== 'user_already_exists') authError(error);
   if (data.session) throw new AppError(503, 'dependency_unavailable'); // GoTrue confirmation is misconfigured.
-  // GoTrue hides a confirmed account behind a fake user that has no identities. It ignores the typed password.
+  // GoTrue hides a confirmed account behind a fake user that has no identities.
   return { exists: error?.code === 'user_already_exists' || data.user?.identities?.length === 0 };
 }
-/** `fallbackEmail` is tried only when the first address has no verified account with this password. */
-export async function login(input: { email: string; password: string; fallbackEmail?: string }): Promise<SessionTokens> {
-  const { email, password, fallbackEmail } = input;
-  let { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
-  if (fallbackEmail && (error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed')) {
-    ({ data, error } = await createAuthClient().auth.signInWithPassword({ email: fallbackEmail, password }));
+/** Addresses of one student, typed one first. The next is tried only when this password does not open the previous one. */
+export async function login(input: { emails: string[]; password: string }): Promise<SessionTokens> {
+  for (const [index, email] of input.emails.entries()) {
+    const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password: input.password });
+    const wrong = error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed';
+    if (wrong && index < input.emails.length - 1) continue;
+    authError(error);
+    return sessionTokens(data.session);
   }
-  authError(error);
-  return sessionTokens(data.session);
+  throw new AppError(401, 'unauthorized');
 }
 export async function refresh(input: { refresh_token: string }): Promise<SessionTokens> {
   const { data, error } = await createAuthClient().auth.refreshSession(input);

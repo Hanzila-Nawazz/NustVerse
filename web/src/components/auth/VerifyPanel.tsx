@@ -32,7 +32,7 @@ export function VerifyPanel() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!proof || pending) return;
-    if (proof.type === "recovery") {
+    if (proof.type === "signup" || proof.type === "recovery") {
       const invalid = validatePassword(password);
       if (invalid) {
         setError(invalid);
@@ -43,7 +43,7 @@ export function VerifyPanel() {
     setError("");
     try {
       const body = { token_hash: proof.hash };
-      const result = await api.verify(proof.type === "recovery"
+      const result = await api.verify(proof.type === "signup" || proof.type === "recovery"
         ? { ...body, type: proof.type, password }
         : { ...body, type: proof.type });
       if ("access_token" in result) {
@@ -57,7 +57,9 @@ export function VerifyPanel() {
       }
     } catch (error) {
       setError(error instanceof ApiError && error.status === 401
-        ? "This link is invalid, expired, or already used. Request a fresh email."
+        ? proof.type === "signup"
+          ? "This link is invalid, expired, or already used. Go to Create account and enter your email again for a new one."
+          : "This link is invalid, expired, or already used. Request a fresh email."
         : errorMessage(error));
       setPending(false);
     }
@@ -68,7 +70,7 @@ export function VerifyPanel() {
       {proof === undefined ? <p role="status">Checking your verification link…</p> : null}
       {proof === null && !confirmation ? (
         <div className={styles.altView}>
-          <p className={styles.altLead}>Open the link in your NUST inbox to confirm your email. Students get it at their student.nust.edu.pk address.</p>
+          <p className={styles.altLead}>Open the link in your NUST inbox to confirm your email.</p>
           <Link className={styles.textButton} href="/auth">Back to sign in</Link>
         </div>
       ) : null}
@@ -81,15 +83,16 @@ export function VerifyPanel() {
       ) : null}
       {proof && !confirmation ? (
         <form className={styles.form} onSubmit={submit} noValidate>
-          {proof.type === "recovery" ? (
-            <Field id="new-password" label="New password" required hint={PASSWORD_HINT}>
+          {proof.type === "signup" ? <p className={styles.altLead}>Choose a password to finish creating your account.</p> : null}
+          {proof.type === "signup" || proof.type === "recovery" ? (
+            <Field id="new-password" label={proof.type === "signup" ? "Password" : "New password"} required hint={PASSWORD_HINT}>
               <PasswordInput id="new-password" autoComplete="new-password" required aria-describedby="new-password-hint"
                 value={password} onChange={(event) => setPassword(event.target.value)} />
             </Field>
           ) : null}
           {error ? <p className={formStyles.error} role="alert">{error}</p> : null}
           <button className={`${formStyles.button} ${formStyles.primary}`} type="submit" disabled={pending}>
-            {proof.type === "recovery" ? "Reset password" : "Verify email"}
+            {proof.type === "signup" ? "Create account" : proof.type === "recovery" ? "Reset password" : "Verify email"}
           </button>
         </form>
       ) : null}

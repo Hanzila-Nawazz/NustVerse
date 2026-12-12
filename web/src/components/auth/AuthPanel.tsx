@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { GateReason } from "@/lib/auth";
 import { gateMessages, rememberSignup } from "@/lib/auth";
-import { PASSWORD_HINT, validateNustEmail, validatePassword } from "@/lib/validation";
+import { validateNustEmail } from "@/lib/validation";
 import { api, ApiError, errorMessage, setSession } from "@/lib/api";
 import { startMicrosoftSignIn } from "@/lib/microsoft";
 import { landingCampuses } from "@/lib/landingCatalogue";
@@ -63,8 +63,7 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  // Inbox named by the API. For a student it is the student.nust.edu.pk address.
+  // The address the last email went to.
   const [inbox, setInbox] = useState("");
   const [sent, setSent] = useState(false);
   const user = useSession();
@@ -178,13 +177,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     const emailError = validateNustEmail(email, domains);
     if (emailError) nextErrors["signup-email"] = emailError;
 
-    const passwordError = validatePassword(password);
-    if (passwordError) nextErrors["signup-password"] = passwordError;
-
-    if (confirmPassword !== password) {
-      nextErrors["signup-confirm"] = "The passwords do not match.";
-    }
-
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       focusAfterRender(Object.keys(nextErrors)[0]);
@@ -195,13 +187,27 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     setFailure("");
     const address = email.trim().toLowerCase();
     try {
-      const sentTo = (await api.register(address, password)).email;
+      const sentTo = (await api.register(address)).email;
       rememberSignup(sentTo, fullName.trim());
       setInbox(sentTo);
-      setPassword("");
-      setConfirmPassword("");
+      setSent(false);
       setView("verify-sent");
       focusAfterRender("auth-verification-sent");
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  // Signing up again covers new and existing accounts; a resend only reaches unconfirmed ones.
+  async function sendLinkAgain() {
+    setPending(true);
+    setFailure("");
+    setSent(false);
+    try {
+      await api.register(inbox);
+      setSent(true);
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
@@ -241,7 +247,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
     ? "Use your NUST email, for example name@seecs.edu.pk."
     : domainError || (domains ? "Registration is currently unavailable." : "Loading accepted domains…");
   const signedIn = Boolean(user) && !pending;
-  const typedEmail = email.trim().toLowerCase();
   const destination = destinationLine(next);
   // A sign-in that raced another session change is not the visitor's mistake; hide it once signed in.
   const feedback = failure && !user ? <p className={formStyles.error} role="alert">{failure}</p> : null;
@@ -453,51 +458,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                   />
                 </Field>
 
-                <Field
-                  id="signup-password"
-                  label="Password"
-                  required
-                  hint={PASSWORD_HINT}
-                  error={errors["signup-password"]}
-                >
-                  <PasswordInput
-                    id="signup-password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    aria-invalid={Boolean(errors["signup-password"])}
-                    aria-describedby={fieldDescribedBy(
-                      "signup-password",
-                      PASSWORD_HINT,
-                      errors["signup-password"],
-                    )}
-                  />
-                </Field>
-
-                <Field
-                  id="signup-confirm"
-                  label="Confirm password"
-                  required
-                  error={errors["signup-confirm"]}
-                >
-                  <PasswordInput
-                    id="signup-confirm"
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    required
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    aria-invalid={Boolean(errors["signup-confirm"])}
-                    aria-describedby={fieldDescribedBy(
-                      "signup-confirm",
-                      undefined,
-                      errors["signup-confirm"],
-                    )}
-                  />
-                </Field>
-
                 <button
                   className={`${formStyles.button} ${formStyles.primary} ${styles.submit}`}
                   type="submit" disabled={pending || !domains?.length}
@@ -506,8 +466,8 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
                 </button>
 
                 <p className={styles.smallPrint}>
-                  Your email must belong to an official NUST domain. Accounts are
-                  only activated after the verification link is opened.
+                  Your email must belong to an official NUST domain. We will email
+                  you a link to choose your password.
                 </p>
               </form>
             ) : null}
@@ -541,9 +501,6 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
               <p>
                 Open the link we sent to <strong>{inbox}</strong>. It expires in 24 hours.
               </p>
-              {view === "forgot" && inbox !== typedEmail ? (
-                <p>If you first signed up with {typedEmail}, check that inbox too.</p>
-              ) : null}
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleEmailOnly} noValidate>
@@ -587,29 +544,23 @@ export function AuthPanel({ reason, next }: AuthPanelProps) {
 
       {view === "verify-sent" && !signedIn ? (
         <div className={styles.terminal}>
-          <p className={styles.statusLine}><Icon name="mail" size={15} /> Verification sent</p>
+          <p className={styles.statusLine}><Icon name="mail" size={15} /> Email sent</p>
           <h2 id="auth-verification-sent" className={styles.altTitle} tabIndex={-1}>Check your NUST inbox.</h2>
           <p className={styles.altLead}>
-            Open the link we sent to <strong>{inbox}</strong> before signing in.
+            Open the link we sent to <strong>{inbox}</strong> and choose your password.
           </p>
-          {inbox !== typedEmail ? (
-            <p className={styles.altLead}>
-              That is your student inbox. You can sign in with either address.
-            </p>
-          ) : null}
+          <p className={styles.altLead}>
+            If you already have an account, for example from Microsoft sign-in, the link sets a password for it.
+          </p>
+          {feedback}
+          {sent ? <p role="status">Requested again. Wait a minute between tries, and open the newest email.</p> : null}
           <div className={formStyles.actions}>
             <button
               className={`${formStyles.button} ${formStyles.primary}`}
               type="button"
-              onClick={() => {
-                setView("resend");
-                setFailure("");
-                setSent(false);
-                setErrors({});
-                focusAfterRender("auth-email-action");
-              }}
+              disabled={pending} onClick={() => void sendLinkAgain()}
             >
-              Resend verification email
+              Send the link again
             </button>
             <button
               className={`${formStyles.button} ${formStyles.secondary}`}

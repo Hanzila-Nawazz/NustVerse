@@ -52,7 +52,7 @@ Automatic database search triggers remain authoritative and synchronous, prevent
 | Operation | Method | Path | Auth | Request/query | Response | SRS IDs | Go job |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | allowedDomains | GET | /api/v1/auth/allowed-domains | Public | none | 200 AllowedDomainsResponse | AUTH1 | none |
-| register | POST | /api/v1/auth/register | Public | {email,password} | 202 {verification_required:true,email} | AUTH1-5 | none |
+| register | POST | /api/v1/auth/register | Public | {email} | 202 {verification_required:true,email} | AUTH1-5 | none |
 | login | POST | /api/v1/auth/login | Public | {email,password} | 200 SessionTokens | AUTH2-4 | none |
 | startAzureOAuth | POST | /api/v1/auth/oauth/azure/start | Public | {redirect_origin,code_challenge} | 200 {authorize_url} | AUTH1,AUTH3-5 | none |
 | finishAzureOAuth | POST | /api/v1/auth/oauth/callback | Public | {code,code_verifier} | 200 SessionTokens | AUTH1,AUTH3-5 | none |
@@ -216,7 +216,7 @@ Next business route targets and do not add any public application method to the 
 ## One account per student (owner decision 12 December 2026)
 - A student address has the form `name.<programme letters><2-digit year><school abbreviation>` on an active domain mapped to that school, for example `aakbar.bese24seecs@seecs.edu.pk`. Register, login, resend, password reset and email change treat it as `<local>@student.nust.edu.pk`, the address Microsoft sign-in uses, so Auth links both methods on one verified email. Every other address is used as typed, including staff addresses, a suffix that does not match the domain and an abbreviation shared by two schools.
 - `email` in the register, resend and password reset responses is the inbox to open. It comes from the typed address only.
-- Register for an existing confirmed account discards the typed password, returns the normal response and then mails a password reset link to that inbox. A matching prefix never grants access; only the inbox link or Microsoft sign-in does.
+- Register for an existing confirmed account returns the normal response and then mails a password reset link to that inbox. A matching prefix never grants access; only the inbox link or Microsoft sign-in does.
 - Login tries the student address, then the typed address, so older accounts verified on a school address still work. Password reset mails each of the two addresses that has an account.
 
 ## Institutional school lock (owner decision 29 November 2026)

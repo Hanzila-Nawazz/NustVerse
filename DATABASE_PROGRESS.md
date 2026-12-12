@@ -420,3 +420,20 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - `20261212000800_admin_catalogue_review.sql` replaces `app_private.review_catalogue_request` only. No data, table or endpoint change. Apply it to the hosted database before deploying the API.
 - Web: drafts in Profile and on the dashboard say they were not submitted and link to "Finish upload". The upload form names files that did not finish uploading.
 - Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (33 passed, including an unattended request decided by an administrator); web typecheck, lint, vitest; browser check of the request drawer and both draft messages, no sideways scroll at 390.
+
+## Password chosen on the confirmation link - 12 December 2026
+
+- Auth keeps the first password when an unconfirmed address signs up again, so someone could register a student's address with their own password and wait for the student to open the link. `POST /auth/register` now takes the email only and sends Auth a random password nobody sees. `POST /auth/verify` with type `signup` requires `password` and sets it, like recovery, which also replaces any password already on a pending account.
+- Web: the sign-up form asks for name and email. The link page asks for the password.
+- No migration and no new endpoint. The API and web must be deployed together.
+- Verified: API typecheck, lint, vitest, docs:validate; web typecheck, lint, vitest; `infra/tests/auth_flows.py` against local Auth, including a password planted through the provider that stops working; browser sign-up, link and sign-in. `smoke.py` and `srs_flows.py` were updated but not run.
+
+## Email goes to the typed address - 12 December 2026
+
+- Owner decision, replacing the address mapping in "One account per student": register, resend and password reset mail exactly the address that was typed. Each address is its own Auth user with its own password. Once verified, a student's school address and student.nust.edu.pk address with the same name part open one NustVerse account.
+- `20261212000900_student_sibling_accounts.sql` adds `app_private.student_addresses` and `app_private.student_account`. It changes no data. Apply it to the hosted database before deploying the API.
+- `loadActor` opens the other address's account only when the signed-in address is verified and has no profile. An account with its own profile always stays itself. Suspension and the Microsoft policy are checked on the account that opens. Login accepts a password chosen on either address.
+- A password reset from an address without a sign-in, for example after using Microsoft only, sends a signup link to that address. Changing the main address needs a session of the main address (409 `main_address_required`).
+- Not covered: two addresses that already have separate profiles are not merged. A password reset signs out only the sessions of the address it was done on.
+- Deploy order matters: every signed-in request calls `student_account`, so the API fails without the migration.
+- Verified: API typecheck, lint, vitest, docs:validate; `scripts/test-api-core.sh` (34 passed); web typecheck, lint, vitest (53 passed); `infra/tests/auth_flows.py` through Kong, Auth and Mailpit; browser sign-up with a `seecs.edu.pk` address. Microsoft sign-in is not testable locally. `smoke.py` and `srs_flows.py --catalogue-sharing-only` passed sign-up, link and sign-in, then stopped at the profile step because the synthetic catalogue is no longer in this local database.

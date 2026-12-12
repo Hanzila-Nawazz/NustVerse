@@ -148,7 +148,7 @@ describe('Microsoft OAuth routes', () => {
       user: { id, email_confirmed_at: '2026-12-12T00:00:00Z', app_metadata: { provider: 'azure', providers: ['azure', 'email'] } },
     }));
     vi.stubGlobal('fetch', fetcher);
-    const credentials = { email: 'x.bese24seecs@student.nust.edu.pk', password: 'synthetic1' };
+    const credentials = { emails: ['x.bese24seecs@student.nust.edu.pk'], password: 'synthetic1' };
     await expect(login(credentials)).resolves.toMatchObject({ access_token: jwt, user: { id, email_verified: true } });
     query.mockResolvedValue(result([{ ...profileBeforeOnboarding, has_azure_identity: true, azure_policy_error: 'azure_tenant_not_allowed' }]));
     await expect(login(credentials)).rejects.toMatchObject({ status: 403, code: 'azure_tenant_not_allowed' });

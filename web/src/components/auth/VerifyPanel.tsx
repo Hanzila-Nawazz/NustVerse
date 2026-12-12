@@ -8,6 +8,7 @@ import type { Verification } from "@/lib/api-types";
 import { PASSWORD_HINT, validatePassword } from "@/lib/validation";
 import { Icon } from "@/components/ui/Icon";
 import { Field } from "@/components/ui/Field";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import formStyles from "@/components/ui/form.module.css";
 import styles from "./AuthPanel.module.css";
 
@@ -82,8 +83,7 @@ export function VerifyPanel() {
         <form className={styles.form} onSubmit={submit} noValidate>
           {proof.type === "recovery" ? (
             <Field id="new-password" label="New password" required hint={PASSWORD_HINT}>
-              <input id="new-password" className={formStyles.input} type="password"
-                autoComplete="new-password" required aria-describedby="new-password-hint"
+              <PasswordInput id="new-password" autoComplete="new-password" required aria-describedby="new-password-hint"
                 value={password} onChange={(event) => setPassword(event.target.value)} />
             </Field>
           ) : null}

@@ -24,6 +24,7 @@
 .layer {
   position: fixed;
   inset: 0;
+  z-index: 100; /* For browsers without popovers. */
   width: auto;
   height: auto;
   margin: 0;
@@ -87,7 +88,59 @@
   line-height: 1.5;
 }
 
+/* Touch screens: a panel at the edge, so it never covers what it explains. */
+.panel {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  max-width: 30rem;
+  max-height: 45vh;
+  margin: 0 auto;
+  padding: 14px 16px 10px;
+  overflow-y: auto;
+  border: 2px solid var(--navy);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+}
+
+.panel[data-edge="bottom"] {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.panel[data-edge="top"] {
+  top: calc(var(--sticky-header-height) + 8px);
+}
+
+.panelFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.off {
+  flex: none;
+  min-height: 2.75rem;
+  margin: 0 -8px 0 auto;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .panel,
   .bubble {
     animation: appear 0.16s ease-out;
   }

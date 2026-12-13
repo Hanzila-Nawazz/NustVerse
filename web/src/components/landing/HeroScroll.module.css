@@ -373,6 +373,13 @@
   color: #1f3256;
 }
 
+@media (pointer: coarse) {
+  .secondary {
+    padding: 12px;
+    margin: -12px;
+  }
+}
+
 /* Narrow screens keep the word small and above the phone. */
 @media (max-width: 899px) {
   .bigWord {

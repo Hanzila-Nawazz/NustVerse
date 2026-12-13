@@ -224,6 +224,35 @@
   transform: translateY(-6px) rotate(-45deg);
 }
 
+/* Phones: room for the bell, the account and the menu button next to the name. */
+@media (max-width: 559px) {
+  .inner {
+    gap: var(--space-2);
+  }
+
+  .brand {
+    gap: 0.5rem;
+  }
+
+  .tools {
+    gap: 0.25rem;
+  }
+
+  .tools a.signIn {
+    padding-inline: 1rem;
+  }
+}
+
+@media (max-width: 349px) {
+  .brandText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 @media (min-width: 560px) {
   .brandMeta {
     display: block;

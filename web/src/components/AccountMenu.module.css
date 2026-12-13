@@ -144,3 +144,32 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* A phone held sideways can be lower than the menu. */
+@media (max-height: 480px) {
+  .menu {
+    max-height: calc(100dvh - var(--sticky-header-height) - 1rem);
+    overflow-y: auto;
+  }
+}
+
+/* Phones: full width under the header, like the notifications. */
+@media (max-width: 559px) {
+  .trigger {
+    padding: 2px;
+  }
+
+  .chevron {
+    display: none;
+  }
+
+  .menu {
+    position: fixed;
+    top: calc(var(--sticky-header-height) + 0.4rem);
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - var(--sticky-header-height) - 1rem);
+    overflow-y: auto;
+  }
+}

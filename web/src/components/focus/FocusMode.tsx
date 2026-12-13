@@ -8,6 +8,16 @@ const storageKey = "nustverse:focus-mode";
 const changed = "nustverse:focus-mode-changed";
 const gap = 44;
 const margin = 12;
+// A finger that moves further than this is scrolling, not tapping.
+const tapSlop = 10;
+const usable = "a, button, input, select, textarea, summary, label, [role=button], [role=tab], [role=switch], [role=option]";
+const typing = "input, textarea, select";
+
+/** The first text on a phone. The one for a mouse is in lib/explain, under focus.toggle. */
+const touchHelp: Explanation = {
+  title: "Focus mode is on",
+  body: "Tap anything to read what it does. Tap it a second time to use it. Scrolling works as usual.",
+};
 
 function subscribe(notify: () => void) {
   window.addEventListener(changed, notify);
@@ -49,7 +59,12 @@ function boxOf(element: HTMLElement) {
 }
 
 type Point = { x: number; y: number };
-type Target = { element: HTMLElement; point?: Point };
+type Target = { element: HTMLElement; point?: Point; hint?: boolean };
+
+function inside(element: Element | null | undefined, { x, y }: Point) {
+  const box = element?.getBoundingClientRect();
+  return Boolean(box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
+}
 
 /** Top bar button for focus mode, and the bubble it draws while it is on. */
 export function FocusMode() {
@@ -75,6 +90,11 @@ export function FocusMode() {
 function Overlay({ button }: { button: React.RefObject<HTMLButtonElement | null> }) {
   const [texts, setTexts] = useState<Record<string, Explanation>>();
   const [target, setTarget] = useState<Target>();
+  const [touch, setTouch] = useState(() => matchMedia("(hover: none)").matches);
+  const current = useRef<Target>(undefined);
+  const panel = useRef<HTMLDivElement>(null);
+  const off = useRef<HTMLButtonElement>(null);
+  useEffect(() => { current.current = target; }, [target]);
 
   useEffect(() => {
     let live = true;
@@ -89,6 +109,9 @@ function Overlay({ button }: { button: React.RefObject<HTMLButtonElement | null>
 
   useEffect(() => {
     let leaving: ReturnType<typeof setTimeout> | undefined;
+    let byTouch = matchMedia("(hover: none)").matches;
+    let start: Point | undefined;
+    const setInput = (isTouch: boolean) => { byTouch = isTouch; setTouch(isTouch); };
     function point(node: EventTarget | null, at?: Point) {
       const element = explained(node);
       clearTimeout(leaving);
@@ -96,34 +119,146 @@ function Overlay({ button }: { button: React.RefObject<HTMLButtonElement | null>
       if (!element) leaving = setTimeout(() => setTarget(undefined), 200);
       else setTarget((previous) => previous?.element === element ? previous : { element, point: at });
     }
-    const onPointer = (event: PointerEvent) => point(event.target, { x: event.clientX, y: event.clientY });
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return; // Handled as a tap below.
+      setInput(false);
+      point(event.target, { x: event.clientX, y: event.clientY });
+    };
     const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof Element && event.target.matches(":focus-visible")) point(event.target);
+      if (!byTouch && event.target instanceof Element && event.target.matches(":focus-visible")) point(event.target);
     };
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") setInput(false);
       // An open panel takes Escape first.
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) turn(false);
     };
-    // Nothing here stops an event: links, buttons and forms keep working.
+    // A finger cannot point without pressing, so the first tap explains and the second one uses the element.
+    const onTouchStart = (event: TouchEvent) => {
+      const [finger] = event.touches;
+      start = event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : undefined;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const [finger] = event.touches;
+      if (start && Math.hypot(finger.clientX - start.x, finger.clientY - start.y) > tapSlop) start = undefined;
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      const at = start;
+      start = undefined;
+      const node = event.target;
+      if (!at || !event.cancelable || !(node instanceof Element) || button.current?.contains(node)) return;
+      setInput(true);
+      const stop = () => { event.preventDefault(); event.stopPropagation(); };
+      // Below an open dialog the panel gets no events of its own, so its place decides.
+      if (current.current && inside(panel.current, at)) {
+        stop();
+        if (inside(off.current, at)) turn(false);
+        else setTarget(undefined);
+        return;
+      }
+      const element = explained(node);
+      const again = element === current.current?.element;
+      const field = document.activeElement?.matches(typing) && element?.contains(document.activeElement);
+      // Without popovers the panel cannot be drawn above a dialog, so there the dialog just works.
+      const covered = !HTMLElement.prototype.showPopover && node.closest("dialog[open]");
+      if (!element || again || field || covered) { setTarget(undefined); return; }
+      stop();
+      setTarget({ element, point: at, hint: Boolean(node.closest(usable)) });
+    };
+    // With a mouse or a keyboard nothing here stops an event: links, buttons and forms keep working.
     document.addEventListener("pointerover", onPointer, true);
     document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    document.addEventListener("touchmove", onTouchMove, { capture: true, passive: true });
+    document.addEventListener("touchend", onTouchEnd, { capture: true, passive: false });
     window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(leaving);
       document.removeEventListener("pointerover", onPointer, true);
       document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("touchstart", onTouchStart, true);
+      document.removeEventListener("touchmove", onTouchMove, true);
+      document.removeEventListener("touchend", onTouchEnd, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [button]);
 
   const key = target?.element.dataset.explain;
-  const text = key ? texts?.[key] : undefined;
-  return target && text ? <Bubble target={target} text={text} onGone={() => setTarget(undefined)} /> : null;
+  const text = touch && target?.element === button.current ? touchHelp : key ? texts?.[key] : undefined;
+  if (!target || !text) return null;
+  return touch
+    ? <Panel ref={panel} off={off} target={target} text={text} onGone={() => setTarget(undefined)} />
+    : <Bubble target={target} text={text} onGone={() => setTarget(undefined)} />;
 }
 
-/** Highlight ring, a trail of dots and the bubble. None of it takes clicks. */
+/** On a touch screen: the same ring, with the text in a panel at the edge of the screen that is further from the element. */
+function Panel({ ref, off, target, text, onGone }: {
+  ref: React.RefObject<HTMLDivElement | null>; off: React.RefObject<HTMLButtonElement | null>;
+  target: Target; text: Explanation; onGone: () => void;
+}) {
+  const layer = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+  const gone = useRef(onGone);
+  useEffect(() => { gone.current = onGone; }, [onGone]);
+
+  useLayoutEffect(() => {
+    const node = layer.current;
+    const { element, point } = target;
+    function place() {
+      const box = element.isConnected ? boxOf(element) : undefined;
+      // Scrolled away or removed: the text would explain something that is no longer there.
+      if (!box || box.bottom < 0 || box.top > window.innerHeight) { gone.current(); return; }
+      Object.assign(ring.current!.style, {
+        left: `${box.left - 4}px`, top: `${box.top - 4}px`, width: `${box.width + 8}px`, height: `${box.height + 8}px`,
+      });
+    }
+    node?.showPopover?.();
+    const box = boxOf(element);
+    const sheet = ref.current;
+    if (sheet && box) {
+      // Of a large card only the part under the finger matters.
+      const from = point && box.height > window.innerHeight * 0.4 ? { top: point.y, bottom: point.y } : box;
+      const coveredAt = (edge: "top" | "bottom") => {
+        sheet.dataset.edge = edge;
+        // Not getBoundingClientRect: the panel is still growing into place.
+        const { offsetTop: top, offsetHeight: height } = sheet;
+        return Math.min(from.bottom, top + height) - Math.max(from.top, top);
+      };
+      const above = coveredAt("top");
+      const below = coveredAt("bottom");
+      if (below > 0 && above < below) sheet.dataset.edge = "top";
+    }
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    const timer = setInterval(place, 250);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      clearInterval(timer);
+      if (node?.isConnected) node.hidePopover?.();
+    };
+  }, [ref, target]);
+
+  return (
+    <div ref={layer} className={styles.layer} popover="manual">
+      <div ref={ring} className={styles.ring} />
+      <div ref={ref} className={styles.panel}>
+        <div role="status">
+          <p className={styles.title}>{text.title}</p>
+          <p className={styles.body}>{text.body}</p>
+        </div>
+        <div className={styles.panelFoot}>
+          <span>{target.hint ? "Tap it again to use it." : ""}</span>
+          <button ref={off} type="button" className={styles.off} onClick={() => turn(false)}>Turn off</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** With a mouse or a keyboard: highlight ring, a trail of dots and the bubble. None of it takes clicks. */
 function Bubble({ target, text, onGone }: { target: Target; text: Explanation; onGone: () => void }) {
   const layer = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);

@@ -495,3 +495,9 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - `/docs` has an overview and 29 pages with 61 pictures. All pages are built ahead of time, so the full text is in the first HTML response. No migration and no API change.
 - The descriptions are the focus mode texts in `web/src/lib/explain`. `web/tests/docs.test.ts` fails when an explained part of the site is on no docs page or a picture is missing.
 - Pictures come from `scripts/docs-shots.py`, which refuses any address that is not local. Run it again when a screen changes.
+
+## Phone layout and focus mode on touch screens - 13 December 2026
+
+- Focus mode on a touch screen: the first tap explains, a second tap uses the element, and scrolling does nothing. The text sits in a panel at the edge of the screen. With a mouse or a keyboard nothing changed.
+- Review and admin tables show each row as a block on phones, and keep the last column in view on tablets.
+- No migration and no API change.

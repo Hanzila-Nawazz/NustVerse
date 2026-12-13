@@ -4,7 +4,7 @@ import type { Explanation } from "./index";
 export const site: Record<string, Explanation> = {
   "focus.toggle": {
     title: "Focus mode",
-    body: "Focus mode is on. Point at a card, a button or a value, or tap it on a phone, and a bubble explains what it is for. Everything still works while it is on. Press Escape or this button to turn it off.",
+    body: "Focus mode is on. Point at a card, a button or a value and a bubble explains what it is for. On a phone, the first tap explains and the second tap uses it. Press Escape or this button to turn it off.",
   },
   "header.brand": {
     title: "NustVerse home",

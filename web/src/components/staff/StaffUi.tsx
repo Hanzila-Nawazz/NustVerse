@@ -221,22 +221,25 @@ export function LoadFeedback({ busy, error, reload, also = [] }: LoadState & { a
 }
 
 type Column<T> = { label: string; cell: (item: T) => ReactNode; nowrap?: boolean; width?: string; explain?: string };
-/** Table as divided rows; scrolls sideways inside its card on small screens. */
+/**
+ * Table as divided rows. On phones each row becomes a block with the column name next to every value, so nothing
+ * hides off screen. That layout drops the table meaning for screen readers, so the roles are written out.
+ */
 /** `onOpen` makes the whole row clickable. Keep a link or button in the row for keyboard users. */
 export function StaffList<T>({ name, items, rowKey, columns, empty, onOpen }: {
   name: string; items: T[]; rowKey: (item: T) => string; columns: Column<T>[]; empty: string; onOpen?: (item: T) => void;
 }) {
   if (!items.length) return <Empty><p>{empty}</p></Empty>;
   return <div className={css.scroller} tabIndex={0} role="region" aria-label={name}>
-    <table className={css.table}>
+    <table className={css.table} role="table">
       <caption className={surface.srOnly}>{name}</caption>
-      <thead><tr>{columns.map((column) => <th key={column.label} scope="col" data-explain={column.explain} style={column.width ? { minWidth: column.width } : undefined}>
+      <thead role="rowgroup"><tr role="row">{columns.map((column) => <th key={column.label} scope="col" role="columnheader" data-explain={column.explain} style={column.width ? { minWidth: column.width } : undefined}>
         {column.label}</th>)}</tr></thead>
-      <tbody>{items.map((item, row) => <tr key={rowKey(item)} style={{ ["--i" as string]: Math.min(row, 12) }}
+      <tbody role="rowgroup">{items.map((item, row) => <tr key={rowKey(item)} role="row" style={{ ["--i" as string]: Math.min(row, 12) }}
         className={onOpen ? css.openRow : undefined} onClick={onOpen ? (event) => openFromRow(event, () => onOpen(item)) : undefined}>
         {columns.map((column, index) => index === 0
-          ? <th key={column.label} scope="row" data-explain={column.explain}>{column.cell(item)}</th>
-          : <td key={column.label} data-explain={column.explain} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
+          ? <th key={column.label} scope="row" role="rowheader" data-explain={column.explain}>{column.cell(item)}</th>
+          : <td key={column.label} role="cell" data-label={column.label} data-explain={column.explain} className={column.nowrap ? css.nowrap : undefined}>{column.cell(item)}</td>)}
       </tr>)}</tbody>
     </table>
   </div>;

@@ -6,6 +6,9 @@ const config: NextConfig = {
   // A self-contained server bundle keeps the container image small.
   output: "standalone",
   reactStrictMode: true,
+  // Pages that read the address are streamed, which put their title and description in the body.
+  // Every client now gets them in the head, where search engines and link previews look.
+  htmlLimitedBots: /.*/,
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   // The API origin is configured per environment. Keeping it in one place makes
   // the switch from local Kong to the deployed gateway a one-line change.

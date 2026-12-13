@@ -32,7 +32,7 @@ WIDTH, SCALE = 1280, 1.5
 # The explained elements inside the picture, one per explanation, each with a free place for its number.
 # An element that repeats, such as a button in every row, is marked on the row where its number covers the least.
 MARKS = """([x0, y0, x1, y1, only]) => {
-  const SIZE = 27;
+  const SIZE = 29;
   const dialog = [...document.querySelectorAll('[role=dialog], dialog[open]')].filter(e => e.getClientRects().length).pop();
   const folded = e => { const d = e.parentElement?.closest('details:not([open])'); return d && !e.closest('summary'); };
   const inPage = e => !folded(e) && (dialog ? dialog.contains(e) : !e.closest('footer'));

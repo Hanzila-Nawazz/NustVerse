@@ -218,6 +218,15 @@
   text-underline-offset: 3px;
 }
 
+/* A finger needs more than one line of text to hit. The margin keeps the layout as it is. */
+@media (pointer: coarse) {
+  .link {
+    display: inline-block;
+    padding-block: 10px;
+    margin-block: -10px;
+  }
+}
+
 /* ---------- Form controls ---------- */
 
 .label {

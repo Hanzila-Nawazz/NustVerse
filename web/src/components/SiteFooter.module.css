@@ -23,7 +23,7 @@
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 22px;
+  gap: 10px 20px;
   margin: 0;
   padding: 0;
   list-style: none;

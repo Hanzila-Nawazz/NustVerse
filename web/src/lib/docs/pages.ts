@@ -62,10 +62,10 @@ const start: DocsPage[] = [
     description: "Move around NustVerse, search from any page, read notifications, and turn on focus mode to have every part of a page explained.",
     intro: [
       "The top bar is on every page. It shows only the links your account may use, so Review and Admin appear for staff and Upload for people who may upload.",
-      "Focus mode explains the site while you use it. Turn it on with the round target button, then point at a card, a button or a value to read what it is for. It uses the same descriptions as this documentation.",
+      "Focus mode explains the site while you use it. Turn it on with the round target button, then point at a card, a button or a value to read what it is for. On a phone, tap it. It uses the same descriptions as this documentation.",
     ],
     tasks: [
-      { title: "Use focus mode", steps: ["Press the target button in the top bar.", "Point at anything on the page, or tap it on a phone.", "Press the button again, or the Escape key, to turn it off."], note: "Links and buttons keep working while it is on, and it stays on when you open another page." },
+      { title: "Use focus mode", steps: ["Press the target button in the top bar.", "Point at anything on the page. On a phone, tap it: the first tap explains it and a second tap uses it.", "Press the button again, or the Escape key, to turn it off. On a phone you can also press Turn off below the text."], note: "Links and buttons keep working while it is on, and it stays on when you open another page." },
       { title: "Search from any page", steps: ["Type a course code, a title or an instructor in the search box.", "Press Enter. The results open in Browse, where you can add filters."] },
     ],
     screens: [

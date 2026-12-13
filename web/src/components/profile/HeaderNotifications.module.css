@@ -224,6 +224,14 @@
   to { opacity: 1; transform: none; }
 }
 
+/* A phone held sideways is lower than the list. */
+@media (max-height: 640px) {
+  .panel {
+    max-height: calc(100dvh - var(--sticky-header-height) - 1rem);
+    overflow-y: auto;
+  }
+}
+
 /* Phones: full width under the header. */
 @media (max-width: 559px) {
   .panel {

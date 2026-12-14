@@ -1,120 +1,106 @@
 # NustVerse
-A student-built platform for the NUST community. The first release focuses on sharing and finding academic resources organised by course, term, and instructor.
 
-## Development status
+Past papers, notes, slides and lab manuals from every NUST school, in one searchable archive.
 
-The backend has 20 forward SQL migrations through `20261206000400`. Local Compose acceptance covers Auth, the domain school lock, live runtime settings, signed uploads, file and content checks, reviewer decisions and notifications. The AKS manifests and deployment runbook are ready for a first rollout. Production DNS/TLS, hosted Auth and mail, representative load, and backup/restore remain release checks. See the [database progress](DATABASE_PROGRESS.md).
+**Live site:** [nustverse.tech](https://nustverse.tech) · **User guide:** [nustverse.tech/docs](https://nustverse.tech/docs) · **API:** [api.nustverse.tech/api/docs](https://api.nustverse.tech/api/docs)
 
-## Start here
+![The NustVerse home page](docs/images/home.webp)
 
-Use Docker with Compose v2, Python 3, Node 22.19+ (Node 24 recommended), npm 10+ and Go 1.24+ for source checks. The backend runs locally without connecting to hosted Supabase. From the repository root:
+## Why we built it
+
+Course material at NUST lives in WhatsApp groups and private drives. You cannot search it by course, term or instructor, and most of it disappears when a batch graduates.
+
+NustVerse keeps it in one place. A student uploads a file, the system scans it, a moderator approves it, and everyone with a NUST email can find and download it. The catalogue covers 3,507 courses in 27 schools on 8 campuses.
+
+## What you can do with it
+
+- **Find a file.** Search by course code, title or instructor, and filter by campus, school, term and type. Small spelling mistakes still work.
+- **Share a file.** Pick the course, add the file and follow each step of the review.
+- **Follow courses.** New files appear on your dashboard and in your notifications.
+- **Review uploads.** Moderators see the file, the scan results and the content check before they decide.
+- **Run the site.** Administrators manage the catalogue, roles, settings and reports. Their actions go to an audit log.
+- **Learn while you use it.** Focus mode explains any part of a page when you point at it.
+
+| Dashboard | Search |
+| --- | --- |
+| ![Dashboard with new files and uploads](docs/images/dashboard.webp) | ![Search results for a course code](docs/images/browse.webp) |
+| **A file and its checks** | **Moderator review** |
+| ![Details of a file with scan result](docs/images/file.webp) | ![A moderator decides on an upload](docs/images/review.webp) |
+
+The screenshots use sample data.
+
+## How it works
+
+![The browser, the cluster on Azure and the services outside it](docs/images/architecture.webp)
+
+A request goes through the Kong gateway, which checks the token and the rate limit. The API then checks the session and the role in the database. Slow work does not block the user: the API saves an event with the upload, NATS JetStream keeps it on disk, and a worker picks it up.
+
+**What happens to an upload**
+
+![From quarantine to a published file](docs/images/upload-pipeline.webp)
+
+1. The browser sends the file straight to a private quarantine bucket with a link that works for 10 minutes.
+2. A Go worker checks the real file type, scans it with ClamAV and compares its SHA-256 hash with earlier uploads.
+3. A Python worker looks for abusive text and unsafe pictures. A flagged file waits for a person.
+4. A moderator approves it, asks for changes or rejects it.
+5. A published file is downloaded through a link that works for 5 minutes.
+
+## Built with
+
+| Part | Technology |
+| --- | --- |
+| Website | Next.js 15, React 19, TypeScript, CSS Modules |
+| API | Next.js route handlers, TypeScript, Zod. 137 operations, described in OpenAPI |
+| Gateway | Kong |
+| Workers | Go (file checks, notifications) and Python (content checks) |
+| Database and sign-in | PostgreSQL and Auth on Supabase, 36 SQL migrations |
+| Messages | NATS JetStream |
+| Files | MinIO, with ClamAV for virus scans |
+| Cache and rate limits | Redis |
+| Hosting | Azure Kubernetes Service, Azure Container Registry, nightly backups to Azure Blob |
+| Delivery | GitHub Actions runs the tests, builds the images and updates the cluster without downtime |
+
+## Run it yourself
+
+You need Docker with Compose v2, Python 3 and Node 22.19 or newer (up to 24). Nothing connects to the live site.
 
 ```sh
-python3 infra/init-local.py  # first run only; creates ignored local credentials
+git clone https://github.com/Hanzila-Nawazz/NustVerse
+cd NustVerse
+python3 infra/init-local.py      # creates local passwords
 python3 infra/preflight.py
-DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build next-api
-docker image prune -f
-DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build file-check-worker
-docker image prune -f
-docker compose --env-file infra/.env.local -f infra/docker-compose.yml build content-check-worker
-docker image prune -f
-DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build notification-worker
-docker image prune -f
-DOCKER_BUILDKIT=0 docker compose --env-file infra/.env.local -f infra/docker-compose.yml build minio-init
-docker image prune -f
-python3 infra/preflight.py --runtime
-COMPOSE_PARALLEL_LIMIT=1 docker compose --env-file infra/.env.local -f infra/docker-compose.yml up -d --no-build
-docker compose --env-file infra/.env.local -f infra/docker-compose.yml ps -a
-curl --fail http://127.0.0.1:8000/api/v1/healthz
-```
+docker compose --env-file infra/.env.local -f infra/docker-compose.yml build
+docker compose --env-file infra/.env.local -f infra/docker-compose.yml up -d
+curl http://127.0.0.1:8000/api/v1/healthz
 
-Build one image at a time and keep at least 2.5 GiB free for runtime storage writes. For an existing `infra/.env.local`, run `python3 infra/init-local.py --add-content-check` to add the new worker entries. The first startup pulls missing images, initializes local Auth, replays immutable migrations, and creates private storage credentials/policies. See the [infra runbook](infra/README.md) for exact services, setup failures and disk requirements. To stop while preserving data, run `docker compose --env-file infra/.env.local -f infra/docker-compose.yml stop`. Never prune volumes.
-
-## Web client
-
-Use Node 22.19 through 24, npm 10 or later and the running local Docker
-stack. Set `NEXT_PUBLIC_API_BASE_URL` before starting the client or building
-it. Use `127.0.0.1` for both origins. The local stack defaults allow
-`http://127.0.0.1:3001` in CORS and send email links to `/verify` there.
-
-```sh
 cd web
 npm ci
 export NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1
-npm run dev -- -H 127.0.0.1
+npm run dev -- -H 127.0.0.1      # open http://127.0.0.1:3001
 ```
 
-Open <http://127.0.0.1:3001>. For a production run, stop the development
-server, then run `npm run build` and `npx next start -H 127.0.0.1 -p 3001`
-with the same API URL.
+The [development guide](docs/development.md) covers sample data, small disks, tests and how to add a migration.
 
-Build and serve the production Docker image from the repository root.
+## Where things are
 
-```sh
-docker build --build-arg NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1 -t nustverse-web ./web
-docker run --rm -p 127.0.0.1:3001:3001 nustverse-web
-```
-
-On Linux, add `--network=host` to `docker build` if the default build
-network cannot reach the npm registry.
-
-After local migrations finish, load the [demo catalogue](database/seed/catalogue.sql)
-from the repository root. The seed can be rerun and adds catalogue options
-and allowed domains. Register a local student through the web client and
-use Mailpit at <http://127.0.0.1:8025> to confirm the email.
-
-```sh
-docker compose -p nustverse-app --env-file infra/.env.local -f infra/docker-compose.yml \
-  exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 < database/seed/catalogue.sql
-```
-
-## Frontend developer handoff
-
-- Browse the API in [local Swagger](http://127.0.0.1:8000/api/docs) or use the [OpenAPI YAML](docs/api/openapi.yaml). The contract covers 120 canonical operations. Two server-only operations return 404 at Kong.
-- Use the [API guide](docs/api/API_GUIDE.md) and import the [Postman collection](docs/api/NustVerse.postman_collection.json) for registration, profile onboarding, signed uploads, runtime settings and moderator review. Mailpit captures local confirmation messages at `http://127.0.0.1:8025`. The web client supplies the confirmation page and calls `POST /api/v1/auth/verify`.
-- Students see processing, review and publication states. Reviewers see content flags and scores in their queue. Administrators manage registration domains and typed settings, including content thresholds. A held submission needs approval or rejection. A published title or description edit returns through content screening and review.
-
-For a fresh development stack, `python3 infra/tests/smoke.py` creates synthetic catalogue/accounts, bootstraps an audited test reviewer and exercises Auth plus a real upload lifecycle. It retains synthetic data and takes over ten minutes at the normal upload expiry. It is a development acceptance command, not a production seed. Without it, provision approved local catalogue/domain records before signing up. Source-only API checks need no running services:
-
-```sh
-cd frontend
-npm ci
-npm run docs:validate
-npm run lint
-npm run typecheck
-npm run test:coverage
-npm run build
-npm run test:smoke
-```
-
-| Path | What belongs there |
+| Folder | Content |
 | --- | --- |
-| `supabase/migrations/` | Ordered SQL changes that build the application schema |
-| `supabase/tests/` | Database checks and synthetic fixtures |
-| `supabase/config.jsonc` | Local Supabase settings |
-| `scripts/` | Setup and test commands |
-| `docs/database/` | Schema, local setup, and hosted deployment guides |
-| `docs/requirements/` | Submitted requirements index |
+| `web/` | The website and the user guide |
+| `frontend/` | The HTTP API. The name is from an early plan |
+| `services/` | The Go and Python workers |
+| `supabase/` | Database migrations and tests |
+| `infra/` | Docker Compose, gateway and Kubernetes files |
+| `docs/` | API guide, database, deployment and requirements |
 
-## Project documentation
+More to read: [API guide](docs/api/API_GUIDE.md), [database schema](docs/database/application-schema.md), [deployment on Azure](docs/deploy/AZURE_AKS.md), [backup and restore](docs/deploy/RESTORE.md), [requirements](docs/requirements/SRS.md).
 
-- [Submitted requirements and cloud proposal](docs/requirements/SRS.md)
-- [Project context and approved decisions](PROJECT_CONTEXT.md)
-- [Database progress and next action](DATABASE_PROGRESS.md)
-- [Local database development](docs/database/local-development.md)
-- [Academic catalogue design and testing](docs/database/academic-catalogue.md)
-- [Application schema and integration boundaries](docs/database/application-schema.md)
-- [Hosted Supabase deployment and GitHub handoff](docs/database/hosted-deployment.md)
-- [Azure AKS deployment](docs/deploy/AZURE_AKS.md)
+## Team
 
-## Collaboration
+Built by software engineering students at NUST for Web Engineering and Cloud Computing.
 
-Work on a feature branch and open a pull request for a teammate to review before merging into `main`. Keep each change focused and describe its purpose and verification. Never commit secrets or real student data.
+- [Hanzila Nawaz](https://github.com/Hanzila-Nawazz), team lead
+- [Ali Akbar](https://github.com/fromearth03)
+- [Danyal Khalid](https://github.com/d-khalid)
+- Muhammad Safiullah, Cloud Computing
 
-Create new database changes as timestamped SQL migrations. Keep applied migrations unchanged. Supabase Auth owns passwords. The frontend/ directory contains the complete API-only Next.js backend and retained blueprints. The services/ directory contains the NATS workers and [shared Go library](services/pkg/README.md). See the [worker runbook](services/README.md). The [API runbook](frontend/README.md) documents server setup and local checks.
-
-## Backend architecture
-
-Kong verifies protected requests and applies IP limits. Next.js serves all application HTTP routes from `frontend/src/app/api/v1`, checks database roles, and signs MinIO transfers. Supabase supplies Auth and PostgreSQL, with Redis for shared rate limits and cached settings. The Go file-check worker, Python content-check worker and Go notification worker consume durable work over NATS JetStream. Students can download published files through expiring clean-object URLs. Scoped reviewers can preview checked files before publication. The backend ships without an application UI.
-
-The [AKS deployment runbook](docs/deploy/AZURE_AKS.md) covers separate API and signed-files HTTPS hosts, persistent in-cluster MinIO, private services and nightly Blob snapshots. For local containers and offline checks, use the [infra runbook](infra/README.md). See the [endpoint inventory](blueprint/ENDPOINTS.md) and [implementation checklist](blueprint/CHECKLIST.md) for scope and evidence.
+NustVerse is a student project. It is not an official NUST service.

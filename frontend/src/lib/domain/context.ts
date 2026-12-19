@@ -15,7 +15,9 @@ export async function actorTx<T>(ctx: RequestContext, guard: Guard, readOnly: bo
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [ctx.actor!.id]);
       await tx.query('SELECT id FROM public.profiles WHERE id=$1 FOR UPDATE', [ctx.actor!.id]);
     }
-    const actor = await loadActor(tx, ctx.actor!.id);
+    // authenticate() read this actor from the database at the start of the same request. Reads use that answer;
+    // writes check again under the lock above.
+    const actor = readOnly ? ctx.actor! : await loadActor(tx, ctx.actor!.id);
     await authorize(actor, guard);
     return fn(tx, actor);
   }, { readOnly, signal: ctx.signal });

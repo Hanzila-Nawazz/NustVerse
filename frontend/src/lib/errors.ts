@@ -29,6 +29,7 @@ const helperErrors: Record<string, Record<string, [number, string]>> = {
   changeOwnBatch: { 'Further batch changes require administrator approval': [409, 'batch_change_requires_approval'] },
   createCatalogueRequest: { 'A missing option must be requested from an editable draft': [409, 'invalid_state'] },
 };
+const busyErrors = /^timeout exceeded when trying to connect|^Query read timeout|^Connection terminated|max clients reached/;
 export function toAppError(error: unknown, operationId = ''): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof SyntaxError) return new AppError(400, 'malformed_json');
@@ -41,6 +42,8 @@ export function toAppError(error: unknown, operationId = ''): AppError {
   const helper = sqlCode === 'P0001' && helperErrors[operationId]?.[e?.message ?? ''];
   if (helper) return new AppError(helper[0],helper[1],undefined,helper[1]==='upload_quota_exceeded'?86400:undefined);
   if (sqlCode === '57014' || sqlCode.startsWith('08') || ['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'ENOTFOUND', '53300', '57P01'].includes(sqlCode) || ['AbortError', 'TimeoutError'].includes(e?.name ?? '')) return new AppError(503, 'dependency_unavailable');
+  // The pool and the Supabase pooler report a full queue as plain errors. The caller can try again.
+  if (busyErrors.test(e?.message ?? '')) return new AppError(503, 'dependency_unavailable', undefined, 2);
   return new AppError(500, 'internal_error');
 }
 export function errorResponse(error: unknown, requestId: string): Response {

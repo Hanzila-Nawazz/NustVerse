@@ -14,13 +14,19 @@ export function getPool(): Pool {
   }
   return state.nustversePool;
 }
+/** True while requests queue for a connection: the database answers, this copy is only busy. */
+export function poolBusy(): boolean {
+  const pool = state.nustversePool;
+  return !!pool && pool.waitingCount > 0 && pool.totalCount > 0;
+}
 export async function withTx<T>(fn: (tx: PoolClient) => Promise<T>, options: { readOnly?: boolean; repeatableRead?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   options.signal?.throwIfAborted();
   const tx = await getPool().connect();
   let discard = false;
   try {
-    await tx.query(options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : options.repeatableRead ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
-    await tx.query("SELECT set_config('statement_timeout',$1,true)", [String(getConfig().DB_STATEMENT_TIMEOUT)]);
+    // One message for both statements. The database is about 120 ms away, so every extra round trip holds a connection longer.
+    const begin = options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : options.repeatableRead ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN';
+    await tx.query(`${begin}; SET LOCAL statement_timeout = ${Math.trunc(Number(getConfig().DB_STATEMENT_TIMEOUT))}`);
     const result = await fn(tx);
     options.signal?.throwIfAborted();
     await tx.query('COMMIT');

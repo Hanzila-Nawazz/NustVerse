@@ -501,3 +501,12 @@ Inspect the local public schema in Studio at http://127.0.0.1:54323/project/defa
 - Focus mode on a touch screen: the first tap explains, a second tap uses the element, and scrolling does nothing. The text sits in a panel at the edge of the screen. With a mouse or a keyboard nothing changed.
 - Review and admin tables show each row as a block on phones, and keep the last column in view on tablets.
 - No migration and no API change.
+
+## Peak load - 19 December 2026
+
+- Load test on the live site: 200 virtual users on 2 API copies had 9.4% failed API requests, and for short moments no copy was ready. The database is about 120 ms away from the cluster, so requests held the 4 connections of a copy for a long time.
+- Reads now need fewer round trips: the transaction start and its time limit are one message, and reads use the account check from the start of the same request. Writes still check the account again under their lock.
+- The public list of email domains is kept for 30 seconds in each copy. Registration always asks the database.
+- A full connection queue answers `503` with `Retry-After` instead of `500`, and does not fail the readiness check.
+- `DB_MAX_CONNS` for the API is 5. The session pooler allows 15 connections for the API login, so 3 copies x 5 is the limit. The API scales at 40% CPU.
+- No migration.

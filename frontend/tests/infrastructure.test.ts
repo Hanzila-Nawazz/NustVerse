@@ -1,6 +1,8 @@
 import { describe,it,expect,vi,beforeEach,afterEach } from 'vitest';
 import { getConfig,resetConfigForTest } from '@/lib/config';
-import { getPool,withTx,closePool } from '@/lib/db';
+import { getPool,poolBusy,withTx,closePool } from '@/lib/db';
+import { actorTx } from '@/lib/domain/context';
+import { operations as authOperations } from '@/lib/domain/auth';
 import { getRedis,enforceRateLimit,getCachedProfile,cacheProfile,invalidateActor,closeRedis } from '@/lib/redis';
 import { getNats,subjectForTopic,publishEvent,relayCommittedEvents,closeNats } from '@/lib/nats';
 import { parsePage,parseSearchPage,listResponse } from '@/lib/pagination';
@@ -150,5 +152,43 @@ describe('private readiness',()=>{
     mocks.probe.mockRejectedValue(new Error('private storage credential'));
     const unready=await operations.readyz(context());expect(unready).toBeInstanceOf(Response);
     if(unready instanceof Response){expect(unready.status).toBe(503);expect(await unready.json()).toEqual({status:'unready'});}
+  });
+});
+
+describe('high load',()=>{
+  const fill=(waitingCount:number)=>Object.assign(getPool(),{waitingCount,totalCount:5});
+  it('stays ready while requests queue for a connection, and still probes the database otherwise',async()=>{
+    fill(3);expect(poolBusy()).toBe(true);
+    expect(await operations.readyz(context())).toEqual({status:'ready'});
+    expect(mocks.query).not.toHaveBeenCalled();
+    fill(0);const down=context();down.deps.db.query=vi.fn().mockRejectedValue(new Error('database down'));
+    expect(await operations.readyz(down)).toBeInstanceOf(Response);
+  });
+  it.each(['timeout exceeded when trying to connect','Query read timeout','Connection terminated due to connection timeout','(EMAXCONNSESSION) max clients reached in session mode'])('answers 503 with Retry-After for %s',async message=>{
+    const response=errorResponse(new Error(message),'request-1234');
+    expect(response.status).toBe(503);expect(response.headers.get('Retry-After')).toBe('2');
+    expect(await response.text()).not.toContain(message);
+  });
+  it('starts a transaction and its time limit in one round trip',async()=>{
+    await withTx(async()=>undefined,{readOnly:true});
+    expect(mocks.query.mock.calls).toHaveLength(2);
+    expect(mocks.query.mock.calls[0][0]).toMatch(/READ ONLY; SET LOCAL statement_timeout = \d+$/);
+  });
+  it('checks the account again only for writes, and the guard for both',async()=>{
+    const actor={id,emailVerified:true,complete:true,suspended:false,hasProfile:true,roles:['student' as const],scopes:[]};
+    const read={...context(),actor};read.deps={...read.deps,withTx};
+    await actorTx(read,'Student',true,async()=>undefined);
+    expect(mocks.query.mock.calls.some(([sql])=>String(sql).includes('auth_user'))).toBe(false);
+    await expect(actorTx({...read,actor:{...actor,suspended:true}},'Student',true,async()=>undefined)).rejects.toMatchObject({code:'account_suspended'});
+    await expect(actorTx(read,'Student',false,async()=>undefined)).rejects.toMatchObject({code:'unauthorized'});
+  });
+  it('shares the public domain list for a short time and does not keep a failure',async()=>{
+    const ctx=context();const query=vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(result([{domain:'seecs.edu.pk'}]));
+    ctx.deps={...ctx.deps,db:{query}};
+    await expect(authOperations.allowedDomains(ctx)).rejects.toThrow('down');
+    expect(await authOperations.allowedDomains(ctx)).toEqual({domains:['seecs.edu.pk']});await authOperations.allowedDomains(ctx);
+    expect(query).toHaveBeenCalledTimes(2);
+    vi.useFakeTimers({now:Date.now()+31_000});try{await authOperations.allowedDomains(ctx);}finally{vi.useRealTimers();}
+    expect(query).toHaveBeenCalledTimes(3);
   });
 });

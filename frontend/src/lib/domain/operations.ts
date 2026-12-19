@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { RequestContext } from '../http';
 import { getOpenApiDocument, getSwaggerHtml } from '../openapi';
 import { getRedis } from '../redis';
+import { poolBusy } from '../db';
 import { getNats } from '../nats';
 import { probeStorage } from '../minio';
 export const operations = {
@@ -11,7 +12,8 @@ export const operations = {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        Promise.all([ctx.deps.db.query('SELECT 1'),(async () => { const r=getRedis(); if(r.status === 'wait') await r.connect(); return r.ping(); })(),getNats().then(n => n.flush()),probeStorage()]),
+        // A full connection queue is not a failure. Failing here would take every busy copy out of service at once.
+        Promise.all([poolBusy() ? undefined : ctx.deps.db.query('SELECT 1'),(async () => { const r=getRedis(); if(r.status === 'wait') await r.connect(); return r.ping(); })(),getNats().then(n => n.flush()),probeStorage()]),
         new Promise((_,reject) => { timer=setTimeout(() => reject(new Error('Probe deadline')),2000); }),
       ]);
       return {status:'ready' as const};

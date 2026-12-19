@@ -23,6 +23,8 @@ kind: ConfigMap
 metadata:
   name: api-config
 data:
+  # Supabase's session pooler allows 15 connections for the API login: 3 copies x 5.
+  DB_MAX_CONNS: '5'
   SUPABASE_URL: https://project.example.invalid
   SUPABASE_JWT_ISSUER: https://project.example.invalid/auth/v1
   SUPABASE_JWKS_URL: https://project.example.invalid/auth/v1/.well-known/jwks.json

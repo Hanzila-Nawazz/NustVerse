@@ -1,5 +1,6 @@
 import 'server-only';
 import type { RequestContext } from '../http';
+import type { Querier } from '../db';
 import type { OperationInput } from '../validation';
 import { endOtherSessions } from '../auth';
 import { AppError, toAppError } from '../errors';
@@ -26,8 +27,20 @@ async function sendPasswordLink(ctx: RequestContext, email: string): Promise<voi
   const { exists } = await ctx.deps.auth.register({ email });
   if (exists) await ctx.deps.auth.requestPasswordReset(email);
 }
+/** The public list for the sign-up form, kept for 30 seconds. Registration itself always asks the database. */
+const domainLists = new WeakMap<Querier, { until: number; domains: Promise<string[]> }>();
 export const operations = {
-  async allowedDomains(ctx: RequestContext) { return { domains: (await ctx.deps.db.query('SELECT domain FROM public.allowed_email_domains WHERE is_active ORDER BY domain')).rows.map(r => r.domain as string) }; },
+  async allowedDomains(ctx: RequestContext) {
+    const { db } = ctx.deps;
+    let entry = domainLists.get(db);
+    if (!entry || entry.until <= Date.now()) {
+      const domains = db.query('SELECT domain FROM public.allowed_email_domains WHERE is_active ORDER BY domain').then(r => r.rows.map(row => row.domain as string));
+      entry = { until: Date.now() + 30_000, domains };
+      domainLists.set(db, entry);
+      domains.catch(() => domainLists.delete(db));
+    }
+    return { domains: await entry.domains };
+  },
   async register(ctx: RequestContext, input: OperationInput<'register'>) {
     if (!await allowed(ctx, input.body.email)) throw new AppError(422, 'email_domain_not_allowed');
     const { email } = input.body;
